@@ -1,96 +1,57 @@
-import React, { useState, useRef, useCallback } from "react";
-import Head from "next/head";
-import { NextPage } from "next";
-import InventoryLayout from "@/components/layouts/inventory-layout";
-import { 
-  Card, 
-  CardContent, 
-  CardHeader, 
-  CardTitle, 
-  CardDescription, 
-  CardFooter 
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
-} from "@/components/ui/select";
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from "@/components/ui/table";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useToast } from "@/components/ui/use-toast";
-import {
-  mockProducts, 
-  Product, 
-  mockStocks 
-} from "@/modules/inventory/types";
-import { 
-  FaClipboardCheck, 
-  FaSearch, 
-  FaCalendarAlt, 
-  FaUserAlt, 
-  FaTrash, 
-  FaBarcode,
-  FaSave,
-  FaFile,
-  FaTimes,
-  FaArrowUp,
-  FaArrowDown,
-  FaHistory,
-  FaFileExport,
-  FaFilter,
-  FaBoxes,
-  FaExchangeAlt,
-  FaFileAlt,
-  FaPlus,
-  FaBoxOpen,
-  FaCheck,
-  FaMinus,
-  FaDownload,
-  FaPrint,
-  FaEye,
-  FaInfoCircle,
-  FaFilePdf,
-  FaPaperclip,
-  FaClock,
-  FaCheckCircle
-} from "react-icons/fa";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogClose,
-} from "@/components/ui/dialog";
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import Head from 'next/head';
+import { NextPage } from 'next';
+import InventoryLayout from '@/components/layouts/inventory-layout';
+import { FaClipboardCheck, FaTrash, FaHistory, FaArrowRight, FaSearch, FaFilePdf, FaPrint, FaEye, FaEllipsisV, FaExchangeAlt, FaChevronLeft, FaChevronRight, FaArrowLeft, FaClipboardList, FaSyncAlt, FaMoneyBillWave, FaChartPie } from 'react-icons/fa';
 import { useReactToPrint } from 'react-to-print';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import html2canvas from 'html2canvas';
+import { 
+  Table, TableBody, TableCell, TableHead, 
+  TableHeader, TableRow 
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/use-toast';
+import {
+  Select, SelectContent, SelectGroup, SelectItem,
+  SelectLabel, SelectTrigger, SelectValue
+} from '@/components/ui/select';
+import {
+  Card, CardContent, CardDescription,
+  CardFooter, CardHeader, CardTitle
+} from '@/components/ui/card';
+import {
+  Tabs, TabsContent, TabsList, TabsTrigger
+} from '@/components/ui/tabs';
+import {
+  Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle, DialogTrigger
+} from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
+import { v4 as uuidv4 } from 'uuid';
 
-// Interface for stocktake item
+// Import components for module integration
+import StocktakePosIntegration from '@/modules/inventory/components/StocktakePosIntegration';
+import StocktakeFinanceIntegration from '@/modules/inventory/components/StocktakeFinanceIntegration';
+import StocktakeAnalyticsIntegration from '@/modules/inventory/components/StocktakeAnalyticsIntegration';
+
+// Interface untuk item stocktake
 interface StocktakeItem {
   id: string;
-  productId: string;
   productName: string;
   sku: string;
   unit: string;
@@ -98,12 +59,14 @@ interface StocktakeItem {
   physicalStock: number;
   variance: number;
   hasVariance: boolean;
-  reason?: string; // Alasan selisih
-  location?: string; // Lokasi produk
-  category?: string; // Kategori produk
-  imageUrl?: string; // URL gambar produk
-  batchNumber?: string; // Nomor batch
-  expiryDate?: Date; // Tanggal kadaluarsa
+  reasonType?: string;
+  reason?: string;
+  batchNumber?: string;
+  manufacturer?: string;
+  expiryDate?: Date | null;
+  location?: string;
+  shelf?: string;
+  isManualEntry?: boolean; // Flag untuk menandai produk yang diinput manual
 }
 
 // Interface untuk riwayat stock opname
@@ -112,643 +75,998 @@ interface StocktakeHistory {
   date: Date;
   location: string;
   stocktakeBy: string;
-  approvedBy: string;
+  approvedBy?: string;
   totalItems: number;
   itemsWithVariance: number;
-  status: 'completed' | 'pending' | 'cancelled';
-  attachmentUrl?: string;
-  items?: StocktakeHistoryItem[];
+  status: 'completed' | 'investigation' | 'pending' | 'cancelled';
+  lastUpdatedBy?: string;
+  lastUpdatedAt?: Date;
+  notes?: string;
+  items?: StocktakeItem[];
 }
 
-// Interface untuk item dalam riwayat stock opname
-interface StocktakeHistoryItem {
-  id: string;
-  productName: string;
-  sku: string;
-  unit: string;
-  systemStock: number;
-  physicalStock: number;
-  variance: number;
-  hasVariance: boolean;
-  reason?: string;
-  batchNumber?: string;
-  expiryDate?: Date;
-}
-
-// Locations for stocktaking
-const stockLocations = [
-  { id: "all", name: "Semua Lokasi" },
-  { id: "display", name: "Rak Display" },
-  { id: "warehouse", name: "Gudang Utama" },
-  { id: "pharmacy", name: "Area Farmasi" }
+// Opsi alasan selisih
+const reasonOptions = [
+  { id: 'damaged', name: 'Barang Rusak', label: 'Barang Rusak' },
+  { id: 'theft', name: 'Pencurian/Hilang', label: 'Pencurian/Hilang' },
+  { id: 'expired', name: 'Kadaluarsa', label: 'Kadaluarsa' },
+  { id: 'wrong-entry', name: 'Kesalahan Input', label: 'Kesalahan Input' },
+  { id: 'return', name: 'Pengembalian', label: 'Pengembalian' },
+  { id: 'sample', name: 'Sampel', label: 'Sampel' },
+  { id: 'custom', name: 'Lainnya (Custom)', label: 'Lainnya' },
 ];
 
-// Alasan selisih stok
-const stockVarianceReasons = [
-  { id: "damage", name: "Rusak/Hancur" },
-  { id: "expired", name: "Kadaluarsa" },
-  { id: "theft", name: "Kehilangan/Pencurian" },
-  { id: "admin_error", name: "Kesalahan Administrasi" },
-  { id: "not_received", name: "Belum Diterima" },
-  { id: "return", name: "Retur ke Supplier" },
-  { id: "other", name: "Lainnya" },
+// Komponen tampilan paper untuk cetak dan export PDF
+const StockOpnamePaper = React.forwardRef<HTMLDivElement, {
+  stocktakeId: string;
+  stocktakeDate: Date;
+  stocktakeBy: string;
+  approvedBy?: string;
+  location: string;
+  items: StocktakeItem[];
+  notes?: string;
+  pharmacyName?: string;
+}>(({
+  stocktakeId,
+  stocktakeDate,
+  stocktakeBy,
+  approvedBy = '-',
+  location,
+  items,
+  notes,
+  pharmacyName = 'Apotek FARMAX'
+}, ref) => {
+  const totalItems = items.length;
+  const itemsWithVariance = items.filter(item => item.hasVariance).length;
+  const manualItems = items.filter(item => item.isManualEntry).length;
+  
+  // Get unique product categories/types
+  const productTypes = [...new Set(items.map(item => {
+    // This is a placeholder - in a real app you would have product categories
+    return item.isManualEntry ? 'Produk Temuan Fisik' : 'Produk Terdaftar';
+  }))].join(', ');
+  
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString('id-ID', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  };
+
+  return (
+    <div ref={ref} className="bg-white p-8 max-w-[210mm] mx-auto shadow-none print:shadow-none">
+      {/* Header */}
+      <div className="border-b-2 border-orange-500 pb-4 mb-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold text-orange-600">{pharmacyName}</h1>
+            <p className="text-gray-600">{location}</p>
+          </div>
+          <div className="bg-gradient-to-r from-orange-500 to-amber-500 text-white p-3 rounded-lg">
+            <h2 className="text-xl font-bold">LAPORAN STOCK OPNAME</h2>
+            <p className="text-sm font-medium">No. {stocktakeId}</p>
+          </div>
+        </div>
+      </div>
+      
+      {/* Info Section */}
+      <div className="mb-6 grid grid-cols-2 gap-4">
+        <div>
+          <h3 className="text-lg font-semibold mb-2 text-orange-600">Informasi Stock Opname</h3>
+          <table className="w-full">
+            <tbody>
+              <tr>
+                <td className="py-1 text-gray-600">Tanggal</td>
+                <td className="py-1 font-medium">: {formatDate(stocktakeDate)}</td>
+              </tr>
+              <tr>
+                <td className="py-1 text-gray-600">Lokasi</td>
+                <td className="py-1 font-medium">: {location}</td>
+              </tr>
+              <tr>
+                <td className="py-1 text-gray-600">Jenis Produk</td>
+                <td className="py-1 font-medium">: {productTypes}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div>
+          <h3 className="text-lg font-semibold mb-2 text-orange-600">Ringkasan</h3>
+          <table className="w-full">
+            <tbody>
+              <tr>
+                <td className="py-1 text-gray-600">Total Item</td>
+                <td className="py-1 font-medium">: {totalItems} produk</td>
+              </tr>
+              <tr>
+                <td className="py-1 text-gray-600">Item dengan Selisih</td>
+                <td className="py-1 font-medium text-red-600">: {itemsWithVariance} produk</td>
+              </tr>
+              <tr>
+                <td className="py-1 text-gray-600">Produk Temuan Fisik</td>
+                <td className="py-1 font-medium text-blue-600">: {manualItems} produk</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+      {/* Items Table */}
+      <div className="mb-6">
+        <h3 className="text-lg font-semibold mb-2 text-orange-600">Daftar Produk</h3>
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="bg-orange-100">
+              <th className="border border-orange-200 p-2 text-left">No</th>
+              <th className="border border-orange-200 p-2 text-left">Nama Produk</th>
+              <th className="border border-orange-200 p-2 text-left">SKU</th>
+              <th className="border border-orange-200 p-2 text-left">Satuan</th>
+              <th className="border border-orange-200 p-2 text-right">Stok Sistem</th>
+              <th className="border border-orange-200 p-2 text-right">Stok Fisik</th>
+              <th className="border border-orange-200 p-2 text-right">Selisih</th>
+              <th className="border border-orange-200 p-2 text-left">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr key={item.id} className={item.hasVariance ? 'bg-red-50' : (item.isManualEntry ? 'bg-blue-50' : '')}>
+                <td className="border border-orange-200 p-2 text-center">{index + 1}</td>
+                <td className="border border-orange-200 p-2">
+                  {item.productName}
+                  {item.isManualEntry && (
+                    <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                      Temuan Fisik
+                    </span>
+                  )}
+                </td>
+                <td className="border border-orange-200 p-2">{item.sku}</td>
+                <td className="border border-orange-200 p-2">{item.unit}</td>
+                <td className="border border-orange-200 p-2 text-right">
+                  {item.isManualEntry ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                      Produk Baru
+                    </span>
+                  ) : item.systemStock}
+                </td>
+                <td className="border border-orange-200 p-2 text-right">{item.physicalStock}</td>
+                <td className="border border-orange-200 p-2 text-right font-medium">
+                  {item.hasVariance ? (
+                    <span className={`${item.variance > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {item.variance > 0 ? `+${item.variance}` : item.variance}
+                    </span>
+                  ) : '-'}
+                </td>
+                <td className="border border-orange-200 p-2">
+                  {item.reasonType === 'custom' ? item.reason : (
+                    reasonOptions.find(option => option.value === item.reasonType)?.label || '-'
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      
+      {/* Notes */}
+      {notes && (
+        <div className="mb-6">
+          <h3 className="text-lg font-semibold mb-2 text-orange-600">Catatan</h3>
+          <div className="p-3 border border-orange-200 rounded-md bg-orange-50">
+            {notes}
+          </div>
+        </div>
+      )}
+      
+      {/* Signatures */}
+      <div className="grid grid-cols-2 gap-8 mt-10">
+        <div className="text-center">
+          <p className="font-medium">Dilakukan Oleh:</p>
+          <div className="h-20 my-2 border-b border-gray-400"></div>
+          <p className="font-bold">{stocktakeBy}</p>
+          <p className="text-sm text-gray-600">Petugas Stock Opname</p>
+        </div>
+        <div className="text-center">
+          <p className="font-medium">Disetujui Oleh:</p>
+          <div className="h-20 my-2 border-b border-gray-400"></div>
+          <p className="font-bold">{approvedBy}</p>
+          <p className="text-sm text-gray-600">Apoteker Penanggung Jawab</p>
+        </div>
+      </div>
+      
+      {/* Footer */}
+      <div className="mt-8 pt-4 border-t text-center text-sm text-gray-500">
+        <p>Dokumen ini dicetak pada {new Date().toLocaleString('id-ID')} | FARMAX Pharmacy Management System</p>
+      </div>
+    </div>
+  );
+});
+
+StockOpnamePaper.displayName = 'StockOpnamePaper';
+
+// Lokasi penyimpanan produk
+const locations = [
+  { id: 'all', name: 'Semua Lokasi' },
+  { id: 'gudang-utama', name: 'Gudang Utama' },
+  { id: 'rak-display', name: 'Rak Display' },
+  { id: 'lemari-obat', name: 'Lemari Obat' },
+  { id: 'kabinet-khusus', name: 'Kabinet Khusus' },
 ];
 
-// Sample data untuk Stock Opname
-const dummyStocktakeItems: StocktakeItem[] = [
-  {
-    id: "st1",
-    productId: "1",
-    productName: "Paracetamol 500mg",
-    sku: "MED001",
-    unit: "Tablet",
-    systemStock: 120,
-    physicalStock: 115,
-    variance: -5,
-    hasVariance: true,
-    reason: "damage",
-    location: "display",
-    category: "Obat Bebas",
-    imageUrl: "/images/products/paracetamol.jpg",
-    batchNumber: "BT12345",
-    expiryDate: new Date('2024-07-15')
-  },
-  {
-    id: "st2",
-    productId: "2",
-    productName: "Amoxicillin 500mg",
-    sku: "MED002",
-    unit: "Kapsul",
-    systemStock: 85,
-    physicalStock: 85,
-    variance: 0,
-    hasVariance: false,
-    location: "pharmacy",
-    category: "Obat Keras",
-    batchNumber: "BT67890",
-    expiryDate: new Date('2024-06-10')
-  },
-  {
-    id: "st3",
-    productId: "3",
-    productName: "Vitamin C 500mg",
-    sku: "VIT001",
-    unit: "Tablet",
-    systemStock: 200,
-    physicalStock: 198,
-    variance: -2,
-    hasVariance: true,
-    reason: "damage",
-    location: "display",
-    category: "Suplemen",
-    batchNumber: "BT54321",
-    expiryDate: new Date('2024-09-20')
-  },
-  {
-    id: "st4",
-    productId: "4",
-    productName: "Omeprazole 20mg",
-    sku: "MED003",
-    unit: "Kapsul",
-    systemStock: 60,
-    physicalStock: 63,
-    variance: 3,
-    hasVariance: true,
-    reason: "admin_error",
-    location: "warehouse",
-    category: "Obat Keras",
-    batchNumber: "BT98765",
-    expiryDate: new Date('2024-08-05')
-  },
-  {
-    id: "st5",
-    productId: "5",
-    productName: "Cetirizine 10mg",
-    sku: "MED004",
-    unit: "Tablet",
-    systemStock: 75,
-    physicalStock: 72,
-    variance: -3,
-    hasVariance: true,
-    reason: "theft",
-    location: "pharmacy",
-    category: "Obat Bebas Terbatas",
-    batchNumber: "BT24680",
-    expiryDate: new Date('2024-10-12')
-  }
-];
+// Rak/shelf di setiap lokasi
+const shelves = {
+  'gudang-utama': [
+    { id: 'gu-a1', name: 'Rak A1' },
+    { id: 'gu-a2', name: 'Rak A2' },
+    { id: 'gu-b1', name: 'Rak B1' },
+    { id: 'gu-b2', name: 'Rak B2' },
+  ],
+  'rak-display': [
+    { id: 'rd-1', name: 'Display 1' },
+    { id: 'rd-2', name: 'Display 2' },
+    { id: 'rd-3', name: 'Display 3' },
+  ],
+  'lemari-obat': [
+    { id: 'lo-1', name: 'Lemari 1' },
+    { id: 'lo-2', name: 'Lemari 2' },
+  ],
+  'kabinet-khusus': [
+    { id: 'kk-1', name: 'Kabinet 1' },
+    { id: 'kk-2', name: 'Kabinet 2' },
+  ]
+};
 
-// Dummy data untuk riwayat stock opname
+// Data dummy untuk produk berdasarkan lokasi/rak
+const productsByShelf = {
+  'gu-a1': [
+    {
+      id: '1',
+      productName: 'Paracetamol 500mg',
+      sku: 'PCM-500-01',
+      unit: 'Tablet',
+      systemStock: 100,
+      batchNumber: 'B12345',
+      manufacturer: 'Kimia Farma',
+      expiryDate: new Date('2025-12-31'),
+      location: 'gudang-utama',
+      shelf: 'gu-a1'
+    },
+    {
+      id: '2',
+      productName: 'Amoxicillin 500mg',
+      sku: 'AMX-500-01',
+      unit: 'Kapsul',
+      systemStock: 50,
+      batchNumber: 'B67890',
+      manufacturer: 'Dexa Medica',
+      expiryDate: new Date('2026-06-30'),
+      location: 'gudang-utama',
+      shelf: 'gu-a1'
+    }
+  ],
+  'gu-a2': [
+    {
+      id: '3',
+      productName: 'Captopril 25mg',
+      sku: 'CPT-25-01',
+      unit: 'Tablet',
+      systemStock: 75,
+      batchNumber: 'B45678',
+      manufacturer: 'Indofarma',
+      expiryDate: new Date('2026-02-15'),
+      location: 'gudang-utama',
+      shelf: 'gu-a2'
+    }
+  ],
+  'rd-1': [
+    {
+      id: '4',
+      productName: 'Vitamin C 500mg',
+      sku: 'VTC-500-01',
+      unit: 'Tablet',
+      systemStock: 120,
+      batchNumber: 'B78901',
+      manufacturer: 'Kalbe Farma',
+      expiryDate: new Date('2026-08-20'),
+      location: 'rak-display',
+      shelf: 'rd-1'
+    }
+  ]
+};
+
+// Data dummy untuk riwayat stock opname
 const stocktakeHistoryData: StocktakeHistory[] = [
   {
     id: 'SO-2025-001',
     date: new Date('2025-03-25'),
     location: 'Gudang Utama',
-    stocktakeBy: 'Annisa Wijaya',
-    approvedBy: 'dr. Budi Santoso, Apt.',
-    totalItems: 120,
+    stocktakeBy: 'Ahmad Rizki',
+    approvedBy: 'Budi Santoso',
+    totalItems: 45,
     itemsWithVariance: 8,
     status: 'completed',
-    attachmentUrl: '/dummy/stock-opname-2025-001.pdf',
+    lastUpdatedBy: 'Budi Santoso',
+    lastUpdatedAt: new Date('2025-03-26'),
+    notes: 'Stock opname berhasil dilakukan pada semua item di Gudang Utama.',
     items: [
       {
         id: '1',
         productName: 'Paracetamol 500mg',
-        sku: 'PARA-001',
-        unit: 'tablet',
-        systemStock: 200,
-        physicalStock: 195,
+        sku: 'PCM-500-01',
+        unit: 'Tablet',
+        systemStock: 100,
+        physicalStock: 95,
         variance: -5,
         hasVariance: true,
-        reason: 'damaged',
-        batchNumber: 'B12345'
+        reasonType: 'damaged',
+        batchNumber: 'B12345',
+        manufacturer: 'Kimia Farma',
+        expiryDate: new Date('2025-12-31'),
+        location: 'gudang-utama',
+        shelf: 'gu-a1'
       },
-      {
-        id: '2',
-        productName: 'Amoxicillin 500mg',
-        sku: 'AMOX-001',
-        unit: 'kapsul',
-        systemStock: 150,
-        physicalStock: 150,
-        variance: 0,
-        hasVariance: false,
-        batchNumber: 'B54321'
-      },
-      {
-        id: '3',
-        productName: 'Vitamin C 1000mg',
-        sku: 'VITC-001',
-        unit: 'tablet',
-        systemStock: 80,
-        physicalStock: 78,
-        variance: -2,
-        hasVariance: true,
-        reason: 'damaged',
-        batchNumber: 'B98765'
-      },
-      {
-        id: '4',
-        productName: 'Loratadine 10mg',
-        sku: 'LORA-001',
-        unit: 'tablet',
-        systemStock: 100,
-        physicalStock: 102,
-        variance: 2,
-        hasVariance: true,
-        reason: 'miscounted',
-        batchNumber: 'B24680'
-      },
-      {
-        id: '5',
-        productName: 'Cetirizine 10mg',
-        sku: 'CETI-001',
-        unit: 'tablet',
-        systemStock: 120,
-        physicalStock: 120,
-        variance: 0,
-        hasVariance: false,
-        batchNumber: 'B13579'
-      }
+      // Additional items would be here
     ]
   },
   {
     id: 'SO-2025-002',
-    date: new Date('2025-03-10'),
+    date: new Date('2025-04-02'),
     location: 'Rak Display',
-    stocktakeBy: 'Rudi Hermawan',
-    approvedBy: 'dr. Budi Santoso, Apt.',
-    totalItems: 68,
-    itemsWithVariance: 5,
+    stocktakeBy: 'Dewi Lestari',
+    approvedBy: 'Budi Santoso',
+    totalItems: 23,
+    itemsWithVariance: 3,
     status: 'completed',
-    attachmentUrl: '/dummy/stock-opname-2025-002.pdf',
-    items: [
-      {
-        id: '1',
-        productName: 'Promag Tablet',
-        sku: 'PROM-001',
-        unit: 'tablet',
-        systemStock: 150,
-        physicalStock: 148,
-        variance: -2,
-        hasVariance: true,
-        reason: 'stolen',
-        batchNumber: 'B13579'
-      },
-      {
-        id: '2',
-        productName: 'Panadol Biru',
-        sku: 'PANA-001',
-        unit: 'strip',
-        systemStock: 50,
-        physicalStock: 47,
-        variance: -3,
-        hasVariance: true,
-        reason: 'damaged',
-        batchNumber: 'B24680'
-      },
-      {
-        id: '3',
-        productName: 'Betadine Solution',
-        sku: 'BETA-001',
-        unit: 'botol',
-        systemStock: 30,
-        physicalStock: 30,
-        variance: 0,
-        hasVariance: false,
-        batchNumber: 'B98765'
-      }
-    ]
+    lastUpdatedBy: 'Budi Santoso',
+    lastUpdatedAt: new Date('2025-04-03'),
+    notes: 'Stock opname pada Rak Display telah selesai.'
   },
+  {
+    id: 'SO-2025-003',
+    date: new Date('2025-04-05'),
+    location: 'Lemari Obat',
+    stocktakeBy: 'Ahmad Rizki',
+    totalItems: 18,
+    itemsWithVariance: 6,
+    status: 'investigation',
+    lastUpdatedBy: 'Dewi Lestari',
+    lastUpdatedAt: new Date('2025-04-06'),
+    notes: 'Ada selisih signifikan pada beberapa obat keras. Sedang dalam investigasi.'
+  },
+  {
+    id: 'SO-2025-004',
+    date: new Date('2025-04-07'),
+    location: 'Kabinet Khusus',
+    stocktakeBy: 'Dewi Lestari',
+    totalItems: 12,
+    itemsWithVariance: 0,
+    status: 'pending',
+    lastUpdatedBy: 'Ahmad Rizki',
+    lastUpdatedAt: new Date('2025-04-07')
+  }
 ];
+
+// Alert dialog component untuk validasi
+const AlertDialog = ({ open, onClose, title, message }: { open: boolean; onClose: () => void; title: string; message: string }) => {
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px]">
+        <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-red-400/40 to-orange-400/40 blur-xl"></div>
+        <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-red-400/40 to-orange-400/40 blur-xl"></div>
+        
+        <DialogHeader className="relative">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-amber-500">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <DialogTitle className="text-center text-xl">{title}</DialogTitle>
+          <DialogDescription className="text-center">
+            {message}
+          </DialogDescription>
+        </DialogHeader>
+        
+        <DialogFooter className="mt-4">
+          <Button 
+            onClick={onClose} 
+            className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+          >
+            Mengerti
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 const StocktakePage: NextPage = () => {
   const { toast } = useToast();
+  const stocktakePaperRef = useRef<HTMLDivElement>(null);
+  const [activeTab, setActiveTab] = useState<string>('new');
   
-  // Tab state
-  const [activeTab, setActiveTab] = useState<string>("new");
+  // State untuk dialog & fitur lihat dan cetak riwayat
+  const [showHistoryDetailDialog, setShowHistoryDetailDialog] = useState(false);
+  const [showStatusUpdateDialog, setShowStatusUpdateDialog] = useState(false);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [selectedHistoryItem, setSelectedHistoryItem] = useState<StocktakeHistory | null>(null);
+  const [statusUpdateNote, setStatusUpdateNote] = useState('');
+  const [pharmacyName, setPharmacyName] = useState('FARMAX Pharmacy');
   
-  // State for stocktake date and location
+  // State untuk pemilihan lokasi dan rak
+  const [selectedLocation, setSelectedLocation] = useState<string>("");
+  const [selectedShelf, setSelectedShelf] = useState<string>("");
+  const [availableShelves, setAvailableShelves] = useState<{id: string, name: string}[]>([]);
+  
+  // State untuk produk dan stocktake
+  const [productsInShelf, setProductsInShelf] = useState<any[]>([]);
+  const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([]);
   const [stocktakeDate, setStocktakeDate] = useState<string>(
-    new Date().toISOString().substring(0, 10)
+    new Date().toISOString().split('T')[0]
   );
-  const [stocktakeBy, setStocktakeBy] = useState("");
-  const [stocktakeLocation, setStocktakeLocation] = useState("all");
-  
-  // Stocktake items state - initialized with dummy data
-  const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>(dummyStocktakeItems);
-  const [showOnlyVariance, setShowOnlyVariance] = useState(false);
-  
-  // Product search state
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<Product[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  
-  // Selected product for physical count
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [selectedSystemStock, setSelectedSystemStock] = useState<number>(0);
-  const [physicalStock, setPhysicalStock] = useState<number>(0);
-  
-  // File attachment state
-  const [attachedFile, setAttachedFile] = useState<File | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  // Auto-fill stocktakeBy dengan nama user yang login
+  const [stocktakeBy, setStocktakeBy] = useState<string>("Admin User"); // Default user
+  const [approvedBy, setApprovedBy] = useState<string>("");
+  const [stocktakeNotes, setStocktakeNotes] = useState<string>("");
 
-  // Handle file attachment
-  const handleFileAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      if (file.type !== 'application/pdf') {
-        toast({
-          title: "Format File Tidak Didukung",
-          description: "Hanya file PDF yang diperbolehkan sebagai lampiran",
-          variant: "destructive"
-        });
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) { // 5MB max
-        toast({
-          title: "File Terlalu Besar",
-          description: "Ukuran file tidak boleh melebihi 5MB",
-          variant: "destructive"
-        });
-        return;
-      }
-      setAttachedFile(file);
-      toast({
-        title: "File Berhasil Dilampirkan",
-        description: `${file.name} ditambahkan sebagai lampiran`
-      });
-    }
-  };
-
-  // Trigger file input click
-  const triggerFileUpload = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    }
-  };
-
-  // Remove attached file
-  const removeAttachedFile = () => {
-    setAttachedFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  // Filter for display
-  const filteredItems = showOnlyVariance 
-    ? stocktakeItems.filter(item => item.hasVariance) 
-    : stocktakeItems;
-  
-  // Handle product search
-  const handleSearch = () => {
-    if (searchQuery.trim() === "") {
-      setSearchResults([]);
-      return;
-    }
-    
-    setIsSearching(true);
-    
-    // Filter products based on search query
-    const results = mockProducts.filter(
-      product =>
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (product.sku && product.sku.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
-    
-    setSearchResults(results);
-    setIsSearching(false);
-  };
-  
-  // Handle selecting a product
-  const handleSelectProduct = (product: Product) => {
-    // Check if product is already in stocktake items
-    const existingItem = stocktakeItems.find(item => item.productId === product.id);
-    if (existingItem) {
-      toast({
-        title: "Produk Sudah Ditambahkan",
-        description: "Produk ini sudah ada dalam daftar Stock Opname.",
-        variant: "destructive"
-      });
-      setSearchResults([]);
-      setSearchQuery("");
-      return;
-    }
-    
-    setSelectedProduct(product);
-    
-    // Find current stock for this product
-    const stockInfo = mockStocks.find(s => s.productId === product.id);
-    const systemStock = stockInfo ? stockInfo.currentStock : 0;
-    
-    setSelectedSystemStock(systemStock);
-    setPhysicalStock(systemStock); // Default physical stock to system stock
-    setSearchResults([]);
-    setSearchQuery("");
-  };
-  
-  // Add product to stocktake items
-  const handleAddProduct = () => {
-    if (!selectedProduct) return;
-    
-    const variance = physicalStock - selectedSystemStock;
-    const hasVariance = variance !== 0;
-    
-    const newItem: StocktakeItem = {
-      id: Date.now().toString(),
-      productId: selectedProduct.id,
-      productName: selectedProduct.name,
-      sku: selectedProduct.sku || 'N/A', // Memberikan nilai default jika SKU undefined
-      unit: selectedProduct.unit,
-      systemStock: selectedSystemStock,
-      physicalStock,
-      variance,
-      hasVariance,
-    };
-    
-    setStocktakeItems([...stocktakeItems, newItem]);
-    
-    // Reset form
-    setSelectedProduct(null);
-    setSelectedSystemStock(0);
-    setPhysicalStock(0);
-    
-    toast({
-      title: "Produk Ditambahkan",
-      description: `${selectedProduct.name} telah ditambahkan ke Stock Opname.`,
-    });
-  };
-  
-  // Remove item from stocktake
-  const handleRemoveItem = (itemId: string) => {
-    setStocktakeItems(stocktakeItems.filter(item => item.id !== itemId));
-    toast({
-      title: "Produk Dihapus",
-      description: "Produk telah dihapus dari Stock Opname.",
-    });
-  };
-
-  // Update physical stock and reason
-  const handleUpdateItem = (itemId: string, physicalStock: number, reason?: string) => {
-    setStocktakeItems(
-      stocktakeItems.map(item => {
-        if (item.id === itemId) {
-          const variance = physicalStock - item.systemStock;
-          return {
-            ...item,
-            physicalStock,
-            variance,
-            hasVariance: variance !== 0,
-            reason: variance !== 0 ? reason : undefined
-          };
-        }
-        return item;
-      })
-    );
-  };
-  
-  // Confirmation state
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [managerName, setManagerName] = useState("");
-  const [staffAcknowledgement, setStaffAcknowledgement] = useState(false);
-  const [managerAcknowledgement, setManagerAcknowledgement] = useState(false);
-  
-  // State untuk dialog detail stock opname
-  const [selectedHistory, setSelectedHistory] = useState<StocktakeHistory | null>(null);
-
-  const printRef = useRef<HTMLDivElement>(null);
-
-  // Function to handle PDF report generation
-  const generatePDF = (history: StocktakeHistory) => {
-    // Create a new PDF document in landscape orientation
-    const doc = new jsPDF({
-      orientation: 'landscape',
-      unit: 'mm',
-      format: 'a4'
-    });
-    
-    // Add company header
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('FARMANESIA', 14, 15);
-    
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Laporan Stock Opname', 14, 22);
-    
-    // Add stock opname information
-    doc.setFontSize(10);
-    doc.text(`ID: ${history.id}`, 14, 30);
-    doc.text(`Tanggal: ${new Date(history.date).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    })}`, 14, 35);
-    doc.text(`Lokasi: ${history.location}`, 14, 40);
-    doc.text(`Dilakukan oleh: ${history.stocktakeBy}`, 14, 45);
-    doc.text(`Disetujui oleh: ${history.approvedBy}`, 14, 50);
-    doc.text(`Status: ${history.status === 'completed' ? 'Selesai' : 
-      history.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}`, 14, 55);
-    
-    // Add summary information
-    doc.text(`Total Produk: ${history.totalItems}`, 120, 30);
-    doc.text(`Produk Selisih: ${history.itemsWithVariance}`, 120, 35);
-    doc.text(`Produk Sesuai: ${history.totalItems - history.itemsWithVariance}`, 120, 40);
-    doc.text(`Persentase Selisih: ${((history.itemsWithVariance / history.totalItems) * 100).toFixed(1)}%`, 120, 45);
-    
-    // Add products table
-    if (history.items && history.items.length > 0) {
-      // @ts-ignore
-      doc.autoTable({
-        startY: 65,
-        head: [['No', 'Produk', 'SKU', 'Batch', 'Stok Sistem', 'Stok Fisik', 'Selisih', 'Alasan']],
-        body: history.items.map((item, index) => [
-          index + 1,
-          item.productName,
-          item.sku,
-          item.batchNumber || 'N/A',
-          `${item.systemStock} ${item.unit}`,
-          `${item.physicalStock} ${item.unit}`,
-          `${item.variance > 0 ? `+${item.variance}` : item.variance} ${item.unit}`,
-          item.hasVariance ? 
-            (item.reason === 'damaged' ? 'Barang Rusak' : 
-             item.reason === 'expired' ? 'Kadaluarsa' :
-             item.reason === 'miscounted' ? 'Kesalahan Hitung' :
-             item.reason === 'missing' ? 'Barang Hilang' :
-             item.reason === 'stolen' ? 'Barang Dicuri' :
-             item.reason === 'admin' ? 'Kesalahan Admin' : '-') : '-'
-        ]),
-        theme: 'grid',
-        headStyles: { fillColor: [245, 158, 11], textColor: [255, 255, 255] },
-        alternateRowStyles: { fillColor: [255, 243, 224] },
-        rowPageBreak: 'auto',
-        bodyStyles: { cellPadding: 3 },
-        styles: { fontSize: 8 }
-      });
-    }
-    
-    // Add footer
-    // @ts-ignore - jsPDF's typings are incomplete, but getNumberOfPages exists at runtime
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.text(
-        `Halaman ${i} dari ${pageCount} - Dicetak pada: ${new Date().toLocaleString('id-ID')}`,
-        doc.internal.pageSize.getWidth() / 2, 
-        doc.internal.pageSize.getHeight() - 10, 
-        { align: 'center' }
-      );
-    }
-    
-    // Save the PDF with filename
-    doc.save(`stock-opname-${history.id}.pdf`);
-  };
-
-  // Function to handle printing using react-to-print
-  const handlePrint = useReactToPrint({
-    content: () => printRef.current,
-    documentTitle: `Stock Opname - ${selectedHistory?.id || 'Laporan'}`,
-    onAfterPrint: () => {
-      toast({
-        title: "Dokumen dicetak",
-        description: "Laporan stock opname berhasil dicetak",
-      });
-    },
-  });
-
-  // Handle final submission
-  const handleSubmitStocktake = () => {
-    if (!staffAcknowledgement || !managerAcknowledgement || !managerName) {
-      toast({
-        title: "Persetujuan Diperlukan",
-        description: "Semua persetujuan dan tanda tangan diperlukan untuk menyimpan Stock Opname.",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    // Here you would save the data to your backend
-    toast({
-      title: "Stock Opname Tersimpan",
-      description: `Stock Opname tanggal ${stocktakeDate} telah berhasil disimpan.`
-    });
-    
-    // Reset confirmation dialog
-    setShowConfirmation(false);
-    setManagerName("");
-    setStaffAcknowledgement(false);
-    setManagerAcknowledgement(false);
-  };
-  
-  // Calculate statistics
-  const totalItems = stocktakeItems.length;
-  const itemsWithVariance = stocktakeItems.filter(item => item.hasVariance).length;
-  const totalVarianceValue = stocktakeItems.reduce((sum, item) => {
-    // This is just a placeholder. In a real app, we would have the item price
-    // and calculate the actual value of the variance
-    return sum + Math.abs(item.variance);
-  }, 0);
-  
+  // State untuk konfirmasi dan dialog
   const [showSaveConfirmation, setShowSaveConfirmation] = useState<boolean>(false);
   const [showSaveSuccess, setShowSaveSuccess] = useState<boolean>(false);
-  const [savedStocktakeId, setSavedStocktakeId] = useState<string>("");
-  const stocktakeTableRef = useRef<HTMLDivElement>(null);
+  const [savedStocktakeId, setSavedStocktakeId] = useState("");
+  
+  // State untuk integrasi dengan modul lain
+  const [showIntegrationPanel, setShowIntegrationPanel] = useState<boolean>(false);
+  const [activeIntegrationTab, setActiveIntegrationTab] = useState<string>('pos');
+  const [isStocktakeCompleted, setIsStocktakeCompleted] = useState<boolean>(false);
+  const [currentStocktakeSession, setCurrentStocktakeSession] = useState<any>(null);
+  
+  // State untuk status validasi
+  const [alertOpen, setAlertOpen] = useState<boolean>(false);
+  const [alertTitle, setAlertTitle] = useState<string>('');
+  const [alertMessage, setAlertMessage] = useState<string>('');
 
-  const handlePrintStocktakeTable = useReactToPrint({
-    content: () => stocktakeTableRef.current,
-    documentTitle: `Stock Opname - ${stocktakeDate}`,
+  // Fungsi untuk print dokumen
+  const handlePrint = useReactToPrint({
+    content: () => stocktakePaperRef.current,
+    documentTitle: `Stock-Opname-${selectedHistoryItem?.id || savedStocktakeId || 'report'}`,
     onAfterPrint: () => {
       toast({
         title: "Dokumen dicetak",
-        description: "Daftar barang stock opname berhasil dicetak",
+        description: "Dokumen stock opname berhasil dicetak",
       });
+      // Jika dalam mode preview, kembalikan ke mode detail
+      if (isPreviewMode) {
+        setIsPreviewMode(false);
+      }
     },
   });
 
-  const handleSaveStocktake = () => {
-    setShowSaveConfirmation(true);
+  // Fungsi untuk export ke PDF
+  const handleExportPDF = async () => {
+    if (!stocktakePaperRef.current) return;
+    
+    toast({
+      title: "Memproses PDF",
+      description: "Sedang membuat file PDF, mohon tunggu...",
+    });
+    
+    try {
+      const canvas = await html2canvas(stocktakePaperRef.current, {
+        scale: 2,
+        logging: false,
+        useCORS: true
+      });
+      
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+      
+      const imgWidth = 210;
+      const imgHeight = canvas.height * imgWidth / canvas.width;
+      
+      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+      pdf.save(`Stock-Opname-${selectedHistoryItem?.id || savedStocktakeId || 'report'}.pdf`);
+      
+      toast({
+        title: "PDF Berhasil Dibuat",
+        description: "File PDF telah berhasil dibuat dan diunduh",
+      });
+    } catch (error) {
+      console.error('Error exporting PDF:', error);
+      toast({
+        title: "Gagal Membuat PDF",
+        description: "Terjadi kesalahan saat membuat file PDF",
+        variant: "destructive"
+      });
+    }
   };
 
+  // State untuk melihat dokumen riwayat dan status dialog
+  // Fungsi print dan export PDF sudah didefinisikan di atas
+  
+  // State untuk filter dan tampilan
+  const [showOnlyVariance, setShowOnlyVariance] = useState<boolean>(false);
+  
+  // Effect untuk memperbarui rak yang tersedia berdasarkan lokasi
+  useEffect(() => {
+    if (selectedLocation && selectedLocation !== 'all') {
+      setAvailableShelves(shelves[selectedLocation as keyof typeof shelves] || []);
+    } else {
+      setAvailableShelves([]);
+    }
+    setSelectedShelf("");
+    setProductsInShelf([]);
+  }, [selectedLocation]);
+  
+  // Effect untuk memperbarui produk berdasarkan rak
+  useEffect(() => {
+    if (selectedShelf) {
+      setProductsInShelf(productsByShelf[selectedShelf as keyof typeof productsByShelf] || []);
+    } else {
+      setProductsInShelf([]);
+    }
+  }, [selectedShelf]);
+  
+  // Handler untuk menambahkan produk ke stocktake
+  const handleAddProductsToStocktake = useCallback(() => {
+    if (productsInShelf.length === 0) {
+      toast({
+        title: "Tidak ada produk",
+        description: "Tidak ada produk di rak yang dipilih",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    // Mengonversi produk dari rak ke format item stocktake
+    const newItems = productsInShelf.map(product => ({
+      id: product.id,
+      productName: product.productName,
+      sku: product.sku,
+      unit: product.unit,
+      systemStock: product.systemStock,
+      physicalStock: product.systemStock, // Default ke nilai yang sama dengan sistem
+      variance: 0,
+      hasVariance: false,
+      batchNumber: product.batchNumber,
+      manufacturer: product.manufacturer,
+      expiryDate: product.expiryDate,
+      location: product.location,
+      shelf: product.shelf
+    }));
+    
+    // Menambahkan ke state stocktakeItems, menghindari duplikasi
+    setStocktakeItems(prev => {
+      const existingIds = new Set(prev.map(item => item.id));
+      const uniqueNewItems = newItems.filter(item => !existingIds.has(item.id));
+      
+      if (uniqueNewItems.length === 0) {
+        toast({
+          title: "Informasi",
+          description: "Semua produk dari rak ini sudah ditambahkan sebelumnya",
+        });
+        return prev;
+      }
+      
+      toast({
+        title: "Produk Ditambahkan",
+        description: `${uniqueNewItems.length} produk telah ditambahkan ke form stock opname`,
+      });
+      
+      return [...prev, ...uniqueNewItems];
+    });
+  }, [productsInShelf, toast]);
+  
+  // Handler untuk memperbarui stok fisik
+  const handleUpdatePhysicalStock = useCallback((itemId: string, value: number) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        const variance = value - item.systemStock;
+        return {
+          ...item,
+          physicalStock: value,
+          variance,
+          hasVariance: variance !== 0
+        };
+      }
+      return item;
+    }));
+  }, []);
+  
+  // Handler untuk memperbarui jenis alasan selisih
+  const handleUpdateReasonType = useCallback((itemId: string, reasonType: string) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        return {
+          ...item,
+          reasonType,
+          // Reset reason jika tipe bukan custom
+          reason: reasonType !== 'custom' ? '' : item.reason
+        };
+      }
+      return item;
+    }));
+  }, []);
+
+  // Handler untuk memperbarui alasan selisih custom
+  const handleUpdateReason = useCallback((itemId: string, reason: string) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        return {
+          ...item,
+          reason
+        };
+      }
+      return item;
+    }));
+  }, []);
+  
+  // Handler untuk menghapus item dari stocktake
+  const handleRemoveItem = useCallback((itemId: string) => {
+    setStocktakeItems(prev => prev.filter(item => item.id !== itemId));
+    toast({
+      title: "Item Dihapus",
+      description: "Item telah dihapus dari stock opname."
+    });
+  }, [toast]);
+  
+  // Handler untuk menambahkan produk baru yang tidak ada di sistem
+  const handleAddNewProduct = useCallback(() => {
+    const newProduct: StocktakeItem = {
+      id: `manual-${uuidv4()}`,
+      productName: "",
+      sku: "",
+      unit: "",
+      systemStock: 0,
+      physicalStock: 0,
+      variance: 0,
+      hasVariance: false,
+      batchNumber: "",
+      manufacturer: "",
+      expiryDate: null,
+      location: selectedLocation || "",
+      shelf: selectedShelf || "",
+      isManualEntry: true // Flag untuk menandai produk yang diinput manual
+    };
+    
+    setStocktakeItems(prev => [...prev, newProduct]);
+    
+    toast({
+      title: "Produk Manual Ditambahkan",
+      description: "Silakan lengkapi data produk yang ditemukan secara fisik"
+    });
+  }, [selectedLocation, selectedShelf, toast]);
+  
+  // Handler untuk menyimpan stocktake
+  const handleSaveStocktake = useCallback(() => {
+    if (stocktakeItems.length === 0) {
+      // Show alert if there are no products
+      setAlertTitle('Tidak Ada Produk');
+      setAlertMessage('Harap tambahkan produk ke dalam daftar stock opname.');
+      setAlertOpen(true);
+      return;
+    }
+    
+    if (!stocktakeBy) {
+      // Show alert if stocktakeBy is empty
+      setAlertTitle('Operator Tidak Ada');
+      setAlertMessage('Harap isi nama petugas stock opname.');
+    );
+    
+    if (itemsWithVarianceWithoutReasonType.length > 0) {
+      setAlertTitle("Alasan Diperlukan");
+      setAlertMessage(`Ada ${itemsWithVarianceWithoutReasonType.length} item dengan selisih tapi tanpa alasan`);
+      setAlertOpen(true);
+      return;
+    }
+    
+    // Cek jika ada item dengan alasan custom tapi tanpa detail
+    const itemsWithCustomReasonWithoutDetail = stocktakeItems.filter(
+      item => item.hasVariance && item.reasonType === 'custom' && (!item.reason || item.reason.trim() === '')
+    );
+    
+    if (itemsWithCustomReasonWithoutDetail.length > 0) {
+      setAlertTitle("Detail Alasan Diperlukan");
+      setAlertMessage(`Ada ${itemsWithCustomReasonWithoutDetail.length} item dengan alasan kustom tapi tanpa detail`);
+      setAlertOpen(true);
+      return;
+    }
+    
+    // Generate stock opname ID
+    const newStocktakeId = `SO-${new Date().getFullYear()}-${String(stocktakeHistoryData.length + 1).padStart(3, '0')}`;
+    setSavedStocktakeId(newStocktakeId);
+    
+    // Menampilkan dialog konfirmasi
+    setShowSaveConfirmation(true);
+  }, [stocktakeDate, stocktakeBy, stocktakeItems, toast, stocktakeHistoryData.length]);
+
+  // Handler untuk mengonfirmasi penyimpanan stocktake
   const confirmSaveStocktake = useCallback(() => {
     setShowSaveConfirmation(false);
     
-    const newStocktakeId = `SO-${new Date().getFullYear()}-${String(stocktakeHistoryData.length + 1).padStart(3, '0')}`;
-    
+    // Simulasi penyimpanan ke database
     setTimeout(() => {
-      setSavedStocktakeId(newStocktakeId);
       setShowSaveSuccess(true);
       
       toast({
         title: "Stock Opname Tersimpan",
-        description: `Stock Opname dengan ID ${newStocktakeId} berhasil disimpan.`,
+        description: `Stock Opname dengan ID ${savedStocktakeId} berhasil disimpan.`,
       });
     }, 1000);
-  }, [stocktakeHistoryData.length]);
+  }, [savedStocktakeId, toast]);
+  
+  // Fungsi untuk filter items berdasarkan toggle "Tampilkan hanya selisih"
+  const filteredItems = showOnlyVariance 
+    ? stocktakeItems.filter(item => item.hasVariance) 
+    : stocktakeItems;
+  
 
-  const handlePrintAfterSave = useCallback(() => {
-    handlePrintStocktakeTable();
-    setShowSaveSuccess(false);
-  }, [handlePrintStocktakeTable]);
-
-  const handleViewDetailsAfterSave = useCallback(() => {
-    setShowSaveSuccess(false);
-    setActiveTab("history");
-  }, []);
-
-  const handleCloseSuccessDialog = useCallback(() => {
-    setShowSaveSuccess(false);
-  }, []);
-
+  // Hitung statistik
+  const totalItems = stocktakeItems.length;
+  const itemsWithVariance = stocktakeItems.filter(item => item.hasVariance).length;
+  
   return (
     <InventoryLayout>
       <Head>
         <title>Stock Opname | Farmanesia</title>
       </Head>
       
+      {/* Alert Dialog untuk validasi */}
+      <AlertDialog
+        open={alertOpen}
+        onClose={() => setAlertOpen(false)}
+        title={alertTitle}
+        message={alertMessage}
+      />
+
+      {/* Dialog untuk melihat detail dan cetak riwayat stock opname */}
+      <Dialog open={showHistoryDetailDialog} onOpenChange={setShowHistoryDetailDialog}>
+        <DialogContent className={isPreviewMode ? "sm:max-w-[90vw] max-h-[90vh] overflow-y-auto" : "sm:max-w-[600px]"}>
+          {isPreviewMode && selectedHistoryItem ? (
+            <>
+              <div className="flex justify-end mb-4 space-x-2">
+                <Button variant="outline" onClick={() => setIsPreviewMode(false)} className="text-sm px-2 h-8">
+                  <FaArrowLeft className="mr-1 h-3 w-3" />
+                  Kembali ke Detail
+                </Button>
+                <Button variant="outline" onClick={handlePrint} className="text-sm px-2 h-8 border-orange-200 text-orange-700">
+                  <FaPrint className="mr-1 h-3 w-3" />
+                  Print
+                </Button>
+                <Button variant="outline" onClick={handleExportPDF} className="text-sm px-2 h-8 border-orange-200 text-orange-700">
+                  <FaFilePdf className="mr-1 h-3 w-3" />
+                  Export PDF
+                </Button>
+              </div>
+              <StockOpnamePaper
+                ref={stocktakePaperRef}
+                stocktakeId={selectedHistoryItem.id}
+                stocktakeDate={selectedHistoryItem.date}
+                stocktakeBy={selectedHistoryItem.stocktakeBy}
+                approvedBy={selectedHistoryItem.approvedBy || '-'}
+                location={selectedHistoryItem.location}
+                items={selectedHistoryItem.items || []}
+                notes={selectedHistoryItem.notes || ''}
+                pharmacyName={pharmacyName}
+              />
+            </>
+          ) : selectedHistoryItem ? (
+            <>
+              <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
+              <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
+              
+              <DialogHeader className="relative">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-orange-500 to-amber-500">
+                  <FaClipboardList className="h-6 w-6 text-white" />
+                </div>
+                <DialogTitle className="text-center text-xl">Detail Stock Opname</DialogTitle>
+                <DialogDescription className="text-center">
+                  {selectedHistoryItem.id} - {selectedHistoryItem.location}
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="my-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="bg-orange-50 p-3 rounded-md border border-orange-100">
+                    <p className="text-sm text-orange-800 font-medium">Informasi Umum</p>
+                    <div className="grid grid-cols-2 gap-1 mt-2">
+                      <div className="text-sm text-gray-500">Tanggal:</div>
+                      <div className="text-sm font-medium">
+                        {selectedHistoryItem.date.toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'long',
+                          year: 'numeric'
+                        })}
+                      </div>
+                      
+                      <div className="text-sm text-gray-500">Lokasi:</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem.location}</div>
+                      
+                      <div className="text-sm text-gray-500">Dilakukan Oleh:</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem.stocktakeBy}</div>
+                      
+                      <div className="text-sm text-gray-500">Disetujui Oleh:</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem.approvedBy || '-'}</div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="bg-orange-50 p-3 rounded-md border border-orange-100">
+                    <p className="text-sm text-orange-800 font-medium">Statistik</p>
+                    <div className="grid grid-cols-2 gap-1 mt-2">
+                      <div className="text-sm text-gray-500">Total Item:</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem.totalItems} produk</div>
+                      
+                      <div className="text-sm text-gray-500">Item dengan Selisih:</div>
+                      <div className="text-sm font-medium text-red-600">{selectedHistoryItem.itemsWithVariance} produk</div>
+                      
+                      <div className="text-sm text-gray-500">Status:</div>
+                      <div>
+                        <Badge 
+                          className={
+                            selectedHistoryItem.status === 'completed' 
+                              ? 'bg-green-100 text-green-800 border-green-200' 
+                              : selectedHistoryItem.status === 'investigation'
+                              ? 'bg-purple-100 text-purple-800 border-purple-200'
+                              : selectedHistoryItem.status === 'pending'
+                              ? 'bg-amber-100 text-amber-800 border-amber-200'
+                              : 'bg-red-100 text-red-800 border-red-200'
+                          }
+                        >
+                          {selectedHistoryItem.status === 'completed' ? 'Selesai' : 
+                           selectedHistoryItem.status === 'investigation' ? 'Sedang Investigasi' :
+                           selectedHistoryItem.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}
+                        </Badge>
+                      </div>
+                      
+                      <div className="text-sm text-gray-500">Terakhir Diupdate:</div>
+                      <div className="text-sm font-medium">
+                        {selectedHistoryItem.lastUpdatedBy && selectedHistoryItem.lastUpdatedAt ? 
+                          `${selectedHistoryItem.lastUpdatedBy}, ${selectedHistoryItem.lastUpdatedAt.toLocaleDateString('id-ID')}` : '-'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {selectedHistoryItem.notes && (
+                <div className="mb-6">
+                  <h3 className="text-sm font-medium mb-2 text-gray-700">Catatan:</h3>
+                  <div className="p-3 border border-orange-200 rounded-md bg-orange-50/50 text-sm">
+                    {selectedHistoryItem.notes}
+                  </div>
+                </div>
+              )}
+              
+              {selectedHistoryItem.items && selectedHistoryItem.items.length > 0 ? (
+                <div className="mb-6">
+                  <h3 className="text-sm font-medium mb-2 text-gray-700">Item ({selectedHistoryItem.items.length}):</h3>
+                  <div className="border rounded-md overflow-x-auto max-h-[200px]">
+                    <Table>
+                      <TableHeader className="bg-orange-50">
+                        <TableRow>
+                          <TableHead>Nama Produk</TableHead>
+                          <TableHead>Stok Sistem</TableHead>
+                          <TableHead>Stok Fisik</TableHead>
+                          <TableHead>Selisih</TableHead>
+                          <TableHead>Alasan</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedHistoryItem.items.map((item) => (
+                          <TableRow key={item.id} className={item.hasVariance ? 'bg-red-50/50' : ''}>
+                            <TableCell>{item.productName}</TableCell>
+                            <TableCell>{item.systemStock}</TableCell>
+                            <TableCell>{item.physicalStock}</TableCell>
+                            <TableCell className={item.hasVariance ? 'text-red-600 font-medium' : ''}>{item.variance}</TableCell>
+                            <TableCell>{item.reasonType ? reasonOptions.find(o => o.id === item.reasonType)?.name || item.reason || '-' : '-'}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-6 p-4 text-center">
+                  <p className="text-gray-500">Data item tidak tersedia</p>
+                </div>
+              )}
+              
+              <DialogFooter className="flex-col sm:flex-row gap-2">
+                {selectedHistoryItem.status !== 'completed' && (
+                  <Button
+                    variant="outline"
+                    className="border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 hover:text-purple-800"
+                    onClick={() => setShowStatusUpdateDialog(true)}
+                  >
+                    <FaExchangeAlt className="mr-2 h-4 w-4" />
+                    Ubah Status
+                  </Button>
+                )}
+                <Button
+                  className="bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+                  onClick={() => {
+                    setIsPreviewMode(true);
+                  }}
+                >
+                  <FaPrint className="mr-2 h-4 w-4" />
+                  Preview & Cetak
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog untuk mengubah status */}
+      <Dialog open={showStatusUpdateDialog} onOpenChange={setShowStatusUpdateDialog}>
+        <DialogContent className="sm:max-w-[500px]">
+          <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
+          
+          <DialogHeader>
+            <DialogTitle>Ubah Status Stock Opname</DialogTitle>
+            <DialogDescription>
+              {selectedHistoryItem ? selectedHistoryItem.id : ''} - {selectedHistoryItem ? selectedHistoryItem.location : ''}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="my-4 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="update-status">Status Baru</Label>
+              <Select defaultValue={selectedHistoryItem?.status}>
+                <SelectTrigger id="update-status" className="border-orange-200">
+                  <SelectValue placeholder="Pilih status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="completed">Selesai</SelectItem>
+                  <SelectItem value="investigation">Sedang Investigasi</SelectItem>
+                  <SelectItem value="pending">Menunggu</SelectItem>
+                  <SelectItem value="cancelled">Dibatalkan</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="update-note">Catatan Update</Label>
+              <Textarea 
+                id="update-note"
+                placeholder="Masukkan alasan perubahan status"
+                value={statusUpdateNote}
+                onChange={(e) => setStatusUpdateNote(e.target.value)}
+                className="border-orange-200 min-h-[80px]"
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowStatusUpdateDialog(false)}>
+              Batal
+            </Button>
+            <Button
+              className="bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+              onClick={() => {
+                // Update status logic would go here
+                toast({
+                  title: "Status Diperbarui",
+                  description: `Status stock opname ${selectedHistoryItem?.id} telah diubah.`,
+                });
+                setShowStatusUpdateDialog(false);
+              }}
+            >
+              Simpan Perubahan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
       <div className="max-w-7xl mx-auto">
-        {/* Decorative header with gradient - matching inventory page */}
-        <div className="relative rounded-xl bg-gradient-to-r from-orange-500 to-red-500 p-4 mb-4 shadow-md overflow-hidden">
+        {/* Decorative header dengan gradien orange-amber sesuai tema */}
+        <div className="relative rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 p-4 mb-4 shadow-md overflow-hidden">
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full bg-white/10 blur-2xl"></div>
           <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 rounded-full bg-white/10 blur-xl"></div>
           
@@ -762,7 +1080,7 @@ const StocktakePage: NextPage = () => {
             </div>
           </div>
         </div>
-
+        
         {/* Tabs for switching between new stock opname and history */}
         <Tabs 
           defaultValue="new" 
@@ -771,1025 +1089,749 @@ const StocktakePage: NextPage = () => {
           className="mb-6"
         >
           <TabsList className="grid grid-cols-2 w-full max-w-md mx-auto">
-            <TabsTrigger value="new" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-red-500 data-[state=active]:text-white">
+            <TabsTrigger value="new" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white">
               <FaClipboardCheck className="mr-2 h-4 w-4" />
               Stock Opname Baru
             </TabsTrigger>
-            <TabsTrigger value="history" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-red-500 data-[state=active]:text-white">
+            <TabsTrigger value="history" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white">
               <FaHistory className="mr-2 h-4 w-4" />
               Riwayat Stock Opname
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="new" className="mt-4">
-            {/* Stats cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <Card className="overflow-hidden border-0 shadow-sm hover:shadow-md transition-shadow">
-                <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                <CardHeader className="pb-2 pt-4">
-                  <CardTitle className="text-base font-medium flex items-center">
-                    <FaBoxOpen className="mr-2 h-4 w-4 text-orange-500" />
-                    Total Produk
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{totalItems}</div>
-                  <p className="text-xs text-muted-foreground">Produk dalam Stock Opname</p>
-                </CardContent>
-              </Card>
-              
-              <Card className="overflow-hidden border-0 shadow-sm hover:shadow-md transition-shadow">
-                <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                <CardHeader className="pb-2 pt-4">
-                  <CardTitle className="text-base font-medium flex items-center">
-                    <FaExchangeAlt className="mr-2 h-4 w-4 text-orange-500" />
-                    Selisih Produk
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{itemsWithVariance}</div>
-                  <p className="text-xs text-muted-foreground">Produk dengan selisih stok</p>
-                </CardContent>
-              </Card>
-              
-              <Card className="overflow-hidden border-0 shadow-sm hover:shadow-md transition-shadow">
-                <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                <CardHeader className="pb-2 pt-4">
-                  <CardTitle className="text-base font-medium flex items-center">
-                    <FaBoxes className="mr-2 h-4 w-4 text-orange-500" />
-                    Total Selisih
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{totalVarianceValue}</div>
-                  <p className="text-xs text-muted-foreground">Total unit dengan selisih</p>
-                </CardContent>
-              </Card>
-            </div>
-        
-            {/* Stock Opname Form */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <Card className="md:col-span-1 overflow-hidden border-0 shadow-sm">
-                <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                <CardHeader>
-                  <CardTitle className="text-lg font-medium flex items-center">
-                    <FaFileAlt className="mr-2 h-4 w-4 text-orange-500" />
-                    Detail Stock Opname
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
+          <TabsContent value="new">
+            {/* Form pemilihan lokasi dan rak */}
+            <Card className="mb-6">
+              <CardHeader className="relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-amber-500/10"></div>
+                <div className="relative">
+                  <CardTitle>Pilih Lokasi Produk</CardTitle>
+                  <CardDescription>Pilih lokasi dan rak untuk melakukan stock opname</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-6 md:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="stocktake-date">Tanggal Stock Opname</Label>
-                    <Input
-                      id="stocktake-date"
-                      type="date"
-                      value={stocktakeDate}
-                      onChange={(e) => setStocktakeDate(e.target.value)}
-                      className="w-full"
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="stocktake-by">Stock Opname Oleh</Label>
-                    <Input
-                      id="stocktake-by"
-                      placeholder="Nama Petugas"
-                      value={stocktakeBy}
-                      onChange={(e) => setStocktakeBy(e.target.value)}
-                      className="w-full"
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="stocktake-location">Lokasi</Label>
-                    <Select
-                      value={stocktakeLocation}
-                      onValueChange={setStocktakeLocation}
-                    >
-                      <SelectTrigger id="stocktake-location">
-                        <SelectValue placeholder="Pilih Lokasi" />
+                    <Label htmlFor="location">Lokasi</Label>
+                    <Select value={selectedLocation} onValueChange={setSelectedLocation}>
+                      <SelectTrigger id="location" className="w-full">
+                        <SelectValue placeholder="Pilih lokasi" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">Semua Lokasi</SelectItem>
-                        <SelectItem value="mainstore">Gudang Utama</SelectItem>
-                        <SelectItem value="pharmacy">Apotek</SelectItem>
-                        <SelectItem value="warehouse">Gudang Cadangan</SelectItem>
+                        <SelectGroup>
+                          <SelectLabel>Lokasi</SelectLabel>
+                          {locations.map(location => (
+                            <SelectItem key={location.id} value={location.id}>
+                              {location.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       </SelectContent>
                     </Select>
                   </div>
                   
-                  {/* Tambahkan input file attachment */}
-                  <div className="space-y-2 mt-6">
-                    <Label className="flex items-center">
-                      <FaPaperclip className="h-4 w-4 mr-2 text-orange-500" />
-                      Lampiran Dokumen
-                    </Label>
-                    <input 
-                      type="file" 
-                      ref={fileInputRef}
-                      accept="application/pdf"
-                      onChange={handleFileAttachment}
-                      className="hidden"
-                    />
-                    {attachedFile ? (
-                      <div className="flex items-center justify-between p-2 rounded-md bg-orange-50 border border-orange-100">
-                        <div className="flex items-center">
-                          <FaFilePdf className="h-4 w-4 text-red-500 mr-2" />
-                          <span className="text-sm truncate max-w-[140px]">{attachedFile.name}</span>
-                        </div>
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          className="h-7 w-7 hover:bg-red-50 hover:text-red-600"
-                          onClick={removeAttachedFile}
-                        >
-                          <FaTimes className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button 
-                        variant="outline" 
-                        onClick={triggerFileUpload}
-                        className="w-full text-sm border-dashed flex items-center justify-center border-orange-200 text-orange-600 hover:bg-orange-50"
-                      >
-                        <FaFilePdf className="mr-2 h-4 w-4" />
-                        Lampirkan Dokumen PDF
-                      </Button>
-                    )}
-                    <p className="text-xs text-gray-500">Format file yang didukung: PDF (Maks 5MB)</p>
+                  <div className="space-y-2">
+                    <Label htmlFor="shelf">Rak/Posisi</Label>
+                    <Select 
+                      value={selectedShelf} 
+                      onValueChange={setSelectedShelf}
+                      disabled={!selectedLocation || selectedLocation === 'all' || availableShelves.length === 0}
+                    >
+                      <SelectTrigger id="shelf" className="w-full">
+                        <SelectValue placeholder="Pilih rak/posisi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectLabel>Rak/Posisi</SelectLabel>
+                          {availableShelves.map(shelf => (
+                            <SelectItem key={shelf.id} value={shelf.id}>
+                              {shelf.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   </div>
-                </CardContent>
-              </Card>
-              
-              <Card className="md:col-span-2 overflow-hidden border-0 shadow-sm">
-                <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                <CardHeader>
-                  <CardTitle className="text-lg font-medium flex items-center">
-                    <FaBoxOpen className="mr-2 h-4 w-4 text-orange-500" />
-                    Tambah Produk
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex space-x-2">
-                      <div className="flex-1">
-                        <Input
-                          placeholder="Cari produk berdasarkan nama atau SKU"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full"
-                        />
-                      </div>
-                      <Button 
-                        onClick={handleSearch}
-                        className="bg-orange-500 hover:bg-orange-600 text-white"
-                      >
-                        <FaSearch className="mr-2 h-4 w-4" />
-                        Cari
-                      </Button>
-                      <Button 
-                        variant="outline"
-                        className="border-orange-500 text-orange-500 hover:bg-orange-50"
-                      >
-                        <FaBarcode className="mr-2 h-4 w-4" />
-                        Scan
-                      </Button>
+                  
+                  <div className="flex items-end">
+                    <Button 
+                      onClick={handleAddProductsToStocktake}
+                      disabled={!selectedShelf || productsInShelf.length === 0}
+                      className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+                    >
+                      <FaArrowRight className="mr-2 h-4 w-4" />
+                      Tambahkan ke Form
+                    </Button>
+                  </div>
+                </div>
+                
+                {productsInShelf.length > 0 && (
+                  <div className="mt-4">
+                    <Badge variant="outline" className="mb-2 bg-amber-50 text-amber-800 border-amber-200">
+                      {productsInShelf.length} produk ditemukan
+                    </Badge>
+                    <div className="text-sm text-muted-foreground">
+                      Klik "Tambahkan ke Form" untuk memindahkan produk ke lembar kerja stock opname
                     </div>
-                    
-                    {/* Search Results */}
-                    {isSearching ? (
-                      <div className="text-center py-4">Loading...</div>
-                    ) : searchResults.length > 0 ? (
-                      <div className="border rounded-md overflow-hidden">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Nama Produk</TableHead>
-                              <TableHead>SKU</TableHead>
-                              <TableHead>Unit</TableHead>
-                              <TableHead className="w-[100px]">Aksi</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {searchResults.map((product) => (
-                              <TableRow key={product.id}>
-                                <TableCell className="font-medium">{product.name}</TableCell>
-                                <TableCell>{product.sku}</TableCell>
-                                <TableCell>{product.unit}</TableCell>
-                                <TableCell>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleSelectProduct(product)}
-                                    className="text-orange-500 hover:text-orange-600 hover:bg-orange-50"
-                                  >
-                                    <FaPlus className="h-4 w-4" />
-                                  </Button>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    ) : null}
-                    
-                    {/* Selected Product Form */}
-                    {selectedProduct && (
-                      <Card className="border border-orange-200 bg-orange-50/50">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-base">{selectedProduct.name}</CardTitle>
-                          <CardDescription>{selectedProduct.sku} - {selectedProduct.unit}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label htmlFor="system-stock">Stok Sistem</Label>
-                              <Input
-                                id="system-stock"
-                                type="number"
-                                value={selectedSystemStock}
-                                onChange={(e) => setSelectedSystemStock(Number(e.target.value))}
-                                disabled
-                                className="w-full bg-gray-100"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="physical-stock">Stok Fisik</Label>
-                              <Input
-                                id="physical-stock"
-                                type="number"
-                                value={physicalStock}
-                                onChange={(e) => setPhysicalStock(Number(e.target.value))}
-                                className="w-full"
-                              />
-                            </div>
-                          </div>
-                          <div className="flex justify-end space-x-2">
-                            <Button
-                              variant="outline"
-                              onClick={() => setSelectedProduct(null)}
-                              className="border-gray-300"
-                            >
-                              Batal
-                            </Button>
-                            <Button
-                              onClick={handleAddProduct}
-                              className="bg-orange-500 hover:bg-orange-600 text-white"
-                            >
-                              Tambah ke Stock Opname
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )}
                   </div>
-                </CardContent>
-              </Card>
-            </div>
-        
-            {/* Stock Opname table */}
-            <Card className="overflow-hidden border-0 shadow-sm mt-4 mb-8" ref={stocktakeTableRef}>
-              <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg font-medium flex items-center">
-                  <FaClipboardCheck className="mr-2 h-4 w-4 text-orange-500" />
-                  Daftar Barang Stock Opname
-                </CardTitle>
-                <div className="flex items-center space-x-2">
-                  <div className="flex items-center">
-                    <Checkbox 
-                      id="show-variance" 
-                      checked={showOnlyVariance}
-                      onCheckedChange={(checked: boolean) => setShowOnlyVariance(checked)}
-                      className="mr-2"
-                    />
-                    <Label htmlFor="show-variance" className="text-sm">Tampilkan hanya yang selisih</Label>
-                  </div>
+                )}
+              </CardContent>
+            </Card>
+            
+            {/* Form stocktake */}
+            <Card>
+              <CardHeader className="relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-amber-500/10"></div>
+                <div className="relative">
+                  <CardTitle>Form Stock Opname</CardTitle>
+                  <CardDescription>Masukkan data stok fisik dan verifikasi dengan stok di sistem</CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
+                <div className="grid gap-6 md:grid-cols-3 mb-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="stocktake-date">Tanggal Stock Opname</Label>
+                    <Input 
+                      id="stocktake-date"
+                      type="date"
+                      value={stocktakeDate}
+                      onChange={(e) => setStocktakeDate(e.target.value)}
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="stocktake-by">Petugas Stock Opname</Label>
+                    <Input 
+                      id="stocktake-by"
+                      type="text"
+                      placeholder="Nama petugas"
+                      value={stocktakeBy}
+                      onChange={(e) => setStocktakeBy(e.target.value)}
+                    />
+                  </div>
+                  
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <Badge className="mr-2 bg-amber-100 text-amber-800 hover:bg-amber-200">
+                        Total: {totalItems} item
+                      </Badge>
+                      {itemsWithVariance > 0 && (
+                        <Badge variant="destructive">
+                          Selisih: {itemsWithVariance} item
+                        </Badge>
+                      )}
+                    </div>
+                    
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setShowOnlyVariance(!showOnlyVariance)}
+                      className={showOnlyVariance ? "bg-amber-50 border-amber-200 text-amber-800" : ""}
+                    >
+                      {showOnlyVariance ? "Tampilkan Semua" : "Tampilkan Hanya Selisih"}
+                    </Button>
+                  </div>
+                </div>
+                
                 {stocktakeItems.length > 0 ? (
-                  <div className="border rounded-md overflow-hidden">
+                  <div className="border rounded-md overflow-x-auto">
                     <Table>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Nama Produk</TableHead>
                           <TableHead>SKU</TableHead>
                           <TableHead>Unit</TableHead>
+                          <TableHead>No. Batch</TableHead>
+                          <TableHead>Pabrikan</TableHead>
+                          <TableHead>Kadaluarsa</TableHead>
                           <TableHead className="text-right">Stok Sistem</TableHead>
-                          <TableHead className="text-right">Stok Fisik</TableHead>
+                          <TableHead>Stok Fisik</TableHead>
                           <TableHead className="text-right">Selisih</TableHead>
-                          <TableHead className="w-[100px]">Aksi</TableHead>
+                          <TableHead className="w-[180px]">Alasan & Aksi</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredItems.map((item) => (
-                          <TableRow key={item.id}>
-                            <TableCell className="font-medium">{item.productName}</TableCell>
-                            <TableCell>{item.sku}</TableCell>
-                            <TableCell>{item.unit}</TableCell>
-                            <TableCell className="text-right">{item.systemStock}</TableCell>
-                            <TableCell className="text-right">{item.physicalStock}</TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end">
-                                {item.variance > 0 ? (
-                                  <FaArrowUp className="text-green-500 mr-1 h-3 w-3" />
-                                ) : item.variance < 0 ? (
-                                  <FaArrowDown className="text-red-500 mr-1 h-3 w-3" />
-                                ) : null}
-                                <span className={
-                                  item.variance > 0 
-                                    ? "text-green-500" 
-                                    : item.variance < 0 
-                                      ? "text-red-500" 
-                                      : ""
-                                }>
-                                  {Math.abs(item.variance)}
-                                </span>
-                              </div>
+                          <TableRow key={item.id} className={item.isManualEntry ? "bg-blue-50/40" : ""}>
+                            <TableCell className="font-medium">
+                              {item.isManualEntry ? (
+                                <Input 
+                                  placeholder="Nama produk"
+                                  value={item.productName}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, productName: e.target.value } : i
+                                    ));
+                                  }}
+                                  className="w-full"
+                                />
+                              ) : item.productName}
                             </TableCell>
                             <TableCell>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRemoveItem(item.id)}
-                                className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                              >
-                                <FaTrash className="h-4 w-4" />
-                              </Button>
+                              {item.isManualEntry ? (
+                                <Input 
+                                  placeholder="SKU"
+                                  value={item.sku}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, sku: e.target.value } : i
+                                    ));
+                                  }}
+                                  className="w-full font-mono text-xs"
+                                />
+                              ) : item.sku}
+                            </TableCell>
+                            <TableCell>
+                              {item.isManualEntry ? (
+                                <Input 
+                                  placeholder="Unit"
+                                  value={item.unit}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, unit: e.target.value } : i
+                                    ));
+                                  }}
+                                  className="w-full"
+                                />
+                              ) : item.unit}
+                            </TableCell>
+                            <TableCell>
+                              {item.isManualEntry ? (
+                                <Input 
+                                  placeholder="No. Batch"
+                                  value={item.batchNumber || ''}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, batchNumber: e.target.value } : i
+                                    ));
+                                  }}
+                                  className="w-full"
+                                />
+                              ) : (
+                                <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
+                                  {item.batchNumber || '-'}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {item.isManualEntry ? (
+                                <Input 
+                                  placeholder="Pabrikan"
+                                  value={item.manufacturer || ''}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, manufacturer: e.target.value } : i
+                                    ));
+                                  }}
+                                  className="w-full"
+                                />
+                              ) : (
+                                <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
+                                  {item.manufacturer || '-'}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {item.isManualEntry ? (
+                                <Input 
+                                  type="date"
+                                  placeholder="Kadaluarsa"
+                                  value={item.expiryDate ? new Date(item.expiryDate).toISOString().split('T')[0] : ''}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, expiryDate: e.target.value ? new Date(e.target.value) : null } : i
+                                    ));
+                                  }}
+                                  className="w-full"
+                                />
+                              ) : (
+                                <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
+                                  {item.expiryDate ? item.expiryDate.toLocaleDateString('id-ID', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric'
+                                  }) : '-'}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {item.isManualEntry ? (
+                                <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200">
+                                  Produk Baru
+                                </Badge>
+                              ) : item.systemStock}
+                            </TableCell>
+                            <TableCell>
+                              <Input 
+                                type="number" 
+                                value={item.physicalStock}
+                                onChange={(e) => handleUpdatePhysicalStock(item.id, parseInt(e.target.value))}
+                                className="w-20 text-right"
+                                min="0"
+                              />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <span className={item.hasVariance ? 'text-red-600 font-medium' : ''}>
+                                {item.variance}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              {item.isManualEntry && (
+                                <Badge className="mb-2 bg-blue-100 text-blue-800 border-blue-200">
+                                  Produk Temuan Fisik
+                                </Badge>
+                              )}
+                              {(item.hasVariance || item.isManualEntry) && (
+                                <div className="flex flex-col gap-2 mb-2">
+                                  <div className="w-full">
+                                    <Select 
+                                      value={item.reasonType || ''} 
+                                      onValueChange={(value) => handleUpdateReasonType(item.id, value)}
+                                    >
+                                      <SelectTrigger className="w-full border-amber-200 bg-amber-50/50">
+                                        <SelectValue placeholder="Pilih alasan selisih" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectGroup>
+                                          <SelectLabel>Alasan Selisih</SelectLabel>
+                                          {reasonOptions.map(option => (
+                                            <SelectItem key={option.id} value={option.id}>
+                                              {option.name}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectGroup>
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                  
+                                  {item.reasonType === 'custom' && (
+                                    <div className="w-full">
+                                      <Input
+                                        placeholder="Alasan kustom"
+                                        value={item.reason || ''}
+                                        onChange={(e) => handleUpdateReason(item.id, e.target.value)}
+                                        className="w-full border-amber-200 bg-amber-50/30"
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              <div className="flex justify-end">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <FaTrash className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
+                    
+                    {/* Tombol tambah produk manual */}
+                    <div className="flex justify-center my-4">
+                      <Button
+                        onClick={handleAddNewProduct}
+                        variant="outline"
+                        className="border-dashed border-orange-200 hover:bg-gradient-to-r hover:from-orange-500/10 hover:to-amber-500/10 hover:border-orange-400 transition-all"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-orange-500" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clipRule="evenodd" />
+                        </svg>
+                        Tambah Produk Temuan Fisik
+                      </Button>
+                    </div>
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    Belum ada produk yang ditambahkan ke Stock Opname
+                  <div className="flex flex-col items-center justify-center py-12 text-center border rounded-md bg-muted/20">
+                    <FaClipboardCheck className="h-12 w-12 text-muted mb-4" />
+                    <h3 className="text-lg font-medium">Belum ada item</h3>
+                    <p className="text-sm text-muted-foreground mt-2 max-w-md">
+                      Pilih lokasi dan rak penyimpanan, kemudian tambahkan produk ke form stock opname
+                    </p>
                   </div>
                 )}
               </CardContent>
               <CardFooter className="flex justify-between">
-                <div className="flex items-center space-x-2">
-                  <Badge variant="outline" className="bg-orange-100 text-orange-800 hover:bg-orange-200">
-                    Total Produk: {totalItems}
-                  </Badge>
-                  <Badge variant="outline" className="bg-orange-100 text-orange-800 hover:bg-orange-200">
-                    Produk Selisih: {itemsWithVariance}
-                  </Badge>
-                </div>
-                <div className="flex space-x-2">
-                  <Button 
-                    variant="outline" 
-                    className="border-orange-500 text-orange-500 hover:bg-orange-50"
-                    onClick={handlePrintStocktakeTable}
-                    disabled={stocktakeItems.length === 0}
-                  >
-                    <FaPrint className="mr-2 h-4 w-4" />
-                    Cetak
-                  </Button>
-                  <Button 
-                    className="bg-orange-500 hover:bg-orange-600 text-white"
-                    onClick={handleSaveStocktake}
-                    disabled={stocktakeItems.length === 0}
-                  >
-                    <FaSave className="mr-2 h-4 w-4" />
-                    Simpan
-                  </Button>
-                </div>
+                <Button variant="outline">Batalkan</Button>
+                <Button 
+                  onClick={handleSaveStocktake}
+                  disabled={stocktakeItems.length === 0}
+                  className="bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+                >
+                  Simpan Stock Opname
+                </Button>
               </CardFooter>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="history" className="mt-4">
-            <Card className="overflow-hidden border-0 shadow-sm">
-              <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-              <CardHeader className="border-b border-gray-100">
-                <CardTitle className="text-lg font-medium flex items-center">
-                  <FaHistory className="mr-2 h-4 w-4 text-orange-500" />
-                  Riwayat Stock Opname
-                </CardTitle>
-                <p className="text-sm text-gray-500">
-                  Daftar riwayat Stock Opname yang telah dilakukan sebelumnya
-                </p>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
-                    <TableRow>
-                      <TableHead className="w-28">ID</TableHead>
-                      <TableHead>Tanggal</TableHead>
-                      <TableHead>Lokasi</TableHead>
-                      <TableHead>Petugas</TableHead>
-                      <TableHead className="text-center">Total Produk</TableHead>
-                      <TableHead className="text-center">Selisih</TableHead>
-                      <TableHead className="text-center">Status</TableHead>
-                      <TableHead className="text-right">Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {stocktakeHistoryData.map((history) => (
-                      <TableRow key={history.id} className="hover:bg-orange-50">
-                        <TableCell className="font-medium">{history.id}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center">
-                            <FaCalendarAlt className="text-orange-500 h-3.5 w-3.5 mr-1.5" />
-                            {new Date(history.date).toLocaleDateString('id-ID', {
-                              day: 'numeric',
-                              month: 'long',
-                              year: 'numeric'
-                            })}
-                          </div>
-                        </TableCell>
-                        <TableCell>{history.location}</TableCell>
-                        <TableCell>
-                          <div>
-                            <div>{history.stocktakeBy}</div>
-                            <div className="text-xs text-gray-500">
-                              Disetujui: {history.approvedBy}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-center">{history.totalItems}</TableCell>
-                        <TableCell className="text-center">
-                          <Badge 
-                            className={
-                              history.itemsWithVariance > 0 
-                                ? "bg-amber-100 text-amber-800 border-amber-200" 
-                                : "bg-green-100 text-green-800 border-green-200"
-                            }
-                          >
-                            {history.itemsWithVariance}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge className="bg-green-100 text-green-800 border-green-200">
-                            {history.status === 'completed' ? 'Selesai' : 
-                             history.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end space-x-1">
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700"
-                                  onClick={() => setSelectedHistory(history)}
-                                >
-                                  <FaEye className="h-4 w-4" />
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto" style={{ width: '90vw' }}>
-                                <div ref={printRef} className="print:p-10">
-                                  <DialogHeader className="border-b pb-4">
-                                    <div className="flex items-center justify-between">
-                                      <DialogTitle className="text-xl font-semibold flex items-center">
-                                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-100 mr-2">
-                                          <FaClipboardCheck className="text-orange-500 h-4 w-4" />
-                                        </div>
-                                        Detail Stock Opname: {history.id}
-                                      </DialogTitle>
-                                      <Badge 
-                                        className={history.status === 'completed' 
-                                          ? "bg-green-100 text-green-800 border-green-200" 
-                                          : history.status === 'pending' 
-                                          ? "bg-amber-100 text-amber-800 border-amber-200"
-                                          : "bg-red-100 text-red-800 border-red-200"
-                                        }
-                                      >
-                                        {history.status === 'completed' ? 'Selesai' : 
-                                         history.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}
-                                      </Badge>
-                                    </div>
-                                    <DialogDescription className="mt-2">
-                                      Tanggal: {new Date(history.date).toLocaleDateString('id-ID', {
-                                        day: 'numeric',
-                                        month: 'long',
-                                        year: 'numeric'
-                                      })}
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  
-                                  <div className="py-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                                      {/* Detail Stock Opname */}
-                                      <Card className="col-span-1 border-0 shadow-sm">
-                                        <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                                        <CardHeader className="pb-2">
-                                          <CardTitle className="text-base font-medium flex items-center">
-                                            <FaFileAlt className="mr-2 h-4 w-4 text-orange-500" />
-                                            Informasi
-                                          </CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="space-y-3 text-sm">
-                                          <div className="grid grid-cols-3 gap-1">
-                                            <div className="text-gray-500">Lokasi:</div>
-                                            <div className="col-span-2 font-medium">{history.location}</div>
-                                          </div>
-                                          <div className="grid grid-cols-3 gap-1">
-                                            <div className="text-gray-500">Total Produk:</div>
-                                            <div className="col-span-2 font-medium">{history.totalItems} item</div>
-                                          </div>
-                                          <div className="grid grid-cols-3 gap-1">
-                                            <div className="text-gray-500">Produk Selisih:</div>
-                                            <div className="col-span-2 font-medium">{history.itemsWithVariance} item</div>
-                                          </div>
-                                          <div className="grid grid-cols-3 gap-1">
-                                            <div className="text-gray-500">Dilakukan oleh:</div>
-                                            <div className="col-span-2 font-medium flex items-center">
-                                              <div className="h-6 w-6 rounded-full bg-orange-100 flex items-center justify-center mr-1">
-                                                <FaUserAlt className="h-3 w-3 text-orange-500" />
-                                              </div>
-                                              {history.stocktakeBy}
-                                            </div>
-                                          </div>
-                                          <div className="grid grid-cols-3 gap-1">
-                                            <div className="text-gray-500">Disetujui oleh:</div>
-                                            <div className="col-span-2 font-medium flex items-center">
-                                              <div className="h-6 w-6 rounded-full bg-green-100 flex items-center justify-center mr-1">
-                                                <FaUserAlt className="h-3 w-3 text-green-500" />
-                                              </div>
-                                              {history.approvedBy}
-                                            </div>
-                                          </div>
-                                          <div className="grid grid-cols-3 gap-1">
-                                            <div className="text-gray-500">Tanggal:</div>
-                                            <div className="col-span-2 font-medium flex items-center">
-                                              <FaCalendarAlt className="h-3 w-3 mr-1 text-orange-500" />
-                                              {new Date(history.date).toLocaleDateString('id-ID', {
-                                                day: 'numeric',
-                                                month: 'long',
-                                                year: 'numeric'
-                                              })}
-                                            </div>
-                                          </div>
-                                          {history.attachmentUrl && (
-                                            <div className="grid grid-cols-3 gap-1">
-                                              <div className="text-gray-500">Lampiran:</div>
-                                              <div className="col-span-2">
-                                                <Button 
-                                                  variant="outline" 
-                                                  size="sm"
-                                                  className="h-7 text-xs border-orange-200 text-orange-700 hover:bg-orange-50"
-                                                >
-                                                  <FaFilePdf className="mr-1 h-3 w-3 text-red-500" />
-                                                  Lihat Dokumen
-                                                </Button>
-                                              </div>
-                                            </div>
-                                          )}
-                                        </CardContent>
-                                      </Card>
-                                      
-                                      {/* Statistics */}
-                                      <Card className="col-span-2 border-0 shadow-sm">
-                                        <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                                        <CardHeader className="pb-2">
-                                          <CardTitle className="text-base font-medium flex items-center">
-                                            <FaBoxes className="mr-2 h-4 w-4 text-orange-500" />
-                                            Ringkasan
-                                          </CardTitle>
-                                        </CardHeader>
-                                        <CardContent>
-                                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                            <div className="bg-gradient-to-r from-orange-50 to-orange-100 p-3 rounded-lg">
-                                              <div className="text-orange-700 text-xs mb-1">Total Produk</div>
-                                              <div className="text-2xl font-bold text-orange-800">{history.totalItems}</div>
-                                              <div className="text-xs text-orange-600">
-                                                item dihitung
-                                              </div>
-                                            </div>
-                                            <div className="bg-gradient-to-r from-amber-50 to-amber-100 p-3 rounded-lg">
-                                              <div className="text-amber-700 text-xs mb-1">Produk Selisih</div>
-                                              <div className="text-2xl font-bold text-amber-800">{history.itemsWithVariance}</div>
-                                              <div className="text-xs text-amber-600">
-                                                {((history.itemsWithVariance / history.totalItems) * 100).toFixed(1)}% dari total
-                                              </div>
-                                            </div>
-                                            <div className="bg-gradient-to-r from-blue-50 to-blue-100 p-3 rounded-lg">
-                                              <div className="text-blue-700 text-xs mb-1">Produk Sesuai</div>
-                                              <div className="text-2xl font-bold text-blue-800">{history.totalItems - history.itemsWithVariance}</div>
-                                              <div className="text-xs text-blue-600">
-                                                {(((history.totalItems - history.itemsWithVariance) / history.totalItems) * 100).toFixed(1)}% dari total
-                                              </div>
-                                            </div>
-                                          </div>
-                                        </CardContent>
-                                      </Card>
-                                    </div>
-                                    
-                                    {/* Produk Stock Opname */}
-                                    <div className="mt-4">
-                                      <div className="text-base font-semibold mb-2 flex items-center">
-                                        <FaBoxOpen className="text-orange-500 h-4 w-4 mr-2" />
-                                        Daftar Produk ({history.items?.length || 0})
-                                      </div>
-                                      <div className="border rounded-md overflow-hidden">
-                                        <Table>
-                                          <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
-                                            <TableRow>
-                                              <TableHead className="w-8">No</TableHead>
-                                              <TableHead>Produk</TableHead>
-                                              <TableHead className="text-center">Batch</TableHead>
-                                              <TableHead className="text-center">Stok Sistem</TableHead>
-                                              <TableHead className="text-center">Stok Fisik</TableHead>
-                                              <TableHead className="text-center">Selisih</TableHead>
-                                              <TableHead>Alasan</TableHead>
-                                            </TableRow>
-                                          </TableHeader>
-                                          <TableBody>
-                                            {history.items && history.items.length > 0 ? (
-                                              history.items.map((item, index) => (
-                                                <TableRow key={item.id} className={item.hasVariance ? "bg-orange-50" : ""}>
-                                                  <TableCell>{index + 1}</TableCell>
-                                                  <TableCell>
-                                                    <div className="font-medium">{item.productName}</div>
-                                                    <div className="text-xs text-gray-500">SKU: {item.sku}</div>
-                                                  </TableCell>
-                                                  <TableCell className="text-center">
-                                                    <Badge variant="outline" className="bg-gray-50">
-                                                      {item.batchNumber || 'N/A'}
-                                                    </Badge>
-                                                  </TableCell>
-                                                  <TableCell className="text-center font-medium">
-                                                    {item.systemStock} {item.unit}
-                                                  </TableCell>
-                                                  <TableCell className="text-center">
-                                                    {item.physicalStock} {item.unit}
-                                                  </TableCell>
-                                                  <TableCell className="text-center">
-                                                    <Badge className={`
-                                                      ${item.variance > 0 ? 'bg-green-100 text-green-800 border-green-200' : 
-                                                        item.variance < 0 ? 'bg-red-100 text-red-800 border-red-200' : 
-                                                        'bg-gray-100 text-gray-800 border-gray-200'}
-                                                    `}>
-                                                      {item.variance > 0 ? `+${item.variance}` : item.variance} {item.unit}
-                                                    </Badge>
-                                                  </TableCell>
-                                                  <TableCell>
-                                                    {item.hasVariance ? (
-                                                      <span className="text-sm">
-                                                        {item.reason === 'damaged' && 'Barang Rusak'}
-                                                        {item.reason === 'expired' && 'Kadaluarsa'}
-                                                        {item.reason === 'miscounted' && 'Kesalahan Hitung'}
-                                                        {item.reason === 'missing' && 'Barang Hilang'}
-                                                        {item.reason === 'stolen' && 'Barang Dicuri'}
-                                                        {item.reason === 'admin' && 'Kesalahan Admin'}
-                                                        {!item.reason && '-'}
-                                                      </span>
-                                                    ) : (
-                                                      <span className="text-xs text-gray-500">-</span>
-                                                    )}
-                                                  </TableCell>
-                                                </TableRow>
-                                              ))
-                                            ) : (
-                                              <TableRow>
-                                                <TableCell colSpan={7} className="text-center py-4 text-gray-500">
-                                                  Data produk tidak tersedia
-                                                </TableCell>
-                                              </TableRow>
-                                            )}
-                                          </TableBody>
-                                        </Table>
-                                      </div>
-                                    </div>
-                                  </div>
-                                  
-                                  <DialogFooter className="flex justify-between border-t pt-4">
-                                    <div className="text-xs text-gray-500 italic flex items-center">
-                                      <FaClock className="mr-1 h-3 w-3" />
-                                      Terakhir diperbarui: {new Date(history.date).toLocaleString('id-ID')}
-                                    </div>
-                                    <div className="flex space-x-2">
-                                      <Button 
-                                        variant="outline" 
-                                        className="border-orange-200 text-orange-700 hover:bg-orange-50"
-                                        onClick={() => generatePDF(history)}
-                                      >
-                                        <FaFilePdf className="mr-2 h-4 w-4" />
-                                        Unduh PDF
-                                      </Button>
-                                      <Button 
-                                        variant="outline" 
-                                        className="border-blue-200 text-blue-700 hover:bg-blue-50"
-                                        onClick={handlePrint}
-                                      >
-                                        <FaPrint className="mr-2 h-4 w-4" />
-                                        Cetak Laporan
-                                      </Button>
-                                      <DialogClose asChild>
-                                        <Button>Tutup</Button>
-                                      </DialogClose>
-                                    </div>
-                                  </DialogFooter>
-                                </div>
-                              </DialogContent>
-                            </Dialog>
-                            
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8 text-orange-600 hover:bg-orange-50 hover:text-orange-700"
-                              onClick={() => 
-                                history.attachmentUrl &&
-                                toast({
-                                  title: "Mengunduh Lampiran",
-                                  description: `Mengunduh file dari ${history.attachmentUrl}`
-                                })
-                              }
-                            >
-                              <FaFilePdf className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8 text-green-600 hover:bg-green-50 hover:text-green-700"
-                            >
-                              <FaPrint className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-              <CardFooter className="py-4 border-t border-gray-100">
-                <div className="flex justify-between items-center w-full">
-                  <div className="text-sm text-gray-500">
-                    Menampilkan {stocktakeHistoryData.length} entri
-                  </div>
-                  <div className="flex">
-                    <Button variant="outline" size="sm" className="text-sm">
-                      <FaFileExport className="mr-1.5 h-3.5 w-3.5" />
-                      Export Riwayat
-                    </Button>
-                  </div>
-                </div>
-              </CardFooter>
-            </Card>
-          </TabsContent>
-        </Tabs>
-
-        {/* Dialog konfirmasi */}
-        {showConfirmation && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl overflow-hidden">
-              <div className="relative bg-gradient-to-r from-orange-500 to-red-500 text-white p-5">
-                <div className="absolute right-0 top-0 h-32 w-32 rounded-full bg-white/10 transform translate-x-16 -translate-y-16 opacity-20"></div>
-                
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center">
-                    <FaClipboardCheck className="h-6 w-6 mr-3 text-white" />
-                    <h2 className="text-xl font-bold">Konfirmasi Stock Opname</h2>
-                  </div>
-                  <Button 
-                    variant="ghost" 
-                    className="text-white hover:bg-white/20 rounded-full h-8 w-8 p-0"
-                    onClick={() => setShowConfirmation(false)}
-                  >
-                    <FaTimes className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
               
-              <div className="p-6">
-                <div className="mb-6 bg-orange-50 p-3 rounded-lg border border-orange-100 text-orange-800 text-sm">
-                  <div className="flex items-start">
-                    <FaInfoCircle className="h-5 w-5 mr-2 text-orange-500 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium mb-1">Perhatian:</p>
-                      <p>Dengan menyimpan Stock Opname ini, Anda menyatakan bahwa:</p>
-                      <ul className="list-disc ml-5 mt-1 space-y-1">
-                        <li>Data stok fisik yang diinput sudah benar sesuai dengan kondisi produk sebenarnya</li>
-                        <li>Alasan selisih stok sudah diisi dengan benar untuk semua produk yang memiliki selisih</li>
-                        <li>Perubahan stok akan diterapkan ke sistem setelah dikonfirmasi</li>
-                      </ul>
+              {/* Dialog Konfirmasi Simpan */}
+              <Dialog open={showSaveConfirmation} onOpenChange={setShowSaveConfirmation}>
+                <DialogContent className="sm:max-w-[500px]">
+                  <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
+                  <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
+                  
+                  <DialogHeader className="relative">
+                    <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-orange-500 to-amber-500">
+                      <FaClipboardCheck className="h-6 w-6 text-white" />
                     </div>
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div className="space-y-4">
-                    <h3 className="font-medium text-gray-700">Detail Stock Opname</h3>
-                    <div className="bg-gray-50 rounded-lg p-3 space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Tanggal:</span>
-                        <span className="font-medium">{new Date(stocktakeDate).toLocaleDateString('id-ID', {
-                          day: 'numeric',
-                          month: 'long',
-                          year: 'numeric'
-                        })}</span>
+                    <DialogTitle className="text-center text-xl">Konfirmasi Stock Opname</DialogTitle>
+                    <DialogDescription className="text-center">
+                      Pastikan semua data stock opname sudah benar sebelum melanjutkan proses penyimpanan.
+                    </DialogDescription>
+                  </DialogHeader>
+                  
+                  <div className="grid gap-4 py-4">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <div className="text-md font-medium">Nomor Stock Opname:</div>
+                      <div className="flex h-10 w-fit items-center gap-2 rounded-md bg-gradient-to-r from-orange-500/20 to-amber-500/20 px-4 font-mono text-lg font-bold">
+                        {savedStocktakeId}
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Petugas:</span>
-                        <span className="font-medium">{stocktakeBy || '(Belum diisi)'}</span>
+                    </div>
+                    
+                    <div className="rounded-md border bg-muted/30 p-3">
+                      <div className="mb-2 font-medium">Ringkasan:</div>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>Tanggal:</div>
+                        <div className="font-medium">{new Date(stocktakeDate).toLocaleDateString('id-ID')}</div>
+                        <div>Petugas:</div>
+                        <div className="font-medium">{stocktakeBy}</div>
+                        <div>Total Item:</div>
+                        <div className="font-medium">{stocktakeItems.length} item</div>
+                        <div>Item dengan Selisih:</div>
+                        <div className="font-medium text-red-600">{itemsWithVariance} item</div>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Lokasi:</span>
-                        <span className="font-medium">{stockLocations.find(loc => loc.id === stocktakeLocation)?.name || 'Semua Lokasi'}</span>
-                      </div>
-                      <div className="flex justify-between border-t border-gray-200 pt-1 mt-1">
-                        <span className="text-gray-500">Total Produk:</span>
-                        <span className="font-medium">{stocktakeItems.length}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Produk dengan Selisih:</span>
-                        <span className="font-medium">{stocktakeItems.filter(item => item.hasVariance).length}</span>
-                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="stocktake-notes">Catatan (opsional):</Label>
+                      <Input
+                        id="stocktake-notes"
+                        value={stocktakeNotes}
+                        onChange={(e) => setStocktakeNotes(e.target.value)}
+                        placeholder="Tambahkan catatan jika diperlukan"
+                      />
                     </div>
                   </div>
                   
-                  <div className="space-y-4">
-                    <h3 className="font-medium text-gray-700">Persetujuan</h3>
-                    
-                    <div className="space-y-3">
-                      <div className="space-y-2">
-                        <Label htmlFor="manager-name">Nama Manajer / Apoteker Penanggung Jawab</Label>
-                        <Input 
-                          id="manager-name" 
-                          placeholder="Masukkan nama manajer"
-                          value={managerName}
-                          onChange={(e) => setManagerName(e.target.value)}
-                        />
-                      </div>
-                      
-                      <div className="flex items-start space-x-2 mt-4">
-                        <Checkbox 
-                          id="staff-acknowledge" 
-                          checked={staffAcknowledgement}
-                          onCheckedChange={(checked: boolean) => setStaffAcknowledgement(checked)}
-                        />
-                        <Label htmlFor="staff-acknowledge" className="text-sm font-normal leading-tight cursor-pointer">
-                          Saya, sebagai petugas Stock Opname, menyatakan bahwa data yang diinput telah sesuai dengan kondisi fisik produk di lapangan.
-                        </Label>
-                      </div>
-                      
-                      <div className="flex items-start space-x-2 mt-2">
-                        <Checkbox 
-                          id="manager-acknowledge" 
-                          checked={managerAcknowledgement}
-                          onCheckedChange={(checked: boolean) => setManagerAcknowledgement(checked)}
-                        />
-                        <Label htmlFor="manager-acknowledge" className="text-sm font-normal leading-tight cursor-pointer">
-                          Saya, sebagai Manajer / Apoteker Penanggung Jawab, telah memeriksa dan menyetujui hasil Stock Opname ini.
-                        </Label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="border-t border-gray-200 pt-5 mt-2">
-                  <div className="flex justify-between">
-                    <Button 
+                  <DialogFooter className="flex-col gap-2 sm:flex-row">
+                    <Button
+                      type="button"
                       variant="outline"
-                      onClick={() => setShowConfirmation(false)}
+                      onClick={() => setShowSaveConfirmation(false)}
+                      className="w-full sm:w-auto"
                     >
-                      Kembali
+                      Kembali & Periksa
                     </Button>
-                    
-                    <Button 
-                      className="bg-gradient-to-r from-orange-500 to-red-500 text-white"
-                      onClick={handleSubmitStocktake}
-                      disabled={!staffAcknowledgement || !managerAcknowledgement || !managerName}
+                    <Button
+                      type="button"
+                      onClick={confirmSaveStocktake}
+                      className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 sm:w-auto"
                     >
-                      <FaCheck className="mr-1.5 h-4 w-4" />
-                      Simpan dan Terapkan
+                      Ya, Proses Stock Opname
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              
+              {/* Dialog Success */}
+              <Dialog open={showSaveSuccess} onOpenChange={setShowSaveSuccess}>
+                <DialogContent className={isPreviewMode ? "sm:max-w-[90vw] max-h-[90vh] overflow-y-auto" : "sm:max-w-[500px]"}>
+                  {isPreviewMode ? (
+                    <>
+                      <div className="flex justify-end mb-4 space-x-2">
+                        <Button variant="outline" onClick={() => setIsPreviewMode(false)} className="text-sm px-2 h-8">
+                          Kembali
+                        </Button>
+                        <Button variant="outline" onClick={handlePrint} className="text-sm px-2 h-8 border-orange-200 text-orange-700">
+                          <FaPrint className="mr-1 h-3 w-3" />
+                          Print
+                        </Button>
+                        <Button variant="outline" onClick={handleExportPDF} className="text-sm px-2 h-8 border-orange-200 text-orange-700">
+                          <FaFilePdf className="mr-1 h-3 w-3" />
+                          Export PDF
+                        </Button>
+                      </div>
+                      <StockOpnamePaper
+                        ref={stocktakePaperRef}
+                        stocktakeId={savedStocktakeId}
+                        stocktakeDate={new Date(stocktakeDate)}
+                        stocktakeBy={stocktakeBy}
+                        approvedBy={approvedBy}
+                        location={locations.find(loc => loc.id === selectedLocation)?.name || ""}
+                        items={stocktakeItems}
+                        notes={stocktakeNotes}
+                        pharmacyName={pharmacyName}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-green-400/40 to-emerald-400/40 blur-xl"></div>
+                      <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-green-400/40 to-emerald-400/40 blur-xl"></div>
+                      
+                      <DialogHeader className="relative">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-green-500 to-emerald-500">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                        </div>
+                        <DialogTitle className="text-center text-xl">Stock Opname Berhasil Disimpan</DialogTitle>
+                        <DialogDescription className="text-center">
+                          Stock Opname dengan nomor <span className="font-mono font-bold">{savedStocktakeId}</span> telah berhasil disimpan.
+                        </DialogDescription>
+                      </DialogHeader>
+                      
+                      <div className="my-4 rounded-md border border-green-200 bg-green-50 p-4 text-center text-green-800">
+                        <p className="mb-1 text-sm">Stok sistem akan diperbarui berdasarkan data stok fisik yang telah diinput.</p>
+                        <p className="text-xs">Waktu: {new Date().toLocaleString('id-ID')}</p>
+                      </div>
+
+                      <div className="my-3">
+                        <Label htmlFor="approvedBy">Nama Apoteker Penanggung Jawab:</Label>
+                        <Input 
+                          id="approvedBy" 
+                          value={approvedBy} 
+                          onChange={(e) => setApprovedBy(e.target.value)}
+                          placeholder="Masukkan nama apoteker penanggung jawab"
+                          className="mt-1"
+                        />
+                      </div>
+                      
+                      <DialogFooter className="flex-col gap-2 sm:flex-row">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:text-orange-800 sm:w-auto"
+                          onClick={() => {
+                            setIsPreviewMode(true);
+                          }}
+                        >
+                          <FaPrint className="mr-2 h-4 w-4" />
+                          Preview & Print
+                        </Button>
+                        <Button
+                          type="button"
+                          className="w-full bg-gradient-to-r from-orange-400 to-amber-500 text-white hover:from-orange-500 hover:to-amber-600 sm:w-auto"
+                          onClick={handleCompleteStocktake}
+                        >
+                          <FaSyncAlt className="mr-2 h-4 w-4" />
+                          Integrasikan dengan Modul Lain
+                        </Button>
+                        <Button
+                          type="button"
+                          className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 sm:w-auto"
+                          onClick={() => {
+                            setShowSaveSuccess(false);
+                          }}
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className="mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                          Selesai
+                        </Button>
+                      </DialogFooter>
+                    </>
+                  )}
+                </DialogContent>
+              </Dialog>
+            </Card>
+          </TabsContent>
+          
+          <TabsContent value="history">
+            <Card>
+              <CardHeader className="relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-amber-500/10"></div>
+                <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-gradient-to-br from-orange-400/30 to-amber-400/30 blur-xl"></div>
+                <div className="relative">
+                  <CardTitle>Riwayat Stock Opname</CardTitle>
+                  <CardDescription>Daftar stock opname yang telah dilakukan sebelumnya</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {/* Filter Controls */}
+                <div className="mb-4 flex flex-col sm:flex-row justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+                    <Label htmlFor="status-filter" className="whitespace-nowrap">Filter Status:</Label>
+                    <Select defaultValue="all">
+                      <SelectTrigger id="status-filter" className="w-full sm:w-[180px] border-orange-200">
+                        <SelectValue placeholder="Semua Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Semua Status</SelectItem>
+                        <SelectItem value="completed">Selesai</SelectItem>
+                        <SelectItem value="investigation">Sedang Investigasi</SelectItem>
+                        <SelectItem value="pending">Menunggu</SelectItem>
+                        <SelectItem value="cancelled">Dibatalkan</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+                    <Label htmlFor="date-filter" className="whitespace-nowrap">Periode:</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        id="date-filter-start"
+                        type="date" 
+                        className="w-full sm:w-[150px] border-orange-200" 
+                        placeholder="Dari Tanggal"
+                      />
+                      <Input 
+                        id="date-filter-end"
+                        type="date" 
+                        className="w-full sm:w-[150px] border-orange-200" 
+                        placeholder="Sampai Tanggal"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border rounded-md overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
+                      <TableRow>
+                        <TableHead>ID</TableHead>
+                        <TableHead>Tanggal</TableHead>
+                        <TableHead>Lokasi</TableHead>
+                        <TableHead>Petugas</TableHead>
+                        <TableHead>Total Item</TableHead>
+                        <TableHead>Item Selisih</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Terakhir Diupdate</TableHead>
+                        <TableHead className="text-right">Aksi</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {stocktakeHistoryData.map((history) => (
+                        <TableRow key={history.id} className="group hover:bg-orange-50/50">
+                          <TableCell className="font-medium font-mono">{history.id}</TableCell>
+                          <TableCell>
+                            {history.date.toLocaleDateString('id-ID', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric'
+                            })}
+                          </TableCell>
+                          <TableCell>{history.location}</TableCell>
+                          <TableCell>{history.stocktakeBy}</TableCell>
+                          <TableCell>{history.totalItems}</TableCell>
+                          <TableCell>
+                            <Badge variant={history.itemsWithVariance > 0 ? "destructive" : "outline"} className={history.itemsWithVariance > 0 ? "bg-red-100 text-red-800 hover:bg-red-200 border-red-200" : ""}>
+                              {history.itemsWithVariance}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              className={
+                                history.status === 'completed' 
+                                  ? 'bg-green-100 text-green-800 hover:bg-green-200 border-green-200' 
+                                  : history.status === 'investigation'
+                                  ? 'bg-purple-100 text-purple-800 hover:bg-purple-200 border-purple-200'
+                                  : history.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 border-amber-200'
+                                  : 'bg-red-100 text-red-800 hover:bg-red-200 border-red-200'
+                              }
+                            >
+                              {history.status === 'completed' ? 'Selesai' : 
+                               history.status === 'investigation' ? 'Sedang Investigasi' :
+                               history.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {history.lastUpdatedBy && history.lastUpdatedAt ? (
+                              <div className="text-xs">
+                                <div className="font-medium">{history.lastUpdatedBy}</div>
+                                <div className="text-gray-500">
+                                  {history.lastUpdatedAt.toLocaleDateString('id-ID', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric'
+                                  })}
+                                </div>
+                              </div>
+                            ) : '-'}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex justify-end gap-2">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="outline" size="sm" className="h-8 border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:text-orange-800 group-hover:border-orange-300">
+                                    <FaEllipsisV className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-[200px]">
+                                  <DropdownMenuItem onClick={() => {
+                                    setSelectedHistoryItem(history);
+                                    setShowHistoryDetailDialog(true);
+                                  }}>
+                                    <FaEye className="mr-2 h-4 w-4" />
+                                    <span>Lihat Detail</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => {
+                                    setSelectedHistoryItem(history);
+                                    setIsPreviewMode(true);
+                                    setShowHistoryDetailDialog(true);
+                                  }}>
+                                    <FaFilePdf className="mr-2 h-4 w-4" />
+                                    <span>Cetak Dokumen</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuSub>
+                                    <DropdownMenuSubTrigger>
+                                      <FaExchangeAlt className="mr-2 h-4 w-4" />
+                                      <span>Ubah Status</span>
+                                    </DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent className="w-[180px]">
+                                      <DropdownMenuItem>
+                                        <div className="h-2 w-2 rounded-full bg-green-500 mr-2"></div>
+                                        <span>Selesai</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>
+                                        <div className="h-2 w-2 rounded-full bg-purple-500 mr-2"></div>
+                                        <span>Sedang Investigasi</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>
+                                        <div className="h-2 w-2 rounded-full bg-amber-500 mr-2"></div>
+                                        <span>Menunggu</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>
+                                        <div className="h-2 w-2 rounded-full bg-red-500 mr-2"></div>
+                                        <span>Dibatalkan</span>
+                                      </DropdownMenuItem>
+                                    </DropdownMenuSubContent>
+                                  </DropdownMenuSub>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Pagination */}
+                <div className="flex items-center justify-between mt-4">
+                  <div className="text-sm text-gray-500">
+                    Menampilkan 1-{stocktakeHistoryData.length} dari {stocktakeHistoryData.length} data
+                  </div>
+                  <div className="flex gap-1">
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0 border-orange-200">
+                      <FaChevronLeft className="h-3 w-3" />
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0 bg-orange-50 border-orange-300">
+                      1
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0 border-orange-200">
+                      <FaChevronRight className="h-3 w-3" />
                     </Button>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* Save Confirmation Dialog */}
-        <Dialog open={showSaveConfirmation} onOpenChange={setShowSaveConfirmation}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center">
-                <FaClipboardCheck className="mr-2 h-5 w-5 text-orange-500" />
-                Konfirmasi Penyimpanan
-              </DialogTitle>
-              <DialogDescription>
-                Anda akan menyimpan data stock opname. Pastikan semua data sudah benar.
-              </DialogDescription>
-            </DialogHeader>
-            
-            <div className="py-4">
-              <div className="space-y-4">
-                <div className="bg-amber-50 p-3 rounded-md text-sm border border-amber-200 text-amber-800">
-                  <div className="flex items-start">
-                    <FaInfoCircle className="h-5 w-5 mr-2 text-amber-500 mt-0.5" />
-                    <div>
-                      <p className="font-medium mb-1">Penting</p>
-                      <p>Data stock opname yang telah disimpan akan memengaruhi perhitungan inventaris. Pastikan data yang dimasukkan sudah benar dan telah diverifikasi.</p>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="approval-name">Nama Penanggung Jawab</Label>
-                  <Input
-                    id="approval-name"
-                    placeholder="Masukkan nama penanggung jawab"
-                    className="w-full"
-                    value={managerName}
-                    onChange={(e) => setManagerName(e.target.value)}
-                  />
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="staff-acknowledgement"
-                    checked={staffAcknowledgement}
-                    onCheckedChange={(checked) => setStaffAcknowledgement(checked as boolean)}
-                  />
-                  <Label htmlFor="staff-acknowledgement" className="text-sm">
-                    Saya sudah melakukan penghitungan stok dengan teliti
-                  </Label>
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="manager-acknowledgement"
-                    checked={managerAcknowledgement}
-                    onCheckedChange={(checked) => setManagerAcknowledgement(checked as boolean)}
-                  />
-                  <Label htmlFor="manager-acknowledgement" className="text-sm">
-                    Saya menyetujui hasil stock opname ini
-                  </Label>
-                </div>
-              </div>
-            </div>
-            
-            <DialogFooter className="flex justify-end space-x-2">
-              <Button variant="outline" onClick={() => setShowSaveConfirmation(false)}>
-                Batal
-              </Button>
-              <Button 
-                className="bg-orange-500 hover:bg-orange-600 text-white"
-                disabled={!staffAcknowledgement || !managerAcknowledgement || !managerName}
-                onClick={confirmSaveStocktake}
-              >
-                Simpan Stock Opname
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-        
-        {/* Success Dialog after Save */}
-        <Dialog open={showSaveSuccess} onOpenChange={setShowSaveSuccess}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <div className="mx-auto w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mb-2">
-                <FaCheckCircle className="h-6 w-6 text-green-600" />
-              </div>
-              <DialogTitle className="text-center">Stock Opname Berhasil Disimpan</DialogTitle>
-              <DialogDescription className="text-center">
-                Stock Opname dengan ID <span className="font-medium">{savedStocktakeId}</span> telah berhasil disimpan.
-              </DialogDescription>
-            </DialogHeader>
-            
-            <div className="py-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <Card className="bg-orange-50 border-orange-200 hover:bg-orange-100 transition-colors cursor-pointer" onClick={handlePrintAfterSave}>
-                  <CardContent className="p-4 flex items-center">
-                    <div className="h-10 w-10 rounded-full bg-orange-200 flex items-center justify-center mr-3">
-                      <FaPrint className="h-5 w-5 text-orange-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-medium">Cetak Laporan</h3>
-                      <p className="text-xs text-orange-700">Cetak laporan stock opname</p>
-                    </div>
-                  </CardContent>
-                </Card>
-                
-                <Card className="bg-blue-50 border-blue-200 hover:bg-blue-100 transition-colors cursor-pointer" onClick={handleViewDetailsAfterSave}>
-                  <CardContent className="p-4 flex items-center">
-                    <div className="h-10 w-10 rounded-full bg-blue-200 flex items-center justify-center mr-3">
-                      <FaEye className="h-5 w-5 text-blue-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-medium">Lihat Detail</h3>
-                      <p className="text-xs text-blue-700">Lihat detail stock opname</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-            
-            <DialogFooter className="sm:justify-center">
-              <Button variant="ghost" onClick={handleCloseSuccessDialog}>
-                Tutup
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-        
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </InventoryLayout>
   );
