@@ -39,8 +39,14 @@ import {
   FaFileAlt,
   FaPrint,
   FaClipboardCheck,
-  FaList
+  FaList,
+  FaFilePdf,
+  FaFileExcel,
+  FaDownload
 } from "react-icons/fa";
+import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
+import * as XLSX from 'xlsx';
 
 // Interface for adjustment item
 interface AdjustmentItem {
@@ -496,15 +502,25 @@ const AdjustmentPage: NextPage = () => {
           <title>Dokumen Penyesuaian</title>
           <style>
             body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+            .letterhead { border-bottom: 1px solid #f97316; padding-bottom: 12px; margin-bottom: 12px; }
+            .logo { width: 60px; height: 60px; float: left; margin-right: 12px; }
+            .logo-circle { width: 100%; height: 100%; background: linear-gradient(135deg, #f97316, #f59e0b); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 20px; }
+            .letterhead h1 { margin: 0; color: #ea580c; font-size: 18px; }
+            .letterhead h2 { margin: 3px 0; color: #4b5563; font-size: 14px; }
+            .letterhead p { margin: 1px 0; color: #6b7280; font-size: 12px; }
             .header { text-align: center; margin-bottom: 20px; }
             .header h1 { margin: 0; color: #f97316; }
             .header p { margin: 5px 0; }
             table { width: 100%; border-collapse: collapse; margin: 20px 0; }
             th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #ddd; }
             th { background-color: #fff8eb; }
-            .signature-area { margin-top: 50px; display: flex; justify-content: space-between; }
-            .signature-box { width: 45%; text-align: center; }
-            .signature-line { margin-top: 60px; border-top: 1px solid #000; }
+            .signature-area { display: flex; justify-content: space-between; padding: 0 40px; margin-top: 30px; }
+            .signature-box { width: 30%; text-align: center; }
+            .signature-line { margin-top: 70px; margin-bottom: 10px; border-top: 1px solid #000; width: 80%; margin-left: auto; margin-right: auto; }
+            .location-date { margin: 40px 0 20px; text-align: center; }
+            .signature-title { margin-bottom: 60px; font-weight: 500; }
+            .signature-name { font-weight: 500; }
+            .signature-role { font-size: 12px; color: #666; margin-top: 4px; }
           </style>
         </head>
         <body>
@@ -518,8 +534,110 @@ const AdjustmentPage: NextPage = () => {
     window.location.reload(); // Reload to restore all event handlers
   };
   
+  // Export to PDF handler
+  const handleExportToPDF = () => {
+    if (!documentRef.current || !selectedHistory) return;
+    
+    toast({
+      title: "Mengekspor dokumen",
+      description: "Membuat file PDF, mohon tunggu...",
+    });
+    
+    const element = documentRef.current;
+    const filename = `Penyesuaian_${selectedHistory.adjustmentNumber.replace(/\//g, '-')}.pdf`;
+    
+    html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      logging: false
+    }).then(canvas => {
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const imgWidth = 210; // A4 width in mm
+      const pageHeight = 297; // A4 height in mm
+      const imgHeight = canvas.height * imgWidth / canvas.width;
+      
+      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+      pdf.save(filename);
+      
+      toast({
+        title: "Ekspor berhasil",
+        description: `File PDF telah diunduh: ${filename}`,
+      });
+    });
+  };
+  
+  // Export to Excel handler
+  const handleExportToExcel = () => {
+    if (!selectedHistory) return;
+    
+    toast({
+      title: "Mengekspor dokumen",
+      description: "Membuat file Excel, mohon tunggu...",
+    });
+    
+    // Create workbook and worksheet
+    const wb = XLSX.utils.book_new();
+    
+    // Create header for the data
+    const headerData = [
+      ['Dokumen Penyesuaian Stok'],
+      ['Nomor:', selectedHistory.adjustmentNumber],
+      ['Tanggal:', formatDate(selectedHistory.date)],
+      ['Disesuaikan Oleh:', selectedHistory.adjustmentBy],
+      ['Disetujui Oleh:', selectedHistory.approvedBy || '-'],
+      ['Status:', selectedHistory.status === 'approved' ? 'Disetujui' : selectedHistory.status === 'rejected' ? 'Ditolak' : 'Menunggu'],
+      ['Catatan:', selectedHistory.notes || '-'],
+      [''],
+      ['Daftar Item:'],
+      ['No', 'Produk', 'SKU', 'Stok Awal', 'Stok Baru', 'Penyesuaian', 'Alasan']
+    ];
+    
+    // Add item data
+    const itemData = selectedHistory.items.map((item, index) => {
+      return [
+        index + 1,
+        item.productName,
+        item.sku,
+        item.currentStock,
+        item.newStock,
+        `${item.adjustmentType === 'increase' ? '+' : '-'}${item.adjustmentQuantity}`,
+        item.reason
+      ];
+    });
+    
+    // Combine header and item data
+    const wsData = [...headerData, ...itemData];
+    
+    // Create worksheet and add to workbook
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Penyesuaian Stok');
+    
+    // Style the header
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, // Merge title cells
+      { s: { r: 8, c: 0 }, e: { r: 8, c: 6 } }  // Merge 'Daftar Item' cells
+    ];
+    
+    // Generate Excel file and trigger download
+    const filename = `Penyesuaian_${selectedHistory.adjustmentNumber.replace(/\//g, '-')}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    
+    toast({
+      title: "Ekspor berhasil",
+      description: `File Excel telah diunduh: ${filename}`,
+    });
+  };
+  
   return (
     <InventoryLayout>
+      <style jsx global>
+        {`
+          .dropdown:hover .dropdown-menu {
+            display: block;
+          }
+        `}
+      </style>
       <div className="flex flex-col">
         <Breadcrumbs
           items={[
@@ -1149,11 +1267,30 @@ const AdjustmentPage: NextPage = () => {
                     </Button>
                   </div>
                   
-                  <div className="p-6" ref={documentRef}>
-                    <div className="header">
-                      <h1 className="text-2xl font-bold text-center mb-1 text-orange-500">Dokumen Penyesuaian Stok</h1>
-                      <p className="text-center text-gray-600 border-b pb-4 mb-4">{selectedHistory.adjustmentNumber}</p>
-                      
+                  <div className="p-8" ref={documentRef}>
+                    <div className="document-content">
+                      {/* Kop Surat (Letterhead) */}
+                      <div className="letterhead border-b border-orange-500 pb-3 mb-4">
+                        <div className="flex items-center">
+                          <div className="logo w-16 h-16 relative mr-3">
+                            <div className="absolute inset-0 bg-gradient-to-br from-orange-400 to-amber-500 rounded-full flex items-center justify-center text-white font-bold text-xl">
+                              <span>FX</span>
+                            </div>
+                          </div>
+                          <div className="flex-1">
+                            <h1 className="text-xl font-bold text-orange-600">APOTEK FARMAX</h1>
+                            <h2 className="text-sm font-semibold text-gray-700">Solusi Lengkap Kebutuhan Kesehatan Anda</h2>
+                            <p className="text-xs text-gray-600 mt-0.5">Jl. Kesehatan No. 123, Jakarta Selatan 12345</p>
+                            <p className="text-xs text-gray-600">Telp: (021) 555-7890 | Email: info@apotekfarmax.co.id</p>
+                            <p className="text-xs text-gray-600">www.apotekfarmax.co.id</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="header text-center mb-4">
+                        <h1 className="text-xl font-bold text-orange-500 mb-1">Dokumen Penyesuaian Stok</h1>
+                        <p className="text-gray-500 text-sm">Nomor: {selectedHistory.adjustmentNumber}</p>
+                      </div>
                       <div className="grid grid-cols-2 gap-4 mb-6">
                         <div>
                           <p><span className="font-medium">Tanggal:</span> {formatDate(selectedHistory.date)}</p>
@@ -1217,16 +1354,37 @@ const AdjustmentPage: NextPage = () => {
                         </tbody>
                       </table>
                       
-                      <div className="signature-area mt-12">
-                        <div className="signature-box">
-                          <p className="text-center mb-1">Dibuat Oleh:</p>
-                          <div className="signature-line"></div>
-                          <p className="text-center mt-1">{selectedHistory.adjustmentBy}</p>
+                      <div className="mt-20 mb-8">
+                        <div className="flex justify-between">
+                          <div className="w-1/3"></div>
+                          <div className="w-1/3 text-center">
+                            <p className="font-medium text-gray-800 mb-1">Diserahkan di: Jakarta</p>
+                            <p className="text-sm text-gray-600">Tanggal: {formatDate(selectedHistory.date)}</p>
+                          </div>
+                          <div className="w-1/3"></div>
                         </div>
-                        <div className="signature-box">
-                          <p className="text-center mb-1">{selectedHistory.status === "approved" ? "Disetujui" : "Disetujui"} Oleh:</p>
-                          <div className="signature-line"></div>
-                          <p className="text-center mt-1">{selectedHistory.approvedBy || "_____________"}</p>
+                      </div>
+                      
+                      <div className="signature-area flex justify-between px-8 mt-6">
+                        <div className="w-1/3 text-center">
+                          <p className="font-medium text-gray-700 mb-16">Dibuat Oleh,</p>
+                          <div className="signature-line w-full mx-auto border-b border-gray-400 mb-2"></div>
+                          <p className="font-medium">{selectedHistory.adjustmentBy}</p>
+                          <p className="text-xs text-gray-500 mt-1">(Petugas Gudang)</p>
+                        </div>
+                        
+                        <div className="w-1/3 text-center">
+                          <p className="font-medium text-gray-700 mb-16">Mengetahui,</p>
+                          <div className="signature-line w-full mx-auto border-b border-gray-400 mb-2"></div>
+                          <p className="font-medium">Kepala Apotek</p>
+                          <p className="text-xs text-gray-500 mt-1">(Pimpinan)</p>
+                        </div>
+                        
+                        <div className="w-1/3 text-center">
+                          <p className="font-medium text-gray-700 mb-16">{selectedHistory.status === "approved" ? "Disetujui" : "Perlu Disetujui"} Oleh,</p>
+                          <div className="signature-line w-full mx-auto border-b border-gray-400 mb-2"></div>
+                          <p className="font-medium">{selectedHistory.approvedBy || "_____________"}</p>
+                          <p className="text-xs text-gray-500 mt-1">(Apoteker Penanggung Jawab)</p>
                         </div>
                       </div>
                     </div>
@@ -1240,6 +1398,33 @@ const AdjustmentPage: NextPage = () => {
                     >
                       <FaTimes className="mr-2" /> Tutup
                     </Button>
+                    <div className="dropdown inline-block relative">
+                      <Button
+                        variant="outline"
+                        className="border-orange-200 text-orange-600 hover:bg-orange-50 inline-flex items-center"
+                      >
+                        <FaDownload className="mr-2" /> Unduh
+                        <svg className="fill-current h-4 w-4 ml-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                          <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                        </svg>
+                      </Button>
+                      <div className="dropdown-menu absolute hidden text-gray-700 pt-1 right-0 w-48 z-50">
+                        <Button
+                          variant="ghost"
+                          onClick={handleExportToPDF}
+                          className="rounded-t bg-white hover:bg-gray-100 py-2 px-4 w-full text-left flex items-center text-sm"
+                        >
+                          <FaFilePdf className="mr-2 text-red-500" /> Ekspor ke PDF
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={handleExportToExcel}
+                          className="rounded-b bg-white hover:bg-gray-100 py-2 px-4 w-full text-left flex items-center text-sm"
+                        >
+                          <FaFileExcel className="mr-2 text-green-600" /> Ekspor ke Excel
+                        </Button>
+                      </div>
+                    </div>
                     <Button 
                       onClick={handlePrintDocument}
                       className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
