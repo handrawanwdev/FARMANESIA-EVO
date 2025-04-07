@@ -41,6 +41,7 @@ interface ProductDetailProps {
   product: Product;
   onClose: () => void;
   onEdit?: (product: Product) => void;
+  onCreatePO?: (product: Product) => void;
 }
 
 // Extended product properties not included in the Product interface
@@ -67,7 +68,7 @@ const mockStockTransactions = [
   { id: "TR-005", date: new Date("2024-03-25"), type: "in", quantity: 25, source: "Retur INV-125", notes: "Pengembalian produk rusak" },
 ];
 
-const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit }) => {
+const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit, onCreatePO }) => {
   const [activeTab, setActiveTab] = useState("info");
   
   const getCategoryName = (categoryId: string) => {
@@ -136,25 +137,21 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit 
   const consumptionStats = mockProductConsumptionStats.find(s => s.productId === product.id);
 
   return (
-    <div className="relative">
-      <div className="absolute right-0 top-0 z-10 lg:hidden">
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={onClose} 
-          className="rounded-full h-8 w-8 bg-gradient-to-r from-orange-500 to-amber-600 text-white hover:from-orange-600 hover:to-amber-700 shadow-md transition-all hover:scale-105"
-        >
-          <FaTimes className="h-4 w-4" />
-        </Button>
-      </div>
-      
-      {/* Decorative element - top gradient bar */}
-      <div className="absolute top-0 left-0 right-0 h-3 bg-gradient-to-r from-orange-500 to-amber-500 rounded-t-lg"></div>
-      
-      <div className="overflow-hidden w-full" style={{ maxWidth: '850px' }}>
-        {/* Card Container with Pharmaceutical Style */}
-        <div className="bg-white rounded-xl shadow-xl relative overflow-hidden flex flex-col">
-          {/* Decorative Elements */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="relative w-full max-w-4xl mx-4 bg-white rounded-lg shadow-xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 bg-gradient-to-r from-red-50 to-orange-50 border-b border-orange-100">
+          <h3 className="text-xl font-bold text-gray-800">{product.name}</h3>
+          <button 
+            onClick={onClose}
+            className="p-1 rounded-full hover:bg-gray-100"
+          >
+            <FaTimes className="h-5 w-5 text-gray-500" />
+          </button>
+        </div>
+        
+        {/* Content */}
+        <div className="p-6 overflow-y-auto max-h-[80vh]">
           <div className="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden">
             {/* Abstract Pill Shapes - Top Layer */}
             <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-gradient-to-br from-red-500/15 to-orange-500/5 blur-xl"></div>
@@ -165,70 +162,57 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit 
             <div className="absolute inset-0 opacity-5 bg-[radial-gradient(#f97316_1px,transparent_1px)] [background-size:18px_18px] pointer-events-none"></div>
           </div>
 
-          {/* Header - Always visible */}
-          <div className="flex items-start p-5 border-b border-orange-100">
-            {/* Left Side - Product Image */}
-            <div className="mr-5">
-              <div className="w-[90px] h-[90px] rounded-lg bg-gradient-to-br from-red-500 to-amber-500 p-0.5 shadow-lg">
-                <div className="w-full h-full bg-white rounded-[7px] flex items-center justify-center overflow-hidden">
-                  {product.imageUrl ? (
-                    <Image
-                      src={product.imageUrl}
-                      alt={product.name}
-                      width={85}
-                      height={85}
-                      className="object-contain p-1 rounded-md"
-                    />
-                  ) : (
-                    <FaBoxOpen size={40} className="text-orange-400" />
-                  )}
-                </div>
-              </div>
-            </div>
-            
-            {/* Middle - Product Info */}
-            <div className="flex-1">
-              <div className="flex items-center mb-1">
-                <Badge className="bg-gradient-to-r from-orange-100 to-amber-100 text-orange-700 border-0 mb-1 rounded-md text-xs mr-2 px-2 py-0.5">
-                  <FaTag className="h-2.5 w-2.5 mr-1" /> {getCategoryName(product.categoryId)}
-                </Badge>
-                
-                <Badge className={`px-2 py-0.5 text-xs rounded-md ${stockStatus.color}`}>
-                  {stockStatus.text}
-                  {stockInfo && stockInfo.currentStock > 0 && (
-                    <span className="ml-1 inline-flex items-center">
-                      <FaBoxes className="mr-1 h-2.5 w-2.5" />{stockInfo.currentStock} {product.unit}
-                    </span>
-                  )}
-                </Badge>
-              </div>
-              
-              <h2 className="text-xl font-bold text-gray-800">{product.name}</h2>
-              
-              <div className="flex items-center text-sm text-gray-500 mt-1">
-                <div className="flex items-center mr-4">
-                  <FaBarcode className="h-3 w-3 mr-1 text-orange-500" /> 
-                  <span>{product.sku || "Tidak ada SKU"}</span>
-                </div>
-                
-                {extendedProduct.brand && (
-                  <div className="flex items-center">
-                    <FaIndustry className="h-3 w-3 mr-1 text-orange-500" /> 
-                    <span>{extendedProduct.brand}</span>
-                  </div>
+          {/* Left Side - Product Image */}
+          <div className="mr-5">
+            <div className="w-[90px] h-[90px] rounded-lg bg-gradient-to-br from-red-500 to-amber-500 p-0.5 shadow-lg">
+              <div className="w-full h-full bg-white rounded-[7px] flex items-center justify-center overflow-hidden">
+                {product.imageUrl ? (
+                  <Image
+                    src={product.imageUrl}
+                    alt={product.name}
+                    width={85}
+                    height={85}
+                    className="object-contain p-1 rounded-md"
+                  />
+                ) : (
+                  <FaBoxOpen size={40} className="text-orange-400" />
                 )}
               </div>
             </div>
+          </div>
+          
+          {/* Middle - Product Info */}
+          <div className="flex-1">
+            <div className="flex items-center mb-1">
+              <Badge className="bg-gradient-to-r from-orange-100 to-amber-100 text-orange-700 border-0 mb-1 rounded-md text-xs mr-2 px-2 py-0.5">
+                <FaTag className="h-2.5 w-2.5 mr-1" /> {getCategoryName(product.categoryId)}
+              </Badge>
+              
+              <Badge className={`px-2 py-0.5 text-xs rounded-md ${stockStatus.color}`}>
+                {stockStatus.text}
+                {stockInfo && stockInfo.currentStock > 0 && (
+                  <span className="ml-1 inline-flex items-center">
+                    <FaBoxes className="mr-1 h-2.5 w-2.5" />{stockInfo.currentStock} {product.unit}
+                  </span>
+                )}
+              </Badge>
+            </div>
             
-            {/* Right - Close Button */}
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              onClick={onClose} 
-              className="text-gray-500 hover:bg-gray-100 rounded-full h-8 w-8 hidden lg:block"
-            >
-              <FaTimes size={16} />
-            </Button>
+            <h2 className="text-xl font-bold text-gray-800">{product.name}</h2>
+            
+            <div className="flex items-center text-sm text-gray-500 mt-1">
+              <div className="flex items-center mr-4">
+                <FaBarcode className="h-3 w-3 mr-1 text-orange-500" /> 
+                <span>{product.sku || "Tidak ada SKU"}</span>
+              </div>
+              
+              {extendedProduct.brand && (
+                <div className="flex items-center">
+                  <FaIndustry className="h-3 w-3 mr-1 text-orange-500" /> 
+                  <span>{extendedProduct.brand}</span>
+                </div>
+              )}
+            </div>
           </div>
           
           {/* Main Content with Tabs */}
@@ -595,32 +579,31 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit 
               </div>
             </TabsContent>
           </Tabs>
-          
-          {/* Action Buttons - Always visible at bottom */}
-          <div className="p-4 border-t border-orange-100 bg-gradient-to-r from-orange-50 to-white">
-            <div className="flex flex-wrap gap-3">
-              <Button 
-                className="flex-1 min-w-[120px] bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white border-0 shadow-sm"
-                onClick={() => onEdit && onEdit(product)}
-              >
-                <FaEdit className="mr-1.5 h-4 w-4" /> Edit Produk
-              </Button>
-              
-              <Button 
-                className="flex-1 min-w-[120px] bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white border-0 shadow-sm"
-              >
-                <FaShoppingCart className="mr-1.5 h-4 w-4" /> Buat PO
-              </Button>
-              
-              <Button 
-                variant="outline"
-                className="min-w-[100px] border-orange-200 text-orange-700 hover:bg-orange-50"
-                onClick={onClose}
-              >
-                <FaTimes className="mr-1.5 h-4 w-4" /> Tutup
-              </Button>
-            </div>
-          </div>
+        </div>
+        
+        {/* Footer */}
+        <div className="flex justify-end p-4 bg-gray-50 border-t border-gray-200">
+          <Button 
+            variant="outline" 
+            className="mr-2" 
+            onClick={onClose}
+          >
+            Tutup
+          </Button>
+          <Button 
+            variant="default"
+            className="bg-gradient-to-r from-red-500 to-orange-500 text-white hover:from-red-600 hover:to-orange-600 mr-2"
+            onClick={() => onCreatePO && onCreatePO(product)}
+          >
+            <FaShoppingCart className="mr-2" /> Buat PO
+          </Button>
+          <Button 
+            variant="default"
+            className="bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+            onClick={() => onEdit && onEdit(product)}
+          >
+            <FaEdit className="mr-2" /> Edit
+          </Button>
         </div>
       </div>
     </div>

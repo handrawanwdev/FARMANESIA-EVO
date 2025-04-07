@@ -86,7 +86,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
     manufacturerId: product?.manufacturerId || "",
     supplierId: product?.supplierId || "",
     drugClassification: product?.drugClassification || "",
-    requiresPrescription: product?.requiresPrescription || false
+    requiresPrescription: product?.requiresPrescription || false,
+    storageRequirements: product?.storageRequirements || ""
   };
 
   const [formData, setFormData] = useState<Product>(initialFormState);
@@ -801,14 +802,14 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                 </div>
                 
                 <Select
-                  value={formData.drugClassification || ""}
-                  onValueChange={(value) => handleSelectChange("drugClassification", value)}
+                  value={formData.drugClassification || "NONE"}
+                  onValueChange={(value) => handleSelectChange("drugClassification", value === "NONE" ? "" : value)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih Golongan Obat" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Tidak Diklasifikasi</SelectItem>
+                    <SelectItem value="NONE">Tidak Diklasifikasi</SelectItem>
                     <SelectItem value={DrugClassification.FREE}>
                       Obat Bebas (Lingkaran Hijau)
                     </SelectItem>
@@ -827,7 +828,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   </SelectContent>
                 </Select>
                 
-                {formData.drugClassification && (
+                {formData.drugClassification && formData.drugClassification !== "" && (
                   <div className="mt-2 p-3 bg-orange-50 rounded-md border border-orange-200">
                     <p className="text-sm text-orange-700">
                       <span className="font-medium mr-2">Persyaratan:</span>

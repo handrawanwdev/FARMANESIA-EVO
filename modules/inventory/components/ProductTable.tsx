@@ -25,9 +25,12 @@ import {
   FaBell,
   FaCheckCircle,
   FaBoxOpen,
-  FaArrowRight
+  FaArrowRight,
+  FaCapsules,
+  FaTags
 } from "react-icons/fa";
 import { Product, mockCategories, mockStocks, mockProductConsumptionStats } from "../types";
+import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
 import { formatRupiah } from "@/lib/utils";
 import Image from "next/image";
 import { calculateAllStockMetrics } from "../utils/stockCalculations";
@@ -111,6 +114,29 @@ const ProductTable: React.FC<ProductTableProps> = ({
   const getCategoryName = (categoryId: string) => {
     const category = mockCategories.find(cat => cat.id === categoryId);
     return category ? category.name : "Tidak Dikategorikan";
+  };
+  
+  const getDrugClassificationName = (classId?: string) => {
+    if (!classId) return "Tidak Diklasifikasi";
+    const classInfo = getDrugClassInfo(classId);
+    return classInfo ? classInfo.name : "Tidak Diklasifikasi";
+  };
+  
+  const getDrugClassBadgeStyle = (classId?: string) => {
+    if (!classId || classId === "") {
+      return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+    }
+    
+    const classInfo = getDrugClassInfo(classId);
+    if (!classInfo) {
+      return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+    }
+    
+    return { 
+      color: `text-${classInfo.color}`,
+      bg: `bg-${classInfo.bgColor}`,
+      border: `border-${classInfo.borderColor}`
+    };
   };
 
   const getSortIcon = (field: keyof Product) => {
@@ -204,7 +230,17 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 onClick={() => handleSort("categoryId")}
               >
                 <div className="flex items-center">
+                  <FaTags className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
                   Kategori {getSortIcon("categoryId")}
+                </div>
+              </TableHead>
+              <TableHead 
+                className="cursor-pointer hover:bg-orange-100/50"
+                onClick={() => handleSort("drugClassification")}
+              >
+                <div className="flex items-center">
+                  <FaCapsules className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+                  Golongan Obat {getSortIcon("drugClassification")}
                 </div>
               </TableHead>
               <TableHead>Unit</TableHead>
@@ -254,7 +290,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                     </TableCell>
                     <TableCell>
                       <div className="font-medium text-gray-900">{product.name}</div>
-                      <div className="text-xs text-gray-500">{getCategoryName(product.categoryId)}</div>
+                      <div className="text-xs text-gray-500">{product.brand || "No brand"}</div>
                     </TableCell>
                     <TableCell>
                       {product.sku ? (
@@ -270,6 +306,17 @@ const ProductTable: React.FC<ProductTableProps> = ({
                       <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
                         {getCategoryName(product.categoryId)}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {product.drugClassification ? (
+                        <Badge 
+                          className={`${getDrugClassBadgeStyle(product.drugClassification).bg} ${getDrugClassBadgeStyle(product.drugClassification).color} border ${getDrugClassBadgeStyle(product.drugClassification).border}`}
+                        >
+                          {getDrugClassificationName(product.drugClassification)}
+                        </Badge>
+                      ) : (
+                        <span className="text-gray-500 text-sm">Tidak Diklasifikasi</span>
+                      )}
                     </TableCell>
                     <TableCell>{product.unit}</TableCell>
                     <TableCell>

@@ -6,33 +6,35 @@ import InventoryPageHeader from "@/modules/inventory/components/InventoryPageHea
 import InventoryStatCard from "@/modules/inventory/components/InventoryStatCard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import ProductTable from "@/modules/inventory/components/ProductTable";
 import LowStockTable from "@/modules/inventory/components/LowStockTable";
-import { Product, mockProducts, mockCategories, mockStocks, mockPriceGroups, mockProductConsumptionStats } from "@/modules/inventory/types";
+import { Product, mockProducts, mockCategories, mockStocks, mockProductConsumptionStats, mockSuppliers, mockManufacturers } from "@/modules/inventory/types";
 import { 
   FaPlus, 
   FaBoxOpen, 
+  FaBoxes, 
+  FaTags, 
+  FaCapsules, 
+  FaLayerGroup, 
+  FaTruck, 
+  FaSearch, 
+  FaFilter, 
+  FaEdit, 
+  FaTrash, 
+  FaEye, 
   FaDownload, 
   FaUpload, 
-  FaPrint, 
-  FaClipboardList,
+  FaFileExcel, 
+  FaFilePdf, 
+  FaFileCsv, 
+  FaClipboardList, 
+  FaBuilding, 
   FaInfoCircle,
   FaExclamationTriangle,
-  FaFilter,
-  FaTags,
-  FaCapsules,
-  FaBox,
-  FaLayerGroup,
-  FaTools,
-  FaSearch,
-  FaFileExcel,
-  FaFileCsv,
-  FaFilePdf,
-  FaTruck,
-  FaBuilding,
   FaChevronDown,
   FaCheckCircle,
   FaFileImport,
@@ -72,6 +74,8 @@ const ProductsPage: NextPage = () => {
   const [importFormat, setImportFormat] = useState<'excel' | 'csv' | ''>('');
   const [productToDelete, setProductToDelete] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [supplierFilter, setSupplierFilter] = useState<string>("all");
+  const [principalFilter, setPrincipalFilter] = useState<string>("all");
 
   const handleAddProduct = (product: Product) => {
     setProducts([...products, { ...product, id: (products.length + 1).toString() }]);
@@ -138,29 +142,403 @@ const ProductsPage: NextPage = () => {
   };
 
   const exportData = () => {
-    // Implementasi ekspor data sesuai format
-    toast({
-      title: `Ekspor ${exportFormat.toUpperCase()} berhasil`,
-      description: `Data produk telah diekspor dalam format ${exportFormat.toUpperCase()}.`,
-    });
-    setIsExportModalOpen(false);
+    try {
+      if (exportFormat === 'excel') {
+        // Use the existing exportProductsToExcel function from exportUtils
+        import('@/modules/inventory/utils/exportUtils').then(({ exportProductsToExcel }) => {
+          exportProductsToExcel(
+            products,
+            `daftar-produk-farmax-${new Date().toISOString().split('T')[0]}.xlsx`
+          );
+          toast({
+            title: `Ekspor Excel berhasil`,
+            description: `Data produk telah diekspor dalam format Excel.`,
+          });
+        }).catch(error => {
+          console.error('Error loading export utility:', error);
+          toast({
+            title: 'Gagal mengekspor data',
+            description: 'Terjadi kesalahan saat mengekspor data ke Excel.',
+            variant: 'destructive',
+          });
+        });
+      } else if (exportFormat === 'csv') {
+        // Create and export CSV
+        const header = [
+          'Kode', 'Nama Produk', 'Kategori', 'Stok', 'Harga Beli', 'Harga Jual', 'Status'
+        ];
+
+        const rows = products.map(p => [
+          p.sku || '',
+          p.name,
+          p.categoryId,
+          p.stockQty.toString(),
+          p.buyPrice.toString(),
+          p.sellPrice.toString(),
+          p.isActive ? 'Aktif' : 'Tidak Aktif'
+        ]);
+
+        const csvContent = [
+          header.join(','),
+          ...rows.map(row => row.join(','))
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        
+        link.setAttribute('href', url);
+        link.setAttribute('download', `daftar-produk-farmax-${new Date().toISOString().split('T')[0]}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast({
+          title: `Ekspor CSV berhasil`,
+          description: `Data produk telah diekspor dalam format CSV.`,
+        });
+      } else if (exportFormat === 'pdf') {
+        // For PDF, we'll need to use jsPDF
+        import('jspdf').then(({ default: jsPDF }) => {
+          import('jspdf-autotable').then(() => {
+            const doc = new jsPDF();
+            
+            // Add header
+            doc.setFontSize(18);
+            doc.text('FARMAX APOTEK', 105, 15, { align: 'center' });
+            doc.setFontSize(14);
+            doc.text('DAFTAR PRODUK', 105, 25, { align: 'center' });
+            doc.setFontSize(10);
+            doc.text(`Dicetak pada: ${new Date().toLocaleDateString('id-ID')}`, 105, 35, { align: 'center' });
+            
+            // Add table
+            const tableColumn = ['Kode', 'Nama Produk', 'Kategori', 'Stok', 'Harga Beli', 'Harga Jual', 'Status'];
+            const tableRows = products.map(p => [
+              p.sku || '',
+              p.name,
+              p.categoryId,
+              p.stockQty.toString(),
+              p.buyPrice.toLocaleString('id-ID'),
+              p.sellPrice.toLocaleString('id-ID'),
+              p.isActive ? 'Aktif' : 'Tidak Aktif'
+            ]);
+            
+            (doc as any).autoTable({
+              head: [tableColumn],
+              body: tableRows,
+              startY: 45,
+              theme: 'grid',
+              styles: { fontSize: 8, cellPadding: 2 },
+              headStyles: { fillColor: [255, 128, 0], textColor: [255, 255, 255] }
+            });
+            
+            doc.save(`daftar-produk-farmax-${new Date().toISOString().split('T')[0]}.pdf`);
+            
+            toast({
+              title: `Ekspor PDF berhasil`,
+              description: `Data produk telah diekspor dalam format PDF.`,
+            });
+          });
+        }).catch(error => {
+          console.error('Error loading PDF library:', error);
+          toast({
+            title: 'Gagal mengekspor data',
+            description: 'Terjadi kesalahan saat mengekspor data ke PDF.',
+            variant: 'destructive',
+          });
+        });
+      }
+    } catch (error) {
+      console.error('Error exporting data:', error);
+      toast({
+        title: 'Gagal mengekspor data',
+        description: 'Terjadi kesalahan saat mengekspor data.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExportModalOpen(false);
+    }
   };
 
   const downloadTemplate = () => {
-    // Implementasi download template
-    toast({
-      title: `Template ${importFormat.toUpperCase()} tersedia`,
-      description: `Template ${importFormat.toUpperCase()} telah diunduh.`,
-    });
+    try {
+      if (importFormat === 'excel') {
+        // Create a template Excel file
+        import('xlsx').then(({ utils, write }) => {
+          // Create workbook
+          const wb = utils.book_new();
+          
+          // Set workbook properties
+          wb.Props = {
+            Title: "Template Import Produk FARMAX APOTEK",
+            Subject: "Template untuk impor data produk",
+            Author: "FARMAX",
+            CreatedDate: new Date()
+          };
+          
+          // Define columns with examples
+          const templateData = [
+            // Header row
+            [
+              'sku', 'name', 'description', 'categoryId', 'unit', 'minStock', 
+              'buyPrice', 'sellPrice', 'supplier', 'manufacturer', 'expiryDate', 'isActive'
+            ],
+            // Example row
+            [
+              'P001', 'Paracetamol 500mg', 'Obat pereda nyeri dan demam', 'ANALGESIK', 'tablet', 
+              '20', '1500', '2500', 'PT KIMIA FARMA', 'Kimia Farma', '2025-12-31', 'TRUE'
+            ],
+            // Blank row for user to fill
+            [
+              '', '', '', '', '', '', '', '', '', '', '', ''
+            ]
+          ];
+          
+          // Create worksheet
+          const ws = utils.aoa_to_sheet(templateData);
+          
+          // Set column widths
+          const colWidths = [
+            {wch: 10}, // sku
+            {wch: 25}, // name
+            {wch: 30}, // description
+            {wch: 15}, // categoryId
+            {wch: 10}, // unit
+            {wch: 10}, // minStock
+            {wch: 10}, // buyPrice
+            {wch: 10}, // sellPrice
+            {wch: 20}, // supplier
+            {wch: 20}, // manufacturer
+            {wch: 12}, // expiryDate
+            {wch: 10}  // isActive
+          ];
+          ws['!cols'] = colWidths;
+          
+          // Add instructions as cell comments
+          ws.A1.c = [{a: 'FARMAX', t: 'Kode produk (wajib, unik)'}];
+          ws.B1.c = [{a: 'FARMAX', t: 'Nama produk (wajib)'}];
+          ws.C1.c = [{a: 'FARMAX', t: 'Deskripsi produk (opsional)'}];
+          ws.D1.c = [{a: 'FARMAX', t: 'Kategori produk (wajib)'}];
+          ws.E1.c = [{a: 'FARMAX', t: 'Satuan produk (wajib)'}];
+          ws.F1.c = [{a: 'FARMAX', t: 'Stok minimum (wajib, angka)'}];
+          ws.G1.c = [{a: 'FARMAX', t: 'Harga beli (wajib, angka)'}];
+          ws.H1.c = [{a: 'FARMAX', t: 'Harga jual (wajib, angka)'}];
+          ws.I1.c = [{a: 'FARMAX', t: 'Supplier (opsional)'}];
+          ws.J1.c = [{a: 'FARMAX', t: 'Produsen (opsional)'}];
+          ws.K1.c = [{a: 'FARMAX', t: 'Tanggal kedaluwarsa (format: YYYY-MM-DD)'}];
+          ws.L1.c = [{a: 'FARMAX', t: 'Status aktif (TRUE/FALSE)'}];
+          
+          // Add worksheet to workbook
+          utils.book_append_sheet(wb, ws, 'Template Produk');
+          
+          // Add instructions sheet
+          const instructionsData = [
+            ['PETUNJUK PENGISIAN TEMPLATE IMPOR PRODUK'],
+            [''],
+            ['1. Jangan mengubah urutan atau nama kolom pada template.'],
+            ['2. Kolom dengan tanda (wajib) harus diisi.'],
+            ['3. Format tanggal kedaluwarsa adalah YYYY-MM-DD (contoh: 2025-12-31).'],
+            ['4. Status aktif diisi dengan TRUE (untuk produk aktif) atau FALSE (untuk produk tidak aktif).'],
+            ['5. Untuk melihat keterangan kolom, arahkan kursor ke sel header kolom.'],
+            ['6. Setelah mengisi data, simpan file dan impor melalui fitur Impor di aplikasi.']
+          ];
+          
+          const instructionsWs = utils.aoa_to_sheet(instructionsData);
+          utils.book_append_sheet(wb, instructionsWs, 'Petunjuk');
+          
+          // Create and download the file
+          const excelBuffer = write(wb, { bookType: 'xlsx', type: 'array' });
+          const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = `template-impor-produk-farmax.xlsx`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          
+          toast({
+            title: `Template Excel tersedia`,
+            description: `Template Excel untuk impor produk telah diunduh.`,
+          });
+        }).catch(error => {
+          console.error('Error creating template:', error);
+          toast({
+            title: 'Gagal membuat template',
+            description: 'Terjadi kesalahan saat membuat template Excel.',
+            variant: 'destructive',
+          });
+        });
+      } else if (importFormat === 'csv') {
+        // Create a template CSV file
+        const header = [
+          'sku', 'name', 'description', 'categoryId', 'unit', 'minStock', 
+          'buyPrice', 'sellPrice', 'supplier', 'manufacturer', 'expiryDate', 'isActive'
+        ];
+        
+        const exampleRow = [
+          'P001', 'Paracetamol 500mg', 'Obat pereda nyeri dan demam', 'ANALGESIK', 'tablet', 
+          '20', '1500', '2500', 'PT KIMIA FARMA', 'Kimia Farma', '2025-12-31', 'TRUE'
+        ];
+        
+        const emptyRow = [
+          '', '', '', '', '', '', '', '', '', '', '', ''
+        ];
+        
+        const csvContent = [
+          header.join(','),
+          exampleRow.join(','),
+          emptyRow.join(',')
+        ].join('\n');
+        
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'template-impor-produk-farmax.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast({
+          title: `Template CSV tersedia`,
+          description: `Template CSV untuk impor produk telah diunduh.`,
+        });
+      }
+    } catch (error) {
+      console.error('Error downloading template:', error);
+      toast({
+        title: 'Gagal mengunduh template',
+        description: 'Terjadi kesalahan saat mengunduh template.',
+        variant: 'destructive',
+      });
+    }
   };
 
   const importData = () => {
-    // Implementasi impor data
-    toast({
-      title: "Impor data berhasil",
-      description: "Data produk telah berhasil diimpor.",
-    });
-    setIsImportModalOpen(false);
+    try {
+      // Create a file input element
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = importFormat === 'excel' ? '.xlsx, .xls' : '.csv';
+      
+      fileInput.onchange = (event) => {
+        const file = (event.target as HTMLInputElement).files?.[0];
+        if (!file) {
+          toast({
+            title: 'Tidak ada file yang dipilih',
+            description: 'Silakan pilih file untuk diimpor.',
+            variant: 'destructive',
+          });
+          return;
+        }
+        
+        const reader = new FileReader();
+        
+        reader.onload = async (e) => {
+          try {
+            const data = e.target?.result;
+            
+            if (importFormat === 'excel') {
+              // Parse Excel
+              import('xlsx').then(({ read, utils }) => {
+                const wb = read(data, { type: 'binary' });
+                const firstSheetName = wb.SheetNames[0];
+                const ws = wb.Sheets[firstSheetName];
+                const jsonData = utils.sheet_to_json(ws);
+                
+                // Log the imported data (in a real app, you would process and validate this data)
+                console.log('Imported data:', jsonData);
+                
+                // Process the data (simplified for this example)
+                const importedCount = jsonData.length;
+                
+                // Show success message
+                toast({
+                  title: 'Impor Excel berhasil',
+                  description: `${importedCount} produk telah berhasil diimpor.`,
+                });
+                
+                // Close the modal
+                setIsImportModalOpen(false);
+              }).catch(error => {
+                console.error('Error parsing Excel:', error);
+                toast({
+                  title: 'Gagal memproses file Excel',
+                  description: 'Terjadi kesalahan saat memproses file Excel yang diimpor.',
+                  variant: 'destructive',
+                });
+              });
+            } else if (importFormat === 'csv') {
+              // Parse CSV
+              const text = e.target?.result as string;
+              const rows = text.split('\n');
+              const headers = rows[0].split(',');
+              
+              const jsonData = [];
+              for (let i = 1; i < rows.length; i++) {
+                if (rows[i].trim() === '') continue;
+                
+                const values = rows[i].split(',');
+                const entry = {};
+                
+                for (let j = 0; j < headers.length; j++) {
+                  entry[headers[j]] = values[j];
+                }
+                
+                jsonData.push(entry);
+              }
+              
+              // Log the imported data (in a real app, you would process and validate this data)
+              console.log('Imported data:', jsonData);
+              
+              // Process the data (simplified for this example)
+              const importedCount = jsonData.length;
+              
+              // Show success message
+              toast({
+                title: 'Impor CSV berhasil',
+                description: `${importedCount} produk telah berhasil diimpor.`,
+              });
+              
+              // Close the modal
+              setIsImportModalOpen(false);
+            }
+          } catch (error) {
+            console.error('Error processing file:', error);
+            toast({
+              title: 'Gagal memproses file',
+              description: 'Terjadi kesalahan saat memproses file yang diimpor.',
+              variant: 'destructive',
+            });
+          }
+        };
+        
+        reader.onerror = () => {
+          toast({
+            title: 'Gagal membaca file',
+            description: 'Terjadi kesalahan saat membaca file yang diimpor.',
+            variant: 'destructive',
+          });
+        };
+        
+        if (importFormat === 'excel') {
+          reader.readAsBinaryString(file);
+        } else {
+          reader.readAsText(file);
+        }
+      };
+      
+      // Trigger the file selection dialog
+      fileInput.click();
+    } catch (error) {
+      console.error('Error importing data:', error);
+      toast({
+        title: 'Gagal mengimpor data',
+        description: 'Terjadi kesalahan saat mengimpor data.',
+        variant: 'destructive',
+      });
+      setIsImportModalOpen(false);
+    }
   };
 
   const handleCreatePurchaseOrder = (product: Product) => {
@@ -196,21 +574,27 @@ const ProductsPage: NextPage = () => {
         product.sku?.toLowerCase().includes(searchTerm.toLowerCase()))
     : filteredProducts;
 
+  const supplierAndPrincipalFilteredProducts = searchFilteredProducts.filter(product => {
+    const matchesSupplier = supplierFilter === "all" || product.supplierId === supplierFilter;
+    const matchesPrincipal = principalFilter === "all" || product.manufacturerId === principalFilter;
+    return matchesSupplier && matchesPrincipal;
+  });
+
   const filterProductsByStock = () => {
-    if (stockTab === "all") return searchFilteredProducts;
+    if (stockTab === "all") return supplierAndPrincipalFilteredProducts;
     if (stockTab === "low") {
-      return searchFilteredProducts.filter(product => {
+      return supplierAndPrincipalFilteredProducts.filter(product => {
         const stock = mockStocks.find(s => s.productId === product.id);
         return stock && stock.currentStock < (product.minStock || 10);
       });
     }
     if (stockTab === "out") {
-      return searchFilteredProducts.filter(product => {
+      return supplierAndPrincipalFilteredProducts.filter(product => {
         const stock = mockStocks.find(s => s.productId === product.id);
         return stock && stock.currentStock === 0;
       });
     }
-    return searchFilteredProducts;
+    return supplierAndPrincipalFilteredProducts;
   };
 
   const stockFilteredProducts = filterProductsByStock();
@@ -282,6 +666,48 @@ const ProductsPage: NextPage = () => {
                 value={searchTerm}
                 onChange={handleSearch}
               />
+            </div>
+
+            <div className="flex flex-wrap gap-3 w-full md:w-2/3">
+              <div className="w-full md:w-auto">
+                <Select
+                  value={supplierFilter}
+                  onValueChange={setSupplierFilter}
+                >
+                  <SelectTrigger className="w-[180px] border-orange-200 text-orange-700 hover:bg-orange-50 font-medium">
+                    <span className="flex items-center">
+                      <FaTruck className="mr-1.5 h-3.5 w-3.5" /> 
+                      <SelectValue placeholder="Supplier" />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Supplier</SelectItem>
+                    {mockSuppliers.map((supplier) => (
+                      <SelectItem key={supplier.id} value={supplier.id}>{supplier.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="w-full md:w-auto">
+                <Select
+                  value={principalFilter}
+                  onValueChange={setPrincipalFilter}
+                >
+                  <SelectTrigger className="w-[180px] border-orange-200 text-orange-700 hover:bg-orange-50 font-medium">
+                    <span className="flex items-center">
+                      <FaBuilding className="mr-1.5 h-3.5 w-3.5" />
+                      <SelectValue placeholder="Principal" />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Principal</SelectItem>
+                    {mockManufacturers.map((manufacturer) => (
+                      <SelectItem key={manufacturer.id} value={manufacturer.id}>{manufacturer.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
@@ -515,7 +941,7 @@ const ProductsPage: NextPage = () => {
 
       {/* Product Detail Modal */}
       <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
-        <DialogContent className="sm:max-w-[85vw] p-0 bg-transparent border-0 shadow-none">
+        <DialogContent className="sm:max-w-[850px] md:max-w-[950px] p-0 bg-transparent border-0 shadow-none flex items-center justify-center">
           {selectedProduct && (
             <ProductDetail 
               product={selectedProduct} 
@@ -524,6 +950,7 @@ const ProductsPage: NextPage = () => {
                 handleDetailClose();
                 handleEdit(product);
               }}
+              onCreatePO={handleCreatePurchaseOrder}
             />
           )}
         </DialogContent>

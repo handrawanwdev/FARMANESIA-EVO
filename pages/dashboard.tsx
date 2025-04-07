@@ -6,14 +6,21 @@ import DashboardPage from "@/modules/dashboard/module-dashboard";
 const Dashboard: NextPage = () => {
   return (
     <FarmanesiaDashboardLayout title="Dashboard">
-      <div className="relative min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      {/* Hero section with gradient background */}
+      <div className="relative min-h-screen bg-gradient-to-br from-orange-50 to-red-50">
         {/* Decorative elements */}
-        <div className="absolute top-0 right-0 h-64 w-64 bg-gradient-to-bl from-orange-400/10 to-amber-300/5 rounded-full blur-3xl -z-0"></div>
-        <div className="absolute bottom-0 left-0 h-64 w-64 bg-gradient-to-tr from-orange-500/10 to-amber-400/5 rounded-full blur-3xl -z-0"></div>
-        <div className="absolute top-1/2 left-1/3 h-64 w-64 bg-gradient-to-tr from-amber-500/10 to-orange-400/5 rounded-full blur-3xl -z-0"></div>
+        <div className="absolute top-0 right-0 h-64 w-64 bg-gradient-to-bl from-red-500/20 to-orange-400/20 rounded-full blur-3xl -z-0"></div>
+        <div className="absolute bottom-0 left-0 h-64 w-64 bg-gradient-to-tr from-orange-600/20 to-red-500/20 rounded-full blur-3xl -z-0"></div>
         
-        {/* Main content - removed top padding to move content closer to header */}
-        <div className="relative z-10 pt-0 px-4">
+        {/* Main content */}
+        <div className="relative z-10 px-4 py-8 max-w-7xl mx-auto">
+          <div className="mb-12">
+            <h1 className="text-4xl font-bold text-orange-800 mb-4">Pharmacy Dashboard</h1>
+            <p className="text-lg text-orange-600 max-w-2xl">
+              Manage your pharmacy operations with our comprehensive dashboard
+            </p>
+          </div>
+          
           <DashboardPage />
         </div>
       </div>
