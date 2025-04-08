@@ -15,15 +15,101 @@ import {
 } from '@/components/ui/select'
 import { 
   FaSearch, FaEye, FaFileInvoice, FaFileDownload,
-  FaCheckDouble, FaTimesCircle, FaPrint, FaBoxOpen, FaHistory
+  FaCheckDouble, FaTimesCircle, FaPrint, FaBoxOpen, FaHistory,
+  FaClock, FaCheck, FaShippingFast, FaFilePdf, FaFileAlt, FaInfoCircle
 } from 'react-icons/fa'
-import { toast } from '@/components/ui/use-toast'
+import { useToast } from '@/components/ui/use-toast'
 import { format, addDays, subDays } from 'date-fns'
 import { DateRange } from 'react-day-picker'
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 
-// Mock data for completed purchase orders
-const mockCompletedOrders = [
+// Mock data for purchase orders - now includes both completed and pending orders
+const mockOrders = [
+  // Pending orders
+  {
+    id: "po001",
+    poNumber: "PO-20250330-001",
+    date: "2025-03-30",
+    supplier: {
+      id: "sup001",
+      name: "PT Kimia Farma"
+    },
+    expectedDelivery: "2025-04-10",
+    totalItems: 5,
+    totalValue: 12500000,
+    status: "awaiting_approval",
+    paymentStatus: "unpaid",
+    invoiceNumber: "-",
+    items: [
+      { id: "item001", product: "Paracetamol 500mg", quantity: 1000, unitPrice: 1200, subtotal: 1200000 },
+      { id: "item002", product: "Amoxicillin 500mg", quantity: 500, unitPrice: 2500, subtotal: 1250000 },
+      { id: "item003", product: "Omeprazole 20mg", quantity: 300, unitPrice: 3200, subtotal: 960000 },
+      { id: "item004", product: "Cetirizine 10mg", quantity: 800, unitPrice: 1800, subtotal: 1440000 },
+      { id: "item005", product: "Vitamin C 500mg", quantity: 2000, unitPrice: 950, subtotal: 1900000 }
+    ]
+  },
+  {
+    id: "po002",
+    poNumber: "PO-20250328-002",
+    date: "2025-03-28",
+    supplier: {
+      id: "sup002",
+      name: "PT Phapros"
+    },
+    expectedDelivery: "2025-04-15",
+    totalItems: 3,
+    totalValue: 8750000,
+    status: "approved",
+    paymentStatus: "unpaid",
+    invoiceNumber: "-",
+    items: [
+      { id: "item006", product: "Captopril 25mg", quantity: 1500, unitPrice: 1800, subtotal: 2700000 },
+      { id: "item007", product: "Metformin 500mg", quantity: 1200, unitPrice: 2250, subtotal: 2700000 },
+      { id: "item008", product: "Simvastatin 20mg", quantity: 1000, unitPrice: 3350, subtotal: 3350000 }
+    ]
+  },
+  {
+    id: "po003",
+    poNumber: "PO-20250325-003",
+    date: "2025-03-25",
+    supplier: {
+      id: "sup003",
+      name: "PT Kalbe Farma"
+    },
+    expectedDelivery: "2025-04-05",
+    totalItems: 4,
+    totalValue: 15200000,
+    status: "shipped",
+    paymentStatus: "unpaid",
+    invoiceNumber: "INV-KLB-25040501",
+    items: [
+      { id: "item009", product: "Lansoprazole 30mg", quantity: 800, unitPrice: 4200, subtotal: 3360000 },
+      { id: "item010", product: "Amlodipine 10mg", quantity: 1000, unitPrice: 3800, subtotal: 3800000 },
+      { id: "item011", product: "Cefalexin 500mg", quantity: 600, unitPrice: 5900, subtotal: 3540000 },
+      { id: "item012", product: "Loperamide 2mg", quantity: 1500, unitPrice: 3000, subtotal: 4500000 }
+    ]
+  },
+  {
+    id: "po004",
+    poNumber: "PO-20250323-004",
+    date: "2025-03-23",
+    supplier: {
+      id: "sup004",
+      name: "PT Dexa Medica"
+    },
+    expectedDelivery: "2025-04-03",
+    totalItems: 2,
+    totalValue: 9500000,
+    status: "partial_delivery",
+    paymentStatus: "partial",
+    invoiceNumber: "INV-DXM-25040301",
+    items: [
+      { id: "item013", product: "Ibuprofen 400mg", quantity: 1200, unitPrice: 3500, subtotal: 4200000 },
+      { id: "item014", product: "Ranitidine 150mg", quantity: 1500, unitPrice: 3500, subtotal: 5250000 }
+    ]
+  },
+  
+  // Completed orders
   {
     id: "po101",
     poNumber: "PO-20250315-101",
@@ -140,11 +226,14 @@ const mockCompletedOrders = [
 ];
 
 export function OrderHistory() {
+  const { toast } = useToast();
   const [orderDetailOpen, setOrderDetailOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>("details");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [poDocumentOpen, setPoDocumentOpen] = useState(false);
+  const [invoiceDocumentOpen, setInvoiceDocumentOpen] = useState(false);
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: subDays(new Date(), 30),
     to: new Date(),
@@ -155,50 +244,345 @@ export function OrderHistory() {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(amount);
   };
 
-  // Handle viewing order details
+  // Function to handle viewing order details
   const handleViewOrder = (orderId: string) => {
-    const order = mockCompletedOrders.find(order => order.id === orderId);
-    if (order) {
+    const order = mockOrders.find(o => o.id === orderId);
+    setSelectedOrder(order);
+    setOrderDetailOpen(true);
+  };
+  
+  // Function to handle printing invoice
+  const handlePrintInvoice = (orderId: string) => {
+    const order = mockOrders.find(o => o.id === orderId);
+    
+    // Only allow printing for completed orders
+    if (order && (order.status === 'completed' || order.status === 'partial_delivery')) {
       setSelectedOrder(order);
-      setOrderDetailOpen(true);
-      setActiveTab("details");
+      setInvoiceDocumentOpen(true);
+      
+      toast({
+        title: "Mencetak Faktur",
+        description: `Sedang menyiapkan faktur untuk pesanan ${orderId}`,
+      });
+    } else {
+      toast({
+        title: "Tidak dapat mencetak",
+        description: "Faktur hanya dapat dicetak setelah pesanan diterima",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  // Function to handle downloading invoice
+  const handleDownloadInvoice = (orderId: string) => {
+    const order = mockOrders.find(o => o.id === orderId);
+    
+    // Only allow downloading for completed orders
+    if (order && (order.status === 'completed' || order.status === 'partial_delivery')) {
+      setSelectedOrder(order);
+      setInvoiceDocumentOpen(true);
+      
+      toast({
+        title: "Mengunduh Faktur",
+        description: `Mulai mengunduh faktur untuk pesanan ${orderId}`,
+      });
+    } else {
+      toast({
+        title: "Tidak dapat mengunduh",
+        description: "Faktur hanya dapat diunduh setelah pesanan diterima",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  // Function to print invoice document from the dialog
+  const printInvoiceDocument = () => {
+    const printContents = document.getElementById('invoice-document-content')?.innerHTML;
+    const originalContents = document.body.innerHTML;
+    
+    if (printContents) {
+      document.body.innerHTML = printContents;
+      window.print();
+      document.body.innerHTML = originalContents;
+      // Restore dialog state
+      setInvoiceDocumentOpen(true);
+    }
+  };
+  
+  // Function to download invoice document as PDF
+  const downloadInvoiceDocument = () => {
+    if (!selectedOrder) return;
+    
+    toast({
+      title: "Mengunduh Faktur",
+      description: `Mengunduh faktur pembelian ${selectedOrder.poNumber}`,
+    });
+    
+    // Create a hidden element to contain the content to download
+    const printContents = document.getElementById('invoice-document-content')?.innerHTML;
+    if (!printContents) return;
+    
+    // Create a new window
+    const documentTitle = `INVOICE_${selectedOrder.invoiceNumber}_${format(new Date(selectedOrder.deliveryDate), 'yyyyMMdd')}`;
+    
+    // Create a hidden iframe to handle the print/save
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    
+    // Add content and styling to the new document
+    const iframeDocument = iframe.contentWindow?.document;
+    if (iframeDocument) {
+      iframeDocument.open();
+      iframeDocument.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>${documentTitle}</title>
+          <style>
+            body { font-family: Arial, sans-serif; }
+            .border-amber-200 { border-color: #fde68a; }
+            .border-amber-500 { border-color: #f59e0b; }
+            .bg-amber-50 { background-color: #fffbeb; }
+            .bg-amber-50\/30 { background-color: rgba(255, 251, 235, 0.3); }
+            .text-amber-700 { color: #b45309; }
+            .text-gray-500 { color: #6b7280; }
+            .text-gray-600 { color: #4b5563; }
+            .font-bold { font-weight: 700; }
+            .font-medium { font-weight: 500; }
+            .text-2xl { font-size: 1.5rem; }
+            .text-xl { font-size: 1.25rem; }
+            .bg-gradient-to-r { background-image: linear-gradient(to right, var(--tw-gradient-stops)); }
+            .from-orange-400 { --tw-gradient-from: #fb923c; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(251, 146, 60, 0)); }
+            .to-amber-500 { --tw-gradient-to: #f59e0b; }
+            .border { border-width: 1px; }
+            .border-b { border-bottom-width: 1px; }
+            .border-b-2 { border-bottom-width: 2px; }
+            .rounded-full { border-radius: 9999px; }
+            .rounded-lg { border-radius: 0.5rem; }
+            .p-2 { padding: 0.5rem; }
+            .p-6 { padding: 1.5rem; }
+            .mb-2 { margin-bottom: 0.5rem; }
+            .mb-4 { margin-bottom: 1rem; }
+            .mb-6 { margin-bottom: 1.5rem; }
+            .mb-8 { margin-bottom: 2rem; }
+            .mb-12 { margin-bottom: 3rem; }
+            .mt-12 { margin-top: 3rem; }
+            .w-full { width: 100%; }
+            .h-20 { height: 5rem; }
+            .w-20 { width: 5rem; }
+            .flex { display: flex; }
+            .items-center { align-items: center; }
+            .items-start { align-items: flex-start; }
+            .justify-center { justify-content: center; }
+            .justify-between { justify-content: space-between; }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .text-left { text-align: left; }
+            .text-white { color: #ffffff; }
+            .grid { display: grid; }
+            .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+            .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .gap-4 { gap: 1rem; }
+            .gap-8 { gap: 2rem; }
+            table { border-collapse: collapse; width: 100%; }
+            th, td { padding: 8px; border: 1px solid #fde68a; }
+            th { background-color: #fffbeb; text-align: left; }
+            tr:nth-child(even) { background-color: rgba(255, 251, 235, 0.3); }
+            @media print { body { -webkit-print-color-adjust: exact; } }
+          </style>
+        </head>
+        <body>
+          <div style="padding: 20px;">
+            ${printContents}
+          </div>
+        </body>
+        </html>
+      `);
+      iframeDocument.close();
+      
+      // Wait for content to load, then trigger download
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+          
+          // Remove iframe after printing is done/cancelled
+          setTimeout(() => {
+            document.body.removeChild(iframe);
+          }, 1000);
+        } catch (err) {
+          console.error('Error printing document:', err);
+          document.body.removeChild(iframe);
+          toast({
+            title: "Error",
+            description: `Terjadi kesalahan saat mengunduh dokumen`,
+          });
+        }
+      }, 1000);
+    }
+  };
+  
+  // Function to handle viewing PO document
+  const handleViewPoDocument = (orderId: string) => {
+    const order = mockOrders.find(o => o.id === orderId);
+    setSelectedOrder(order);
+    setPoDocumentOpen(true);
+  };
+  
+  // Function to print PO document from the dialog
+  const printPoDocument = () => {
+    const printContents = document.getElementById('po-document-content')?.innerHTML;
+    const originalContents = document.body.innerHTML;
+    
+    if (printContents) {
+      document.body.innerHTML = printContents;
+      window.print();
+      document.body.innerHTML = originalContents;
+      // Restore dialog state
+      setPoDocumentOpen(true);
+    }
+  };
+  
+  // Function to download PO document as PDF
+  const downloadPoDocument = () => {
+    if (!selectedOrder) return;
+    
+    toast({
+      title: "Mengunduh Dokumen PO",
+      description: `Mengunduh dokumen Purchase Order ${selectedOrder.poNumber}`,
+    });
+    
+    // Create a hidden element to contain the content to download
+    const printContents = document.getElementById('po-document-content')?.innerHTML;
+    if (!printContents) return;
+    
+    // Create a new window
+    const documentTitle = `PO_${selectedOrder.poNumber}_${format(new Date(selectedOrder.date), 'yyyyMMdd')}`;
+    
+    // Create a hidden iframe to handle the print/save
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    
+    // Add content and styling to the new document
+    const iframeDocument = iframe.contentWindow?.document;
+    if (iframeDocument) {
+      iframeDocument.open();
+      iframeDocument.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>${documentTitle}</title>
+          <style>
+            body { font-family: Arial, sans-serif; }
+            .border-amber-200 { border-color: #fde68a; }
+            .border-amber-500 { border-color: #f59e0b; }
+            .bg-amber-50 { background-color: #fffbeb; }
+            .bg-amber-50\/30 { background-color: rgba(255, 251, 235, 0.3); }
+            .text-amber-700 { color: #b45309; }
+            .text-gray-500 { color: #6b7280; }
+            .text-gray-600 { color: #4b5563; }
+            .font-bold { font-weight: 700; }
+            .font-medium { font-weight: 500; }
+            .text-2xl { font-size: 1.5rem; }
+            .text-xl { font-size: 1.25rem; }
+            .bg-gradient-to-r { background-image: linear-gradient(to right, var(--tw-gradient-stops)); }
+            .from-orange-400 { --tw-gradient-from: #fb923c; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(251, 146, 60, 0)); }
+            .to-amber-500 { --tw-gradient-to: #f59e0b; }
+            .border { border-width: 1px; }
+            .border-b { border-bottom-width: 1px; }
+            .border-b-2 { border-bottom-width: 2px; }
+            .rounded-full { border-radius: 9999px; }
+            .rounded-lg { border-radius: 0.5rem; }
+            .p-2 { padding: 0.5rem; }
+            .p-6 { padding: 1.5rem; }
+            .mb-2 { margin-bottom: 0.5rem; }
+            .mb-4 { margin-bottom: 1rem; }
+            .mb-6 { margin-bottom: 1.5rem; }
+            .mb-8 { margin-bottom: 2rem; }
+            .mb-12 { margin-bottom: 3rem; }
+            .mt-12 { margin-top: 3rem; }
+            .w-full { width: 100%; }
+            .h-20 { height: 5rem; }
+            .w-20 { width: 5rem; }
+            .flex { display: flex; }
+            .items-center { align-items: center; }
+            .items-start { align-items: flex-start; }
+            .justify-center { justify-content: center; }
+            .justify-between { justify-content: space-between; }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .text-left { text-align: left; }
+            .text-white { color: #ffffff; }
+            .grid { display: grid; }
+            .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+            .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .gap-4 { gap: 1rem; }
+            .gap-8 { gap: 2rem; }
+            table { border-collapse: collapse; width: 100%; }
+            th, td { padding: 8px; border: 1px solid #fde68a; }
+            th { background-color: #fffbeb; text-align: left; }
+            tr:nth-child(even) { background-color: rgba(255, 251, 235, 0.3); }
+            @media print { body { -webkit-print-color-adjust: exact; } }
+          </style>
+        </head>
+        <body>
+          <div style="padding: 20px;">
+            ${printContents}
+          </div>
+        </body>
+        </html>
+      `);
+      iframeDocument.close();
+      
+      // Wait for content to load, then trigger download
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+          
+          // Remove iframe after printing is done/cancelled
+          setTimeout(() => {
+            document.body.removeChild(iframe);
+          }, 1000);
+        } catch (err) {
+          console.error('Error printing document:', err);
+          document.body.removeChild(iframe);
+          toast({
+            title: "Error",
+            description: `Terjadi kesalahan saat mengunduh dokumen`,
+          });
+        }
+      }, 1000);
     }
   };
 
-  // Handle printing invoice
-  const handlePrintInvoice = (orderId: string) => {
-    // In a real app, this would generate and print a PDF invoice
-    console.log("Printing invoice for order:", orderId);
-    toast({
-      title: "Mencetak Faktur",
-      description: `Faktur untuk pesanan ${mockCompletedOrders.find(order => order.id === orderId)?.poNumber} sedang dicetak`,
-    });
-  };
-
-  // Handle downloading invoice
-  const handleDownloadInvoice = (orderId: string) => {
-    // In a real app, this would generate and download a PDF invoice
-    console.log("Downloading invoice for order:", orderId);
-    toast({
-      title: "Mengunduh Faktur",
-      description: `Faktur untuk pesanan ${mockCompletedOrders.find(order => order.id === orderId)?.poNumber} sedang diunduh`,
-    });
-  };
-
   // Filter orders based on search query, status, and date range
-  const filteredOrders = mockCompletedOrders.filter(order => {
+  const filteredOrders = mockOrders.filter(order => {
     const matchesSearch = 
       order.poNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       order.supplier.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       order.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase());
-    
+
     const matchesStatus = statusFilter === "all" || order.status === statusFilter;
-    
+
     const orderDate = new Date(order.date);
-    const matchesDateRange = 
+    const matchesDateRange =
       (!dateRange?.from || orderDate >= dateRange.from) &&
       (!dateRange?.to || orderDate <= dateRange.to);
-    
+
     return matchesSearch && matchesStatus && matchesDateRange;
   });
 
@@ -206,8 +590,8 @@ export function OrderHistory() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "completed":
-        return { 
-          label: "Selesai", 
+        return {
+          label: "Selesai",
           variant: "outline" as const,
           icon: <FaCheckDouble className="mr-1 h-3 w-3" />,
           className: "border-green-200 text-green-700 bg-green-50"
@@ -222,6 +606,34 @@ export function OrderHistory() {
       case "partial":
         return { 
           label: "Sebagian", 
+          variant: "outline" as const,
+          icon: <FaBoxOpen className="mr-1 h-3 w-3" />,
+          className: "border-orange-200 text-orange-700 bg-orange-50"
+        };
+      case "awaiting_approval":
+        return { 
+          label: "Menunggu Persetujuan", 
+          variant: "outline" as const,
+          icon: <FaClock className="mr-1 h-3 w-3" />,
+          className: "border-amber-200 text-amber-700 bg-amber-50"
+        };
+      case "approved":
+        return { 
+          label: "Disetujui", 
+          variant: "outline" as const,
+          icon: <FaCheck className="mr-1 h-3 w-3" />,
+          className: "border-blue-200 text-blue-700 bg-blue-50"
+        };
+      case "shipped":
+        return { 
+          label: "Dikirim", 
+          variant: "outline" as const,
+          icon: <FaShippingFast className="mr-1 h-3 w-3" />,
+          className: "border-purple-200 text-purple-700 bg-purple-50"
+        };
+      case "partial_delivery":
+        return { 
+          label: "Pengiriman Sebagian", 
           variant: "outline" as const,
           icon: <FaBoxOpen className="mr-1 h-3 w-3" />,
           className: "border-orange-200 text-orange-700 bg-orange-50"
@@ -288,7 +700,7 @@ export function OrderHistory() {
             Riwayat Pesanan
           </CardTitle>
           <CardDescription>
-            Lihat riwayat pesanan yang telah selesai atau dikembalikan
+            Lihat riwayat semua pesanan, termasuk pesanan tertunda dan yang telah selesai
           </CardDescription>
         </CardHeader>
         
@@ -313,6 +725,10 @@ export function OrderHistory() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Semua Status</SelectItem>
+                      <SelectItem value="awaiting_approval">Menunggu Persetujuan</SelectItem>
+                      <SelectItem value="approved">Disetujui</SelectItem>
+                      <SelectItem value="shipped">Dikirim</SelectItem>
+                      <SelectItem value="partial_delivery">Pengiriman Sebagian</SelectItem>
                       <SelectItem value="completed">Selesai</SelectItem>
                       <SelectItem value="returned">Dikembalikan</SelectItem>
                       <SelectItem value="partial">Sebagian</SelectItem>
@@ -411,6 +827,16 @@ export function OrderHistory() {
                                 title="Unduh Faktur"
                               >
                                 <FaFileDownload className="h-4 w-4" />
+                              </Button>
+                              
+                              <Button 
+                                variant="ghost" 
+                                size="sm"
+                                className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8 p-0"
+                                onClick={() => handleViewPoDocument(order.id)}
+                                title="Dokumen PO"
+                              >
+                                <FaFileAlt className="h-4 w-4" />
                               </Button>
                             </div>
                           </TableCell>
@@ -565,21 +991,362 @@ export function OrderHistory() {
           )}
           
           <DialogFooter className="flex gap-2">
-            <Button 
-              variant="outline"
-              onClick={() => handleDownloadInvoice(selectedOrder?.id)}
-              className="border-green-200 text-green-700 hover:bg-green-50"
-            >
-              <FaFileDownload className="mr-2 h-4 w-4" />
-              Unduh Faktur
-            </Button>
-            <Button 
-              onClick={() => handlePrintInvoice(selectedOrder?.id)}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
-            >
-              <FaPrint className="mr-2 h-4 w-4" />
-              Cetak Faktur
-            </Button>
+            {(selectedOrder?.status === 'completed' || selectedOrder?.status === 'partial_delivery') && (
+              <>
+                <Button 
+                  variant="outline"
+                  onClick={() => handleDownloadInvoice(selectedOrder?.id)}
+                  className="border-green-200 text-green-700 hover:bg-green-50"
+                >
+                  <FaFileDownload className="mr-2 h-4 w-4" />
+                  Unduh Faktur
+                </Button>
+                <Button 
+                  onClick={() => handlePrintInvoice(selectedOrder?.id)}
+                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+                >
+                  <FaPrint className="mr-2 h-4 w-4" />
+                  Cetak Faktur
+                </Button>
+              </>
+            )}
+            {!(selectedOrder?.status === 'completed' || selectedOrder?.status === 'partial_delivery') && (
+              <div className="flex items-center text-amber-600 italic text-sm">
+                <FaInfoCircle className="mr-2 h-4 w-4" />
+                Faktur dapat diunduh/dicetak setelah pesanan diterima
+              </div>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      {/* PO Document Dialog */}
+      <Dialog open={poDocumentOpen} onOpenChange={setPoDocumentOpen}>
+        <DialogContent className="max-w-4xl overflow-y-auto max-h-[90vh]">
+          {/* Decorative header element */}
+          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-orange-500 to-amber-400"></div>
+          
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold flex items-center gap-2">
+              <FaFilePdf className="h-5 w-5 text-orange-500" />
+              Dokumen Purchase Order
+            </DialogTitle>
+            <DialogDescription>
+              Cetak atau unduh dokumen Purchase Order ini
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div id="po-document-content" className="p-6 bg-white rounded-lg border border-gray-200 mb-4 print:shadow-none">
+            {selectedOrder && (
+              <div className="space-y-6">
+                {/* Pharmacy Header / Kop Surat */}
+                <div className="text-center border-b pb-4 mb-6">
+                  <div className="flex items-center justify-center gap-3 mb-2">
+                    <div className="h-12 w-12 rounded-full bg-gradient-to-r from-orange-500 to-amber-400 flex items-center justify-center">
+                      <span className="text-white font-bold text-lg">F</span>
+                    </div>
+                    <h1 className="text-2xl font-bold text-gray-800 mt-1">APOTEK FARMAX</h1>
+                  </div>
+                  <p className="text-gray-600">Jl. Kesehatan No. 123, Jakarta Selatan, 12345</p>
+                  <p className="text-gray-600">Telp: (021) 555-7890 | Email: info@apotekfarmax.com</p>
+                </div>
+                
+                {/* PO Header */}
+                <div className="flex justify-between border-b pb-4">
+                  <div>
+                    <h2 className="text-xl font-bold">PURCHASE ORDER</h2>
+                    <p className="text-gray-600">Nomor: {selectedOrder.poNumber}</p>
+                    <p className="text-gray-600">Tanggal: {new Date(selectedOrder.date).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric'
+                    })}</p>
+                  </div>
+                  <div className="text-right">
+                    <h3 className="font-semibold">Supplier:</h3>
+                    <p className="font-medium">{selectedOrder.supplier.name}</p>
+                    <p className="text-sm text-gray-600">ID: {selectedOrder.supplier.id}</p>
+                  </div>
+                </div>
+                
+                {/* PO Items */}
+                <div>
+                  <h3 className="font-semibold mb-2">Daftar Item:</h3>
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="px-4 py-2 text-left">No.</th>
+                        <th className="px-4 py-2 text-left">Produk</th>
+                        <th className="px-4 py-2 text-right">Qty</th>
+                        <th className="px-4 py-2 text-right">Harga Satuan</th>
+                        <th className="px-4 py-2 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item: any, index: number) => (
+                        <tr key={item.id} className="border-b border-gray-200">
+                          <td className="px-4 py-2">{index + 1}</td>
+                          <td className="px-4 py-2">{item.product}</td>
+                          <td className="px-4 py-2 text-right">{item.quantity}</td>
+                          <td className="px-4 py-2 text-right">{formatCurrency(item.unitPrice)}</td>
+                          <td className="px-4 py-2 text-right">{formatCurrency(item.subtotal)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="font-medium">
+                      <tr>
+                        <td colSpan={4} className="px-4 py-2 text-right">Total</td>
+                        <td className="px-4 py-2 text-right">{formatCurrency(selectedOrder.totalValue)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                
+                {/* PO Notes */}
+                <div>
+                  <h3 className="font-semibold mb-1">Catatan:</h3>
+                  <p className="text-sm text-gray-600">1. Harap cantumkan nomor PO pada semua korespondensi dan faktur.</p>
+                  <p className="text-sm text-gray-600">2. Pengiriman sesuai jadwal yang telah disepakati.</p>
+                  <p className="text-sm text-gray-600">3. Pembayaran akan dilakukan sesuai dengan syarat yang berlaku.</p>
+                </div>
+                
+                {/* Signatures */}
+                <div className="grid grid-cols-2 gap-12 mt-12">
+                  <div className="text-center">
+                    <p className="font-semibold mb-8">Dibuat oleh:</p>
+                    <div className="border-b border-gray-400 pb-1 mb-1 mx-auto w-48"></div>
+                    <p className="font-medium">Nurul Hidayah</p>
+                    <p className="text-sm text-gray-600">Staff Purchasing</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="font-semibold mb-8">Disetujui oleh:</p>
+                    <div className="border-b border-gray-400 pb-1 mb-1 mx-auto w-48"></div>
+                    <p className="font-medium">Budi Santoso, S.Farm, Apt</p>
+                    <p className="text-sm text-gray-600">Apoteker Penanggung Jawab</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <div className="flex gap-3">
+              <Button variant="outline" onClick={() => setPoDocumentOpen(false)}>
+                Tutup
+              </Button>
+              <Button 
+                variant="outline" 
+                className="bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                onClick={printPoDocument}
+              >
+                <FaPrint className="mr-2 h-4 w-4" />
+                Print
+              </Button>
+              <Button 
+                className="bg-gradient-to-r from-orange-500 to-amber-400 text-white hover:from-orange-600 hover:to-amber-500"
+                onClick={downloadPoDocument}
+              >
+                <FaFileDownload className="mr-2 h-4 w-4" />
+                Download PDF
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Invoice Document Dialog */}
+      <Dialog open={invoiceDocumentOpen} onOpenChange={setInvoiceDocumentOpen}>
+        <DialogContent className="max-w-4xl overflow-y-auto max-h-[90vh]">
+          {/* Decorative header element */}
+          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-orange-500 to-amber-400"></div>
+          
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold flex items-center gap-2">
+              <FaFileInvoice className="h-5 w-5 text-orange-500" />
+              Faktur Pembelian
+            </DialogTitle>
+            <DialogDescription>
+              Cetak atau unduh faktur pembelian ini
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div id="invoice-document-content" className="p-6 bg-white rounded-lg border border-gray-200 mb-4 print:shadow-none">
+            {selectedOrder && (
+              <div className="space-y-6">
+                {/* Pharmacy Header / Kop Surat */}
+                <div className="text-center border-b pb-4 mb-6">
+                  <div className="flex items-center justify-center gap-3 mb-2">
+                    <div className="h-12 w-12 rounded-full bg-gradient-to-r from-orange-500 to-amber-400 flex items-center justify-center">
+                      <span className="text-white font-bold text-lg">F</span>
+                    </div>
+                    <h1 className="text-2xl font-bold text-gray-800 mt-1">APOTEK FARMAX</h1>
+                  </div>
+                  <p className="text-gray-600">Jl. Kesehatan No. 123, Jakarta Selatan, 12345</p>
+                  <p className="text-gray-600">Telp: (021) 555-7890 | Email: info@apotekfarmax.com</p>
+                </div>
+                
+                {/* Invoice Header */}
+                <div className="flex justify-between border-b pb-4">
+                  <div>
+                    <h2 className="text-xl font-bold">FAKTUR PEMBELIAN</h2>
+                    <p className="text-gray-600">Nomor: {selectedOrder.invoiceNumber}</p>
+                    <p className="text-gray-600">Tanggal Faktur: {new Date(selectedOrder.deliveryDate).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric'
+                    })}</p>
+                    <p className="text-gray-600">Nomor PO: {selectedOrder.poNumber}</p>
+                  </div>
+                  <div className="text-right">
+                    <h3 className="font-semibold">Supplier:</h3>
+                    <p className="font-medium">{selectedOrder.supplier.name}</p>
+                    <p className="text-sm text-gray-600">ID: {selectedOrder.supplier.id}</p>
+                  </div>
+                </div>
+                
+                {/* Invoice Items */}
+                <div>
+                  <h3 className="font-semibold mb-2">Detail Produk:</h3>
+                  <table className="w-full text-sm">
+                    <thead className="bg-amber-50">
+                      <tr>
+                        <th className="px-4 py-2 text-left">No.</th>
+                        <th className="px-4 py-2 text-left">Produk</th>
+                        <th className="px-4 py-2 text-right">Qty</th>
+                        <th className="px-4 py-2 text-right">Harga Satuan</th>
+                        <th className="px-4 py-2 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item: any, index: number) => (
+                        <tr key={item.id} className="border-b border-gray-200">
+                          <td className="px-4 py-2">{index + 1}</td>
+                          <td className="px-4 py-2">{item.product}</td>
+                          <td className="px-4 py-2 text-right">{item.quantity}</td>
+                          <td className="px-4 py-2 text-right">{formatCurrency(item.unitPrice)}</td>
+                          <td className="px-4 py-2 text-right">{formatCurrency(item.subtotal)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="font-medium">
+                      <tr>
+                        <td colSpan={4} className="px-4 py-2 text-right">Total</td>
+                        <td className="px-4 py-2 text-right">{formatCurrency(selectedOrder.totalValue)}</td>
+                      </tr>
+                      {selectedOrder.status === 'partial_delivery' && (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-2 text-left italic text-amber-700 bg-amber-50/30">
+                            Catatan: Pengiriman sebagian, beberapa item masih dalam proses pengiriman
+                          </td>
+                        </tr>
+                      )}
+                    </tfoot>
+                  </table>
+                </div>
+                
+                {/* Payment Info */}
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <h3 className="font-semibold mb-2">Informasi Pembayaran:</h3>
+                    <table className="w-full text-sm">
+                      <tbody>
+                        <tr className="border-b border-gray-200">
+                          <td className="px-4 py-2 font-medium">Status Pembayaran</td>
+                          <td className="px-4 py-2">{getPaymentStatusBadge(selectedOrder.paymentStatus).label}</td>
+                        </tr>
+                        {selectedOrder.paymentDate && (
+                          <tr className="border-b border-gray-200">
+                            <td className="px-4 py-2 font-medium">Tanggal Pembayaran</td>
+                            <td className="px-4 py-2">{new Date(selectedOrder.paymentDate).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric'
+                            })}</td>
+                          </tr>
+                        )}
+                        <tr className="border-b border-gray-200">
+                          <td className="px-4 py-2 font-medium">Metode Pembayaran</td>
+                          <td className="px-4 py-2">Transfer Bank</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  
+                  <div>
+                    <h3 className="font-semibold mb-2">Informasi Pengiriman:</h3>
+                    <table className="w-full text-sm">
+                      <tbody>
+                        <tr className="border-b border-gray-200">
+                          <td className="px-4 py-2 font-medium">Tanggal Pesanan</td>
+                          <td className="px-4 py-2">{new Date(selectedOrder.date).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric'
+                          })}</td>
+                        </tr>
+                        <tr className="border-b border-gray-200">
+                          <td className="px-4 py-2 font-medium">Tanggal Terima</td>
+                          <td className="px-4 py-2">{new Date(selectedOrder.deliveryDate).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric'
+                          })}</td>
+                        </tr>
+                        <tr className="border-b border-gray-200">
+                          <td className="px-4 py-2 font-medium">Status Pengiriman</td>
+                          <td className="px-4 py-2">{getStatusBadge(selectedOrder.status).label}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                
+                {/* Signatures */}
+                <div className="grid grid-cols-3 gap-8 mt-12">
+                  <div className="text-center">
+                    <p className="font-semibold mb-8">Dibuat Oleh:</p>
+                    <div className="border-b border-gray-400 pb-1 mb-1 mx-auto w-48"></div>
+                    <p className="font-medium">Nurul Hidayah</p>
+                    <p className="text-sm text-gray-600">Staff Purchasing</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="font-semibold mb-8">Mengetahui:</p>
+                    <div className="border-b border-gray-400 pb-1 mb-1 mx-auto w-48"></div>
+                    <p className="font-medium">Rina Wulandari</p>
+                    <p className="text-sm text-gray-600">Kepala Farmasi</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="font-semibold mb-8">Disetujui Oleh:</p>
+                    <div className="border-b border-gray-400 pb-1 mb-1 mx-auto w-48"></div>
+                    <p className="font-medium">Budi Santoso, S.Farm, Apt</p>
+                    <p className="text-sm text-gray-600">Apoteker Penanggung Jawab</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <div className="flex gap-3">
+              <Button variant="outline" onClick={() => setInvoiceDocumentOpen(false)}>
+                Tutup
+              </Button>
+              <Button 
+                variant="outline" 
+                className="bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                onClick={printInvoiceDocument}
+              >
+                <FaPrint className="mr-2 h-4 w-4" />
+                Print
+              </Button>
+              <Button 
+                className="bg-gradient-to-r from-orange-500 to-amber-400 text-white hover:from-orange-600 hover:to-amber-500"
+                onClick={downloadInvoiceDocument}
+              >
+                <FaFileDownload className="mr-2 h-4 w-4" />
+                Download PDF
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
