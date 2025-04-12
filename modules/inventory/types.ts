@@ -258,7 +258,8 @@ export const mockProducts: Product[] = [
     unit: 'Tablet',
     minStock: 20,
     description: 'Obat untuk meredakan demam dan nyeri ringan hingga sedang',
-    imageUrl: '/images/products/paracetamol.jpg',
+    // imageUrl dihapus untuk menguji gambar default tablet
+    drugClassification: 'N02BE01',
     dateAdded: new Date('2024-01-15'),
   },
   {
@@ -269,7 +270,8 @@ export const mockProducts: Product[] = [
     unit: 'Kapsul',
     minStock: 15,
     description: 'Antibiotik untuk mengobati berbagai infeksi bakteri',
-    imageUrl: '/images/products/amoxicillin.jpg',
+    drugClassification: 'J01CA04',
+    // Gambar default kapsul akan ditampilkan
     dateAdded: new Date('2024-01-20'),
   },
   {
@@ -282,6 +284,18 @@ export const mockProducts: Product[] = [
     description: 'Suplemen untuk meningkatkan daya tahan tubuh',
     imageUrl: '/images/products/vitaminc.jpg',
     dateAdded: new Date('2024-01-25'),
+  },
+  {
+    id: '14',
+    name: 'Insulin Pen',
+    sku: 'INJ001',
+    categoryId: '3',
+    unit: 'Unit',
+    minStock: 5,
+    description: 'Pen injeksi insulin untuk penderita diabetes',
+    // Gambar default injection akan ditampilkan
+    drugClassification: 'A10AB',
+    dateAdded: new Date('2024-04-15'),
   },
   {
     id: '4',
@@ -302,8 +316,20 @@ export const mockProducts: Product[] = [
     unit: 'Botol',
     minStock: 15,
     description: 'Minyak gosok untuk meredakan gejala flu dan masuk angin',
-    imageUrl: '/images/products/kayuputih.jpg',
+    // Gambar default akan ditampilkan
     dateAdded: new Date('2024-02-05'),
+  },
+  {
+    id: '10',
+    name: 'Sirup Paracetamol 120ml',
+    sku: 'MED005',
+    categoryId: '1',
+    unit: 'Botol',
+    minStock: 12,
+    description: 'Sirup untuk meredakan demam dan nyeri, cocok untuk anak-anak',
+    // Gambar default syrup akan ditampilkan
+    drugClassification: 'N02BE01',
+    dateAdded: new Date('2024-03-01'),
   },
   {
     id: '6',
@@ -315,6 +341,17 @@ export const mockProducts: Product[] = [
     description: 'Antihistamin untuk meredakan gejala alergi',
     imageUrl: '/images/products/cetirizine.jpg',
     dateAdded: new Date('2024-02-10'),
+  },
+  {
+    id: '12',
+    name: 'Loratadine 10mg',
+    sku: 'MED005',
+    categoryId: '2',
+    unit: 'Tablet',
+    minStock: 10,
+    description: 'Antihistamin non-sedatif untuk meredakan gejala alergi',
+    imageUrl: '/images/products/loratadine.jpg',
+    dateAdded: new Date('2024-03-10'),
   },
   {
     id: '7',
@@ -346,7 +383,7 @@ export const mockProducts: Product[] = [
     unit: 'Tube',
     minStock: 7,
     description: 'Krim pelembab untuk kulit wajah kering',
-    imageUrl: '/images/products/nivea.jpg',
+    // Gambar default cream akan ditampilkan
     dateAdded: new Date('2024-02-25'),
   },
   {
@@ -372,14 +409,14 @@ export const mockProducts: Product[] = [
     dateAdded: new Date('2024-03-05'),
   },
   {
-    id: '12',
-    name: 'Loratadine 10mg',
-    sku: 'MED005',
+    id: '13',
+    name: 'Simvastatin 20mg',
+    sku: 'MED007',
     categoryId: '2',
     unit: 'Tablet',
     minStock: 10,
-    description: 'Antihistamin non-sedatif untuk meredakan gejala alergi',
-    imageUrl: '/images/products/loratadine.jpg',
+    description: 'Obat untuk menurunkan kadar kolesterol',
+    imageUrl: '/images/products/simvastatin.jpg',
     dateAdded: new Date('2024-03-10'),
   },
   {

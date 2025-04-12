@@ -32,7 +32,6 @@ import {
 import { Product, mockCategories, mockStocks, mockProductConsumptionStats } from "../types";
 import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
 import { formatRupiah } from "@/lib/utils";
-import Image from "next/image";
 import { calculateAllStockMetrics } from "../utils/stockCalculations";
 import {
   Tooltip,
@@ -40,6 +39,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import ProductImage from "./ProductImage";
 
 interface ProductTableProps {
   products: Product[];
@@ -97,6 +97,41 @@ const ProductTable: React.FC<ProductTableProps> = ({
   
   // Calculate total pages
   const totalPages = Math.ceil(sortedProducts.length / itemsPerPage);
+  
+  // Menentukan tipe produk berdasarkan kategori atau data produk lainnya
+  const determineProductType = (product: Product): 'default' | 'capsule' | 'tablet' | 'syrup' | 'injection' | 'cream' => {
+    const categoryName = getCategoryName(product.categoryId).toLowerCase();
+    const productName = product.name.toLowerCase();
+    
+    // Cek berdasarkan kategori
+    if (categoryName.includes('kapsul') || categoryName.includes('capsule')) {
+      return 'capsule';
+    } else if (categoryName.includes('tablet') || categoryName.includes('pill')) {
+      return 'tablet';
+    } else if (categoryName.includes('sirup') || categoryName.includes('syrup') || categoryName.includes('cair')) {
+      return 'syrup';
+    } else if (categoryName.includes('injeksi') || categoryName.includes('injection') || categoryName.includes('suntik')) {
+      return 'injection';
+    } else if (categoryName.includes('krim') || categoryName.includes('cream') || categoryName.includes('salep') || categoryName.includes('ointment')) {
+      return 'cream';
+    }
+    
+    // Cek berdasarkan nama produk jika kategori tidak menentukan
+    if (productName.includes('kapsul') || productName.includes('capsule')) {
+      return 'capsule';
+    } else if (productName.includes('tablet') || productName.includes('tab ')) {
+      return 'tablet';
+    } else if (productName.includes('sirup') || productName.includes('syrup') || productName.includes(' cair')) {
+      return 'syrup';
+    } else if (productName.includes('injeksi') || productName.includes('injection') || productName.includes('suntik')) {
+      return 'injection';
+    } else if (productName.includes('krim') || productName.includes('cream') || productName.includes('salep') || productName.includes('ointment')) {
+      return 'cream';
+    }
+    
+    // Default jika tidak ada yang cocok
+    return 'default';
+  };
 
   const handlePageChange = (pageNumber: number) => {
     setCurrentPage(pageNumber);
@@ -273,20 +308,12 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 return (
                   <TableRow key={product.id} className="hover:bg-orange-50/30">
                     <TableCell className="align-middle">
-                      {product.imageUrl ? (
-                        <div className="relative w-12 h-12 rounded-md overflow-hidden">
-                          <Image 
-                            src={product.imageUrl} 
-                            alt={product.name} 
-                            layout="fill" 
-                            objectFit="cover"
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-12 h-12 rounded-md bg-gray-100 flex items-center justify-center">
-                          <FaBoxOpen size={24} className="text-gray-400" />
-                        </div>
-                      )}
+                      <ProductImage 
+                        imageUrl={product.imageUrl} 
+                        productName={product.name}
+                        productType={determineProductType(product)}
+                        size="small"
+                      />
                     </TableCell>
                     <TableCell>
                       <div className="font-medium text-gray-900">{product.name}</div>
@@ -337,9 +364,9 @@ const ProductTable: React.FC<ProductTableProps> = ({
                               variant="outline" 
                               className={`${stockData.status.bgColor} ${stockData.status.color} hover:${stockData.status.bgColor}`}
                             >
-                              {stockData.status.status === 'danger' && <FaExclamationTriangle className="mr-1" size={10} />}
-                              {stockData.status.status === 'warning' && <FaBell className="mr-1" size={10} />}
-                              {stockData.status.status === 'success' && <FaCheckCircle className="mr-1" size={10} />}
+                              {'status' in stockData.status && stockData.status.status === 'danger' && <FaExclamationTriangle className="mr-1" size={10} />}
+                              {'status' in stockData.status && stockData.status.status === 'warning' && <FaBell className="mr-1" size={10} />}
+                              {'status' in stockData.status && stockData.status.status === 'success' && <FaCheckCircle className="mr-1" size={10} />}
                               {stockData.status.label}
                             </Badge>
                           </TooltipTrigger>
