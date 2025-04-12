@@ -34,6 +34,8 @@ import {
   TabsTrigger, 
 } from '@/components/ui/tabs';
 import { Badge } from "@/components/ui/badge";
+// Import the export functions
+import { exportToExcel, exportToPDF, exportToWord } from "@/lib/export";
 import { 
   FaCalendarTimes, 
   FaSearch, 
@@ -47,6 +49,7 @@ import {
   FaArrowRight,
   FaTrash,
   FaExclamationTriangle,
+  FaExclamationCircle,
   FaDownload,
   FaCheckCircle,
   FaTimesCircle,
@@ -98,7 +101,7 @@ const getDaysBetween = (date1: Date, date2: Date) => {
 };
 
 // Interface for expiry item
-interface ExpiryItem {
+export interface ExpiryItem {
   id: string;
   productId: string;
   productName: string;
@@ -109,6 +112,12 @@ interface ExpiryItem {
   currentStock: number;
   value: number;
   status: "expired" | "critical" | "warning" | "good";
+  // Additional fields for export functionality
+  category: string;
+  quantity: number;
+  location: string;
+  supplier: string;
+  costPrice: number;
 }
 
 // Expiry status thresholds in days
@@ -131,7 +140,13 @@ const generateMockExpiryData = (): ExpiryItem[] => {
       daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 1, 15)),
       currentStock: 150,
       value: 1125000, // 150 * 7500
-      status: "warning"
+      status: "warning",
+      // Additional properties for export
+      category: "Analgesik",
+      quantity: 150,
+      location: "Rak A1",
+      supplier: "PT Kimia Farma",
+      costPrice: 7500
     },
     {
       id: "2",
@@ -143,7 +158,13 @@ const generateMockExpiryData = (): ExpiryItem[] => {
       daysRemaining: -getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() - 1, 5)),
       currentStock: 50,
       value: 600000, // 50 * 12000
-      status: "expired"
+      status: "expired",
+      // Additional properties for export
+      category: "Antibiotik",
+      quantity: 50,
+      location: "Rak B2",
+      supplier: "PT Kalbe Farma",
+      costPrice: 12000
     },
     {
       id: "3",
@@ -155,7 +176,13 @@ const generateMockExpiryData = (): ExpiryItem[] => {
       daysRemaining: 20,
       currentStock: 75,
       value: 525000, // 75 * 7000
-      status: "critical"
+      status: "critical",
+      // Additional properties for export
+      category: "Vitamin & Supplement",
+      quantity: 75,
+      location: "Rak C3",
+      supplier: "PT Darya-Varia",
+      costPrice: 7000
     },
     {
       id: "4",
@@ -167,19 +194,31 @@ const generateMockExpiryData = (): ExpiryItem[] => {
       daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 8, 1)),
       currentStock: 100,
       value: 1300000, // 100 * 13000
-      status: "good"
+      status: "good",
+      // Additional properties for export
+      category: "Antasida",
+      quantity: 100,
+      location: "Rak D4",
+      supplier: "PT Dexa Medica",
+      costPrice: 13000
     },
     {
       id: "5",
-      productId: "5",
-      productName: "Cefixime 100mg",
-      sku: "MED106",
-      batchNumber: "B56789",
-      expiryDate: new Date(today.getFullYear(), today.getMonth() + 2, 25),
-      daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 2, 25)),
-      currentStock: 60,
-      value: 840000, // 60 * 14000
-      status: "warning"
+      productId: "5", 
+      productName: "Simvastatin 10mg",
+      sku: "MED043",
+      batchNumber: "B51289",
+      expiryDate: new Date(today.getFullYear(), today.getMonth() + 3, 10),
+      daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 3, 10)),
+      currentStock: 80,
+      value: 640000, // 80 * 8000
+      status: "warning",
+      // Additional properties for export
+      category: "Kardiovaskular",
+      quantity: 80,
+      location: "Rak E5",
+      supplier: "PT Phapros",
+      costPrice: 8000
     },
   ];
 };
@@ -235,6 +274,7 @@ const ExpiryPage: NextPage = () => {
   const [filter, setFilter] = useState<string>("all"); // all, expired, critical, warning, good
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("expiry-asc"); // expiry-asc, expiry-desc, name, value-desc
+  const [filteredItems, setFilteredItems] = useState<ExpiryItem[]>(mockExpiryData)
   
   // Modal states
   const [selectedProduct, setSelectedProduct] = useState<ExpiryItem | null>(null);
@@ -273,7 +313,7 @@ const ExpiryPage: NextPage = () => {
     }
   };
   
-  // Function to filter data based on status
+  // Function to filter and sort data based on filters and search query
   const getFilteredData = () => {
     let filtered = [...mockExpiryData];
     
@@ -282,24 +322,24 @@ const ExpiryPage: NextPage = () => {
       filtered = filtered.filter(item => item.status === filter);
     }
     
-    // Apply search filter
+    // Apply search query filter
     if (searchQuery.trim() !== "") {
       const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        item => 
-          item.productName.toLowerCase().includes(query) ||
-          item.sku.toLowerCase().includes(query) ||
-          item.batchNumber.toLowerCase().includes(query)
+      filtered = filtered.filter(item => 
+        item.productName.toLowerCase().includes(query) ||
+        item.sku.toLowerCase().includes(query) ||
+        item.batchNumber.toLowerCase().includes(query) ||
+        item.category.toLowerCase().includes(query)
       );
     }
     
     // Apply sorting
     switch (sortBy) {
       case "expiry-asc":
-        filtered.sort((a, b) => a.expiryDate.getTime() - b.expiryDate.getTime());
+        filtered.sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
         break;
       case "expiry-desc":
-        filtered.sort((a, b) => b.expiryDate.getTime() - a.expiryDate.getTime());
+        filtered.sort((a, b) => new Date(b.expiryDate).getTime() - new Date(a.expiryDate).getTime());
         break;
       case "name":
         filtered.sort((a, b) => a.productName.localeCompare(b.productName));
@@ -313,6 +353,11 @@ const ExpiryPage: NextPage = () => {
     
     return filtered;
   };
+  
+  // Update filtered items whenever filters change
+  useEffect(() => {
+    setFilteredItems(getFilteredData());
+  }, [filter, searchQuery, sortBy]);
   
   const filteredData = getFilteredData();
   
@@ -353,13 +398,13 @@ const ExpiryPage: NextPage = () => {
         );
       case "critical":
         return (
-          <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+          <Badge variant="outline" className="bg-orange-50 text-red-700 border-orange-200">
             Kritis ({daysRemaining} hari)
           </Badge>
         );
       case "warning":
         return (
-          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+          <Badge variant="outline" className="bg-red-50 text-red-700 border-red-300">
             Perhatian ({daysRemaining} hari)
           </Badge>
         );
@@ -387,27 +432,108 @@ const ExpiryPage: NextPage = () => {
           <div className="flex items-center space-x-3">
             <Button
               variant="outline"
-              className="border-red-200 text-red-600 hover:bg-red-50"
+              className="border-red-200 text-red-700 hover:bg-red-50"
             >
               <FaBell className="mr-2 h-4 w-4" /> Atur Notifikasi
             </Button>
-            <Button
-              variant="outline"
-              className="border-blue-200 text-blue-600 hover:bg-blue-50"
-            >
-              <FaFileExport className="mr-2 h-4 w-4" /> Export
-            </Button>
+            <div className="relative">
+              <Tabs defaultValue="excel" className="w-[180px]">
+                <TabsList className="grid w-full grid-cols-1">
+                  <TabsTrigger
+                    value="dropdown"
+                    className="flex items-center justify-center rounded-full bg-gradient-to-r from-red-50 to-orange-50 text-red-700 border-red-300 hover:bg-gradient-to-r hover:from-red-100 hover:text-red-700 hover:text-red-700"
+                  >
+                    <FaFileExport className="h-4 w-4" />
+                    <span>Export</span>
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="dropdown" className="absolute top-full left-0 mt-1 w-full z-10">
+                  <Card className="border border-orange-200 shadow-lg">
+                    <CardContent className="p-0">
+                      <div className="flex flex-col">
+                        <Button 
+                          variant="ghost" 
+                          className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700 border-b border-orange-100"
+                          onClick={() => {
+                            try {
+                              exportToExcel(filteredItems || mockExpiryData, "laporan-kadaluarsa");
+                              toast({
+                                title: "Export Berhasil",
+                                description: "Data kadaluarsa telah diekspor ke Excel",
+                              });
+                            } catch (error) {
+                              console.error("Error exporting to Excel:", error);
+                              toast({
+                                title: "Export Gagal",
+                                description: "Terjadi kesalahan saat mengekspor ke Excel",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <FaFileExport className="mr-2 h-4 w-4 text-red-700" /> Excel (.xlsx)
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700 border-b border-orange-100"
+                          onClick={() => {
+                            try {
+                              exportToPDF(filteredItems || mockExpiryData, "laporan-kadaluarsa");
+                              toast({
+                                title: "Export Berhasil",
+                                description: "Data kadaluarsa telah diekspor ke PDF",
+                              });
+                            } catch (error) {
+                              console.error("Error exporting to PDF:", error);
+                              toast({
+                                title: "Export Gagal",
+                                description: "Terjadi kesalahan saat mengekspor ke PDF",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <FaFileExport className="mr-2 h-4 w-4 text-red-700" /> PDF (.pdf)
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700"
+                          onClick={async () => {
+                            try {
+                              await exportToWord(filteredItems || mockExpiryData, "laporan-kadaluarsa");
+                              toast({
+                                title: "Export Berhasil",
+                                description: "Data kadaluarsa telah diekspor ke Word",
+                              });
+                            } catch (error) {
+                              console.error("Error exporting to Word:", error);
+                              toast({
+                                title: "Export Gagal",
+                                description: "Terjadi kesalahan saat mengekspor ke Word",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <FaFileExport className="mr-2 h-4 w-4 text-blue-600" /> Word (.docx)
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+            </div>
           </div>
         </div>
         
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 p-6">
-          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
-            <CardContent className="p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-6">
+          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+            <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-red-800 text-sm font-medium">Produk Kadaluarsa</p>
-                  <p className="text-3xl font-bold text-red-900 mt-1">{stats.expired}</p>
+                  <p className="text-red-700 text-sm font-medium">Produk Kadaluarsa</p>
+                  <p className="text-3xl font-bold text-red-700 mt-1">{stats.expired}</p>
                 </div>
                 <div className="bg-red-200 p-3 rounded-full">
                   <FaCalendarTimes className="h-6 w-6 text-red-700" />
@@ -416,72 +542,72 @@ const ExpiryPage: NextPage = () => {
               <p className="text-red-700 text-sm mt-4">
                 Nilai: {formatRupiah(stats.expiredValue)}
               </p>
-            </CardContent>
+            </CardHeader>
           </Card>
           
-          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
-            <CardContent className="p-6">
+          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+            <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-orange-800 text-sm font-medium">Kritis (&lt;30 hari)</p>
-                  <p className="text-3xl font-bold text-orange-900 mt-1">{stats.critical}</p>
+                  <p className="text-red-700 text-sm font-medium">Kritis (&lt;30 hari)</p>
+                  <p className="text-3xl font-bold text-red-700 mt-1">{stats.critical}</p>
                 </div>
-                <div className="bg-orange-200 p-3 rounded-full">
-                  <FaCalendarTimes className="h-6 w-6 text-orange-700" />
+                <div className="bg-red-200 p-3 rounded-full">
+                  <FaExclamationTriangle className="h-6 w-6 text-red-700" />
                 </div>
               </div>
-              <p className="text-orange-700 text-sm mt-4">
+              <p className="text-red-700 text-sm mt-4">
                 Perlu tindakan segera
               </p>
-            </CardContent>
+            </CardHeader>
           </Card>
           
-          <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
-            <CardContent className="p-6">
+          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+            <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-yellow-800 text-sm font-medium">Perhatian (&lt;90 hari)</p>
-                  <p className="text-3xl font-bold text-yellow-900 mt-1">{stats.warning}</p>
+                  <p className="text-red-700 text-sm font-medium">Perhatian (&lt;90 hari)</p>
+                  <p className="text-3xl font-bold text-red-700 mt-1">{stats.warning}</p>
                 </div>
-                <div className="bg-yellow-200 p-3 rounded-full">
-                  <FaCalendarTimes className="h-6 w-6 text-yellow-700" />
+                <div className="bg-red-200 p-3 rounded-full">
+                  <FaExclamationCircle className="h-6 w-6 text-red-700" />
                 </div>
               </div>
-              <p className="text-yellow-700 text-sm mt-4">
+              <p className="text-red-700 text-sm mt-4">
                 Pantau secara berkala
               </p>
-            </CardContent>
+            </CardHeader>
           </Card>
           
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-            <CardContent className="p-6">
+          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+            <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-blue-800 text-sm font-medium">Total Produk</p>
-                  <p className="text-3xl font-bold text-blue-900 mt-1">{stats.total}</p>
+                  <p className="text-red-700 text-sm font-medium">Total Produk</p>
+                  <p className="text-3xl font-bold text-red-700 mt-1">{stats.total}</p>
                 </div>
-                <div className="bg-blue-200 p-3 rounded-full">
-                  <FaFileAlt className="h-6 w-6 text-blue-700" />
+                <div className="bg-red-200 p-3 rounded-full">
+                  <FaFileAlt className="h-6 w-6 text-red-700" />
                 </div>
               </div>
-              <p className="text-blue-700 text-sm mt-4">
+              <p className="text-red-700 text-sm mt-4">
                 Nilai: {formatRupiah(stats.totalValue)}
               </p>
-            </CardContent>
+            </CardHeader>
           </Card>
         </div>
         
         {/* Filter Section */}
-        <Card className="border-gray-200 p-6">
-          <CardHeader className="pb-4 border-b">
+        <Card className="border-red-200 shadow-md p-6">
+          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-50 to-orange-50">
             <CardTitle className="text-lg flex items-center">
-              <FaFilter className="mr-2 text-gray-600" /> Filter & Pencarian
+              <FaFilter className="mr-2 text-red-700" /> Filter & Pencarian
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700">Status Kadaluarsa</p>
+                <p className="text-sm font-medium text-red-700">Status Kadaluarsa</p>
                 <Select value={filter} onValueChange={setFilter}>
                   <SelectTrigger>
                     <SelectValue placeholder="Filter status" />
@@ -497,7 +623,7 @@ const ExpiryPage: NextPage = () => {
               </div>
               
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700">Urutkan Berdasarkan</p>
+                <p className="text-sm font-medium text-red-700">Urutkan Berdasarkan</p>
                 <Select value={sortBy} onValueChange={setSortBy}>
                   <SelectTrigger>
                     <SelectValue placeholder="Urutan" />
@@ -512,9 +638,9 @@ const ExpiryPage: NextPage = () => {
               </div>
               
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700">Cari Produk</p>
+                <p className="text-sm font-medium text-red-700">Cari Produk</p>
                 <div className="relative">
-                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-red-400" />
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -528,21 +654,21 @@ const ExpiryPage: NextPage = () => {
         </Card>
         
         {/* Data Table */}
-        <Card className="border-gray-200 p-6">
-          <CardHeader className="pb-4 border-b">
+        <Card className="border-red-200 shadow-md p-6">
+          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-50 to-orange-50">
             <div className="flex justify-between items-center">
-              <CardTitle>Daftar Produk</CardTitle>
+              <CardTitle className="text-red-700">Daftar Produk</CardTitle>
               <div className="flex space-x-2">
                 <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                   Kadaluarsa
                 </Badge>
-                <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                   Kritis
                 </Badge>
-                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                   Perhatian
                 </Badge>
-                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                   Aman
                 </Badge>
               </div>
@@ -555,7 +681,7 @@ const ExpiryPage: NextPage = () => {
             <div className="border rounded-lg overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-gray-50">
+                  <TableRow className="bg-gradient-to-r from-red-100 to-orange-100">
                     <TableHead>Produk</TableHead>
                     <TableHead>Batch</TableHead>
                     <TableHead>Tanggal Kadaluarsa</TableHead>
@@ -578,11 +704,11 @@ const ExpiryPage: NextPage = () => {
                         key={item.id} 
                         className={
                           item.status === "expired" 
-                            ? "bg-red-50 hover:bg-red-100" 
+                            ? "bg-orange-50 hover:bg-orange-100" 
                             : item.status === "critical"
                             ? "bg-orange-50 hover:bg-orange-100"
                             : item.status === "warning"
-                            ? "bg-yellow-50 hover:bg-yellow-100"
+                            ? "bg-amber-50 hover:bg-amber-100"
                             : "hover:bg-gray-50"
                         }
                       >
@@ -602,7 +728,7 @@ const ExpiryPage: NextPage = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                              className="h-8 w-8 text-red-700 hover:text-red-700 hover:bg-red-50 transition-all duration-200 hover:scale-110"
                               onClick={() => handleShowProductDetail(item)}
                             >
                               <FaEye className="h-4 w-4" />
@@ -610,7 +736,7 @@ const ExpiryPage: NextPage = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-green-600 hover:text-green-800 hover:bg-green-50"
+                              className="h-8 w-8 text-red-700 hover:text-red-700 hover:bg-red-50 transition-all duration-200 hover:scale-110"
                               onClick={() => handleDefectaConfirm(item)}
                             >
                               <FaTag className="h-4 w-4" />
@@ -618,7 +744,7 @@ const ExpiryPage: NextPage = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-purple-600 hover:text-purple-800 hover:bg-purple-50"
+                              className="h-8 w-8 text-red-700 hover:text-red-700 hover:bg-red-50 transition-all duration-200 hover:scale-110"
                             >
                               <FaPrint className="h-4 w-4" />
                             </Button>
@@ -631,20 +757,20 @@ const ExpiryPage: NextPage = () => {
               </Table>
             </div>
             
-            <div className="mt-6 text-sm text-gray-500">
+            <div className="mt-6 text-sm text-red-700">
               <p>Keterangan Status:</p>
               <ul className="ml-6 mt-1 list-disc space-y-1">
-                <li><span className="text-red-600 font-medium">Kadaluarsa</span>: Produk yang telah melewati tanggal kadaluarsa</li>
-                <li><span className="text-orange-600 font-medium">Kritis</span>: Produk yang akan kadaluarsa dalam 30 hari atau kurang</li>
-                <li><span className="text-yellow-600 font-medium">Perhatian</span>: Produk yang akan kadaluarsa dalam 31-90 hari</li>
-                <li><span className="text-green-600 font-medium">Aman</span>: Produk yang akan kadaluarsa dalam lebih dari 90 hari</li>
+                <li><span className="text-red-700 font-medium">Kadaluarsa</span>: Produk yang telah melewati tanggal kadaluarsa</li>
+                <li><span className="text-red-700 font-medium">Kritis</span>: Produk yang akan kadaluarsa dalam 30 hari atau kurang</li>
+                <li><span className="text-red-700 font-medium">Perhatian</span>: Produk yang akan kadaluarsa dalam 31-90 hari</li>
+                <li><span className="text-red-700 font-medium">Aman</span>: Produk yang akan kadaluarsa dalam lebih dari 90 hari</li>
               </ul>
               
               <p className="mt-4">Tindakan yang disarankan:</p>
               <ul className="ml-6 mt-1 list-disc space-y-1">
-                <li><span className="text-red-600 font-medium">Kadaluarsa</span>: Segera pisahkan dan ajukan penghapusan stok</li>
-                <li><span className="text-orange-600 font-medium">Kritis</span>: Berikan label diskon khusus untuk mempercepat penjualan</li>
-                <li><span className="text-yellow-600 font-medium">Perhatian</span>: Prioritaskan produk ini dalam penjualan, pertimbangkan promo</li>
+                <li><span className="text-red-700 font-medium">Kadaluarsa</span>: Segera pisahkan dan ajukan penghapusan stok</li>
+                <li><span className="text-red-700 font-medium">Kritis</span>: Berikan label diskon khusus untuk mempercepat penjualan</li>
+                <li><span className="text-red-700 font-medium">Perhatian</span>: Prioritaskan produk ini dalam penjualan, pertimbangkan promo</li>
               </ul>
             </div>
           </CardContent>
@@ -655,7 +781,7 @@ const ExpiryPage: NextPage = () => {
           <DialogContent className="max-w-3xl">
             <DialogHeader>
               <DialogTitle className="text-xl flex items-center">
-                <FaBoxOpen className="mr-2 text-orange-500" /> Detail Produk
+                <FaBoxOpen className="mr-2 text-amber-500" /> Detail Produk
               </DialogTitle>
               <DialogDescription>
                 Informasi lengkap produk dan riwayat pemesanan
@@ -666,9 +792,9 @@ const ExpiryPage: NextPage = () => {
               <div className="space-y-6">
                 {/* Product Information */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <Card className="border-orange-200">
-                    <CardHeader className="bg-orange-50 border-b border-orange-100">
-                      <CardTitle className="text-lg text-orange-800 flex items-center">
+                  <Card className="bg-gradient-to-br from-orange-50 to-red-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg text-red-700 flex items-center">
                         <FaInfoCircle className="mr-2" /> Informasi Produk
                       </CardTitle>
                     </CardHeader>
@@ -709,9 +835,9 @@ const ExpiryPage: NextPage = () => {
                     </CardContent>
                   </Card>
                   
-                  <Card className="border-blue-200">
-                    <CardHeader className="bg-blue-50 border-b border-blue-100">
-                      <CardTitle className="text-lg text-blue-800 flex items-center">
+                  <Card className="bg-gradient-to-br from-orange-50 to-red-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg text-red-700 flex items-center">
                         <FaClipboardList className="mr-2" /> Data Tambahan
                       </CardTitle>
                     </CardHeader>
@@ -745,9 +871,9 @@ const ExpiryPage: NextPage = () => {
                 </div>
                 
                 {/* Order History */}
-                <Card className="border-green-200">
-                  <CardHeader className="bg-green-50 border-b border-green-100">
-                    <CardTitle className="text-lg text-green-800 flex items-center">
+                <Card className="bg-gradient-to-br from-orange-50 to-red-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-lg text-red-700 flex items-center">
                       <FaHistory className="mr-2" /> Riwayat Pemesanan
                     </CardTitle>
                   </CardHeader>
@@ -780,7 +906,7 @@ const ExpiryPage: NextPage = () => {
                                   </div>
                                   <Avatar className="h-9 w-9">
                                     <AvatarImage src={order.staff.avatar} alt={order.staff.name} />
-                                    <AvatarFallback className="bg-orange-100 text-orange-800">
+                                    <AvatarFallback className="bg-orange-100 text-red-700">
                                       {order.staff.name.split(' ').map(n => n[0]).join('')}
                                     </AvatarFallback>
                                   </Avatar>
@@ -831,11 +957,11 @@ const ExpiryPage: NextPage = () => {
             
             {selectedProduct && (
               <div className="py-4">
-                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                <div className="p-4 bg-red-50 border border-red-200 rounded-lg mb-4">
                   <div className="flex items-start space-x-4">
                     <div className="shrink-0">
-                      <div className="bg-amber-100 p-2 rounded-full">
-                        <FaBoxOpen className="h-6 w-6 text-amber-600" />
+                      <div className="bg-red-50 p-2 rounded-full">
+                        <FaBoxOpen className="h-6 w-6 text-red-700" />
                       </div>
                     </div>
                     <div>

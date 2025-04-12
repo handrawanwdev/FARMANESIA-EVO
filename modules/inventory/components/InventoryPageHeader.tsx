@@ -16,15 +16,24 @@ const InventoryPageHeader: React.FC<InventoryPageHeaderProps> = ({
 }) => {
   if (gradient) {
     return (
-      <div className="relative mb-6 overflow-hidden bg-gradient-to-r from-orange-500 to-red-500 rounded-lg shadow-lg">
-        <div className="absolute right-0 top-0 w-72 h-72 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 opacity-20 transform translate-x-16 -translate-y-16"></div>
-        <div className="absolute left-0 bottom-0 w-48 h-48 rounded-full bg-gradient-to-tr from-orange-500 to-red-500 opacity-10 transform -translate-x-8 translate-y-12"></div>
+      <div className="relative mb-6 overflow-hidden bg-gradient-to-r from-red-600 to-orange-500 rounded-xl shadow-lg border border-red-200">
+        {/* Decorative circular elements with subtle blur effects */}
+        <div className="absolute right-0 top-0 w-72 h-72 rounded-full bg-gradient-to-br from-orange-300 to-red-400 opacity-20 blur-2xl transform translate-x-16 -translate-y-16"></div>
+        <div className="absolute left-0 bottom-0 w-48 h-48 rounded-full bg-gradient-to-tr from-red-400 to-orange-300 opacity-20 blur-xl transform -translate-x-8 translate-y-12"></div>
         
         <div className="relative py-6 px-6 sm:px-8 z-10">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
             <div>
-              <h2 className="text-2xl md:text-3xl font-bold text-white mb-1 font-sans">{title}</h2>
-              <p className="text-orange-100 text-base max-w-lg font-sans leading-relaxed">
+              <h2 className="text-2xl md:text-3xl font-bold text-white mb-1 font-sans flex items-center">
+                <span className="bg-white p-1.5 rounded-lg shadow-md text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-orange-600 mr-2">
+                  {/* Replace this with your preferred inventory icon */}
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                  </svg>
+                </span>
+                {title}
+              </h2>
+              <p className="text-red-50 text-base max-w-lg font-sans leading-relaxed">
                 {subtitle}
               </p>
             </div>

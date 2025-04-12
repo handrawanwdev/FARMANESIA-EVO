@@ -28,9 +28,15 @@ import {
   FaSun,
   FaMoon,
   FaCoffee,
-  FaExclamationTriangle
+  FaExclamationTriangle,
+  FaPlus,
+  FaCalendarWeek,
+  FaCalendarDay,
+  FaInfoCircle,
+  FaChartBar
 } from 'react-icons/fa';
-import { toast } from "sonner"; 
+import Toast from "@/components/ui/toast-notification";
+import { useScheduleStore } from "@/services/schedule-service";
 
 type Appoiment = {
   id: string;
@@ -83,6 +89,13 @@ const SchedulerModule = () => {
   const calendarRef = useRef<FullCalendar | null>(null);
   const [selectedEventInfo, setSelectedEventInfo] = useState<any | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedBranch, setSelectedBranch] = useState('Cabang Utama');
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const [toastType, setToastType] = useState<'success' | 'error' | 'info' | 'warning'>('success');
+  
+  // Get the schedule templates from the store
+  const { templates, getTemplatesForBranch } = useScheduleStore();
 
   useEffect(() => {
     if (isLoading) {
@@ -144,16 +157,60 @@ const SchedulerModule = () => {
     }
   };
 
-  const syncScheduleToPOS = (scheduleData: Appoiment) => {
-    moduleIntegration.sendMessage('pos', 'STAFF_SCHEDULE_UPDATED', {
-      staffId: scheduleData.staff_id,
-      staffName: scheduleData.fullname,
-      shift: scheduleData.shift,
-      date: format(new Date(scheduleData.start), 'yyyy-MM-dd'),
-      timeRange: scheduleData.time
-    });
-    
-    console.log(`[Scheduler] Schedule for ${scheduleData.fullname} synced with POS module`);
+  const syncScheduleToPOS = (scheduleData: any) => {
+    try {
+      // Safely format the date, using current date as fallback if scheduleData.start is invalid
+      let formattedDate;
+      try {
+        // Check if start exists and is a valid date string
+        if (scheduleData.start && !isNaN(new Date(scheduleData.start).getTime())) {
+          formattedDate = format(new Date(scheduleData.start), 'yyyy-MM-dd');
+        } else if (scheduleData.startTime && typeof scheduleData.startTime === 'string' && scheduleData.startTime.includes('T')) {
+          // If start is unavailable but startTime exists, use that instead
+          try {
+            const dateStr = scheduleData.startTime.split('T')[0];
+            // Validate the date string format (YYYY-MM-DD)
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+              const date = new Date(dateStr);
+              if (!isNaN(date.getTime())) {
+                formattedDate = format(date, 'yyyy-MM-dd');
+              } else {
+                throw new Error('Invalid date');
+              }
+            } else {
+              throw new Error('Invalid date format');
+            }
+          } catch (e) {
+            console.warn('[Scheduler] Invalid startTime format, using current date:', e);
+            formattedDate = format(new Date(), 'yyyy-MM-dd');
+          }
+        } else {
+          // Default fallback to today's date
+          formattedDate = format(new Date(), 'yyyy-MM-dd');
+        }
+      } catch (dateError) {
+        console.error('[Scheduler] Error formatting date:', dateError);
+        formattedDate = format(new Date(), 'yyyy-MM-dd');
+      }
+      
+      // Determine time range from startTime/endTime if time is not available
+      const timeRange = scheduleData.time || 
+        (scheduleData.startTime && scheduleData.endTime ? 
+          `${scheduleData.startTime.split('T')[1].substring(0, 5)} - ${scheduleData.endTime.split('T')[1].substring(0, 5)}` : 
+          '00:00 - 00:00');
+      
+      moduleIntegration.sendMessage('pos', 'STAFF_SCHEDULE_UPDATED', {
+        staffId: scheduleData.staff_id,
+        staffName: scheduleData.fullname || 'Staff Member',
+        shift: scheduleData.shift || scheduleData.className || 'shift',
+        date: formattedDate,
+        timeRange: timeRange
+      });
+      
+      console.log(`[Scheduler] Schedule for ${scheduleData.fullname || 'Staff Member'} synced with POS module`);
+    } catch (error) {
+      console.error('[Scheduler] Failed to sync schedule with POS:', error);
+    }
   };
 
   const handleAddSchedule = (scheduleData: any) => {
@@ -167,12 +224,27 @@ const SchedulerModule = () => {
         schedule: scheduleData
       });
       
-      toast.success("Jadwal berhasil ditambahkan dan disinkronkan");
+      setToastMessage("Jadwal berhasil ditambahkan dan disinkronkan dengan jadwal cabang");
+      setToastType('success');
+      setShowToast(true);
+      
+      setTimeout(() => {
+        setShowToast(false);
+      }, 3000);
     }
   };
 
   return (
     <div className="space-y-3">
+      {/* Toast notification */}
+      {showToast && (
+        <Toast
+          show={showToast}
+          type={toastType}
+          message={toastMessage}
+          onClose={() => setShowToast(false)}
+        />
+      )}
       <div className="hidden">
         <Breadcrumbs
           segments={[
@@ -184,29 +256,54 @@ const SchedulerModule = () => {
         />
       </div>
       
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-r from-red-500 to-orange-500 p-2 rounded text-white">
-            <FaCalendarAlt className="h-5 w-5" />
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 p-4 mb-4 border border-orange-100 shadow-sm">
+        {/* Decorative elements */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-400/20 to-orange-400/20 rounded-full blur-2xl transform translate-x-10 -translate-y-10"></div>
+        <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-br from-orange-400/20 to-amber-400/20 rounded-full blur-xl transform -translate-x-8 translate-y-8"></div>
+        
+        <div className="flex items-center justify-between mb-2 relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-3 rounded-lg text-white shadow-md">
+              <FaCalendarAlt className="h-5 w-5" />
+            </div>
+            <div className="flex flex-col">
+              <h2 className="text-xl font-bold text-gray-800">Jadwal Shift Karyawan</h2>
+              <div className="text-sm text-orange-700 bg-orange-100 px-3 py-1 rounded-md flex items-center mt-1 border border-orange-200 shadow-sm">
+                <FaBuilding className="mr-1.5 text-orange-500" /> 
+                <span>Terintegrasi dengan pengaturan jadwal</span>
+              </div>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-semibold text-gray-800">Jadwal Shift Apotek</h1>
-            <p className="text-sm text-gray-500">
-              {currentDate ? format(currentDate, 'MMMM yyyy', { locale: idLocale }) : ''}
-            </p>
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                <FaBuilding className="text-orange-500" />
+              </div>
+              <select 
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-orange-200 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-300 bg-white font-medium transition-all hover:border-orange-300"
+              >
+                <option value="Cabang Utama">Cabang Utama</option>
+                <option value="Cabang Kemang">Cabang Kemang</option>
+                <option value="Cabang Senayan">Cabang Senayan</option>
+                <option value="Cabang Kelapa Gading">Cabang Kelapa Gading</option>
+              </select>
+            </div>
+            <div className="px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 font-medium shadow-sm flex items-center">
+              <FaUserFriends className="mr-1.5 text-amber-500" />
+              <span>{new Set(events.map(event => event.employessId)).size} Karyawan</span>
+            </div>
+            <div>
+              <Button 
+                onClick={() => setShow(true)} 
+                className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md hover:shadow-lg transition-all transform hover:scale-105 duration-200"
+              >
+                <span className="mr-2">Tambah Jadwal</span>
+                <FaPlus className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="text-sm text-gray-500 mr-2">
-            <span className="mr-3">{events.length} Shift</span>
-            <span>{new Set(events.map(event => event.employessId)).size} Karyawan</span>
-          </div>
-          <AddSchedule 
-            show={show}
-            onClose={() => setShow(false)}
-            onAddSchedule={handleAddSchedule}
-            availableStaff={allStaff || []} 
-          />
         </div>
       </div>
       
@@ -311,8 +408,8 @@ const SchedulerModule = () => {
               eventClick={(info: any) => {
                 info.jsEvent.preventDefault();
                 if (info.event.id) {
-                  setShow(!show);
                   setSelectedEventInfo(info);
+                  // Don't toggle the same state that controls AddSchedule
                 }
               }}
               datesSet={(arg: any) => {
@@ -362,6 +459,14 @@ const SchedulerModule = () => {
           </div>
         </div>
       </div>
+      
+      {/* Add Schedule Dialog - Single instance */}
+      <AddSchedule 
+        show={show}
+        onClose={() => setShow(false)}
+        onAddSchedule={handleAddSchedule}
+        availableStaff={allStaff || []} 
+      />
       
       {conflictWarning && (
         <div className="mt-2 flex items-center text-amber-600 bg-amber-50 px-3 py-2 rounded-md text-sm">

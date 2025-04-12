@@ -2,6 +2,7 @@ import '@/styles/global.scss'
 import 'slick-carousel/slick/slick.css'
 import 'slick-carousel/slick/slick-theme.css'
 import '@/styles/carousel.css'
+import '@/styles/custom-colors.css'
 import type { AppProps } from 'next/app'
 import { Toaster } from 'react-hot-toast'
 import Layout from '@/components/shared/layout'
@@ -9,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import ClientOnly from '@/components/common/client-only'
 import ErrorBoundary from '@/components/common/error-boundary'
+import { SubscriptionProvider } from '@/context/subscription-context'
 
 export default function App({ Component, pageProps }: AppProps) {
   const [isLoading, setIsLoading] = useState(true);
@@ -53,28 +55,27 @@ export default function App({ Component, pageProps }: AppProps) {
 
   return (
     <ErrorBoundary>
-      <ClientOnly fallback={
-        <div className="fixed inset-0 flex items-center justify-center bg-white z-50">
-          <div className="flex flex-col items-center">
-            <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-            <p className="mt-4 text-gray-700 font-medium">Loading...</p>
+      <SubscriptionProvider>
+        <ClientOnly fallback={
+          <div className="fixed inset-0 flex items-center justify-center bg-white z-50">
+            <div className="flex flex-col items-center">
+              <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+              <p className="mt-4 text-gray-700 font-medium">Loading...</p>
+            </div>
           </div>
-        </div>
-      }>
-        {isPosPage ? (
-          // Render POS pages without the shared Layout
-          <>
+        }>
+          {isPosPage ? (
+            // Render POS pages without the shared Layout
             <Component {...pageProps} />
-            <Toaster position="top-right" />
-          </>
-        ) : (
-          // Render other pages with the shared Layout
-          <Layout>
-            <Component {...pageProps} />
-            <Toaster position="top-right" />
-          </Layout>
-        )}
-      </ClientOnly>
+          ) : (
+            // Render other pages with the shared Layout
+            <Layout>
+              <Component {...pageProps} />
+            </Layout>
+          )}
+          <Toaster position="top-right" />
+        </ClientOnly>
+      </SubscriptionProvider>
     </ErrorBoundary>
   )
 }

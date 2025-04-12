@@ -1,0 +1,483 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { 
+  Select,
+  SelectContent, 
+  SelectItem,
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { useToast } from "@/components/ui/use-toast";
+import { Badge } from "@/components/ui/badge";
+import { createPortal } from "react-dom";
+import {
+  FaBoxOpen,
+  FaPlus,
+  FaSearch,
+  FaBarcode,
+  FaTimes,
+  FaMapMarkerAlt,
+  FaCalendarAlt
+} from "react-icons/fa";
+import AutocompleteDropdown from './AutocompleteDropdown';
+
+// Menggunakan Product dari AutocompleteDropdown
+import { Product } from './AutocompleteDropdown';
+
+// Interface tambahan jika diperlukan
+interface ExtendedProduct {
+  id: string;
+  name: string;
+  sku?: string;
+  unit: string;
+  categoryId?: string;
+  categoryName?: string;
+  drugClassification?: string;
+}
+
+// Interface untuk lokasi penyimpanan
+interface StorageLocation {
+  id: string;
+  name: string;
+  type: 'main_warehouse' | 'pharmacy_shelf' | 'display' | 'other';
+  description?: string;
+}
+
+// Data lokasi penyimpanan (mock)
+const mockLocations: StorageLocation[] = [
+  { id: 'loc1', name: 'Rak Utama Apotek', type: 'pharmacy_shelf', description: 'Rak display utama di area apotek' },
+  { id: 'loc2', name: 'Gudang Utama', type: 'main_warehouse', description: 'Gudang penyimpanan utama' },
+  { id: 'loc3', name: 'Rak Obat Bebas', type: 'display', description: 'Rak display obat bebas' },
+  { id: 'loc4', name: 'Rak Obat Keras', type: 'pharmacy_shelf', description: 'Rak khusus obat keras' },
+  { id: 'loc5', name: 'Lemari Pendingin', type: 'other', description: 'Penyimpanan obat dengan suhu dingin' },
+];
+
+interface StocktakeProductSelectorProps {
+  onAddProduct: (product: {
+    productId: string;
+    productName: string;
+    sku: string;
+    unit: string;
+    locationId: string;
+    systemStock: number;
+    physicalStock: number;
+    batchNumber?: string;
+    expiryDate?: Date;
+  }) => void;
+  searchProducts: (query: string) => Promise<Product[]>;
+  getProductStock: (productId: string) => number;
+}
+
+const StocktakeProductSelector: React.FC<StocktakeProductSelectorProps> = ({
+  onAddProduct,
+  searchProducts,
+  getProductStock
+}) => {
+  const { toast } = useToast();
+
+  // State untuk pencarian produk
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+  
+  // Ref untuk input search
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
+
+  // State untuk produk yang dipilih
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedBatch, setSelectedBatch] = useState<string>("");
+  const [selectedExpiryDate, setSelectedExpiryDate] = useState<string>("");
+  const [selectedSystemStock, setSelectedSystemStock] = useState<number>(0);
+  const [physicalStock, setPhysicalStock] = useState<number>(0);
+  const [selectedLocationId, setSelectedLocationId] = useState<string>(mockLocations[0].id);
+  const [notes, setNotes] = useState<string>("");
+
+  // Handler untuk pencarian produk dengan debounce
+  const handleSearch = async (query: string) => {
+    if (query.trim() === "") {
+      setSearchResults([]);
+      setShowDropdown(false);
+      return;
+    }
+    
+    setIsSearching(true);
+    
+    try {
+      // Gunakan fungsi pencarian yang diberikan melalui props
+      const results = await searchProducts(query);
+      setSearchResults(results);
+      setShowDropdown(results.length > 0);
+      updateDropdownPosition();
+    } catch (error) {
+      console.error("Error searching products:", error);
+      toast({
+        title: "Gagal mencari produk",
+        description: "Terjadi kesalahan saat mencari produk",
+        variant: "destructive",
+      });
+      setSearchResults([]);
+      setShowDropdown(false);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+  
+  // Update posisi dropdown berdasarkan posisi input
+  const updateDropdownPosition = () => {
+    if (searchInputRef.current) {
+      const rect = searchInputRef.current.getBoundingClientRect();
+      setDropdownPosition({
+        top: rect.bottom + window.scrollY + 5,
+        left: rect.left + window.scrollX,
+        width: rect.width
+      });
+    }
+  };
+  
+  // Debounce search untuk meningkatkan performa
+  useEffect(() => {
+    const delayDebounce = setTimeout(() => {
+      if (searchQuery.trim().length >= 2) {
+        handleSearch(searchQuery);
+      } else {
+        setShowDropdown(false);
+        setSearchResults([]);
+      }
+    }, 300);
+    
+    return () => clearTimeout(delayDebounce);
+  }, [searchQuery]);
+  
+  // Click outside handler untuk menutup dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchInputRef.current && !searchInputRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+  
+  // Handler untuk scan barcode (placeholder)
+  const handleScanBarcode = () => {
+    toast({
+      title: "Scan Barcode",
+      description: "Fitur scan barcode akan segera tersedia",
+    });
+  };
+
+  // Handler saat memilih produk
+  const handleSelectProduct = (product: Product) => {
+    setSelectedProduct(product);
+    
+    // Dapatkan stok saat ini
+    const systemStock = getProductStock(product.id);
+    
+    setSelectedSystemStock(systemStock);
+    setPhysicalStock(systemStock); // Default physical stock = system stock
+    
+    // Reset field lainnya
+    setSelectedBatch("");
+    setSelectedExpiryDate("");
+    setNotes("");
+    
+    // Bersihkan hasil pencarian
+    setSearchResults([]);
+    setSearchQuery("");
+    setShowDropdown(false);
+  };
+
+  // Handler untuk menambahkan produk
+  const handleAddProduct = () => {
+    if (!selectedProduct) return;
+    
+    onAddProduct({
+      productId: selectedProduct.id,
+      productName: selectedProduct.name,
+      sku: selectedProduct.sku || 'N/A',
+      unit: selectedProduct.unit,
+      locationId: selectedLocationId,
+      systemStock: selectedSystemStock,
+      physicalStock,
+      batchNumber: selectedBatch || undefined,
+      expiryDate: selectedExpiryDate ? new Date(selectedExpiryDate) : undefined,
+    });
+    
+    // Reset form
+    setSelectedProduct(null);
+    setSelectedSystemStock(0);
+    setPhysicalStock(0);
+    setSelectedBatch("");
+    setSelectedExpiryDate("");
+    setNotes("");
+  };
+
+  // Handler untuk membatalkan pemilihan produk
+  const handleCancelProduct = () => {
+    setSelectedProduct(null);
+  };
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Autocomplete Dropdown */}
+      <AutocompleteDropdown
+        products={searchResults}
+        isOpen={showDropdown && searchQuery.length >= 2 && !selectedProduct}
+        position={dropdownPosition}
+        onSelectProduct={handleSelectProduct}
+      />
+      
+      {/* Form Detail Stock Opname */}
+      <Card className="md:col-span-1 overflow-hidden border-0 shadow-sm">
+        <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
+        <CardHeader>
+          <CardTitle className="text-lg font-medium flex items-center">
+            <FaMapMarkerAlt className="mr-2 h-4 w-4 text-orange-500" />
+            Lokasi Penyimpanan
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="stocktake-location">Lokasi Produk</Label>
+            <Select
+              value={selectedLocationId}
+              onValueChange={setSelectedLocationId}
+            >
+              <SelectTrigger id="stocktake-location" className="w-full">
+                <SelectValue placeholder="Pilih Lokasi" />
+              </SelectTrigger>
+              <SelectContent>
+                {mockLocations.map(location => (
+                  <SelectItem key={location.id} value={location.id}>
+                    {location.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-gray-500">Lokasi fisik penyimpanan produk</p>
+          </div>
+        </CardContent>
+      </Card>
+      
+      {/* Form Pencarian Produk */}
+      <Card className="md:col-span-2 overflow-hidden border-0 shadow-sm">
+        <div className="h-1.5 bg-gradient-to-r from-orange-500 to-red-500"></div>
+        <CardHeader>
+          <CardTitle className="text-lg font-medium flex items-center">
+            <FaBoxOpen className="mr-2 h-4 w-4 text-orange-500" />
+            Tambah Produk
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="relative">
+              <div className="flex space-x-2">
+                <div className="flex-1 relative">
+                  <div className="relative">
+                    <Input
+                      ref={searchInputRef}
+                      placeholder="Cari produk berdasarkan nama atau SKU (min. 2 karakter)"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onClick={() => {
+                        if (searchResults.length > 0) {
+                          setShowDropdown(true);
+                          updateDropdownPosition();
+                        }
+                      }}
+                      className="w-full pl-10"
+                      autoComplete="off"
+                    />
+                    <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                      <FaSearch className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+                <Button 
+                  variant="outline"
+                  onClick={handleScanBarcode}
+                  className="border-orange-500 text-orange-500 hover:bg-orange-50"
+                >
+                  <FaBarcode className="mr-2 h-4 w-4" />
+                  Scan
+                </Button>
+              </div>
+              
+              {/* Loading indicator */}
+              {isSearching && (
+                <div className="absolute right-14 top-2.5 text-orange-500">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></div>
+                </div>
+              )}
+            </div>
+                <Button 
+                  variant="outline"
+                  onClick={handleScanBarcode}
+                  className="border-orange-500 text-orange-500 hover:bg-orange-50"
+                >
+                  <FaBarcode className="mr-2 h-4 w-4" />
+                  Scan
+                </Button>
+              </div>
+              
+              {/* Loading indicator */}
+              {isSearching && (
+                <div className="absolute right-14 top-2.5 text-orange-500">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></div>
+                </div>
+              )}
+            </div>
+            
+            {/* Search Results Summary */}
+            {searchQuery.length >= 2 && !isSearching && searchResults.length > 0 && selectedProduct === null && searchQuery !== '' && (
+              <div className="mt-4 flex items-center justify-between border-t border-dashed border-orange-200 pt-3">
+                <div className="text-sm text-gray-500">
+                  Ditemukan {searchResults.length} produk
+                </div>
+                <Button 
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setShowDropdown(false);
+                  }}
+                  className="text-orange-500 hover:text-orange-600 hover:bg-orange-50"
+                >
+                  <FaTimes className="mr-2 h-3 w-3" />
+                  Bersihkan
+                </Button>
+              </div>
+            )}
+            
+            {/* Not Found Message */}
+            {searchQuery.trim() !== "" && !isSearching && searchResults.length === 0 && (
+              <div className="text-center py-6 border rounded-md">
+                <p className="text-gray-500">Tidak ada produk ditemukan</p>
+              </div>
+            )}
+            
+            {/* Selected Product Form */}
+            {selectedProduct && (
+              <Card className="border border-orange-200 bg-orange-50/50 mt-4">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">{selectedProduct.name}</CardTitle>
+                  <CardDescription>
+                    {selectedProduct.sku || 'N/A'} - {selectedProduct.unit}
+                    {selectedProduct.drugClassification && (
+                      <Badge className="ml-2 bg-blue-100 text-blue-800 hover:bg-blue-100">
+                        {selectedProduct.drugClassification}
+                      </Badge>
+                    )}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="batch-number">Nomor Batch</Label>
+                      <Input
+                        id="batch-number"
+                        placeholder="Nomor batch produk"
+                        value={selectedBatch}
+                        onChange={(e) => setSelectedBatch(e.target.value)}
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="expiry-date">Tanggal Kadaluarsa</Label>
+                      <div className="flex items-center">
+                        <FaCalendarAlt className="h-4 w-4 text-orange-500 mr-2" />
+                        <Input
+                          id="expiry-date"
+                          type="date"
+                          value={selectedExpiryDate}
+                          onChange={(e) => setSelectedExpiryDate(e.target.value)}
+                          className="w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="system-stock">Stok Sistem</Label>
+                      <Input
+                        id="system-stock"
+                        type="number"
+                        value={selectedSystemStock}
+                        onChange={(e) => setSelectedSystemStock(Number(e.target.value))}
+                        disabled
+                        className="w-full bg-gray-100"
+                      />
+                      <p className="text-xs text-gray-500">Stok tercatat dalam sistem</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="physical-stock">
+                        <span className="flex items-center">
+                          Stok Fisik
+                          <Badge className="ml-2 bg-orange-100 text-orange-800 hover:bg-orange-100">
+                            Wajib diisi
+                          </Badge>
+                        </span>
+                      </Label>
+                      <Input
+                        id="physical-stock"
+                        type="number"
+                        value={physicalStock}
+                        onChange={(e) => setPhysicalStock(Number(e.target.value))}
+                        className="w-full"
+                      />
+                      <p className="text-xs text-gray-500">Jumlah stok fisik yang dihitung</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex justify-end space-x-2 pt-2">
+                    <Button
+                      variant="ghost"
+                      onClick={handleCancelProduct}
+                      className="text-gray-500 hover:text-gray-600"
+                    >
+                      <FaTimes className="mr-1 h-3 w-3" />
+                      Batal
+                    </Button>
+                    <Button
+                      onClick={handleAddProduct}
+                      className="bg-orange-500 hover:bg-orange-600 text-white"
+                    >
+                      <FaPlus className="mr-2 h-4 w-4" />
+                      Tambah ke Stock Opname
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default StocktakeProductSelector;

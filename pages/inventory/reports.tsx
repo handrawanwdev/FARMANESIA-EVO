@@ -15,6 +15,7 @@ import {
   TableRow,
   TableFooter
 } from "@/components/ui/table";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { mockCategories, mockProducts, mockStocks } from "@/modules/inventory/types";
@@ -36,7 +37,10 @@ import {
   FaInfoCircle,
   FaSearch,
   FaMapMarkerAlt,
-  FaCubes
+  FaCubes,
+  FaStore,
+  FaFilter,
+  FaCalendarDay
 } from "react-icons/fa";
 import StockMovementHistoryModal from "@/modules/inventory/components/StockMovementHistoryModal";
 import StockValueSummaryCard from "@/modules/inventory/components/StockValueSummaryCard";
@@ -63,88 +67,86 @@ const formatDate = (date: Date) => {
   });
 };
 
-// Generate movement data (tetap mempertahankan fungsi yang ada)
-const generateMovementData = () => {
-  const today = new Date();
+// Definisikan tipe data untuk StockMovement
+interface StockMovement {
+  id: string;
+  date: Date;
+  type: "in" | "out" | "adjustment";
+  reference: string;
+  productName: string;
+  quantity: number;
+  fromTo: string;
+  notes: string;
+}
+
+// Generate movement data dengan timestamps terbaru
+const generateMovementData = (): StockMovement[] => {
+  const currentDate = new Date();
+  const yesterday = new Date(currentDate);
+  yesterday.setDate(currentDate.getDate() - 1);
   
+  const twoDaysAgo = new Date(currentDate);
+  twoDaysAgo.setDate(currentDate.getDate() - 2);
+  
+  const threeDaysAgo = new Date(currentDate);
+  threeDaysAgo.setDate(currentDate.getDate() - 3);
+  
+  const lastWeek = new Date(currentDate);
+  lastWeek.setDate(currentDate.getDate() - 7);
+  
+  const twoWeeksAgo = new Date(currentDate);
+  twoWeeksAgo.setDate(currentDate.getDate() - 14);
+  
+  // Mock data untuk pergerakan stok dengan tanggal yang lebih realistis
   return [
-    {
-      id: "1",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1),
-      type: "in",
-      reference: "GR/2024/03/0001",
-      productName: "Paracetamol 500mg",
-      quantity: 100,
-      fromTo: "PT Pharma Utama",
-      notes: "Penerimaan barang reguler"
-    },
-    {
-      id: "2",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1),
-      type: "out",
-      reference: "SO/2024/03/0045",
-      productName: "Paracetamol 500mg",
-      quantity: 2,
-      fromTo: "Penjualan Kasir",
-      notes: ""
-    },
-    {
-      id: "3",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2),
-      type: "adjustment",
-      reference: "ADJ/2024/03/0002",
-      productName: "Amoxicillin 500mg",
-      quantity: -5,
-      fromTo: "Adjustment",
-      notes: "Produk rusak"
-    },
-    {
-      id: "4",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3),
-      type: "in",
-      reference: "GR/2024/03/0002",
-      productName: "Vitamin C 1000mg",
-      quantity: 50,
-      fromTo: "CV Medika Jaya",
-      notes: ""
-    },
-    {
-      id: "5",
-      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3),
-      type: "out",
-      reference: "SO/2024/03/0040",
-      productName: "Vitamin C 1000mg",
-      quantity: 3,
-      fromTo: "Penjualan Kasir",
-      notes: ""
-    }
+    { id: "SM001", date: twoWeeksAgo, type: "in", reference: "PO-2023-001", productName: "Paracetamol 500mg", quantity: 100, fromTo: "PT Kimia Farma", notes: "Pesanan reguler" },
+    { id: "SM002", date: lastWeek, type: "out", reference: "SO-2023-045", productName: "Paracetamol 500mg", quantity: 5, fromTo: "Pelanggan", notes: "Penjualan retail" },
+    { id: "SM003", date: lastWeek, type: "in", reference: "PO-2023-002", productName: "Amoxicillin 500mg", quantity: 50, fromTo: "PT Dexa Medica", notes: "Pesanan bulanan" },
+    { id: "SM004", date: threeDaysAgo, type: "adjustment", reference: "ADJ-2023-001", productName: "Vitamin C 1000mg", quantity: -2, fromTo: "Gudang", notes: "Kerusakan produk" },
+    { id: "SM005", date: twoDaysAgo, type: "out", reference: "SO-2023-046", productName: "Amoxicillin 500mg", quantity: 10, fromTo: "Klinik Sehat", notes: "Penjualan grosir" },
+    { id: "SM006", date: yesterday, type: "in", reference: "PO-2023-003", productName: "Minyak Kayu Putih 60ml", quantity: 30, fromTo: "PT Eagle Indo Pharma", notes: "Pesanan mendesak" },
+    { id: "SM007", date: currentDate, type: "out", reference: "SO-2023-047", productName: "Vitamin C 1000mg", quantity: 15, fromTo: "Pelanggan", notes: "Penjualan retail" },
+    { id: "SM008", date: currentDate, type: "adjustment", reference: "ADJ-2023-002", productName: "Antasida Tablet", quantity: 5, fromTo: "Gudang", notes: "Koreksi stok opname" },
+    { id: "SM009", date: currentDate, type: "in", reference: "PO-2023-004", productName: "Ibuprofen 400mg", quantity: 45, fromTo: "PT Kimia Farma", notes: "Pengisian stok bulanan" },
+    { id: "SM010", date: yesterday, type: "out", reference: "SO-2023-048", productName: "Betadine Solution 60ml", quantity: 8, fromTo: "Puskesmas Jaya", notes: "Penjualan grosir" },
   ];
 };
 
-// Generate low stock data (tetap mempertahankan fungsi yang ada)
+// Generate low stock data dengan data cabang tambahan
 const generateLowStockData = () => {
-  return mockProducts.map(product => {
-    const stock = mockStocks.find(s => s.productId === product.id);
-    const currentStock = stock?.currentStock || 0;
-    const isLow = currentStock <= product.minStock;
-    
-    return {
-      id: product.id,
-      name: product.name,
-      sku: product.sku,
-      currentStock,
-      minStock: product.minStock,
-      isLow,
-      deficitPercentage: isLow ? ((product.minStock - currentStock) / product.minStock) * 100 : 0
-    };
-  }).filter(item => item.isLow);
+  // Mock data untuk produk dengan stok rendah
+  const products = [
+    { id: "LS001", name: "Paracetamol 500mg", sku: "MED-PCT-500", categoryName: "Obat Bebas", currentStock: 10, minStock: 15, price: 12000, supplier: "PT Kimia Farma", branchId: "branch-001" },
+    { id: "LS002", name: "Amoxicillin 500mg", sku: "MED-AMX-500", categoryName: "Obat Keras", currentStock: 5, minStock: 20, price: 25000, supplier: "PT Dexa Medica", branchId: "branch-001" },
+    { id: "LS003", name: "Vitamin C 1000mg", sku: "SUP-VTC-1000", categoryName: "Vitamin", currentStock: 8, minStock: 25, price: 15000, supplier: "PT Bayer Indonesia", branchId: "branch-002" },
+    { id: "LS004", name: "Antasida Tablet", sku: "MED-ANT-001", categoryName: "Obat Bebas", currentStock: 12, minStock: 30, price: 8000, supplier: "PT Kimia Farma", branchId: "branch-002" },
+    { id: "LS005", name: "Minyak Kayu Putih 60ml", sku: "OTC-MKP-60", categoryName: "Obat Luar", currentStock: 3, minStock: 10, price: 18000, supplier: "PT Eagle Indo Pharma", branchId: "branch-003" },
+    { id: "LS006", name: "Cefixime 200mg", sku: "MED-CFX-200", categoryName: "Obat Keras", currentStock: 7, minStock: 15, price: 35000, supplier: "PT Dexa Medica", branchId: "branch-003" },
+    { id: "LS007", name: "Betadine Solution 60ml", sku: "OTC-BET-60", categoryName: "Obat Luar", currentStock: 5, minStock: 12, price: 20000, supplier: "PT Mahakam Beta Farma", branchId: "branch-004" },
+    { id: "LS008", name: "Ibuprofen 400mg", sku: "MED-IBU-400", categoryName: "Obat Bebas Terbatas", currentStock: 9, minStock: 20, price: 15000, supplier: "PT Kimia Farma", branchId: "branch-004" },
+  ];
+  
+  return products.filter(product => product.currentStock < product.minStock);
 };
 
 const ReportsPage: NextPage = () => {
   const [tab, setTab] = useState("stock-value");
   const [period, setPeriod] = useState("all-time");
   const [exportFormat, setExportFormat] = useState("pdf");
-  const [valueView, setValueView] = useState<'category' | 'product' | 'group' | 'location'>('category');
+  const [valueView, setValueView] = useState<'category' | 'product' | 'group'>('category');
+  const [selectedBranch, setSelectedBranch] = useState<string>('all');
+  
+  // State untuk filter tanggal
+  const today = new Date();
+  const oneMonthAgo = new Date(today);
+  oneMonthAgo.setMonth(today.getMonth() - 1);
+  
+  const [dateRange, setDateRange] = useState<{
+    from: Date;
+    to: Date;
+  }>({ from: oneMonthAgo, to: today });
+  
+  const [movementType, setMovementType] = useState<string>('all');
   
   // State for Stock Movement History Modal
   const [showMovementHistory, setShowMovementHistory] = useState(false);
@@ -153,7 +155,42 @@ const ReportsPage: NextPage = () => {
   const { totalStockValue, previousTotalValue, categoryValues } = generateStockValueData();
   const productValues = generateProductStockValueData();
   const { totalValue: groupTotalValue, groupValues } = getProductGroupValueData();
-  const locationValues = getLocationStockValueData();
+  // Mock branch data
+  const mockBranches = [
+    {
+      id: "all",
+      name: "Semua Cabang",
+      code: "ALL",
+    },
+    {
+      id: "branch-001",
+      name: "Farmanesia Pusat",
+      code: "FP-JKT",
+      address: "Jl. Sudirman No. 123",
+      phone: "021-5551234",
+    },
+    {
+      id: "branch-002",
+      name: "Farmanesia Bandung",
+      code: "FP-BDG", 
+      address: "Jl. Asia Afrika No. 45",
+      phone: "022-4201234",
+    },
+    {
+      id: "branch-003",
+      name: "Farmanesia Surabaya",
+      code: "FP-SBY",
+      address: "Jl. Pemuda No. 56",
+      phone: "031-5678901",
+    },
+    {
+      id: "branch-004",
+      name: "Farmanesia Medan",
+      code: "FP-MDN",
+      address: "Jl. Diponegoro No. 78",
+      phone: "061-4567890",
+    }
+  ];
   
   // Legacy data for compatibility
   const movementData = generateMovementData();
@@ -169,23 +206,20 @@ const ReportsPage: NextPage = () => {
     switch (exportFormat) {
       case 'pdf':
         exportStockValueSummaryToPDF(
-          categoryValues, 
-          locationValues, 
-          `laporan-nilai-stok-${new Date().toISOString().split('T')[0]}.pdf`
+          categoryValues,
+          `laporan-nilai-stok-${selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : ''}${new Date().toISOString().split('T')[0]}.pdf`
         );
         break;
       case 'excel':
         exportStockValueSummaryToExcel(
-          categoryValues, 
-          locationValues, 
-          `laporan-nilai-stok-${new Date().toISOString().split('T')[0]}.xlsx`
+          categoryValues,
+          `laporan-nilai-stok-${selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : ''}${new Date().toISOString().split('T')[0]}.xlsx`
         );
         break;
       case 'csv':
         exportStockValueSummaryToExcel(
-          categoryValues, 
-          locationValues, 
-          `laporan-nilai-stok-${new Date().toISOString().split('T')[0]}.csv`
+          categoryValues,
+          `laporan-nilai-stok-${selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : ''}${new Date().toISOString().split('T')[0]}.csv`
         );
         break;
       default:
@@ -200,7 +234,80 @@ const ReportsPage: NextPage = () => {
       return;
     }
     
-    printStockValueSummary(categoryValues, locationValues);
+    // Custom print function with branch information
+    const branchInfo = selectedBranch === 'all' 
+      ? { name: 'Semua Cabang' }
+      : mockBranches.find(b => b.id === selectedBranch) || { name: 'Semua Cabang' };
+      
+    // Create HTML content for printing
+    const printContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Ringkasan Nilai Stok - ${branchInfo.name}</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+            th { background-color: #f97316; color: white; }
+            .header { text-align: center; margin-bottom: 20px; }
+            .header h1 { color: #f97316; margin-bottom: 5px; }
+            .total { font-weight: bold; background-color: #fff8f0; }
+            .date { text-align: right; margin-bottom: 20px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>FARMAX APOTEK</h1>
+            <h2>Laporan Nilai Stok - ${branchInfo.name}</h2>
+          </div>
+          <div class="date">
+            <p>Tanggal: ${new Date().toLocaleDateString('id-ID')}</p>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 10%">No</th>
+                <th style="width: 40%">Kategori</th>
+                <th style="width: 20%">Jumlah Produk</th>
+                <th style="width: 30%">Nilai Stok</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${categoryValues.map((category, index) => `
+                <tr>
+                  <td>${index + 1}</td>
+                  <td>${category.name}</td>
+                  <td>${category.itemCount}</td>
+                  <td>${formatRupiah(category.value)}</td>
+                </tr>
+              `).join('')}
+              <tr class="total">
+                <td colspan="3">Total</td>
+                <td>${formatRupiah(categoryValues.reduce((sum, cat) => sum + cat.value, 0))}</td>
+              </tr>
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `;
+    
+    // Create an iframe for printing
+    const printFrame = document.createElement('iframe');
+    printFrame.style.display = 'none';
+    document.body.appendChild(printFrame);
+    
+    // Write the content to the iframe and print
+    printFrame.contentDocument?.open();
+    printFrame.contentDocument?.write(printContent);
+    printFrame.contentDocument?.close();
+    
+    // Wait for the iframe to load before printing
+    printFrame.onload = () => {
+      printFrame.contentWindow?.focus();
+      printFrame.contentWindow?.print();
+      document.body.removeChild(printFrame);
+    };
   };
   
   return (
@@ -271,7 +378,31 @@ const ReportsPage: NextPage = () => {
             {/* Stock Value Tab Content */}
             <TabsContent value="stock-value" className="space-y-6 mt-6">
               {/* Stock Value View Options */}
-              <div className="flex flex-wrap gap-2 justify-end">
+              <div className="flex flex-wrap gap-2 items-center justify-between mb-4">
+                <div className="flex items-center space-x-3">
+                  <span className="text-sm font-medium text-gray-700">Filter Cabang:</span>
+                  <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+                    <SelectTrigger className="w-[200px]">
+                      <SelectValue placeholder="Pilih Cabang" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {mockBranches.map((branch) => (
+                        <SelectItem key={branch.id} value={branch.id}>
+                          {branch.id === 'all' ? (
+                            branch.name
+                          ) : (
+                            <div className="flex items-center">
+                              <FaStore className="mr-2 h-3.5 w-3.5 text-orange-500" />
+                              {branch.name} 
+                              {branch.code && <span className="ml-1 text-xs text-gray-500">({branch.code})</span>}
+                            </div>
+                          )}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-wrap gap-2">
                 <Button 
                   variant={valueView === 'category' ? 'default' : 'outline'}
                   className={valueView === 'category' ? 'bg-orange-600 hover:bg-orange-700' : 'border-orange-200 text-orange-700 hover:bg-orange-50'}
@@ -296,14 +427,7 @@ const ReportsPage: NextPage = () => {
                 >
                   <FaChartPie className="mr-2 h-3 w-3" /> Kelompok
                 </Button>
-                <Button 
-                  variant={valueView === 'location' ? 'default' : 'outline'}
-                  className={valueView === 'location' ? 'bg-orange-600 hover:bg-orange-700' : 'border-orange-200 text-orange-700 hover:bg-orange-50'}
-                  onClick={() => setValueView('location')}
-                  size="sm"
-                >
-                  <FaMapMarkerAlt className="mr-2 h-3 w-3" /> Lokasi
-                </Button>
+                </div>
               </div>
               
               {/* Category View */}
@@ -321,7 +445,7 @@ const ReportsPage: NextPage = () => {
                     <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
                       <div className="flex justify-between items-center">
                         <div>
-                          <CardTitle>Produk dengan Nilai Stok Tertinggi</CardTitle>
+                          <CardTitle>Produk dengan Nilai Stok Tertinggi {selectedBranch !== 'all' && `- ${mockBranches.find(b => b.id === selectedBranch)?.name}`}</CardTitle>
                           <CardDescription>
                             Produk-produk yang memberi kontribusi terbesar terhadap total nilai stok
                           </CardDescription>
@@ -378,7 +502,7 @@ const ReportsPage: NextPage = () => {
                     <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
                       <div className="flex justify-between items-center">
                         <div>
-                          <CardTitle>Nilai Stok per Produk</CardTitle>
+                          <CardTitle>Nilai Stok per Produk {selectedBranch !== 'all' && `- ${mockBranches.find(b => b.id === selectedBranch)?.name}`}</CardTitle>
                           <CardDescription>
                             Detail nilai stok untuk setiap produk dalam inventori
                           </CardDescription>
@@ -400,7 +524,7 @@ const ReportsPage: NextPage = () => {
                                 stockQty: p.currentStock,
                                 buyPrice: p.price,
                                 stockValue: p.value,
-                                unit: p.unit || 'Pcs'
+                                unit: 'Pcs' // Menggunakan default unit
                               })), 
                               `produk-nilai-stok-${new Date().toISOString().split('T')[0]}.xlsx`
                             )}
@@ -489,7 +613,7 @@ const ReportsPage: NextPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <Card className="border-orange-200 md:col-span-2 shadow-md">
                     <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
-                      <CardTitle>Nilai Stok Berdasarkan Kelompok Produk</CardTitle>
+                      <CardTitle>Nilai Stok Berdasarkan Kelompok Produk {selectedBranch !== 'all' && `- ${mockBranches.find(b => b.id === selectedBranch)?.name}`}</CardTitle>
                       <CardDescription>
                         Distribusi nilai inventori berdasarkan kategori farmasi
                       </CardDescription>
@@ -574,43 +698,7 @@ const ReportsPage: NextPage = () => {
                 </div>
               )}
               
-              {/* Location View */}
-              {valueView === 'location' && (
-                <div className="grid grid-cols-1 gap-6">
-                  <Card className="border-orange-200 shadow-md">
-                    <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
-                      <CardTitle>Nilai Stok Berdasarkan Lokasi</CardTitle>
-                      <CardDescription>
-                        Distribusi nilai inventori berdasarkan lokasi penyimpanan
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {locationValues.map((location) => (
-                          <div key={location.id} className="border border-orange-200 rounded-lg overflow-hidden bg-white shadow-sm">
-                            <div className="p-4 bg-orange-50 border-b border-orange-200 flex items-center gap-3">
-                              <div className="bg-white p-2 rounded-full border border-orange-200">
-                                <FaMapMarkerAlt className="h-5 w-5 text-orange-500" />
-                              </div>
-                              <h3 className="font-medium text-gray-800">{location.name}</h3>
-                            </div>
-                            <div className="p-4">
-                              <div className="flex justify-between items-center mb-1">
-                                <span className="text-sm text-gray-500">Nilai Stok:</span>
-                                <span className="font-bold text-gray-900">{formatRupiah(location.value)}</span>
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-gray-500">Jumlah Produk:</span>
-                                <span className="font-medium text-gray-700">{location.itemCount}</span>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
+
             </TabsContent>
             
             {/* Stock Movement Tab Content */}
@@ -625,17 +713,70 @@ const ReportsPage: NextPage = () => {
                           Riwayat pergerakan stok masuk dan keluar
                         </CardDescription>
                       </div>
-                      <Select defaultValue="all">
-                        <SelectTrigger className="w-[180px]">
-                          <SelectValue placeholder="Jenis Pergerakan" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">Semua Pergerakan</SelectItem>
-                          <SelectItem value="in">Stok Masuk</SelectItem>
-                          <SelectItem value="out">Stok Keluar</SelectItem>
-                          <SelectItem value="adjustment">Penyesuaian</SelectItem>
-                        </SelectContent>
-                      </Select>
+                    </div>
+                    
+                    {/* Filter controls */}
+                    <div className="flex flex-wrap gap-4 mt-4 items-center border-t border-gray-100 pt-4">
+                      <div className="flex flex-col space-y-1">
+                        <Label htmlFor="dateFrom" className="text-xs font-medium text-gray-700">Dari Tanggal</Label>
+                        <div className="flex items-center border rounded-md overflow-hidden focus-within:ring-1 focus-within:ring-orange-500">
+                          <span className="pl-3 text-gray-400">
+                            <FaCalendarDay size={14} />
+                          </span>
+                          <input 
+                            type="date" 
+                            id="dateFrom"
+                            className="py-1 px-2 outline-none text-sm flex-1" 
+                            value={dateRange.from.toISOString().split('T')[0]}
+                            onChange={(e) => {
+                              const newFrom = new Date(e.target.value);
+                              setDateRange({ ...dateRange, from: newFrom });
+                            }}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="flex flex-col space-y-1">
+                        <Label htmlFor="dateTo" className="text-xs font-medium text-gray-700">Sampai Tanggal</Label>
+                        <div className="flex items-center border rounded-md overflow-hidden focus-within:ring-1 focus-within:ring-orange-500">
+                          <span className="pl-3 text-gray-400">
+                            <FaCalendarDay size={14} />
+                          </span>
+                          <input 
+                            type="date" 
+                            id="dateTo"
+                            className="py-1 px-2 outline-none text-sm flex-1" 
+                            value={dateRange.to.toISOString().split('T')[0]}
+                            onChange={(e) => {
+                              const newTo = new Date(e.target.value);
+                              setDateRange({ ...dateRange, to: newTo });
+                            }}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="flex flex-col space-y-1">
+                        <Label htmlFor="movementType" className="text-xs font-medium text-gray-700">Jenis Pergerakan</Label>
+                        <Select value={movementType} onValueChange={setMovementType}>
+                          <SelectTrigger id="movementType" className="w-[180px]">
+                            <SelectValue placeholder="Jenis Pergerakan" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Semua Pergerakan</SelectItem>
+                            <SelectItem value="in">Stok Masuk</SelectItem>
+                            <SelectItem value="out">Stok Keluar</SelectItem>
+                            <SelectItem value="adjustment">Penyesuaian</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      <div className="flex flex-col space-y-1">
+                        <Label className="opacity-0 text-xs">Filter</Label>
+                        <Button variant="default" size="sm" className="px-4 bg-orange-600 hover:bg-orange-700">
+                          <FaFilter className="mr-2 h-3.5 w-3.5" />
+                          Terapkan Filter
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="p-6">
@@ -653,7 +794,21 @@ const ReportsPage: NextPage = () => {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {movementData.map((movement) => (
+                          {/* Filter pergerakan stok berdasarkan dateRange dan movementType */}
+                      {movementData
+                        .filter(movement => {
+                          // Filter berdasarkan tanggal
+                          const movementDate = new Date(movement.date);
+                          const isInDateRange = movementDate >= dateRange.from && 
+                                               movementDate <= dateRange.to;
+                          
+                          // Filter berdasarkan tipe
+                          const isTypeMatch = movementType === 'all' || 
+                                            movement.type === movementType;
+                          
+                          return isInDateRange && isTypeMatch;
+                        })
+                        .map((movement) => (
                             <TableRow key={movement.id} className="hover:bg-gray-50">
                               <TableCell>{formatDate(movement.date)}</TableCell>
                               <TableCell className="font-medium">{movement.reference}</TableCell>
@@ -713,6 +868,60 @@ const ReportsPage: NextPage = () => {
                       <FaFileExcel className="mr-2 h-4 w-4" /> Cetak Pesanan Pembelian
                     </Button>
                   </div>
+                  
+                  {/* Filter controls - Low Stock */}
+                  <div className="flex flex-wrap gap-4 mt-4 items-center border-t border-gray-100 pt-4">
+                    <div className="flex flex-col space-y-1">
+                      <Label htmlFor="lowStockDateFrom" className="text-xs font-medium text-gray-700">Tanggal Stok</Label>
+                      <div className="flex items-center border rounded-md overflow-hidden focus-within:ring-1 focus-within:ring-orange-500">
+                        <span className="pl-3 text-gray-400">
+                          <FaCalendarDay size={14} />
+                        </span>
+                        <input 
+                          type="date" 
+                          id="lowStockDateFrom"
+                          className="py-1 px-2 outline-none text-sm flex-1" 
+                          value={dateRange.from.toISOString().split('T')[0]}
+                          onChange={(e) => {
+                            const newDate = new Date(e.target.value);
+                            setDateRange({ ...dateRange, from: newDate, to: newDate });
+                          }}
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="flex flex-col space-y-1">
+                      <Label htmlFor="lowStockBranch" className="text-xs font-medium text-gray-700">Cabang</Label>
+                      <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+                        <SelectTrigger id="lowStockBranch" className="w-[200px]">
+                          <SelectValue placeholder="Pilih Cabang" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {mockBranches.map((branch) => (
+                            <SelectItem key={branch.id} value={branch.id}>
+                              {branch.id === 'all' ? (
+                                branch.name
+                              ) : (
+                                <div className="flex items-center">
+                                  <FaStore className="mr-2 h-3.5 w-3.5 text-orange-500" />
+                                  {branch.name} 
+                                  {branch.code && <span className="ml-1 text-xs text-gray-500">({branch.code})</span>}
+                                </div>
+                              )}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="flex flex-col space-y-1">
+                      <Label className="opacity-0 text-xs">Filter</Label>
+                      <Button variant="default" size="sm" className="px-4 bg-orange-600 hover:bg-orange-700">
+                        <FaFilter className="mr-2 h-3.5 w-3.5" />
+                        Terapkan Filter
+                      </Button>
+                    </div>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-6">
                   <div className="border rounded-lg overflow-hidden">
@@ -734,34 +943,35 @@ const ReportsPage: NextPage = () => {
                             </TableCell>
                           </TableRow>
                         ) : (
-                          lowStockData.map((item) => {
-                            const deficit = item.minStock - item.currentStock;
-                            
-                            return (
-                              <TableRow key={item.id} className="hover:bg-gray-50">
-                                <TableCell>
-                                  <div className="font-medium">{item.name}</div>
-                                  <div className="text-sm text-gray-500">{item.sku}</div>
-                                </TableCell>
-                                <TableCell className="text-center">{item.currentStock}</TableCell>
-                                <TableCell className="text-center">{item.minStock}</TableCell>
-                                <TableCell className="text-center font-medium text-red-600">{deficit}</TableCell>
-                                <TableCell>
-                                  <div className="flex items-center">
-                                    <div className="w-full h-2 bg-gray-100 rounded-full mr-2">
+                          /* Filter stok minimum berdasarkan cabang yang dipilih */
+                          lowStockData
+                            .filter(item => selectedBranch === 'all' || item.branchId === selectedBranch)
+                            .map((item) => {
+                              const deficit = item.minStock - item.currentStock;
+                              
+                              return (
+                                <TableRow key={item.id} className="hover:bg-gray-50">
+                                  <TableCell>
+                                    <div className="font-medium">{item.name}</div>
+                                    <div className="text-sm text-gray-500">{item.sku}</div>
+                                  </TableCell>
+                                  <TableCell className="text-center">{item.currentStock}</TableCell>
+                                  <TableCell className="text-center">{item.minStock}</TableCell>
+                                  <TableCell className="text-center font-medium text-red-600">{deficit}</TableCell>
+                                  <TableCell>
+                                    <div className="w-full bg-gray-200 rounded-full h-2.5">
                                       <div 
-                                        className="h-full bg-red-500 rounded-full" 
-                                        style={{ width: `${Math.min(100, item.deficitPercentage)}%` }} 
-                                      />
+                                        className="bg-red-600 h-2.5 rounded-full" 
+                                        style={{ width: `${Math.round((deficit / item.minStock) * 100)}%` }}
+                                      ></div>
                                     </div>
-                                    <span className="text-sm text-red-600 whitespace-nowrap">
-                                      {Math.round(item.deficitPercentage)}%
-                                    </span>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })
+                                    <div className="text-xs text-gray-500 mt-1">
+                                      {Math.round((deficit / item.minStock) * 100)}% di bawah minimal
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })
                         )}
                       </TableBody>
                     </Table>

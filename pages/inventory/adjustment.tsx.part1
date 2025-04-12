@@ -1,0 +1,221 @@
+import React, { useState, useEffect } from "react";
+import { NextPage } from "next";
+import InventoryLayout from "@/components/layouts/inventory-layout";
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/use-toast";
+import { mockProducts, Product, mockStocks } from "@/modules/inventory/types";
+import { formatRupiah } from "@/lib/utils";
+import { 
+  FaBalanceScale, 
+  FaPlus, 
+  FaSearch, 
+  FaCalendarAlt, 
+  FaUserAlt, 
+  FaEdit, 
+  FaTrash, 
+  FaBarcode,
+  FaSave,
+  FaFile,
+  FaTimes,
+  FaArrowUp,
+  FaArrowDown,
+  FaHistory,
+  FaClipboardCheck,
+  FaExchangeAlt,
+  FaClipboardList
+} from "react-icons/fa";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+// Interface for adjustment item
+interface AdjustmentItem {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  currentStock: number;
+  newStock: number;
+  adjustmentQuantity: number;
+  adjustmentType: "increase" | "decrease";
+  reason: string;
+  fromStocktake?: boolean; // Menandai jika item dari stock opname
+  stocktakeId?: string; // Referensi ke ID stock opname
+}
+
+// Interface for stocktake item
+interface StocktakeItem {
+  id: string;
+  productName: string;
+  sku: string;
+  unit: string;
+  systemStock: number;
+  physicalStock: number;
+  variance: number;
+  hasVariance: boolean;
+  reasonType?: string;
+  reason?: string;
+  batchNumber?: string;
+  manufacturer?: string;
+  expiryDate?: Date | null;
+  location?: string;
+  shelf?: string;
+}
+
+// Interface for stocktake history
+interface StocktakeHistory {
+  id: string;
+  date: Date;
+  location: string;
+  stocktakeBy: string;
+  approvedBy?: string;
+  totalItems: number;
+  itemsWithVariance: number;
+  status: 'completed' | 'investigation' | 'pending' | 'cancelled';
+  notes?: string;
+  items?: StocktakeItem[];
+  adjustmentCreated?: boolean; // Menandai apakah sudah dibuat penyesuaian
+}
+
+// Adjustment reasons
+const adjustmentReasons = [
+  { id: "damaged", label: "Produk Rusak" },
+  { id: "expired", label: "Produk Kadaluarsa" },
+  { id: "counting", label: "Hasil Stock Opname" },
+  { id: "lost", label: "Kehilangan" },
+  { id: "admin", label: "Kesalahan Admin" },
+  { id: "other", label: "Lainnya" }
+];
+
+// Mock data untuk stock opname yang sudah diapprove
+const mockApprovedStocktakes: StocktakeHistory[] = [
+  {
+    id: "STK-2025-04-001",
+    date: new Date("2025-04-05"),
+    location: "Gudang Utama",
+    stocktakeBy: "Sarah Johnson",
+    approvedBy: "David Miller",
+    totalItems: 12,
+    itemsWithVariance: 3,
+    status: 'completed',
+    notes: "Stock opname rutin bulanan",
+    items: [
+      {
+        id: "ITM-001",
+        productName: "Paracetamol 500mg",
+        sku: "MED-PCT-500",
+        unit: "Tablet",
+        systemStock: 120,
+        physicalStock: 112,
+        variance: -8,
+        hasVariance: true,
+        reasonType: "damaged",
+        reason: "Kemasan rusak",
+        batchNumber: "B12345",
+        location: "Gudang Utama",
+        shelf: "A-01"
+      },
+      {
+        id: "ITM-002",
+        productName: "Amoxicillin 500mg",
+        sku: "MED-AMX-500",
+        unit: "Kapsul",
+        systemStock: 80,
+        physicalStock: 75,
+        variance: -5,
+        hasVariance: true,
+        reasonType: "expired",
+        reason: "Kadaluarsa",
+        batchNumber: "B67890",
+        location: "Gudang Utama",
+        shelf: "A-02"
+      },
+      {
+        id: "ITM-003",
+        productName: "Vitamin C 1000mg",
+        sku: "SUP-VTC-1000",
+        unit: "Tablet",
+        systemStock: 150,
+        physicalStock: 155,
+        variance: 5,
+        hasVariance: true,
+        reasonType: "wrong-entry",
+        reason: "Kesalahan pencatatan penerimaan",
+        batchNumber: "B22334",
+        location: "Gudang Utama",
+        shelf: "B-01"
+      },
+      {
+        id: "ITM-004",
+        productName: "Salbutamol Inhaler",
+        sku: "MED-SLB-INH",
+        unit: "Pcs",
+        systemStock: 15,
+        physicalStock: 15,
+        variance: 0,
+        hasVariance: false,
+        batchNumber: "B33455",
+        location: "Gudang Utama",
+        shelf: "B-02"
+      },
+    ],
+    adjustmentCreated: false
+  },
+  {
+    id: "STK-2025-04-002",
+    date: new Date("2025-04-06"),
+    location: "Rak Penjualan",
+    stocktakeBy: "Carlos Mendez",
+    approvedBy: "David Miller",
+    totalItems: 8,
+    itemsWithVariance: 2,
+    status: 'completed',
+    notes: "Pemeriksaan rak display",
+    items: [
+      {
+        id: "ITM-005",
+        productName: "Dexamethasone 0.5mg",
+        sku: "MED-DEX-05",
+        unit: "Tablet",
+        systemStock: 60,
+        physicalStock: 54,
+        variance: -6,
+        hasVariance: true,
+        reasonType: "theft",
+        reason: "Kemungkinan hilang",
+        batchNumber: "B44556",
+        location: "Rak Penjualan",
+        shelf: "C-01"
+      },
+      {
+        id: "ITM-006",
+        productName: "Ibuprofen 400mg",
+        sku: "MED-IBU-400",
+        unit: "Tablet",
+        systemStock: 100,
+        physicalStock: 92,
+        variance: -8,
+        hasVariance: true,
+        reasonType: "wrong-entry",
+        reason: "Salah input saat penjualan",
+        batchNumber: "B55667",
+        location: "Rak Penjualan",
+        shelf: "C-02"
+      }
+    ],
+    adjustmentCreated: true
+  }
+];

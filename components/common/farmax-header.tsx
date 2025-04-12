@@ -213,10 +213,11 @@ const FarmaxHeader: React.FC = () => {
             {/* Billing Management */}
             <Link 
               href="/billing"
-              className="p-2 rounded-md text-gray-600 hover:text-orange-600 hover:bg-orange-50 transition-colors duration-200 transform hover:scale-105 block"
+              className="inline-flex items-center px-3 py-2 rounded-md text-sm font-medium text-white bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 transition-all shadow-md hover:shadow-lg transform hover:scale-105"
               aria-label="Billing Management"
             >
-              <FaFileInvoiceDollar className="h-5 w-5" />
+              <FaFileInvoiceDollar className="h-4 w-4 mr-2" />
+              Kelola Langganan
             </Link>
             
             {/* Profile Dropdown */}

@@ -17,7 +17,6 @@ const formatRupiah = (amount: number): string => {
 // Export stock value summary to PDF
 export const exportStockValueSummaryToPDF = (
   categories: CategoryValueData[], 
-  locations: LocationData[],
   fileName: string = 'stock-value-summary.pdf'
 ): void => {
   const doc = new jsPDF({
@@ -361,7 +360,6 @@ export const exportStockValueSummaryToPDF = (
 // Export stock value summary to Excel
 export const exportStockValueSummaryToExcel = (
   categories: CategoryValueData[], 
-  locations: LocationData[],
   fileName: string = 'stock-value-summary.xlsx'
 ): void => {
   // Create workbook
@@ -826,8 +824,7 @@ export const exportProductsToExcel = (
 
 // Print stock value summary
 export const printStockValueSummary = (
-  categories: CategoryValueData[], 
-  locations: LocationData[]
+  categories: CategoryValueData[]
 ): void => {
   // Create a hidden iframe for printing
   const printFrame = document.createElement('iframe');

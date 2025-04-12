@@ -173,21 +173,24 @@ const StatCard: React.FC<StatCardProps> = ({
   change, 
   changeText, 
   changeType = 'positive',
-  iconClass = "bg-gradient-to-r from-red-500 to-orange-500",
+  iconClass = "bg-gradient-to-r from-orange-500 to-amber-500",
   trend
 }) => {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md hover:border-orange-200 relative group">
-      <div className="absolute top-0 right-0 w-24 h-24 -mr-8 -mt-8 bg-gradient-to-br from-red-500/20 to-orange-500/20 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+    <div className="bg-white rounded-xl border border-orange-100 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md hover:border-orange-200 hover:scale-102 relative group">
+      {/* Decorative elements with blur effect */}
+      <div className="absolute top-0 right-0 w-24 h-24 -mr-6 -mt-6 bg-gradient-to-br from-amber-300/20 to-orange-300/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+      <div className="absolute bottom-0 left-0 w-16 h-16 -ml-4 -mb-4 bg-gradient-to-tr from-orange-400/20 to-amber-400/20 blur-lg opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+      
       <div className="p-5 flex items-start justify-between relative z-10">
         <div>
-          <p className="text-gray-500 text-xs uppercase tracking-wider mb-1">{title}</p>
+          <p className="text-orange-700 text-xs uppercase tracking-wider font-medium mb-1">{title}</p>
           <h3 className="text-2xl font-bold text-gray-900 mb-1">{value}</h3>
-          <p className="text-xs text-gray-500">{subtitle}</p>
+          <p className="text-xs text-orange-600/70 font-medium">{subtitle}</p>
           
           {change && (
             <div className="mt-3 flex items-center">
-              <span className={`flex items-center text-xs font-medium ${changeType === 'positive' ? 'text-emerald-600' : 'text-red-600'}`}>
+              <span className={`flex items-center text-xs font-medium px-2 py-0.5 rounded-full ${changeType === 'positive' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
                 {trend === 'up' && <FaArrowUp className="h-2.5 w-2.5 mr-1" />}
                 {trend === 'down' && <FaArrowDown className="h-2.5 w-2.5 mr-1" />}
                 {change}% {changeText}
@@ -195,12 +198,12 @@ const StatCard: React.FC<StatCardProps> = ({
             </div>
           )}
         </div>
-        <div className={`${iconClass} text-white p-3 rounded-xl shadow-md relative group-hover:shadow-lg transition-all duration-300 after:content-[""] after:absolute after:inset-0 after:bg-white after:opacity-30 after:rounded-xl after:scale-0 group-hover:after:scale-100 after:transition-transform after:duration-300`}>
+        <div className={`${iconClass} text-white p-3 rounded-lg shadow-md relative group-hover:shadow-lg transition-all duration-300 transform group-hover:scale-110`}>
           {icon}
-          <div className="absolute -right-1 -top-1 w-2 h-2 bg-red-500 rounded-full"></div>
+          <div className="absolute -right-1 -top-1 w-2 h-2 bg-white rounded-full"></div>
         </div>
       </div>
-      <div className="h-1.5 bg-gradient-to-r from-red-500 to-orange-500 animate-gradient-x"></div>
+      <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-500 animate-gradient-x"></div>
     </div>
   );
 };
@@ -432,20 +435,45 @@ function DashboardPage() {
     chart: {
       type: 'bar' as const,
       fontFamily: "Inter, sans-serif",
+      dropShadow: {
+        enabled: true,
+        color: '#f0f0f0',
+        top: 3,
+        left: 3,
+        blur: 5,
+        opacity: 0.3
+      },
+      toolbar: {
+        show: true,
+        tools: {
+          download: true,
+          selection: false,
+          zoom: false,
+          zoomin: false,
+          zoomout: false,
+          pan: false,
+          reset: false
+        }
+      }
     },
-    colors: ["#f97316", "#fb923c", "#fbbf24"],
+    colors: ["#f97316", "#fb923c", "#fdba74", "#ff9800", "#ed8936"],
     labels: inventoryValueData.map(cat => cat.category),
     legend: {
       position: 'bottom' as const,
       fontSize: '10px',
       fontFamily: 'Inter, sans-serif',
       markers: {
-        size: 8
+        size: 8,
+        radius: 4,
+        strokeWidth: 0,
       },
+      itemMargin: {
+        horizontal: 12
+      }
     },
     plotOptions: {
       bar: {
-        borderRadius: 10,
+        borderRadius: 8,
         horizontal: true,
         distributed: true,
         columnWidth: '70%',
@@ -495,7 +523,7 @@ function DashboardPage() {
   const financialPositionData = {
     series: [68, 22, 10],
     labels: ['Nilai Stok', 'Piutang', 'Hutang'],
-    colors: ["#f97316", "#fb923c", "#fbbf24"]
+    colors: ["#f97316", "#fb923c", "#fdba74"]
   };
 
   // Pengaturan untuk pie chart
@@ -1093,7 +1121,7 @@ function DashboardPage() {
               </div>
               
               <div className="flex items-end">
-                <Button className="bg-gradient-to-r from-red-500 to-orange-500 text-white hover:from-red-600 hover:to-orange-600">
+                <Button className="bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 rounded-lg shadow-md hover:shadow-lg transition-all duration-300">
                   <FaSearch className="h-3.5 w-3.5 mr-2" /> Filter
                 </Button>
               </div>
@@ -1105,16 +1133,16 @@ function DashboardPage() {
             
             {/* LOW STOCK PRODUCTS SECTION */}
             <Link href="/inventory/products?tab=low-stock" className="block cursor-pointer transition-all hover:scale-[1.01]">
-              <Card className="border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden">
-                <div className="h-1.5 bg-gradient-to-r from-red-500 to-orange-500"></div>
+              <Card className="shadow-sm hover:shadow-md transition-all duration-300 h-full border-orange-100 hover:border-orange-200 rounded-xl">
+                <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-500 animate-gradient-x"></div>
                 <CardHeader className="pb-0 pt-4 px-5">
                   <div className="flex justify-between items-center">
                     <div>
-                      <CardTitle className="text-lg font-bold text-gray-800">Stok Akan Habis</CardTitle>
-                      <CardDescription>Produk dengan stok rendah yang perlu diisi ulang</CardDescription>
+                      <CardTitle className="text-lg font-bold text-orange-800">Stok Akan Habis</CardTitle>
+                      <CardDescription className="text-orange-600/70">Produk dengan stok rendah yang perlu diisi ulang</CardDescription>
                     </div>
-                    <div className="rounded-full bg-red-100 p-2">
-                      <FaExclamation className="h-4 w-4 text-red-600" />
+                    <div className="rounded-full bg-gradient-to-r from-orange-500 to-amber-500 p-2 shadow-md">
+                      <FaExclamation className="h-4 w-4 text-white" />
                     </div>
                   </div>
                 </CardHeader>
@@ -1175,8 +1203,8 @@ function DashboardPage() {
 
             {/* EXPIRING PRODUCTS SECTION */}
             <Link href="/inventory/expiring" className="block cursor-pointer transition-all hover:scale-[1.01]">
-              <Card className="border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden">
-                <div className="h-1.5 bg-gradient-to-r from-red-500 to-orange-500"></div>
+              <Card className="shadow-sm hover:shadow-md transition-all duration-300 h-full border-orange-100 hover:border-orange-200 rounded-xl">
+                <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-500 animate-gradient-x"></div>
                 <CardHeader className="pb-0 pt-4 px-5">
                   <div className="flex justify-between items-center">
                     <div>
@@ -1236,8 +1264,8 @@ function DashboardPage() {
 
             {/* ONGOING PURCHASE ORDERS SECTION */}
             <Link href="/purchasing?tab=pending" className="block cursor-pointer transition-all hover:scale-[1.01]">
-              <Card className="border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden">
-                <div className="h-1.5 bg-gradient-to-r from-red-500 to-orange-500"></div>
+              <Card className="shadow-sm hover:shadow-md transition-all duration-300 h-full border-orange-100 hover:border-orange-200 rounded-xl">
+                <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-500 animate-gradient-x"></div>
                 <CardHeader className="pb-0 pt-4 px-5">
                   <div className="flex justify-between items-center">
                     <div>

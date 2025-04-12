@@ -1,0 +1,303 @@
+const AdjustmentPage: NextPage = () => {
+  const { toast } = useToast();
+  
+  // Tabs state
+  const [activeTab, setActiveTab] = useState<string>("manual");
+  
+  // Form state
+  const [adjustmentNumber, setAdjustmentNumber] = useState<string>("");
+  const [adjustmentDate, setAdjustmentDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [adjustmentBy, setAdjustmentBy] = useState<string>("Admin");
+  const [notes, setNotes] = useState<string>("");
+  const [reason, setReason] = useState<string>("");
+  const [customReason, setCustomReason] = useState<string>("");
+  
+  // Product search
+  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [currentStock, setCurrentStock] = useState<number>(0);
+  const [adjustmentType, setAdjustmentType] = useState<"increase" | "decrease">("increase");
+  const [adjustmentQuantity, setAdjustmentQuantity] = useState<number>(0);
+  const [adjustmentItems, setAdjustmentItems] = useState<AdjustmentItem[]>([]);
+  
+  // Stock opname state
+  const [stocktakes, setStocktakes] = useState<StocktakeHistory[]>(mockApprovedStocktakes);
+  const [selectedStocktake, setSelectedStocktake] = useState<StocktakeHistory | null>(null);
+  const [showVarianceOnly, setShowVarianceOnly] = useState<boolean>(true);
+  
+  // Effect to reset form when tab changes
+  useEffect(() => {
+    // Reset form when tab changes
+    setSelectedProduct(null);
+    setCurrentStock(0);
+    setAdjustmentType("increase");
+    setAdjustmentQuantity(0);
+    setSearchTerm("");
+    setSearchResults([]);
+    
+    if (activeTab === "manual") {
+      // For manual tab, set reason to empty
+      setReason("");
+    } else if (activeTab === "stocktake") {
+      // For stocktake tab, set reason to "counting"
+      setReason("counting");
+    }
+  }, [activeTab]);
+  
+  // Filter search results based on search term
+  const handleSearch = () => {
+    if (searchTerm.trim() === "") {
+      setSearchResults([]);
+      return;
+    }
+    
+    const results = mockProducts.filter(product => 
+      product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (product.sku !== undefined && product.sku.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+    
+    setSearchResults(results);
+  };
+  
+  // Handle search input change
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+    if (e.target.value.trim() === "") {
+      setSearchResults([]);
+    }
+  };
+  
+  // Select product for adjustment
+  const handleSelectProduct = (product: Product) => {
+    setSelectedProduct(product);
+    // Get current stock from mock data
+    const stockInfo = mockStocks.find(stock => stock.productId === product.id);
+    setCurrentStock(stockInfo?.currentStock || 0);
+    // Reset other fields
+    setAdjustmentType("increase");
+    setAdjustmentQuantity(0);
+    setSearchResults([]);
+    setSearchTerm("");
+  };
+  
+  // Calculate new stock based on adjustment type and quantity
+  const calculateNewStock = () => {
+    if (adjustmentType === "increase") {
+      return currentStock + adjustmentQuantity;
+    } else {
+      return currentStock - adjustmentQuantity;
+    }
+  };
+  
+  // Add item to adjustment list (manual)
+  const handleAddItem = () => {
+    if (!selectedProduct) {
+      toast({
+        title: "Error",
+        description: "No product selected",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (adjustmentQuantity <= 0) {
+      toast({
+        title: "Error",
+        description: "Adjustment quantity must be greater than zero",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!reason) {
+      toast({
+        title: "Error",
+        description: "Please select an adjustment reason",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const newStock = calculateNewStock();
+    
+    // Prevent negative stock for decrease
+    if (adjustmentType === "decrease" && newStock < 0) {
+      toast({
+        title: "Error",
+        description: "Cannot decrease below zero stock",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const newItem: AdjustmentItem = {
+      id: Date.now().toString(),
+      productId: selectedProduct.id,
+      productName: selectedProduct.name,
+      sku: selectedProduct.sku ?? "", // Handle possible undefined
+      currentStock,
+      newStock,
+      adjustmentQuantity,
+      adjustmentType,
+      reason,
+    };
+    
+    setAdjustmentItems([...adjustmentItems, newItem]);
+    
+    // Reset form
+    setSelectedProduct(null);
+    setCurrentStock(0);
+    setAdjustmentType("increase");
+    setAdjustmentQuantity(0);
+    
+    toast({
+      title: "Success",
+      description: `Added ${selectedProduct.name} to adjustment list`,
+    });
+  };
+  
+  // Create adjustment items from stock opname
+  const handleCreateAdjustmentFromStocktake = () => {
+    if (!selectedStocktake) {
+      toast({
+        title: "Error",
+        description: "Please select a stock opname document",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (selectedStocktake.adjustmentCreated) {
+      toast({
+        title: "Warning",
+        description: "Adjustment has already been created for this stock opname",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Filter items with variance if showVarianceOnly is true
+    const itemsToAdd = showVarianceOnly 
+      ? selectedStocktake.items?.filter(item => item.hasVariance) || []
+      : selectedStocktake.items || [];
+    
+    if (itemsToAdd.length === 0) {
+      toast({
+        title: "Error",
+        description: "No items to adjust",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Add each item to adjustment list
+    const newAdjustmentItems: AdjustmentItem[] = itemsToAdd.map(item => {
+      const adjustmentType: "increase" | "decrease" = item.variance < 0 ? "decrease" : "increase";
+      const adjustmentQuantity = Math.abs(item.variance);
+      
+      return {
+        id: `stk-${item.id}-${Date.now()}`,
+        productId: item.id,
+        productName: item.productName,
+        sku: item.sku,
+        currentStock: item.systemStock,
+        newStock: item.physicalStock,
+        adjustmentQuantity,
+        adjustmentType,
+        reason: "counting", // Stock opname
+        fromStocktake: true,
+        stocktakeId: selectedStocktake.id
+      };
+    });
+    
+    // Update notes with stock opname reference
+    setNotes(`Penyesuaian dari Stock Opname ${selectedStocktake.id} tanggal ${selectedStocktake.date.toLocaleDateString('id-ID')}${selectedStocktake.notes ? `. Catatan: ${selectedStocktake.notes}` : ''}`);
+    
+    // Add items to adjustment list
+    setAdjustmentItems([...adjustmentItems, ...newAdjustmentItems]);
+    
+    // Mark stocktake as having an adjustment created
+    const updatedStocktakes = stocktakes.map(stocktake => {
+      if (stocktake.id === selectedStocktake.id) {
+        return { ...stocktake, adjustmentCreated: true };
+      }
+      return stocktake;
+    });
+    
+    setStocktakes(updatedStocktakes);
+    
+    // Show success message
+    toast({
+      title: "Success",
+      description: `Added ${newAdjustmentItems.length} items from stock opname ${selectedStocktake.id}`,
+    });
+    
+    // Reset selected stocktake
+    setSelectedStocktake(null);
+  };
+  
+  // Remove item from adjustment list
+  const handleRemoveItem = (id: string) => {
+    setAdjustmentItems(adjustmentItems.filter(item => item.id !== id));
+    
+    toast({
+      title: "Item Removed",
+      description: "The item has been removed from the adjustment list",
+    });
+  };
+  
+  // Save adjustment
+  const handleSaveAdjustment = () => {
+    if (!adjustmentNumber) {
+      toast({
+        title: "Error",
+        description: "Please enter an adjustment number",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!adjustmentBy) {
+      toast({
+        title: "Error",
+        description: "Please enter the name of the person making the adjustment",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (adjustmentItems.length === 0) {
+      toast({
+        title: "Error",
+        description: "No adjustment items added",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // In a real app, you would save to a database or API
+    toast({
+      title: "Success",
+      description: `Adjustment ${adjustmentNumber} saved with ${adjustmentItems.length} items`,
+    });
+    
+    // Reset form
+    setAdjustmentNumber("");
+    setAdjustmentDate(new Date().toISOString().split("T")[0]);
+    setAdjustmentBy("Admin");
+    setNotes("");
+    setReason("");
+    setCustomReason("");
+    setAdjustmentItems([]);
+    setActiveTab("manual");
+  };
+  
+  // Format the date for display
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
+  };

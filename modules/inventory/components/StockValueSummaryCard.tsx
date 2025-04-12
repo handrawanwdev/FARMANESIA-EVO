@@ -52,6 +52,11 @@ import {
 interface StockValueSummaryCardProps {
   title?: string;
   description?: string;
+  totalValue?: number;
+  previousTotalValue?: number;
+  categoryValues?: any[];
+  onPrint?: () => void;
+  onExport?: () => void;
 }
 
 const StockValueSummaryCard: React.FC<StockValueSummaryCardProps> = ({
@@ -93,18 +98,38 @@ const StockValueSummaryCard: React.FC<StockValueSummaryCardProps> = ({
   
   // Handle print action
   const handlePrint = () => {
-    printStockValueSummary(categories, locations);
+    // Jika onPrint props tersedia, gunakan itu, jika tidak gunakan fungsi default
+    if (onPrint) {
+      onPrint();
+    } else {
+      printStockValueSummary(categories);
+    }
   };
   
   // Handle export to PDF
   const handleExportToPDF = () => {
-    exportStockValueSummaryToPDF(categories, locations, `stock-value-summary-${new Date().toISOString().split('T')[0]}.pdf`);
+    // Jika onExport props tersedia, gunakan itu, jika tidak gunakan fungsi default
+    if (onExport) {
+      onExport();
+    } else {
+      exportStockValueSummaryToPDF(
+        categories,
+        `stock-value-summary-${new Date().toISOString().split('T')[0]}.pdf`
+      );
+    }
     setShowExportOptions(false);
   };
   
   // Handle export to Excel
   const handleExportToExcel = () => {
-    exportStockValueSummaryToExcel(categories, locations, `stock-value-summary-${new Date().toISOString().split('T')[0]}.xlsx`);
+    if (onExport) {
+      onExport();
+    } else {
+      exportStockValueSummaryToExcel(
+        categories,
+        `stock-value-summary-${new Date().toISOString().split('T')[0]}.xlsx`
+      );
+    }
     setShowExportOptions(false);
   };
   

@@ -1,8 +1,9 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState, useEffect } from 'react';
 import Head from 'next/head';
-import FarmaxHeader from '@/components/common/farmax-header';
+import FixedHeader from '@/components/pos/fixed-header';
 import CollapsedSidebar from '@/components/shared/collapsed-sidebar';
 import useSidebar from '@/hooks/use-sidebar';
+import { useRouter } from 'next/router';
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -19,7 +20,26 @@ const MainLayout: React.FC<MainLayoutProps> = ({
   showHeader = true,
   showFooter = true,
 }) => {
-  const { isOpen } = useSidebar();
+  const { isOpen, toggle } = useSidebar();
+  const router = useRouter();
+  const [scrolled, setScrolled] = useState(false);
+  
+  // Determine if we should show Billing and Business Settings buttons based on page
+  const showBilling = router.pathname.includes('/dashboard') || router.pathname.includes('/pos');
+  const showBusinessSettings = !router.pathname.includes('/settings');
+  
+  // Hide footer on purchasing page
+  const isPurchasingPage = router.pathname.includes('/purchasing');
+
+  // Add scroll listener for header styling
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+    
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
   
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 to-white">
@@ -34,13 +54,20 @@ const MainLayout: React.FC<MainLayoutProps> = ({
       <CollapsedSidebar />
 
       <div className={`flex flex-col ${isOpen ? 'ml-56' : 'ml-16'} transition-all duration-300`}>
-        {showHeader && <FarmaxHeader />}
+        {showHeader && (
+          <FixedHeader 
+            sidebarCollapsed={!isOpen}
+            toggleSidebar={toggle} 
+            showBilling={showBilling}
+            showBusinessSettings={showBusinessSettings}
+          />
+        )}
 
-        <main className="flex-grow">
+        <main className="flex-grow pt-20">
           {children}
         </main>
 
-        {showFooter && (
+        {showFooter && !isPurchasingPage && (
           <footer className="bg-white border-t border-gray-200 py-4">
             <div className="container mx-auto px-4">
               <div className="flex flex-col md:flex-row justify-between items-center">

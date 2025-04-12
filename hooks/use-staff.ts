@@ -5,18 +5,208 @@ import useSWR, { mutate } from "swr";
 import { toastAlert } from '@/components/common/alerts';
 import { z } from "zod";
 import { ApiResponse, handleApiResponse, safeAsync } from "@/lib/api-utils";
+import { v4 as uuidv4 } from 'uuid';
 
 type RetriveStaff = z.infer<typeof RetriveStaff>
 
-const useStaff = () => {
-  const { data: staffs, error, isLoading } = useSWR<RetriveStaff[]>(`${BASE_URL}/staff`, fetcher);
+// Mock staff data for development
+const mockStaffData: RetriveStaff[] = [
+  {
+    id: "staff-001",
+    first_name: "Budi",
+    last_name: "Santoso",
+    email: "budi.santoso@farmax.co.id",
+    staff_data: {
+      id: "staff-001",
+      position: "Apoteker",
+      branch: "Cabang Utama",
+      specialist: "Farmasi Klinis"
+    },
+    image_id: "https://randomuser.me/api/portraits/men/32.jpg",
+    active_status: true,
+    created_at: "2024-10-15T08:30:00.000Z",
+    updated_at: "2025-01-20T14:45:00.000Z"
+  },
+  {
+    id: "staff-002",
+    first_name: "Siti",
+    last_name: "Nurhaliza",
+    email: "siti.nurhaliza@farmax.co.id",
+    staff_data: {
+      id: "staff-002",
+      position: "Asisten Apoteker",
+      branch: "Cabang Utama",
+      specialist: "Farmasi Rumah Sakit"
+    },
+    image_id: "https://randomuser.me/api/portraits/women/44.jpg",
+    active_status: true,
+    created_at: "2024-11-05T09:15:00.000Z",
+    updated_at: "2025-02-10T11:30:00.000Z"
+  },
+  {
+    id: "staff-003",
+    first_name: "Ahmad",
+    last_name: "Dhani",
+    email: "ahmad.dhani@farmax.co.id",
+    staff_data: {
+      id: "staff-003",
+      position: "Kasir",
+      branch: "Cabang Kemang",
+      specialist: ""
+    },
+    image_id: "https://randomuser.me/api/portraits/men/45.jpg",
+    active_status: true,
+    created_at: "2024-12-01T10:45:00.000Z",
+    updated_at: "2025-03-15T16:20:00.000Z"
+  },
+  {
+    id: "staff-004",
+    first_name: "Dewi",
+    last_name: "Lestari",
+    email: "dewi.lestari@farmax.co.id",
+    staff_data: {
+      id: "staff-004",
+      position: "Apoteker",
+      branch: "Cabang Senayan",
+      specialist: "Farmasi Industri"
+    },
+    image_id: "https://randomuser.me/api/portraits/women/28.jpg",
+    active_status: true,
+    created_at: "2025-01-10T08:00:00.000Z",
+    updated_at: "2025-04-01T13:10:00.000Z"
+  },
+  {
+    id: "staff-005",
+    first_name: "Raden",
+    last_name: "Wijaya",
+    email: "raden.wijaya@farmax.co.id",
+    staff_data: {
+      id: "staff-005",
+      position: "Asisten Apoteker",
+      branch: "Cabang Kemang",
+      specialist: "Farmasi Komunitas"
+    },
+    image_id: "https://randomuser.me/api/portraits/men/22.jpg",
+    active_status: true,
+    created_at: "2025-02-15T11:30:00.000Z",
+    updated_at: "2025-03-25T09:45:00.000Z"
+  },
+  {
+    id: "staff-006",
+    first_name: "Kartini",
+    last_name: "Putri",
+    email: "kartini.putri@farmax.co.id",
+    staff_data: {
+      id: "staff-006",
+      position: "Admin",
+      branch: "Cabang Utama",
+      specialist: ""
+    },
+    image_id: "https://randomuser.me/api/portraits/women/56.jpg",
+    active_status: true,
+    created_at: "2025-01-25T14:20:00.000Z",
+    updated_at: "2025-04-05T10:35:00.000Z"
+  },
+  {
+    id: "staff-007",
+    first_name: "Joko",
+    last_name: "Widodo",
+    email: "joko.widodo@farmax.co.id",
+    staff_data: {
+      id: "staff-007",
+      position: "Manager",
+      branch: "Cabang Utama",
+      specialist: "Manajemen Farmasi"
+    },
+    image_id: "https://randomuser.me/api/portraits/men/67.jpg",
+    active_status: true,
+    created_at: "2024-09-20T09:10:00.000Z",
+    updated_at: "2025-02-28T15:50:00.000Z"
+  },
+  {
+    id: "staff-008",
+    first_name: "Megawati",
+    last_name: "Soekarno",
+    email: "megawati.soekarno@farmax.co.id",
+    staff_data: {
+      id: "staff-008",
+      position: "Apoteker",
+      branch: "Cabang Kelapa Gading",
+      specialist: "Farmasi Klinis"
+    },
+    image_id: "https://randomuser.me/api/portraits/women/71.jpg",
+    active_status: true,
+    created_at: "2025-02-01T08:40:00.000Z",
+    updated_at: "2025-04-10T13:25:00.000Z"
+  },
+  {
+    id: "staff-009",
+    first_name: "Agus",
+    last_name: "Yudhoyono",
+    email: "agus.yudhoyono@farmax.co.id",
+    staff_data: {
+      id: "staff-009",
+      position: "Kurir",
+      branch: "Cabang Senayan",
+      specialist: ""
+    },
+    image_id: "https://randomuser.me/api/portraits/men/92.jpg",
+    active_status: true,
+    created_at: "2025-03-10T10:15:00.000Z",
+    updated_at: "2025-04-08T11:40:00.000Z"
+  },
+  {
+    id: "staff-010",
+    first_name: "Ratna",
+    last_name: "Sari",
+    email: "ratna.sari@farmax.co.id",
+    staff_data: {
+      id: "staff-010",
+      position: "Asisten Apoteker",
+      branch: "Cabang Kelapa Gading",
+      specialist: "Farmasi Rumah Sakit"
+    },
+    image_id: "https://randomuser.me/api/portraits/women/36.jpg",
+    active_status: true,
+    created_at: "2025-01-15T13:20:00.000Z",
+    updated_at: "2025-03-30T16:10:00.000Z"
+  }
+];
 
-  const refresh = () => mutate(`${BASE_URL}/staff`);
+// Mock fetcher for development
+const mockStaffFetcher = async (url: string) => {
+  console.log(`[Mock Staff API] GET request to: ${url}`);
+  // Simulate network delay
+  await new Promise(resolve => setTimeout(resolve, 300));
+  return mockStaffData;
+};
+
+const useStaff = () => {
+  // Use mock data instead of real API
+  const { data: staffs, error, isLoading, mutate: localMutate } = useSWR<RetriveStaff[]>(
+    'mock-staff-data',
+    mockStaffFetcher,
+    {
+      fallbackData: mockStaffData,
+      revalidateOnFocus: false
+    }
+  );
+
+  const refresh = () => localMutate();
   
   const getStaffId = async (slug: string): Promise<ApiResponse<any>> => {
     try {
-      const res = await fetch(`${BASE_URL}/staff/${slug}`);
-      return await handleApiResponse(res, false);
+      console.log(`[Mock Staff API] Getting staff with ID: ${slug}`);
+      // Simulate network delay
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      const staff = mockStaffData.find(s => s.id === slug);
+      
+      if (staff) {
+        return { data: staff, error: null, success: true, status: 200 };
+      } else {
+        return { data: null, error: 'Staff not found', success: false, status: 404 };
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch staff';
       return { data: null, error: errorMessage, success: false, status: 500 };
@@ -25,22 +215,36 @@ const useStaff = () => {
 
   const createStaff = async (formData: FormData): Promise<ApiResponse<any>> => {
     try {
-      const res = await fetch(`${BASE_URL}/staff`, {
-        method: 'POST',
-        // Removed Content-Type header as it's automatically set for FormData
-        body: formData
-      });
+      console.log('[Mock Staff API] Creating new staff', formData);
+      // Simulate network delay
+      await new Promise(resolve => setTimeout(resolve, 500));
       
-      const result = await handleApiResponse(res);
+      // Create a new staff from the FormData
+      const newStaff: RetriveStaff = {
+        id: `staff-${uuidv4().substring(0, 8)}`,
+        first_name: formData.get('first_name')?.toString() || 'New',
+        last_name: formData.get('last_name')?.toString() || 'Staff',
+        email: formData.get('email')?.toString() || 'new.staff@farmax.co.id',
+        staff_data: {
+          id: `staff-${uuidv4().substring(0, 8)}`,
+          position: formData.get('position')?.toString() || 'Staff',
+          branch: formData.get('branch')?.toString() || 'Cabang Utama',
+          specialist: formData.get('specialist')?.toString() || ''
+        },
+        image_id: "https://randomuser.me/api/portraits/lego/1.jpg",
+        active_status: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
       
-      if (result.success) {
-        refresh();
-        toastAlert('Berhasil menambahkan staff', 'success');
-      } else {
-        toastAlert('Gagal menambahkan staff', 'error')
-      }
+      // Add to our mock data
+      mockStaffData.push(newStaff);
       
-      return result;
+      // Update the local data
+      refresh();
+      toastAlert('Berhasil menambahkan staff', 'success');
+      
+      return { data: newStaff, error: null, success: true, status: 201 };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create staff';
       toastAlert('Gagal menambahkan staff', 'error');
@@ -50,23 +254,29 @@ const useStaff = () => {
 
   const archive = async (id: string): Promise<ApiResponse<any>> => {
     try {
-      const res = await fetch(`${BASE_URL}/staff/archived/${id}`, {
-        method: 'PATCH',
-      });
+      console.log(`[Mock Staff API] Archiving staff with ID: ${id}`);
+      // Simulate network delay
+      await new Promise(resolve => setTimeout(resolve, 300));
       
-      const result = await handleApiResponse(res);
+      // Find the staff and mark as inactive
+      const staffIndex = mockStaffData.findIndex(s => s.id === id);
       
-      if (result.success) {
+      if (staffIndex !== -1) {
+        mockStaffData[staffIndex].active_status = false;
+        mockStaffData[staffIndex].updated_at = new Date().toISOString();
+        
+        // Update the local data
         refresh();
-        toastAlert('Berhasil archive staff', 'success')
+        toastAlert('Berhasil mengarsipkan staff', 'success');
+        
+        return { data: mockStaffData[staffIndex], error: null, success: true, status: 200 };
       } else {
-        toastAlert('Gagal archive staff', 'error')
+        toastAlert('Gagal mengarsipkan staff', 'error');
+        return { data: null, error: 'Staff not found', success: false, status: 404 };
       }
-      
-      return result;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to archive staff';
-      toastAlert('Gagal archive staff', 'error');
+      toastAlert('Gagal mengarsipkan staff', 'error');
       return { data: null, error: errorMessage, success: false, status: 500 };
     }
   }

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/router';
 import BillingLayout from './components/BillingLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SubscriptionManagement } from './components/subscription-management';
@@ -10,11 +11,34 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FaCreditCard, FaFileInvoice, FaHistory, FaChartLine, FaCog } from 'react-icons/fa';
 
 export default function ModuleBilling() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>("subscription");
+
+  // Check for tab in URL query parameters
+  useEffect(() => {
+    const { tab } = router.query;
+    if (tab && typeof tab === 'string') {
+      const validTabs = ['subscription', 'invoice', 'history', 'analytics', 'settings'];
+      if (validTabs.includes(tab)) {
+        setActiveTab(tab);
+      }
+    }
+  }, [router.query]);
 
   // Handle tab change
   const handleTabChange = (value: string) => {
     setActiveTab(value);
+    
+    // Update URL without refresh to maintain state across navigation
+    const newQuery = { ...router.query, tab: value };
+    router.push(
+      {
+        pathname: router.pathname,
+        query: newQuery,
+      },
+      undefined,
+      { shallow: true }
+    );
   };
   
   // Tab data untuk konsistensi

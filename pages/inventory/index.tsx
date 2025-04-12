@@ -542,42 +542,60 @@ const InventoryPage: React.FC = () => {
       description: 'Kelola daftar produk dan detailnya',
       icon: <FaBoxOpen className="w-5 h-5 text-white" />,
       path: '/inventory/products',
-      color: 'blue'
+      color: 'from-red-600 to-orange-500',
+      bgIcon: 'bg-red-100',
+      iconColor: 'text-red-600',
+      borderColor: 'border-red-200'
     },
     { 
       title: 'Stock Opname',
       description: 'Periksa dan sesuaikan stok produk',
       icon: <FaClipboardList className="w-5 h-5 text-white" />,
       path: '/inventory/stocktake',
-      color: 'amber'
+      color: 'from-red-600 to-orange-500',
+      bgIcon: 'bg-orange-100',
+      iconColor: 'text-red-600',
+      borderColor: 'border-orange-200'
     },
     { 
       title: 'Kadaluarsa',
       description: 'Pantau produk yang mendekati tanggal kadaluwarsa',
       icon: <FaCalendarAlt className="w-5 h-5 text-white" />,
       path: '/inventory/expiry',
-      color: 'red'
+      color: 'from-red-600 to-orange-500',
+      bgIcon: 'bg-red-100',
+      iconColor: 'text-red-600',
+      borderColor: 'border-red-200'
     },
     { 
       title: 'Master Produk',
       description: 'Pengaturan kategori, kemasan, ukuran dan lokasi',
       icon: <FaCog className="w-5 h-5 text-white" />,
       path: '/inventory/master',
-      color: 'green'
+      color: 'from-red-600 to-orange-500',
+      bgIcon: 'bg-orange-100',
+      iconColor: 'text-red-600',
+      borderColor: 'border-orange-200'
     },
     { 
       title: 'Laporan',
       description: 'Lihat laporan dan analisis data inventori',
       icon: <FaChartBar className="w-5 h-5 text-white" />,
       path: '/inventory/reports',
-      color: 'yellow'
+      color: 'from-red-600 to-orange-500',
+      bgIcon: 'bg-red-100',
+      iconColor: 'text-red-600',
+      borderColor: 'border-red-200'
     },
     { 
       title: 'Penyesuaian',
       description: 'Sesuaikan stok berdasarkan penerimaan atau penyesuaian',
       icon: <FaExchangeAlt className="w-5 h-5 text-white" />,
       path: '/inventory/adjustment',
-      color: 'orange'
+      color: 'from-red-600 to-orange-500',
+      bgIcon: 'bg-orange-100',
+      iconColor: 'text-red-600',
+      borderColor: 'border-orange-200'
     },
     { 
       title: 'Penerimaan',
@@ -798,36 +816,113 @@ const InventoryPage: React.FC = () => {
       />
       
       <div className="max-w-7xl mx-auto">
-        {/* Feature cards section with enhanced red-orange styling and professional ornaments */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
+        {/* Feature cards section with simple white and red-orange styling - 4 per row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 mb-8">
           {featureCards.map((card, index) => (
             <Link key={index} href={card.path}>
-              <Card className="cursor-pointer bg-white border-0 shadow-sm hover:shadow-md transition-all duration-300 hover:scale-[1.03] overflow-hidden h-full group">
-                <div className="h-1 bg-gradient-to-r from-orange-500 to-red-500"></div>
-                <div className="relative overflow-hidden pb-2">
-                  {/* Ornamental circles */}
-                  <div className="absolute right-0 top-0 w-24 h-24 rounded-full bg-gradient-to-br from-orange-200 to-orange-300 opacity-10 transform translate-x-8 -translate-y-8 group-hover:opacity-20 transition-opacity"></div>
-                  <div className="absolute left-0 bottom-0 w-16 h-16 rounded-full bg-gradient-to-tr from-red-500 to-orange-400 opacity-10 transform -translate-x-8 translate-y-8 group-hover:opacity-20 transition-opacity"></div>
+              <div className="relative group">
+                {/* Animated glow effect on hover */}
+                <div className="absolute -inset-0.5 bg-gradient-to-r from-red-600 to-orange-500 rounded-xl blur opacity-0 group-hover:opacity-30 transition duration-300 group-hover:duration-200 animate-tilt"></div>
+                
+                {/* Futuristic circuit line decoration */}
+                <div className="absolute top-[-5px] right-[-5px] w-20 h-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-100 pointer-events-none">
+                  <svg viewBox="0 0 100 100" className="w-full h-full">
+                    <path d="M100,0 L70,0 C65,0 60,5 60,10 L60,20 C60,25 55,30 50,30 L30,30 C25,30 20,35 20,40 L20,70" 
+                          className="stroke-red-500" 
+                          style={{ fill: 'none', strokeWidth: '1.5', strokeDasharray: '180', strokeDashoffset: '180' }} 
+                          strokeLinecap="round"
+                          strokeLinejoin="round">
+                      <animate attributeName="stroke-dashoffset" from="180" to="0" dur="1s" fill="freeze" begin="mouseover" />
+                    </path>
+                    <circle cx="90" cy="10" r="2" className="fill-orange-400" opacity="0.8">
+                      <animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite" begin="mouseover" />
+                    </circle>
+                    <circle cx="70" cy="30" r="1.5" className="fill-red-500" opacity="0.8">
+                      <animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite" begin="mouseover+0.3s" />
+                    </circle>
+                  </svg>
+                </div>
+                
+                {/* Bottom-left futuristic circuit element */}
+                <div className="absolute bottom-[-5px] left-[-5px] w-16 h-16 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150 pointer-events-none">
+                  <svg viewBox="0 0 100 100" className="w-full h-full">
+                    <path d="M0,100 L30,100 C35,100 40,95 40,90 L40,70 C40,65 45,60 50,60 L70,60" 
+                          className="stroke-orange-500" 
+                          style={{ fill: 'none', strokeWidth: '1.5', strokeDasharray: '150', strokeDashoffset: '150' }} 
+                          strokeLinecap="round"
+                          strokeLinejoin="round">
+                      <animate attributeName="stroke-dashoffset" from="150" to="0" dur="1s" fill="freeze" begin="mouseover" />
+                    </path>
+                    <circle cx="10" cy="90" r="2" className="fill-red-400" opacity="0.8">
+                      <animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite" begin="mouseover+0.5s" />
+                    </circle>
+                  </svg>
+                </div>
+                
+                <Card className="relative cursor-pointer bg-white border border-gray-100 hover:border-red-200 shadow-sm hover:shadow-md transition-all duration-500 overflow-hidden h-full rounded-xl group-hover:translate-y-[-5px] group-hover:rotate-[0.3deg]">
+                  {/* Red-orange accent line at top - expands on hover */}
+                  <div className="h-1 bg-gradient-to-r from-red-600 to-orange-500 group-hover:h-1.5 transition-all duration-300"></div>
                   
-                  <CardContent className="p-4 relative z-10">
-                    <div className="flex items-start mb-3">
-                      <div className="p-2.5 bg-gradient-to-br from-orange-500 to-red-500 text-white rounded-lg shadow-sm flex-shrink-0 transform group-hover:scale-110 transition-transform">
-                        {card.icon}
-                      </div>
-                      <div className="ml-3">
-                        <h3 className="font-semibold text-gray-800">{card.title}</h3>
-                        <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{card.description}</p>
+                  {/* Futuristic tech patterns */}
+                  <div className="absolute top-6 right-4 w-8 h-8 opacity-0 group-hover:opacity-10 transition-opacity duration-500">
+                    <svg viewBox="0 0 24 24" className="w-full h-full stroke-red-600">
+                      <circle cx="12" cy="12" r="10" fill="none" strokeWidth="0.5"></circle>
+                      <circle cx="12" cy="12" r="6" fill="none" strokeWidth="0.5"></circle>
+                      <line x1="12" y1="2" x2="12" y2="4" strokeWidth="0.5"></line>
+                      <line x1="12" y1="20" x2="12" y2="22" strokeWidth="0.5"></line>
+                      <line x1="2" y1="12" x2="4" y2="12" strokeWidth="0.5"></line>
+                      <line x1="20" y1="12" x2="22" y2="12" strokeWidth="0.5"></line>
+                    </svg>
+                  </div>
+                  
+                  <div className="absolute bottom-4 left-3 w-12 h-12 opacity-0 group-hover:opacity-5 transition-opacity duration-500">
+                    <svg viewBox="0 0 24 24" className="w-full h-full stroke-orange-500">
+                      <path d="M4,4 L20,4 L20,20 L4,20 Z" fill="none" strokeWidth="0.5"></path>
+                      <path d="M9,9 L15,9 L15,15 L9,15 Z" fill="none" strokeWidth="0.5"></path>
+                      <line x1="4" y1="9" x2="9" y2="9" strokeWidth="0.5"></line>
+                      <line x1="15" y1="9" x2="20" y2="9" strokeWidth="0.5"></line>
+                      <line x1="4" y1="15" x2="9" y2="15" strokeWidth="0.5"></line>
+                      <line x1="15" y1="15" x2="20" y2="15" strokeWidth="0.5"></line>
+                    </svg>
+                  </div>
+                  
+                  <CardContent className="p-5 relative">
+                    {/* Decorative hexagonal grid in the background */}
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-5 transition-opacity duration-500 overflow-hidden pointer-events-none">
+                      <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4NiIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDg2IDQ4Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNlZjQ0NDQiIHN0cm9rZS13aWR0aD0iMC41IiBkPSJNNDMsMjQgTDIxLjUsMCAiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNlZjQ0NDQiIHN0cm9rZS13aWR0aD0iMC41IiBkPSJNNDMsMCBMNDMsNDggIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWY0NDQ0IiBzdHJva2Utd2lkdGg9IjAuNSIgZD0iTTY0LjUsMCBMNDMsMjQgIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWY0NDQ0IiBzdHJva2Utd2lkdGg9IjAuNSIgZD0iTTY0LjUsNDggTDQzLDI0ICIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VmNDQ0NCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGQ9Ik0yMS41LDQ4IEw0MywyNCIvPjwvc3ZnPg==')]">
                       </div>
                     </div>
-                    <div className="border-t border-gray-100 pt-2 mt-auto">
-                      <div className="text-xs font-medium text-orange-600 hover:text-orange-700 flex items-center group-hover:translate-x-1 transition-transform">
-                        <span>Buka {card.title}</span>
-                        <FaArrowRight className="ml-1.5 h-3 w-3" />
+                    <div className="flex items-start mb-3">
+                      {/* Icon with animation */}
+                      <div className="bg-gradient-to-br from-red-600 to-orange-500 p-2.5 rounded-lg shadow-sm mr-3 group-hover:shadow-red-500/40 group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
+                        <div className="group-hover:animate-pulse">
+                          {card.icon}
+                        </div>
+                      </div>
+                      <div className="transform-gpu transition-all duration-300">
+                        <h3 className="font-bold text-gray-800 text-lg group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-red-600 group-hover:to-orange-500 transition-all duration-300">
+                          {card.title}
+                        </h3>
+                      </div>
+                    </div>
+                    
+                    {/* Description with reveal animation */}
+                    <p className="text-gray-600 text-sm mt-3 min-h-[3rem] transform transition-all duration-300 group-hover:translate-y-[-2px]">
+                      {card.description}
+                    </p>
+                    
+                    {/* Action link with animated underline */}
+                    <div className="mt-4 pt-3 border-t border-gray-100 group-hover:border-red-100 transition-colors duration-300 flex justify-end">
+                      <div className="relative text-sm font-medium text-red-600 hover:text-orange-600 flex items-center group-hover:translate-x-1 transition-all duration-300">
+                        <span>Buka</span>
+                        <FaArrowRight className="ml-1.5 h-3 w-3 transform transition-transform duration-300 group-hover:translate-x-1" />
+                        {/* Animated underline */}
+                        <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-red-600 to-orange-500 group-hover:w-full transition-all duration-300"></span>
                       </div>
                     </div>
                   </CardContent>
-                </div>
-              </Card>
+                </Card>
+              </div>
             </Link>
           ))}
         </div>
@@ -836,11 +931,11 @@ const InventoryPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
           {/* Card untuk Pie Chart Kategori Produk */}
           <Card className="overflow-hidden border-0 shadow-md hover:shadow-lg transition-shadow">
-            <div className="h-1.5 bg-gradient-to-r from-orange-500 to-amber-500"></div>
+            <div className="h-1.5 bg-gradient-to-r from-red-600 to-orange-500"></div>
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-medium flex items-center">
-                <div className="bg-orange-100 p-2 rounded-full mr-3">
-                  <FaLayerGroup className="h-4 w-4 text-orange-600" />
+                <div className="bg-red-100 p-2 rounded-full mr-3">
+                  <FaLayerGroup className="h-4 w-4 text-red-600" />
                 </div>
                 Kategori Produk
               </CardTitle>
@@ -881,11 +976,11 @@ const InventoryPage: React.FC = () => {
 
           {/* Card untuk Produk dengan Stok Rendah */}
           <Card className="overflow-hidden border-0 shadow-md hover:shadow-lg transition-shadow">
-            <div className="h-1.5 bg-gradient-to-r from-orange-500 to-amber-500"></div>
+            <div className="h-1.5 bg-gradient-to-r from-red-600 to-orange-500"></div>
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-medium flex items-center">
-                <div className="bg-orange-100 p-2 rounded-full mr-3">
-                  <FaExclamationTriangle className="h-4 w-4 text-orange-600" />
+                <div className="bg-red-100 p-2 rounded-full mr-3">
+                  <FaExclamationTriangle className="h-4 w-4 text-red-600" />
                 </div>
                 Produk Stok Rendah
               </CardTitle>
@@ -897,10 +992,10 @@ const InventoryPage: React.FC = () => {
               <div className="space-y-2">
                 {lowStockProducts.length > 0 ? (
                   lowStockProducts.map((product) => (
-                    <div key={product.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-orange-50 transition-colors">
+                    <div key={product.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-red-50 transition-colors">
                       <div className="flex items-center">
-                        <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center mr-3">
-                          <FaBoxOpen className="h-5 w-5 text-orange-600" />
+                        <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center mr-3">
+                          <FaBoxOpen className="h-5 w-5 text-red-600" />
                         </div>
                         <div>
                           <div className="font-medium">{product.name}</div>
@@ -929,7 +1024,7 @@ const InventoryPage: React.FC = () => {
                 <Button 
                   variant="outline" 
                   size="sm" 
-                  className="w-full mt-4 border-orange-200 text-orange-700 hover:bg-orange-50"
+                  className="w-full mt-4 border-red-200 text-red-700 hover:bg-red-50"
                 >
                   Lihat Semua Produk Stok Rendah
                 </Button>
@@ -940,11 +1035,11 @@ const InventoryPage: React.FC = () => {
 
         {/* Supplier dengan Transaksi Terbanyak */}
         <Card className="overflow-hidden border-0 shadow-md hover:shadow-lg transition-shadow mb-8">
-          <div className="h-1.5 bg-gradient-to-r from-orange-500 to-amber-500"></div>
+          <div className="h-1.5 bg-gradient-to-r from-red-600 to-orange-500"></div>
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium flex items-center">
-              <div className="bg-orange-100 p-2 rounded-full mr-3">
-                <FaTruck className="h-4 w-4 text-orange-600" />
+              <div className="bg-red-100 p-2 rounded-full mr-3">
+                <FaTruck className="h-4 w-4 text-red-600" />
               </div>
               Supplier dengan Transaksi Terbanyak
             </CardTitle>
@@ -959,7 +1054,7 @@ const InventoryPage: React.FC = () => {
                 <h4 className="text-sm font-medium mb-3 text-gray-700">Daftar Top Supplier</h4>
                 <div className="overflow-hidden border rounded-lg">
                   <Table>
-                    <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
+                    <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
                       <TableRow>
                         <TableHead>Supplier</TableHead>
                         <TableHead className="text-center">Transaksi</TableHead>
@@ -970,11 +1065,11 @@ const InventoryPage: React.FC = () => {
                     </TableHeader>
                     <TableBody>
                       {mockTopSuppliers.map((supplier) => (
-                        <TableRow key={supplier.id} className="hover:bg-orange-50">
+                        <TableRow key={supplier.id} className="hover:bg-red-50">
                           <TableCell>
                             <div className="flex items-center">
-                              <div className="h-8 w-8 rounded-md bg-orange-100 flex items-center justify-center mr-2">
-                                <FaBuilding className="h-4 w-4 text-orange-600" />
+                              <div className="h-8 w-8 rounded-md bg-red-100 flex items-center justify-center mr-2">
+                                <FaBuilding className="h-4 w-4 text-red-600" />
                               </div>
                               <div className="font-medium">{supplier.name}</div>
                             </div>

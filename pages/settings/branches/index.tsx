@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import SettingsLayout from '@/components/layouts/settings-layout';
 import Link from 'next/link';
+import { useSubscription } from '@/context/subscription-context';
+import SubscriptionLimitAlert from '@/components/common/subscription-limit-alert';
+import { ChevronDown, ExternalLink, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -42,8 +46,59 @@ import {
   FaEnvelope,
   FaUserMd,
   FaUserTie,
-  FaUsers
+  FaUsers,
+  FaExclamationTriangle
 } from 'react-icons/fa';
+
+// Pharmacist interface for dropdown selection
+interface Pharmacist {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  branch: string;
+  branches?: string[];
+  isMultiBranch?: boolean;
+  status: string;
+}
+
+// Dummy pharmacist data that would normally come from the API
+const initialPharmacists: Pharmacist[] = [
+  {
+    id: 1,
+    name: 'Dr. Ahmad Suherman',
+    email: 'ahmad.s@farmax.co.id',
+    phone: '0812-3456-7890',
+    branch: 'Cabang Utama',
+    branches: ['Cabang Utama'],
+    isMultiBranch: false,
+    status: 'active'
+  },
+  {
+    id: 6,
+    name: 'Dr. Hasan Sadikin',
+    email: 'hasan@farmax.co.id',
+    phone: '0877-8765-4321',
+    branch: 'Cabang Timur',
+    status: 'inactive'
+  },
+  {
+    id: 7,
+    name: 'Dr. Siti Faridah',
+    email: 'siti.f@farmax.co.id',
+    phone: '0878-1234-5678',
+    branch: 'Cabang Barat',
+    status: 'active'
+  },
+  {
+    id: 8,
+    name: 'Dr. Budi Rahardjo',
+    email: 'budi.r@farmax.co.id',
+    phone: '0819-8765-4321',
+    branch: 'Cabang Selatan',
+    status: 'active'
+  }
+];
 
 // Dummy data for branches
 const initialBranches = [
@@ -54,6 +109,7 @@ const initialBranches = [
     phone: '021-5551234',
     email: 'cabang.utama@farmax.co.id',
     apa: 'Dr. Ahmad Suherman',
+    apaId: 1, // Reference to the pharmacist ID
     employeeCount: 12,
     openHours: '08:00 - 21:00',
     status: 'active',
@@ -66,6 +122,7 @@ const initialBranches = [
     phone: '021-8701234',
     email: 'cabang.timur@farmax.co.id',
     apa: 'Dr. Hasan Sadikin',
+    apaId: 6,
     employeeCount: 8,
     openHours: '08:00 - 21:00',
     status: 'active',
@@ -78,6 +135,7 @@ const initialBranches = [
     phone: '021-5371234',
     email: 'cabang.barat@farmax.co.id',
     apa: 'Dr. Siti Faridah',
+    apaId: 7,
     employeeCount: 7,
     openHours: '08:00 - 21:00',
     status: 'active',
@@ -90,6 +148,7 @@ const initialBranches = [
     phone: '021-7501234',
     email: 'cabang.selatan@farmax.co.id',
     apa: 'Dr. Budi Rahardjo',
+    apaId: 8,
     employeeCount: 5,
     openHours: '09:00 - 21:00',
     status: 'inactive',
@@ -98,17 +157,25 @@ const initialBranches = [
 ];
 
 export default function BranchesPage() {
+  const router = useRouter();
+  const { currentUsage, willExceedLimit, getLimitForResource, getPlanName } = useSubscription();
+  
   const [branches, setBranches] = useState(initialBranches);
+  const [pharmacists, setPharmacists] = useState<Pharmacist[]>(initialPharmacists);
   const [isAddBranchOpen, setIsAddBranchOpen] = useState(false);
   const [isEditBranchOpen, setIsEditBranchOpen] = useState(false);
-  const [selectedBranch, setSelectedBranch] = useState(null);
+  const [selectedBranch, setSelectedBranch] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showLimitAlert, setShowLimitAlert] = useState(false);
+  const [showAddPharmacistDropdown, setShowAddPharmacistDropdown] = useState(false);
+  const [showEditPharmacistDropdown, setShowEditPharmacistDropdown] = useState(false);
   const [newBranch, setNewBranch] = useState({
     name: '',
     address: '',
     phone: '',
     email: '',
     apa: '',
+    apaId: 0,
     openHours: '08:00 - 21:00',
     status: 'active'
   });
@@ -120,7 +187,64 @@ export default function BranchesPage() {
     branch.apa.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Check if adding a new branch would exceed subscription limits
+  const checkBranchLimit = () => {
+    // Get only active branches count
+    const activeBranchesCount = branches.filter(b => b.status === 'active').length;
+    
+    // Check if adding another branch would exceed the subscription limit
+    const willExceed = willExceedLimit('branches', 1);
+    
+    if (willExceed) {
+      setShowLimitAlert(true);
+      return true; // Limit exceeded
+    }
+    
+    return false; // Within limits
+  };
+  
+  // Handle opening the add branch dialog with subscription check
+  const handleOpenAddBranchDialog = () => {
+    if (checkBranchLimit()) {
+      // Don't open the dialog if limit exceeded
+      return;
+    }
+    setIsAddBranchOpen(true);
+  };
+  
+  // Get available pharmacists (only active ones)
+  const availablePharmacists = pharmacists.filter(p => p.status === 'active');
+
+  // Handle pharmacist selection
+  const handleSelectPharmacist = (pharmacist: Pharmacist, isEdit: boolean = false) => {
+    if (isEdit && selectedBranch) {
+      setSelectedBranch({
+        ...selectedBranch,
+        apa: pharmacist.name,
+        apaId: pharmacist.id
+      });
+      setShowEditPharmacistDropdown(false);
+    } else {
+      setNewBranch({
+        ...newBranch,
+        apa: pharmacist.name,
+        apaId: pharmacist.id
+      });
+      setShowAddPharmacistDropdown(false);
+    }
+  };
+
+  // Redirect to employee page
+  const redirectToEmployeesPage = () => {
+    router.push('/settings/employees');
+  };
+
   const handleAddBranch = () => {
+    // Double-check subscription limit before actually adding
+    if (checkBranchLimit()) {
+      return;
+    }
+    
     const branchId = branches.length > 0 ? Math.max(...branches.map(b => b.id)) + 1 : 1;
     const today = new Date().toISOString().split('T')[0];
     
@@ -138,13 +262,14 @@ export default function BranchesPage() {
       phone: '',
       email: '',
       apa: '',
+      apaId: 0,
       openHours: '08:00 - 21:00',
       status: 'active'
     });
     setIsAddBranchOpen(false);
   };
 
-  const handleDeleteBranch = (branchId) => {
+  const handleDeleteBranch = (branchId: number) => {
     setBranches(branches.map(branch => 
       branch.id === branchId 
         ? { ...branch, status: 'inactive' } 
@@ -152,7 +277,7 @@ export default function BranchesPage() {
     ));
   };
 
-  const handleReactivateBranch = (branchId) => {
+  const handleReactivateBranch = (branchId: number) => {
     setBranches(branches.map(branch => 
       branch.id === branchId 
         ? { ...branch, status: 'active' } 
@@ -160,12 +285,28 @@ export default function BranchesPage() {
     ));
   };
 
-  const openEditBranch = (branch) => {
+  interface Branch {
+    id: number;
+    name: string;
+    address: string;
+    phone: string;
+    email: string;
+    apa: string;
+    apaId: number;
+    employeeCount: number;
+    openHours: string;
+    status: string;
+    establishedDate: string;
+  }
+
+  const openEditBranch = (branch: Branch) => {
     setSelectedBranch(branch);
     setIsEditBranchOpen(true);
   };
 
   const handleUpdateBranch = () => {
+    if (!selectedBranch) return;
+    
     setBranches(branches.map(branch => 
       branch.id === selectedBranch.id 
         ? { ...selectedBranch } 
@@ -188,7 +329,7 @@ export default function BranchesPage() {
             <p className="text-gray-500">Kelola cabang apotek Anda</p>
           </div>
           <Button 
-            onClick={() => setIsAddBranchOpen(true)} 
+            onClick={handleOpenAddBranchDialog} 
             className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
           >
             <FaPlus className="mr-2" /> Tambah Cabang
@@ -412,12 +553,58 @@ export default function BranchesPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="apa">Apoteker Penanggung Jawab</Label>
-              <Input 
-                id="apa" 
-                placeholder="Nama lengkap apoteker" 
-                value={newBranch.apa}
-                onChange={(e) => setNewBranch({...newBranch, apa: e.target.value})}
-              />
+              <div className="relative">
+                <div 
+                  className="flex items-center justify-between h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background cursor-pointer"
+                  onClick={() => setShowAddPharmacistDropdown(!showAddPharmacistDropdown)}
+                >
+                  <span className={newBranch.apa ? "text-foreground" : "text-muted-foreground"}>
+                    {newBranch.apa || "Pilih apoteker penanggung jawab"}
+                  </span>
+                  <ChevronDown className="h-4 w-4 opacity-50" />
+                </div>
+                
+                {showAddPharmacistDropdown && (
+                  <div className="absolute z-10 w-full mt-1 rounded-md border border-orange-100 bg-white shadow-lg">
+                    <div className="max-h-[200px] overflow-auto py-1">
+                      {availablePharmacists.length > 0 ? (
+                        availablePharmacists.map((pharmacist) => (
+                          <div 
+                            key={pharmacist.id}
+                            className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex justify-between items-center"
+                            onClick={() => handleSelectPharmacist(pharmacist, false)}
+                          >
+                            <div className="flex items-center">
+                              <FaUserMd className="text-orange-500 mr-2 h-4 w-4" />
+                              <span>{pharmacist.name}</span>
+                            </div>
+                            <div className="text-xs text-gray-500">{pharmacist.branch}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="px-3 py-2 text-sm text-gray-500">Tidak ada apoteker tersedia</div>
+                      )}
+                      
+                      <div className="border-t border-orange-100 mt-1">
+                        <div 
+                          className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex items-center text-orange-600 font-medium"
+                          onClick={redirectToEmployeesPage}
+                        >
+                          <PlusCircle className="h-4 w-4 mr-2" />
+                          Tambah apoteker baru
+                          <ExternalLink className="h-3 w-3 ml-1" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+              {availablePharmacists.length === 0 && (
+                <div className="flex items-center mt-2 text-xs text-orange-600">
+                  <FaExclamationTriangle className="h-3 w-3 mr-1" />
+                  <span>Tidak ada apoteker tersedia. <Link href="/settings/employees" className="underline font-medium">Tambah apoteker baru</Link></span>
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="openHours">Jam Operasional</Label>
@@ -433,7 +620,7 @@ export default function BranchesPage() {
             <Button variant="outline" onClick={() => setIsAddBranchOpen(false)}>Batal</Button>
             <Button 
               onClick={handleAddBranch}
-              disabled={!newBranch.name || !newBranch.address || !newBranch.phone || !newBranch.apa}
+              disabled={!newBranch.name || !newBranch.address || !newBranch.phone || !newBranch.apa || newBranch.apaId === 0}
               className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
             >
               Tambah Cabang
@@ -491,11 +678,58 @@ export default function BranchesPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-apa">Apoteker Penanggung Jawab</Label>
-                <Input 
-                  id="edit-apa" 
-                  value={selectedBranch.apa}
-                  onChange={(e) => setSelectedBranch({...selectedBranch, apa: e.target.value})}
-                />
+                <div className="relative">
+                  <div 
+                    className="flex items-center justify-between h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background cursor-pointer"
+                    onClick={() => setShowEditPharmacistDropdown(!showEditPharmacistDropdown)}
+                  >
+                    <span className={selectedBranch.apa ? "text-foreground" : "text-muted-foreground"}>
+                      {selectedBranch.apa || "Pilih apoteker penanggung jawab"}
+                    </span>
+                    <ChevronDown className="h-4 w-4 opacity-50" />
+                  </div>
+                  
+                  {showEditPharmacistDropdown && (
+                    <div className="absolute z-10 w-full mt-1 rounded-md border border-orange-100 bg-white shadow-lg">
+                      <div className="max-h-[200px] overflow-auto py-1">
+                        {availablePharmacists.length > 0 ? (
+                          availablePharmacists.map((pharmacist) => (
+                            <div 
+                              key={pharmacist.id}
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex justify-between items-center"
+                              onClick={() => handleSelectPharmacist(pharmacist, true)}
+                            >
+                              <div className="flex items-center">
+                                <FaUserMd className="text-orange-500 mr-2 h-4 w-4" />
+                                <span>{pharmacist.name}</span>
+                              </div>
+                              <div className="text-xs text-gray-500">{pharmacist.branch}</div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="px-3 py-2 text-sm text-gray-500">Tidak ada apoteker tersedia</div>
+                        )}
+                        
+                        <div className="border-t border-orange-100 mt-1">
+                          <div 
+                            className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex items-center text-orange-600 font-medium"
+                            onClick={redirectToEmployeesPage}
+                          >
+                            <PlusCircle className="h-4 w-4 mr-2" />
+                            Tambah apoteker baru
+                            <ExternalLink className="h-3 w-3 ml-1" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {availablePharmacists.length === 0 && (
+                  <div className="flex items-center mt-2 text-xs text-orange-600">
+                    <FaExclamationTriangle className="h-3 w-3 mr-1" />
+                    <span>Tidak ada apoteker tersedia. <Link href="/settings/employees" className="underline font-medium">Tambah apoteker baru</Link></span>
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-openHours">Jam Operasional</Label>
@@ -511,6 +745,7 @@ export default function BranchesPage() {
             <Button variant="outline" onClick={() => setIsEditBranchOpen(false)}>Batal</Button>
             <Button 
               onClick={handleUpdateBranch}
+              disabled={!selectedBranch?.name || !selectedBranch?.address || !selectedBranch?.phone || !selectedBranch?.apa || !selectedBranch?.apaId}
               className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
             >
               Simpan Perubahan
@@ -518,6 +753,14 @@ export default function BranchesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Subscription Limit Alert */}
+      <SubscriptionLimitAlert
+        isOpen={showLimitAlert}
+        onClose={() => setShowLimitAlert(false)}
+        resourceType="cabang"
+        currentPlan={getPlanName()}
+        limit={getLimitForResource('branches')}
+      />
     </SettingsLayout>
   );
 }

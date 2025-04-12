@@ -54,6 +54,14 @@ const BillingLayout: React.FC<BillingLayoutProps> = ({
         {/* Title and Navigation */}
         <div className="bg-white border-b border-orange-100 shadow-sm">
           <div className="max-w-7xl mx-auto px-4 pt-3 pb-0">
+            <div className="flex items-center mb-2">
+              <Link href="/settings" className="mr-3 inline-flex items-center text-sm text-orange-600 hover:text-orange-700 hover:underline">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Kembali ke Pengaturan
+              </Link>
+            </div>
             <h1 className="text-2xl font-bold bg-gradient-to-r from-orange-600 to-amber-500 bg-clip-text text-transparent mb-3">
               {title}
             </h1>

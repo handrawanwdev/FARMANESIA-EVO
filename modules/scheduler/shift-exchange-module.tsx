@@ -66,6 +66,18 @@ const dummyExchangeRequests = [
       endTime: '15:00',
       branch: 'Apotek Utama'
     },
+    supervisor: {
+      id: 'sup1',
+      name: 'Anton Wijaya',
+      avatar: '/avatars/anton.jpg',
+      role: 'Manajer Apotek',
+      branch: 'Apotek Utama'
+    },
+    supervisorApproval: {
+      status: 'pending',
+      date: null,
+      notes: ''
+    },
     reason: 'Ada keperluan keluarga'
   },
   {
@@ -101,6 +113,18 @@ const dummyExchangeRequests = [
       startTime: '07:00',
       endTime: '15:00',
       branch: 'Apotek Utama'
+    },
+    supervisor: {
+      id: 'sup1',
+      name: 'Anton Wijaya',
+      avatar: '/avatars/anton.jpg',
+      role: 'Manajer Apotek',
+      branch: 'Apotek Utama'
+    },
+    supervisorApproval: {
+      status: 'approved',
+      date: '2025-03-29T09:30:00',
+      notes: 'Disetujui karena alasan kesehatan yang valid'
     },
     reason: 'Jadwal kontrol kesehatan rutin'
   },
@@ -138,6 +162,18 @@ const dummyExchangeRequests = [
       endTime: '08:00',
       branch: 'Cabang Selatan'
     },
+    supervisor: {
+      id: 'sup2',
+      name: 'Hendra Kusuma',
+      avatar: '/avatars/hendra.jpg',
+      role: 'Supervisor Cabang',
+      branch: 'Cabang Selatan'
+    },
+    supervisorApproval: {
+      status: 'rejected',
+      date: '2025-03-26T11:15:00',
+      notes: 'Ditolak karena kekurangan staf pada shift tersebut'
+    },
     reason: 'Sakit'
   },
   {
@@ -173,6 +209,18 @@ const dummyExchangeRequests = [
       startTime: '14:00',
       endTime: '22:00',
       branch: 'Cabang Timur'
+    },
+    supervisor: {
+      id: 'sup3',
+      name: 'Ratna Wijaya',
+      avatar: '/avatars/ratna.jpg',
+      role: 'Kepala Cabang',
+      branch: 'Cabang Timur'
+    },
+    supervisorApproval: {
+      status: 'approved',
+      date: '2025-03-21T09:05:00',
+      notes: 'Disetujui untuk optimalisasi jadwal tim'
     },
     reason: 'Penukaran jadwal internal tim'
   }
@@ -482,8 +530,15 @@ const ShiftExchangeModule = () => {
 
             <div className="space-y-4 my-4">
               {/* Status */}
-              <div className="flex justify-center mb-4">
+              <div className="flex flex-col items-center mb-4">
                 <StatusBadge status={selectedExchange.status} />
+                <div className="mt-2 text-sm text-gray-500">
+                  Status Atasan: <span className={`font-semibold ${selectedExchange.supervisorApproval.status === 'approved' ? 'text-green-600' : selectedExchange.supervisorApproval.status === 'rejected' ? 'text-red-600' : 'text-yellow-600'}`}>
+                    {selectedExchange.supervisorApproval.status === 'approved' ? 'Disetujui' : 
+                     selectedExchange.supervisorApproval.status === 'rejected' ? 'Ditolak' : 
+                     'Menunggu Persetujuan'}
+                  </span>
+                </div>
               </div>
 
               {/* Tanggal Permintaan */}
@@ -553,6 +608,41 @@ const ShiftExchangeModule = () => {
                   </div>
                 </div>
               </div>
+              
+              {/* Informasi Supervisor */}
+              <div className="mt-5 border border-green-100 rounded-lg p-3 bg-gradient-to-br from-emerald-50 to-green-50">
+                <div className="text-xs text-gray-500 mb-2">Atasan Yang Menyetujui</div>
+                <div className="flex items-center mb-2">
+                  <Avatar className="w-10 h-10 mr-2 border border-green-100">
+                    <AvatarFallback className="bg-green-100 text-green-700">
+                      {selectedExchange.supervisor.name.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <div className="font-medium text-sm">{selectedExchange.supervisor.name}</div>
+                    <div className="text-xs text-gray-500">{selectedExchange.supervisor.role}</div>
+                  </div>
+                </div>
+                
+                {selectedExchange.supervisorApproval.status !== 'pending' && (
+                  <div className="mt-2">
+                    <div className="text-xs text-gray-500 mb-1">Catatan Atasan:</div>
+                    <div className="p-2 bg-white rounded border border-green-100 text-sm">
+                      {selectedExchange.supervisorApproval.notes || 'Tidak ada catatan'}
+                    </div>
+                    <div className="text-xs text-gray-500 mt-2">
+                      Tanggal Persetujuan: {selectedExchange.supervisorApproval.date ? formatDate(selectedExchange.supervisorApproval.date) : '-'}
+                    </div>
+                  </div>
+                )}
+                
+                {selectedExchange.supervisorApproval.status === 'pending' && (
+                  <div className="flex items-center justify-center mt-2 p-2 bg-yellow-50 border border-yellow-100 rounded">
+                    <FaInfoCircle className="text-yellow-500 mr-2" />
+                    <span className="text-sm text-yellow-700">Menunggu persetujuan atasan</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <DialogFooter>
@@ -598,25 +688,152 @@ const ShiftExchangeModule = () => {
           </DialogHeader>
 
           <div className="space-y-4 my-4">
-            {/* Form akan diimplementasikan di sini */}
-            <div className="text-center py-6 px-4 border border-orange-100 rounded-lg bg-orange-50">
-              <FaUserClock className="w-12 h-12 text-orange-300 mx-auto mb-3" />
-              <h3 className="text-lg font-medium text-gray-700 mb-2">Form Pengajuan Penukaran</h3>
-              <p className="text-gray-500 text-sm">
-                Fitur ini akan segera tersedia pada versi berikutnya. Saat ini Anda dapat menghubungi
-                manajer shift untuk mengajukan penukaran secara manual.
-              </p>
+            {/* Form penukaran shift dengan persetujuan atasan */}
+            <div className="border-b border-orange-100 pb-4 mb-4">
+              <h3 className="text-md font-medium text-orange-700 mb-3 flex items-center">
+                <FaExchangeAlt className="mr-2 text-orange-500" />
+                Detail Penukaran
+              </h3>
+              
+              {/* Select Staff */}
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Dari Karyawan</label>
+                  <Select defaultValue="emp1">
+                    <SelectTrigger className="w-full border-orange-200">
+                      <SelectValue placeholder="Pilih karyawan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="emp1">Budi Santoso</SelectItem>
+                      <SelectItem value="emp2">Siti Nurhaliza</SelectItem>
+                      <SelectItem value="emp3">Ahmad Dahlan</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Ke Karyawan</label>
+                  <Select defaultValue="emp4">
+                    <SelectTrigger className="w-full border-orange-200">
+                      <SelectValue placeholder="Pilih karyawan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="emp4">Dewi Cahaya</SelectItem>
+                      <SelectItem value="emp5">Joko Widodo</SelectItem>
+                      <SelectItem value="emp6">Rini Susanti</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              {/* Select Shifts */}
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Shift Asal</label>
+                  <Select defaultValue="shift1">
+                    <SelectTrigger className="w-full border-orange-200">
+                      <SelectValue placeholder="Pilih shift" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="shift1">Pagi - 04 Apr 2025 (07:00-15:00)</SelectItem>
+                      <SelectItem value="shift2">Siang - 05 Apr 2025 (14:00-22:00)</SelectItem>
+                      <SelectItem value="shift3">Malam - 06 Apr 2025 (21:00-08:00)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Shift Tujuan</label>
+                  <Select defaultValue="shift5">
+                    <SelectTrigger className="w-full border-orange-200">
+                      <SelectValue placeholder="Pilih shift" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="shift4">Pagi - 08 Apr 2025 (07:00-15:00)</SelectItem>
+                      <SelectItem value="shift5">Siang - 09 Apr 2025 (14:00-22:00)</SelectItem>
+                      <SelectItem value="shift6">Malam - 10 Apr 2025 (21:00-08:00)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              {/* Reason */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Alasan Penukaran <span className="text-red-500">*</span></label>
+                <Input 
+                  placeholder="Masukkan alasan mengapa Anda membutuhkan penukaran shift" 
+                  className="border-orange-200 w-full" 
+                />
+              </div>
+            </div>
+            
+            {/* Supervisor Approval Section */}
+            <div className="mb-2">
+              <h3 className="text-md font-medium text-green-700 mb-3 flex items-center">
+                <FaClipboardCheck className="mr-2 text-green-500" />
+                Persetujuan Atasan
+              </h3>
+              
+              <div className="p-3 border border-green-100 rounded-lg bg-green-50/50 mb-4">
+                <div className="flex items-center">
+                  <div className="flex-shrink-0 h-10 w-10 bg-green-100 rounded-full flex items-center justify-center mr-3">
+                    <FaInfoCircle className="text-green-600" />
+                  </div>
+                  <div className="text-sm text-green-700">
+                    <p>Setiap permintaan penukaran shift memerlukan persetujuan dari atasan langsung Anda. Pastikan untuk memilih atasan yang sesuai.</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Select Supervisor */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Atasan yang Menyetujui <span className="text-red-500">*</span></label>
+                <Select defaultValue="sup1">
+                  <SelectTrigger className="w-full border-green-200">
+                    <SelectValue placeholder="Pilih atasan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sup1">Anton Wijaya (Manajer Apotek)</SelectItem>
+                    <SelectItem value="sup2">Hendra Kusuma (Supervisor Cabang)</SelectItem>
+                    <SelectItem value="sup3">Ratna Wijaya (Kepala Cabang)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-gray-500">Atasan akan menerima notifikasi untuk memberikan persetujuan</p>
+              </div>
+              
+              {/* Supervisor Note */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Catatan untuk Atasan</label>
+                <Input 
+                  placeholder="Tambahkan catatan khusus untuk atasan (opsional)" 
+                  className="border-green-200 w-full" 
+                />
+              </div>
             </div>
           </div>
 
-          <DialogFooter>
-            <Button 
-              variant="outline"
-              className="border-orange-200 hover:bg-orange-50 text-orange-700 w-full"
-              onClick={() => setShowNewRequestDialog(false)}
-            >
-              Tutup
-            </Button>
+          <DialogFooter className="flex flex-col space-y-3">
+            <div className="text-xs text-gray-500 text-center pb-2 border-b border-orange-100">
+              Permintaan penukaran shift akan menunggu persetujuan atasan sebelum diproses
+            </div>
+            <div className="flex space-x-3 w-full">
+              <Button 
+                variant="outline"
+                className="border-orange-200 hover:bg-orange-50 text-orange-700 flex-1"
+                onClick={() => setShowNewRequestDialog(false)}
+              >
+                Batal
+              </Button>
+              <Button 
+                className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 flex-1"
+                onClick={() => {
+                  // Simulate form submission
+                  setShowNewRequestDialog(false);
+                  // Menampilkan notifikasi
+                  alert('Permintaan penukaran shift telah dikirim dan menunggu persetujuan atasan');
+                }}
+              >
+                <FaExchangeAlt className="mr-2" /> Kirim Permintaan
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

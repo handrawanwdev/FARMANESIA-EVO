@@ -87,8 +87,38 @@ export function extractTimeFromISOString(isoString: string | number | Date) {
 }
 
 export const convertToISOString = (date: { toISOString: () => string }, time: any) => {
-  const isoString = new Date(`${date.toISOString().split('T')[0]}T${time}:00.000Z`);
-  return isoString.toISOString();
+  try {
+    // Ensure time is properly formatted as HH:MM
+    let formattedTime = time;
+    if (typeof time === 'string') {
+      // If time doesn't include minutes, add them
+      if (time.indexOf(':') === -1) {
+        formattedTime = `${time}:00`;
+      }
+      
+      // Make sure it has the proper format HH:MM
+      const [hours, minutes] = formattedTime.split(':');
+      const paddedHours = hours.padStart(2, '0');
+      const paddedMinutes = minutes.padStart(2, '0');
+      formattedTime = `${paddedHours}:${paddedMinutes}`;
+    }
+    
+    // Create a new date object using the date part from the input date
+    // and the formatted time value
+    const dateString = date.toISOString().split('T')[0];
+    const newDate = new Date(`${dateString}T${formattedTime}:00`);
+    
+    // Check if the date is valid before returning
+    if (isNaN(newDate.getTime())) {
+      throw new Error('Invalid date or time format');
+    }
+    
+    return newDate.toISOString();
+  } catch (error) {
+    console.error('Error in convertToISOString:', error);
+    // Fallback to current time if there's an error
+    return new Date().toISOString();
+  }
 };
 
 export function getTimeClassNames(startTime: string, endTime: string) {

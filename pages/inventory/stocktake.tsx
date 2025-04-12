@@ -241,7 +241,7 @@ const StockOpnamePaper = React.forwardRef<HTMLDivElement, {
                 </td>
                 <td className="border border-orange-200 p-2">
                   {item.reasonType === 'custom' ? item.reason : (
-                    reasonOptions.find(option => option.value === item.reasonType)?.label || '-'
+                    reasonOptions.find(option => option.id === item.reasonType)?.label || '-'
                   )}
                 </td>
               </tr>
@@ -520,6 +520,7 @@ const StocktakePage: NextPage = () => {
   const [activeIntegrationTab, setActiveIntegrationTab] = useState<string>('pos');
   const [isStocktakeCompleted, setIsStocktakeCompleted] = useState<boolean>(false);
   const [currentStocktakeSession, setCurrentStocktakeSession] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   
   // State untuk status validasi
   const [alertOpen, setAlertOpen] = useState<boolean>(false);
@@ -755,6 +756,13 @@ const StocktakePage: NextPage = () => {
       // Show alert if stocktakeBy is empty
       setAlertTitle('Operator Tidak Ada');
       setAlertMessage('Harap isi nama petugas stock opname.');
+      setAlertOpen(true);
+      return;
+    }
+    
+    // Check items with variance but no reason type
+    const itemsWithVarianceWithoutReasonType = stocktakeItems.filter(
+      item => item.hasVariance && (!item.reasonType || item.reasonType.trim() === '')
     );
     
     if (itemsWithVarianceWithoutReasonType.length > 0) {
@@ -804,6 +812,34 @@ const StocktakePage: NextPage = () => {
     ? stocktakeItems.filter(item => item.hasVariance) 
     : stocktakeItems;
   
+
+  // Handler untuk menyelesaikan stocktake dan mengintegrasikan dengan modul lain
+  const handleCompleteStocktake = useCallback(() => {
+    if (!savedStocktakeId) {
+      setAlertTitle("Stock Opname Belum Disimpan");
+      setAlertMessage("Harap simpan stock opname terlebih dahulu sebelum integrasi dengan modul lain.");
+      setAlertOpen(true);
+      return;
+    }
+
+    // Setting loading state
+    setIsLoading(true);
+
+    // Simulate API call for integrating with other modules
+    setTimeout(() => {
+      setIsStocktakeCompleted(true);
+      setIsLoading(false);
+
+      toast({
+        title: "Integrasi Berhasil",
+        description: "Data stock opname berhasil diintegrasikan ke modul POS, Finance, dan Analytics."
+      });
+
+      // Simulate navigation to stocktake analytics page
+      // In a real implementation, you would navigate to the analytics page
+      setActiveTab('analitik');
+    }, 1500);
+  }, [savedStocktakeId, toast, setActiveTab]);
 
   // Hitung statistik
   const totalItems = stocktakeItems.length;
@@ -1611,14 +1647,7 @@ const StocktakePage: NextPage = () => {
                           <FaPrint className="mr-2 h-4 w-4" />
                           Preview & Print
                         </Button>
-                        <Button
-                          type="button"
-                          className="w-full bg-gradient-to-r from-orange-400 to-amber-500 text-white hover:from-orange-500 hover:to-amber-600 sm:w-auto"
-                          onClick={handleCompleteStocktake}
-                        >
-                          <FaSyncAlt className="mr-2 h-4 w-4" />
-                          Integrasikan dengan Modul Lain
-                        </Button>
+
                         <Button
                           type="button"
                           className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 sm:w-auto"

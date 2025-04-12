@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/router';
+import Link from 'next/link';
 import { 
   Card, 
   CardContent, 
@@ -36,14 +38,48 @@ import {
 import { LuCreditCard } from 'react-icons/lu';
 
 export function PaymentSettings() {
+  const router = useRouter();
   const [paymentMethod, setPaymentMethod] = useState('creditCard');
   const [autoRenew, setAutoRenew] = useState(true);
   const [receiveInvoices, setReceiveInvoices] = useState(true);
   const [receivePaymentReminders, setReceivePaymentReminders] = useState(true);
   const [receiveSubscriptionUpdates, setReceiveSubscriptionUpdates] = useState(true);
+  const [settingsIntegration, setSettingsIntegration] = useState(false);
+  
+  // Check if this component was navigated to from the settings page
+  useEffect(() => {
+    const { from } = router.query;
+    if (from === 'settings') {
+      setSettingsIntegration(true);
+    }
+  }, [router.query]);
   
   return (
     <div className="space-y-6">
+      {/* Settings Integration Notice */}
+      {settingsIntegration && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+          <div className="flex items-start">
+            <div className="flex-shrink-0 mt-0.5">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <div className="ml-3 flex-1">
+              <h3 className="text-sm font-medium text-amber-800">Terintegrasi dengan Pengaturan Bisnis</h3>
+              <div className="mt-1 text-sm text-amber-700">
+                <p>Perubahan yang Anda buat pada halaman ini akan memengaruhi pengaturan billing dan subscription pada bisnis apotek Anda.</p>
+              </div>
+              <div className="mt-2">
+                <Link href="/settings" className="text-sm font-medium text-amber-800 hover:text-amber-900 hover:underline">
+                  Kembali ke Pengaturan Bisnis
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
       <div className="mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Payment Settings</h2>
         <p className="text-gray-600 mt-1">

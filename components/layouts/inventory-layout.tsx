@@ -52,7 +52,7 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
     <div className="h-screen flex flex-col">
       {/* Header */}
       <div className="fixed top-0 right-0 left-0 z-50 bg-white shadow-sm">
-        <div className="h-1.5 w-full bg-gradient-to-r from-orange-600 to-amber-500"></div>
+        <div className="h-1.5 w-full bg-gradient-to-r from-red-600 to-orange-500"></div>
         <PosNavbar 
           scrolled={scrolled}
           showBilling={true}
@@ -71,13 +71,13 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
             {/* Back button and section title */}
             <div className="flex items-center justify-between mb-4">
               {showBackButton && (
-                <Link href="/dashboard" className="flex items-center text-sm text-gray-600 hover:text-orange-600 transition-colors">
+                <Link href="/dashboard" className="flex items-center text-sm text-gray-600 hover:text-red-600 transition-colors">
                   <FaArrowLeft className="w-3.5 h-3.5 mr-1.5" />
                   <span>Kembali ke Dashboard</span>
                 </Link>
               )}
               
-              <div className="text-lg font-bold bg-gradient-to-r from-orange-600 to-amber-500 bg-clip-text text-transparent">
+              <div className="text-lg font-bold bg-gradient-to-r from-red-600 to-orange-500 bg-clip-text text-transparent">
                 Manajemen Inventori
               </div>
               
@@ -87,7 +87,7 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
             </div>
             
             {/* Navigation */}
-            <div className="mb-6 bg-white rounded-lg shadow-sm border border-orange-100 overflow-hidden">
+            <div className="mb-6 bg-white rounded-lg shadow-sm border border-red-100 overflow-hidden">
               <div className="flex space-x-1 overflow-x-auto py-2 px-2 scrollbar-hide">
                 {navItems.map((item) => {
                   const isActive = currentPath === item.path;
@@ -98,8 +98,8 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
                       className={`
                         flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm
                         ${isActive 
-                          ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm' 
-                          : 'hover:bg-orange-50 text-gray-700 hover:text-orange-600'
+                          ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-sm' 
+                          : 'hover:bg-red-50 text-gray-700 hover:text-red-600'
                         }
                       `}
                     >
@@ -112,7 +112,7 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
             </div>
             
             {/* Main content */}
-            <div className="bg-white rounded-lg shadow-sm border border-orange-100 p-4 mb-6">
+            <div className="bg-white rounded-lg shadow-sm border border-red-100 p-4 mb-6">
               {children}
             </div>
           </div>

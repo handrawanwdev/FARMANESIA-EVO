@@ -275,6 +275,10 @@ export default function RolesPage() {
     }
   };
 
+  // Toast state for notifications
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
   // Handle adding new role
   const handleAddRole = () => {
     const roleId = roles.length > 0 ? Math.max(...roles.map(r => r.id)) + 1 : 1;
@@ -294,6 +298,33 @@ export default function RolesPage() {
       permissions: []
     });
     setIsAddRoleOpen(false);
+    
+    // Show success toast
+    setToastMessage('Role baru berhasil ditambahkan');
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 3000);
+  };
+
+  // Handle opening edit dialog
+  const handleOpenEditRole = (role: Role) => {
+    setSelectedRole(role);
+    setIsEditRoleOpen(true);
+  };
+
+  // Handle updating role
+  const handleUpdateRole = () => {
+    if (!selectedRole) return;
+    
+    setRoles(roles.map(role => 
+      role.id === selectedRole.id ? selectedRole : role
+    ));
+    
+    setIsEditRoleOpen(false);
+    
+    // Show success toast
+    setToastMessage('Role berhasil diperbarui');
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 3000);
   };
 
   // Get icon component by name
@@ -376,6 +407,7 @@ export default function RolesPage() {
                             variant="outline" 
                             size="sm"
                             className="h-8 border-orange-200 hover:bg-orange-50 text-orange-700"
+                            onClick={() => handleOpenEditRole(role)}
                           >
                             <FaEdit className="mr-1" /> Edit
                           </Button>
@@ -637,6 +669,264 @@ export default function RolesPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Role Dialog - Uses the same design as Add Role */}
+      <Dialog open={isEditRoleOpen} onOpenChange={setIsEditRoleOpen}>
+        <DialogContent className="max-w-6xl h-[90vh] p-0 overflow-hidden bg-white rounded-lg">
+          {/* Close button with better positioning and larger size */}
+          <button
+            className="absolute right-4 top-4 z-20 rounded-full bg-white/20 p-1.5 text-white hover:bg-white/30 focus:outline-none"
+            onClick={() => setIsEditRoleOpen(false)}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          {selectedRole && (
+            <div className="flex flex-col h-full">
+              {/* Header with orange gradient - lower height */}
+              <div className="relative w-full bg-gradient-to-r from-orange-500 to-amber-500 py-4 px-6">
+                <div className="absolute top-0 left-0 w-full h-full opacity-10 overflow-hidden">
+                  <div className="absolute -top-8 -left-8 w-40 h-40 rounded-full bg-white opacity-20"></div>
+                  <div className="absolute top-2 right-16 w-20 h-20 rounded-full bg-white opacity-10"></div>
+                  <div className="absolute bottom-4 right-6 w-12 h-12 rounded-full bg-white opacity-20"></div>
+                  <div className="absolute bottom-2 left-32 w-16 h-16 rounded-full bg-white opacity-15"></div>
+                </div>
+                <div className="flex justify-between items-center z-10 relative">
+                  <div>
+                    <h2 className="text-xl font-bold text-white">Edit Role</h2>
+                    <p className="text-orange-50 opacity-90 text-sm">Perbarui role dan hak akses untuk pengguna sistem</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-white">
+                    <div className="flex items-center gap-1 bg-white/20 rounded-full px-3 py-1.5 text-xs">
+                      <span className="font-bold">{selectedRole.permissions.length}</span> hak akses dipilih
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Main content area with scrolling container - improved scroll */}
+              <div className="flex-1 overflow-auto flex max-h-[calc(90vh-130px)]" style={{ scrollbarWidth: 'thin' }}>
+                {/* Left sidebar - Basic info & appearance */}
+                <div className="w-1/4 bg-gray-50 p-4 overflow-y-auto border-r" style={{ scrollbarWidth: 'thin', height: 'fit-content', minHeight: '100%' }}>
+                  <div className="space-y-1.5 mb-4">
+                    <h3 className="text-sm font-medium text-gray-900">Informasi Dasar</h3>
+                    <p className="text-xs text-gray-500">Tentukan nama dan deskripsi untuk role ini</p>
+                  </div>
+                  
+                  <div className="space-y-3 mb-6">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-name" className="text-xs font-medium">Nama Role</Label>
+                      <Input 
+                        id="edit-name" 
+                        placeholder="Contoh: Supervisor Apotek" 
+                        value={selectedRole.name}
+                        onChange={(e) => setSelectedRole({...selectedRole, name: e.target.value})}
+                        className="h-9 text-sm border-orange-200 focus:border-orange-300 focus:ring-orange-200"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-description" className="text-xs font-medium">Deskripsi</Label>
+                      <Input 
+                        id="edit-description" 
+                        placeholder="Jelaskan peran dan tanggung jawab" 
+                        value={selectedRole.description}
+                        onChange={(e) => setSelectedRole({...selectedRole, description: e.target.value})}
+                        className="h-9 text-sm border-orange-200 focus:border-orange-300 focus:ring-orange-200"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 mb-4">
+                    <h3 className="text-sm font-medium text-gray-900">Tampilan</h3>
+                    <p className="text-xs text-gray-500">Pilih ikon dan warna untuk identitas visual role</p>
+                  </div>
+                  
+                  {/* Preview at the top for better visibility */}
+                  <div className="mb-4">
+                    <div className="flex items-center space-x-3 p-3 border rounded-md bg-white shadow-sm">
+                      <div className="flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center" style={{ backgroundColor: selectedRole.iconColor }}>
+                        {React.createElement(getIconComponent(selectedRole.icon), { className: "h-5 w-5 text-white" })}
+                      </div>
+                      <div>
+                        <div className="font-medium text-sm text-gray-800">{selectedRole.name || 'Nama Role'}</div>
+                        <div className="text-xs text-gray-500 truncate max-w-[150px]">{selectedRole.description || 'Deskripsi role'}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Color Selection */}
+                  <div className="space-y-2 mb-4">
+                    <Label className="text-xs font-medium">Warna Ikon</Label>
+                    <div className="grid grid-cols-5 gap-2">
+                      {iconColors.map((color) => (
+                        <div 
+                          key={color.name}
+                          className={`h-7 w-7 rounded-full cursor-pointer ${color.class} ${
+                            selectedRole.iconColor === color.value 
+                              ? 'ring-2 ring-offset-1 ring-orange-500' 
+                              : 'hover:ring-1 hover:ring-offset-1 hover:ring-gray-300'
+                          }`}
+                          onClick={() => setSelectedRole({...selectedRole, iconColor: color.value})}
+                          title={color.name}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Icon Selection - Compact grid */}
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium">Ikon Role</Label>
+                    <div className="grid grid-cols-5 gap-1.5 max-h-[160px] overflow-y-auto border rounded-md border-orange-100 bg-white p-2" style={{ scrollbarWidth: 'thin' }}>
+                      {availableIcons.map((icon) => {
+                        const IconComponent = icon.component;
+                        return (
+                          <div 
+                            key={icon.name}
+                            className={`cursor-pointer p-1.5 rounded-md flex items-center justify-center ${
+                              selectedRole.icon === icon.name 
+                                ? 'bg-orange-100 border border-orange-400' 
+                                : 'border border-gray-100 hover:bg-orange-50'
+                            }`}
+                            onClick={() => setSelectedRole({...selectedRole, icon: icon.name})}
+                            title={icon.name.replace('Fa', '')}
+                          >
+                            <IconComponent 
+                              className="h-5 w-5" 
+                              style={{ color: selectedRole.iconColor }}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Right content - Permissions in 3-column layout */}
+                <div className="w-3/4 overflow-y-auto p-4" style={{ scrollbarWidth: 'thin', height: 'fit-content', minHeight: '100%' }}>
+                  <div className="space-y-1.5 mb-4">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-sm font-medium text-gray-900">Hak Akses</h3>
+                      <div className="text-xs text-gray-500">
+                        Tandai modul-modul yang dapat diakses oleh role ini
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Permissions in a 3-column layout */}
+                  <div className="grid grid-cols-3 gap-3 pb-4">
+                    {moduleCategories.map((category) => (
+                      <div key={category.id} className="bg-white border rounded-md shadow-sm overflow-hidden h-min">
+                        <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-2 text-white font-medium text-xs flex justify-between items-center">
+                          <span>{category.name}</span>
+                          <span className="text-xs bg-white/20 rounded-full px-1.5 py-0.5">
+                            {category.permissions.filter(p => selectedRole.permissions.includes(p)).length}/{category.permissions.length}
+                          </span>
+                        </div>
+                        <div className="p-2 space-y-0.5">
+                          {category.permissions.map((permission) => (
+                            <div key={permission} className="flex items-center space-x-2 py-1 px-1 hover:bg-orange-50 rounded-sm">
+                              <Checkbox 
+                                id={`edit-${permission}`} 
+                                checked={selectedRole.permissions.includes(permission)}
+                                onCheckedChange={() => {
+                                  if (selectedRole.permissions.includes(permission)) {
+                                    setSelectedRole({
+                                      ...selectedRole,
+                                      permissions: selectedRole.permissions.filter(p => p !== permission)
+                                    });
+                                  } else {
+                                    setSelectedRole({
+                                      ...selectedRole,
+                                      permissions: [...selectedRole.permissions, permission]
+                                    });
+                                  }
+                                }}
+                                className="h-3.5 w-3.5 text-orange-500 border-orange-200 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
+                              />
+                              <Label htmlFor={`edit-${permission}`} className="text-xs font-normal cursor-pointer">
+                                {permission.split('.')[1] === 'view' ? 'Lihat' : 
+                                 permission.split('.')[1] === 'edit' ? 'Edit' :
+                                 permission.split('.')[1] === 'delete' ? 'Hapus' :
+                                 permission.split('.')[1] === 'manage' ? 'Kelola' :
+                                 permission.split('.')[1] === 'approve' ? 'Menyetujui' :
+                                 permission.split('.')[1] === 'create' ? 'Buat Baru' :
+                                 permission.split('.')[1] === 'export' ? 'Export Data' :
+                                 permission.split('.')[1] === 'receive' ? 'Terima Barang' :
+                                 permission.split('.')[1] === 'cancel' ? 'Batalkan' : 
+                                 permission.split('.')[1]}
+                              </Label>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  {/* Tips card */}
+                  <div className="mt-6 mb-4 bg-orange-50 border border-orange-100 rounded-md p-3">
+                    <div className="flex">
+                      <div className="mr-3 mt-0.5">
+                        <div className="bg-orange-100 rounded-full p-1">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                        </div>
+                      </div>
+                      <div>
+                        <h4 className="font-medium text-orange-800 text-sm">Tips Pengaturan Role</h4>
+                        <ul className="text-xs text-gray-600 space-y-1 list-disc pl-4 mt-1">
+                          <li>Perubahan pada role akan mempengaruhi semua pengguna dengan role tersebut</li>
+                          <li>Role dengan {selectedRole.userCount} pengguna aktif</li>
+                          <li>Pertimbangkan untuk membuat role baru jika perubahan terlalu drastis</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="bg-gray-50 p-3 flex justify-between items-center border-t sticky bottom-0 z-10">
+                <div className="text-xs text-gray-500">
+                  {!selectedRole.name ? (
+                    <span className="text-red-500">*Nama role wajib diisi</span>
+                  ) : selectedRole.permissions.length === 0 ? (
+                    <span className="text-red-500">*Minimal pilih satu hak akses</span>
+                  ) : (
+                    <span>Role siap untuk disimpan</span>
+                  )}
+                </div>
+                <div className="flex space-x-2">
+                  <Button variant="outline" size="sm" onClick={() => setIsEditRoleOpen(false)} className="text-xs h-8">
+                    Batal
+                  </Button>
+                  <Button 
+                    onClick={handleUpdateRole}
+                    disabled={!selectedRole.name || selectedRole.permissions.length === 0}
+                    className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-xs h-8"
+                    size="sm"
+                  >
+                    Simpan Perubahan
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+      
+      {/* Toast notification */}
+      {showToast && (
+        <div className="fixed bottom-4 right-4 bg-green-100 border-l-4 border-green-500 text-green-700 p-4 shadow-md rounded-md z-50 animate-in fade-in slide-in-from-bottom-5">
+          <div className="flex items-center">
+            <svg className="h-6 w-6 text-green-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <p>{toastMessage}</p>
+          </div>
+        </div>
+      )}
     </SettingsLayout>
   );
 }

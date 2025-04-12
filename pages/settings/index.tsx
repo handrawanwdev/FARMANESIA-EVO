@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Head from 'next/head';
 import SettingsLayout from '@/components/layouts/settings-layout';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { FaUsers, FaBuilding, FaUserShield, FaCog, FaMapMarkerAlt, FaUserMd, FaPrescriptionBottleAlt, FaUserTie, FaUserCog, FaPlus, FaSearch, FaKey, FaMagic, FaEye, FaEyeSlash } from 'react-icons/fa';
+import { FaUsers, FaBuilding, FaUserShield, FaCog, FaMapMarkerAlt, FaUserMd, FaPrescriptionBottleAlt, FaUserTie, FaUserCog, FaPlus, FaSearch, FaKey, FaMagic, FaEye, FaEyeSlash, FaFileInvoiceDollar } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -75,6 +75,14 @@ export default function SettingsPage() {
       description: 'Konfigurasi umum aplikasi',
       link: '/settings/general',
       color: 'from-amber-400 to-orange-400'
+    },
+    {
+      id: 5,
+      title: 'Manajemen Billing',
+      icon: <FaFileInvoiceDollar className="h-8 w-8" />,
+      description: 'Kelola langganan dan pembayaran',
+      link: '/billing?tab=settings&from=settings',
+      color: 'from-orange-600 to-red-500'
     }
   ];
   

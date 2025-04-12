@@ -162,8 +162,16 @@ export function NewPurchaseOrder() {
   // Generate PO number based on type (regular or precursor)
   const generatePONumber = (isPrecursor: boolean = false) => {
     const prefix = isPrecursor ? "PREC" : "PO";
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}-${new Date().getFullYear()}${(new Date().getMonth() + 1).toString().padStart(2, '0')}${new Date().getDate().toString().padStart(2, '0')}-${random}`;
+    const year = new Date().getFullYear();
+    const month = (new Date().getMonth() + 1).toString().padStart(2, '0');
+    const day = new Date().getDate().toString().padStart(2, '0');
+    const hour = new Date().getHours().toString().padStart(2, '0');
+    const minute = new Date().getMinutes().toString().padStart(2, '0');
+    const second = new Date().getSeconds().toString().padStart(2, '0');
+    const random = Math.floor(Math.random() * 100).toString().padStart(2, '0');
+    
+    // Include timestamp components for more unique PO numbers
+    return `${prefix}-${year}${month}${day}-${hour}${minute}${second}-${random}`;
   };
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -178,6 +186,11 @@ export function NewPurchaseOrder() {
 
   // Add new product row
   const addProductRow = () => {
+    // Auto-generate a new PO number when product is added
+    const newPoNumber = generatePONumber(isPrecursorPO);
+    setPoNumber(newPoNumber);
+    form.setValue('poNumber', newPoNumber);
+    
     setOrderItems([...orderItems, { 
       id: `item-${Date.now()}`, 
       productId: "", 
@@ -186,6 +199,13 @@ export function NewPurchaseOrder() {
       unitPrice: 0, 
       subtotal: 0 
     }]);
+    
+    // Show Toast notification
+    toast({
+      title: "Nomor PO di-generate otomatis",
+      description: `Nomor PO baru: ${newPoNumber}`,
+      duration: 3000
+    });
   };
 
   // Remove product row
@@ -199,6 +219,14 @@ export function NewPurchaseOrder() {
   const handleProductSelect = (index: number, productId: string) => {
     const product = mockProducts.find(p => p.id === productId);
     if (!product) return;
+    
+    // Auto-generate a new PO number when a new product is selected
+    // Only generate if this is a new selection, not just changing an existing product
+    if (orderItems[index].productId === "") {
+      const newPoNumber = generatePONumber(isPrecursorPO);
+      setPoNumber(newPoNumber);
+      form.setValue('poNumber', newPoNumber);
+    }
     
     // Get latest price from selected supplier if available
     let price = 0;
@@ -315,6 +343,7 @@ export function NewPurchaseOrder() {
     console.log("Submission data:", submissionData);
     console.log("Order items:", orderItems);
     console.log("Is Precursor PO:", isPrecursorPO);
+    console.log("Generated PO number:", values.poNumber);
     
     // Show success message
     toast({

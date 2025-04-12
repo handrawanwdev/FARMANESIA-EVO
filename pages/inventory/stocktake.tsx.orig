@@ -1,0 +1,1279 @@
+import React, { useState, useRef, useCallback } from "react";
+import Head from "next/head";
+import { NextPage } from "next";
+import InventoryLayout from "@/components/layouts/inventory-layout";
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle, 
+  CardDescription, 
+  CardFooter 
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  mockProducts, 
+  Product, 
+  mockStocks 
+} from "@/modules/inventory/types";
+import { 
+  FaBoxOpen, 
+  FaBoxes, 
+  FaCalendarAlt, 
+  FaClipboardCheck, 
+  FaCubes, 
+  FaEdit, 
+  FaExchangeAlt, 
+  FaEye, 
+  FaFileAlt, 
+  FaFilePdf, 
+  FaHistory, 
+  FaPaperclip, 
+  FaPrint, 
+  FaSearch, 
+  FaSignature, 
+  FaTimes, 
+  FaTrash, 
+  FaSave, 
+  FaArrowUp, 
+  FaArrowDown, 
+  FaPlus, 
+  FaCheck, 
+  FaMinus, 
+  FaDownload, 
+  FaInfoCircle, 
+  FaClock, 
+  FaCheckCircle, 
+  FaSync, 
+  FaBarcode,
+  FaUser,
+  FaUserAlt,
+  FaFileExport
+} from "react-icons/fa";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { useReactToPrint } from 'react-to-print';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { v4 as uuidv4 } from 'uuid';
+
+// Interface for stocktake item
+interface StocktakeItem {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  barcode?: string; // Barcode produk
+  unit: string;
+  systemStock: number;
+  physicalStock: number;
+  variance: number;
+  hasVariance: boolean;
+  reason?: string; // Alasan selisih
+  location?: string; // Lokasi produk
+  category?: string; // Kategori produk
+  imageUrl?: string; // URL gambar produk
+  batchNumber?: string; // Nomor batch
+  manufacturer?: string; // Pabrikan
+  expiryDate?: Date | null; // Tanggal kadaluarsa
+}
+
+// Interface untuk riwayat stock opname
+interface StocktakeHistory {
+  id: string;
+  date: Date;
+  location: string;
+  stocktakeBy: string;
+  approvedBy: string;
+  totalItems: number;
+  itemsWithVariance: number;
+  status: 'completed' | 'pending' | 'cancelled';
+  attachmentUrl?: string;
+  items?: StocktakeHistoryItem[];
+}
+
+// Interface untuk item dalam riwayat stock opname
+interface StocktakeHistoryItem {
+  id: string;
+  productName: string;
+  sku: string;
+  unit: string;
+  systemStock: number;
+  physicalStock: number;
+  variance: number;
+  hasVariance: boolean;
+  reason?: string;
+  batchNumber?: string;
+  manufacturer?: string;
+  expiryDate?: Date | null;
+}
+
+// Locations for stocktaking
+const stockLocations = [
+  { id: "all", name: "Semua Lokasi" },
+  { id: "display", name: "Rak Display" },
+  { id: "warehouse", name: "Gudang Utama" },
+  { id: "pharmacy", name: "Area Farmasi" }
+];
+
+// Alasan selisih stok
+const stockVarianceReasons = [
+  { id: "damage", name: "Rusak/Hancur" },
+  { id: "expired", name: "Kadaluarsa" },
+  { id: "theft", name: "Kehilangan/Pencurian" },
+  { id: "admin_error", name: "Kesalahan Administrasi" },
+  { id: "not_received", name: "Belum Diterima" },
+  { id: "return", name: "Retur ke Supplier" },
+  { id: "other", name: "Lainnya" },
+];
+
+// Sample data untuk Stock Opname
+const dummyStocktakeItems: StocktakeItem[] = [
+  {
+    id: "st1",
+    productId: "1",
+    productName: "Paracetamol 500mg",
+    sku: "MED001",
+    barcode: '8991234567890',
+    unit: "Tablet",
+    systemStock: 120,
+    physicalStock: 115,
+    variance: -5,
+    hasVariance: true,
+    reason: "damage",
+    location: "display",
+    category: "Obat Bebas",
+    imageUrl: "/images/products/paracetamol.jpg",
+    batchNumber: "BT12345",
+    manufacturer: "Kimia Farma",
+    expiryDate: new Date('2024-07-15')
+  },
+  {
+    id: "st2",
+    productId: "2",
+    productName: "Amoxicillin 500mg",
+    sku: "MED002",
+    barcode: '8991234567891',
+    unit: "Kapsul",
+    systemStock: 85,
+    physicalStock: 85,
+    variance: 0,
+    hasVariance: false,
+    location: "pharmacy",
+    category: "Obat Keras",
+    batchNumber: "BT67890",
+    manufacturer: "Dexa Medica",
+    expiryDate: new Date('2024-06-10')
+  },
+  {
+    id: "st3",
+    productId: "3",
+    productName: "Vitamin C 500mg",
+    sku: "VIT001",
+    unit: "Tablet",
+    systemStock: 200,
+    physicalStock: 198,
+    variance: -2,
+    hasVariance: true,
+    reason: "damage",
+    location: "display",
+    category: "Suplemen",
+    imageUrl: "/images/products/vitamin-c.jpg",
+    batchNumber: "BT54321",
+    manufacturer: "Mersifarma",
+    expiryDate: new Date('2024-09-20')
+  },
+  {
+    id: "st4",
+    productId: "4",
+    productName: "Omeprazole 20mg",
+    sku: "MED003",
+    barcode: '8991234567892',
+    unit: "Kapsul",
+    systemStock: 60,
+    physicalStock: 63,
+    variance: 3,
+    hasVariance: true,
+    reason: "admin_error",
+    location: "warehouse",
+    category: "Obat Keras",
+    batchNumber: "BT98765",
+    expiryDate: new Date('2024-08-05')
+  },
+  {
+    id: "st5",
+    productId: "5",
+    productName: "Cetirizine 10mg",
+    sku: "MED004",
+    barcode: '8991234567893',
+    unit: "Tablet",
+    systemStock: 75,
+    physicalStock: 72,
+    variance: -3,
+    hasVariance: true,
+    reason: "theft",
+    location: "pharmacy",
+    category: "Obat Bebas Terbatas",
+    batchNumber: "BT24680",
+    expiryDate: new Date('2024-10-12')
+  }
+];
+
+// Dummy data untuk riwayat stock opname
+const stocktakeHistoryData: StocktakeHistory[] = [
+  {
+    id: 'SO-2025-001',
+    date: new Date('2025-03-25'),
+    location: 'Gudang Utama',
+    stocktakeBy: 'Annisa Wijaya',
+    approvedBy: 'dr. Budi Santoso, Apt.',
+    totalItems: 120,
+    itemsWithVariance: 8,
+    status: 'completed',
+    attachmentUrl: '/dummy/stock-opname-2025-001.pdf',
+    items: [
+      {
+        id: '1',
+        productName: 'Paracetamol 500mg',
+        sku: 'PARA-001',
+        unit: 'tablet',
+        systemStock: 200,
+        physicalStock: 195,
+        variance: -5,
+        hasVariance: true,
+        reason: 'damaged',
+        batchNumber: 'B12345'
+      },
+      {
+        id: '2',
+        productName: 'Amoxicillin 500mg',
+        sku: 'AMOX-001',
+        unit: 'kapsul',
+        systemStock: 150,
+        physicalStock: 150,
+        variance: 0,
+        hasVariance: false,
+        batchNumber: 'B54321'
+      },
+      {
+        id: '3',
+        productName: 'Vitamin C 1000mg',
+        sku: 'VITC-001',
+        unit: 'tablet',
+        systemStock: 80,
+        physicalStock: 78,
+        variance: -2,
+        hasVariance: true,
+        reason: 'damaged',
+        batchNumber: 'B98765'
+      },
+      {
+        id: '4',
+        productName: 'Loratadine 10mg',
+        sku: 'LORA-001',
+        unit: 'tablet',
+        systemStock: 100,
+        physicalStock: 102,
+        variance: 2,
+        hasVariance: true,
+        reason: 'miscounted',
+        batchNumber: 'B24680'
+      },
+      {
+        id: '5',
+        productName: 'Cetirizine 10mg',
+        sku: 'CETI-001',
+        unit: 'tablet',
+        systemStock: 120,
+        physicalStock: 120,
+        variance: 0,
+        hasVariance: false,
+        batchNumber: 'B13579'
+      }
+    ]
+  },
+  {
+    id: 'SO-2025-002',
+    date: new Date('2025-03-10'),
+    location: 'Rak Display',
+    stocktakeBy: 'Rudi Hermawan',
+    approvedBy: 'dr. Budi Santoso, Apt.',
+    totalItems: 68,
+    itemsWithVariance: 5,
+    status: 'completed',
+    attachmentUrl: '/dummy/stock-opname-2025-002.pdf',
+    items: [
+      {
+        id: '1',
+        productName: 'Promag Tablet',
+        sku: 'PROM-001',
+        unit: 'tablet',
+        systemStock: 150,
+        physicalStock: 148,
+        variance: -2,
+        hasVariance: true,
+        reason: 'stolen',
+        batchNumber: 'B13579'
+      },
+      {
+        id: '2',
+        productName: 'Panadol Biru',
+        sku: 'PANA-001',
+        unit: 'strip',
+        systemStock: 50,
+        physicalStock: 47,
+        variance: -3,
+        hasVariance: true,
+        reason: 'damaged',
+        batchNumber: 'B24680'
+      },
+      {
+        id: '3',
+        productName: 'Betadine Solution',
+        sku: 'BETA-001',
+        unit: 'botol',
+        systemStock: 30,
+        physicalStock: 30,
+        variance: 0,
+        hasVariance: false,
+        batchNumber: 'B98765'
+      }
+    ]
+  },
+];
+
+const StocktakePage: NextPage = () => {
+  const { toast } = useToast();
+  
+  // Tab state
+  const [activeTab, setActiveTab] = useState<string>("new");
+  
+  // State for stocktake date and location
+  const [stocktakeDate, setStocktakeDate] = useState<string>(
+    new Date().toISOString().substring(0, 10)
+  );
+  const [stocktakeBy, setStocktakeBy] = useState("");
+  const [stocktakeLocation, setStocktakeLocation] = useState("all");
+  
+  // Stocktake items state - initialized with dummy data
+  const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>(dummyStocktakeItems);
+  const [showOnlyVariance, setShowOnlyVariance] = useState(false);
+  
+  // Product search state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [isBarcodeMode, setIsBarcodeMode] = useState(false);
+
+  // Selected product for physical count
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedSystemStock, setSelectedSystemStock] = useState<number>(0);
+  const [physicalStock, setPhysicalStock] = useState<number>(0);
+  
+  // File attachment state
+  const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Handle file attachment
+  const handleFileAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (file.type !== 'application/pdf') {
+        toast({
+          title: "Format File Tidak Didukung",
+          description: "Hanya file PDF yang diperbolehkan sebagai lampiran",
+          variant: "destructive"
+        });
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) { // 5MB max
+        toast({
+          title: "File Terlalu Besar",
+          description: "Ukuran file tidak boleh melebihi 5MB",
+          variant: "destructive"
+        });
+        return;
+      }
+      setAttachedFile(file);
+      toast({
+        title: "File Berhasil Dilampirkan",
+        description: `${file.name} ditambahkan sebagai lampiran`
+      });
+    }
+  };
+
+  // Trigger file input click
+  const triggerFileUpload = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
+    }
+  };
+
+  // Remove attached file
+  const removeAttachedFile = () => {
+    setAttachedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  // Filter for display
+  const filteredItems = showOnlyVariance 
+    ? stocktakeItems.filter(item => item.hasVariance) 
+    : stocktakeItems;
+  // Handle product search
+  const handleSearch = () => {
+    if (!searchQuery.trim()) {
+      // Jika search query kosong, jangan lakukan pencarian
+      return;
+    }
+
+    setIsSearching(true);
+
+    // Simulasi pencarian dengan timeout
+    setTimeout(() => {
+      const filteredProducts = mockProducts.filter(product => 
+        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (product.sku && product.sku.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+
+      setSearchResults(filteredProducts);
+      setIsSearching(false);
+    }, 500); // Simulasi jeda pencarian 500ms
+  };
+
+  // Fungsi untuk memuat produk berdasarkan lokasi
+  const loadProductsByLocation = (location: string) => {
+    // Dalam implementasi nyata, ini akan memanggil API untuk mendapatkan produk di lokasi tersebut
+    // Di sini kita gunakan mock data sebagai contoh
+    
+    // Filter produk berdasarkan lokasi
+    let productsInLocation = [...mockProducts];
+    if (location !== "all") {
+      // Cari produk berdasarkan lokasi dari stock data
+      const productIdsInLocation = mockStocks
+        .filter(stock => stock.storageLocation === location)
+        .map(stock => stock.productId);
+        
+      productsInLocation = mockProducts.filter(product => 
+        productIdsInLocation.includes(product.id)
+      );
+    }
+    
+    // Jika tidak ada produk untuk lokasi terpilih, tampilkan notifikasi
+    if (productsInLocation.length === 0) {
+      toast({
+        title: "Tidak Ada Produk",
+        description: `Tidak ada produk yang ditemukan di lokasi ${location}`,
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    // Cari stock untuk setiap produk
+    const stocktakeItemsFromProducts = productsInLocation.map(product => {
+      // Cari stock produk untuk mendapatkan current stock
+      const productStock = mockStocks.find(s => s.productId === product.id);
+      
+      return {
+        id: uuidv4(),
+        productId: product.id,
+        productName: product.name,
+        sku: product.sku || "",
+        barcode: product.barcode,
+        unit: product.unit || "pcs",
+        systemStock: productStock?.currentStock || 0,
+        physicalStock: productStock?.currentStock || 0, // Default sama dengan stock sistem
+        variance: 0,
+        hasVariance: false,
+        location: productStock?.storageLocation || "",
+        category: product.categoryId || "",
+        batchNumber: productStock?.batchNumber || "",
+        manufacturer: product.manufacturerId || "",
+        expiryDate: productStock?.expiryDate || null
+      };
+    });
+    
+    // Set stocktakeItems dengan produk dari lokasi terpilih
+    setStocktakeItems(stocktakeItemsFromProducts);
+    
+    toast({
+      title: "Produk Dimuat",
+      description: `${stocktakeItemsFromProducts.length} produk berhasil dimuat dari lokasi ${location}`
+    });
+  };
+  
+  // Handler untuk memperbarui stok fisik
+  const handleUpdatePhysicalStock = (itemId: string, value: number) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        const variance = value - item.systemStock;
+        return {
+          ...item,
+          physicalStock: value,
+          variance,
+          hasVariance: variance !== 0
+        };
+      }
+      return item;
+    }));
+  };
+  
+  // Handler untuk memperbarui alasan selisih
+  const handleUpdateReason = (itemId: string, reason: string) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        return {
+          ...item,
+          reason
+        };
+      }
+      return item;
+    }));
+  };
+  
+  // Handler untuk memperbarui nomor batch
+  const handleUpdateBatchNumber = (itemId: string, batchNumber: string) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        return {
+          ...item,
+          batchNumber
+        };
+      }
+      return item;
+    }));
+  };
+  
+  // Handler untuk memperbarui pabrikan
+  const handleUpdateManufacturer = (itemId: string, manufacturer: string) => {
+    setStocktakeItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        return {
+          ...item,
+          manufacturer
+        };
+      }
+      return item;
+    }));
+  };
+
+  // Handle selecting a product
+  const handleSelectProduct = (product: Product) => {
+    // Check if product is already in stocktake items
+    const existingItem = stocktakeItems.find(item => item.productId === product.id);
+    if (existingItem) {
+      toast({
+        title: "File Terlalu Besar",
+        description: "Ukuran file tidak boleh melebihi 5MB",
+        variant: "destructive"
+      });
+      return;
+    }
+    setAttachedFile(file);
+    toast({
+      title: "File Berhasil Dilampirkan",
+      description: `${file.name} ditambahkan sebagai lampiran`
+    });
+  }
+};
+
+// Trigger file input click
+const triggerFileUpload = () => {
+  if (fileInputRef.current) {
+    fileInputRef.current.click();
+  }
+};
+
+// Remove attached file
+const removeAttachedFile = () => {
+  setAttachedFile(null);
+  if (fileInputRef.current) {
+    fileInputRef.current.value = '';
+  }
+};
+
+// Filter for display
+const filteredItems = showOnlyVariance 
+  ? stocktakeItems.filter(item => item.hasVariance) 
+  : stocktakeItems;
+// Handle product search
+const handleSearch = () => {
+  if (!searchQuery.trim()) {
+    // Jika search query kosong, jangan lakukan pencarian
+    return;
+  }
+
+  setIsSearching(true);
+
+  // Simulasi pencarian dengan timeout
+  setTimeout(() => {
+    const filteredProducts = mockProducts.filter(product => 
+      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (product.sku && product.sku.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+
+    setSearchResults(filteredProducts);
+    setIsSearching(false);
+  }, 500); // Simulasi jeda pencarian 500ms
+};
+
+// Fungsi untuk memuat produk berdasarkan lokasi
+const loadProductsByLocation = (location: string) => {
+  // Dalam implementasi nyata, ini akan memanggil API untuk mendapatkan produk di lokasi tersebut
+  // Di sini kita gunakan mock data sebagai contoh
+  
+  // Filter produk berdasarkan lokasi
+  let productsInLocation = [...mockProducts];
+  if (location !== "all") {
+    // Cari produk berdasarkan lokasi dari stock data
+    const productIdsInLocation = mockStocks
+      .filter(stock => stock.storageLocation === location)
+      .map(stock => stock.productId);
+      
+    productsInLocation = mockProducts.filter(product => 
+      productIdsInLocation.includes(product.id)
+    );
+  }
+  
+  // Jika tidak ada produk untuk lokasi terpilih, tampilkan notifikasi
+  if (productsInLocation.length === 0) {
+    toast({
+      title: "Tidak Ada Produk",
+      description: `Tidak ada produk yang ditemukan di lokasi ${location}`,
+      variant: "destructive"
+    });
+    return;
+  }
+  
+  // Cari stock untuk setiap produk
+  const stocktakeItemsFromProducts = productsInLocation.map(product => {
+    // Cari stock produk untuk mendapatkan current stock
+    const productStock = mockStocks.find(s => s.productId === product.id);
+    
+    return {
+      id: uuidv4(),
+      productId: product.id,
+      productName: product.name,
+      sku: product.sku || "",
+      barcode: product.barcode,
+      unit: product.unit || "pcs",
+      systemStock: productStock?.currentStock || 0,
+      physicalStock: productStock?.currentStock || 0, // Default sama dengan stock sistem
+      variance: 0,
+      hasVariance: false,
+      location: productStock?.storageLocation || "",
+      category: product.categoryId || "",
+      batchNumber: productStock?.batchNumber || "",
+      manufacturer: product.manufacturerId || "",
+      expiryDate: productStock?.expiryDate || null
+    };
+  });
+  
+  // Set stocktakeItems dengan produk dari lokasi terpilih
+  setStocktakeItems(stocktakeItemsFromProducts);
+  
+  toast({
+    title: "Produk Dimuat",
+    description: `${stocktakeItemsFromProducts.length} produk berhasil dimuat dari lokasi ${location}`
+  });
+};
+
+// Handler untuk memperbarui stok fisik
+const handleUpdatePhysicalStock = (itemId: string, value: number) => {
+  setStocktakeItems(prev => prev.map(item => {
+    if (item.id === itemId) {
+      const variance = value - item.systemStock;
+      return {
+        ...item,
+        physicalStock: value,
+        variance,
+        hasVariance: variance !== 0
+      };
+    }
+    return item;
+  }));
+};
+
+// Handler untuk memperbarui alasan selisih
+const handleUpdateReason = (itemId: string, reason: string) => {
+  setStocktakeItems(prev => prev.map(item => {
+    if (item.id === itemId) {
+      return {
+        ...item,
+        reason
+      };
+    }
+    return item;
+  }));
+};
+
+// Handler untuk memperbarui nomor batch
+const handleUpdateBatchNumber = (itemId: string, batchNumber: string) => {
+  setStocktakeItems(prev => prev.map(item => {
+    if (item.id === itemId) {
+      return {
+        ...item,
+        batchNumber
+      };
+    }
+    return item;
+  }));
+};
+
+// Handler untuk memperbarui pabrikan
+const handleUpdateManufacturer = (itemId: string, manufacturer: string) => {
+  setStocktakeItems(prev => prev.map(item => {
+    if (item.id === itemId) {
+      return {
+        ...item,
+        manufacturer
+      };
+    }
+    return item;
+  }));
+};
+
+// Handle selecting a product
+const handleSelectProduct = (product: Product): void => {
+  // Check if product is already in stocktake items
+  const existingItem = stocktakeItems.find(item => item.productId === product.id);
+  if (existingItem) {
+    toast({
+      title: "Produk Sudah Ditambahkan",
+      description: "Produk ini sudah ada dalam daftar Stock Opname.",
+      variant: "destructive"
+    });
+    setSearchResults([]);
+    setSearchQuery("");
+    return;
+  }
+  
+  setSelectedProduct(product);
+  
+  // Find current stock for this product
+  const stockInfo = mockStocks.find(s => s.productId === product.id);
+  const systemStock = stockInfo ? stockInfo.currentStock : 0;
+  
+  setSelectedSystemStock(systemStock);
+  setPhysicalStock(systemStock); // Default physical stock to system stock
+  setSearchResults([]);
+  setSearchQuery("");
+};
+
+// Add product to stocktake items
+const handleAddProduct = () => {
+  if (!selectedProduct) return;
+  
+  const variance = physicalStock - selectedSystemStock;
+  const hasVariance = variance !== 0;
+  
+  // Cari stock produk untuk mendapatkan informasi tambahan
+  const productStock = mockStocks.find(s => s.productId === selectedProduct.id);
+  
+  // Format tanggal kadaluarsa jika tersedia
+  const expiryDate = productStock?.expiryDate ? new Date(productStock.expiryDate) : null;
+
+  const newItem: StocktakeItem = {
+    id: uuidv4(),
+    productId: selectedProduct.id,
+    productName: selectedProduct.name,
+    sku: selectedProduct.sku || 'N/A', // Memberikan nilai default jika SKU undefined
+    barcode: selectedProduct.barcode,
+    unit: selectedProduct.unit,
+    systemStock: selectedSystemStock,
+    physicalStock,
+    variance,
+    hasVariance,
+    location: productStock?.storageLocation || "",
+    category: selectedProduct.categoryId || "",
+    batchNumber: productStock?.batchNumber || "",
+    manufacturer: selectedProduct.manufacturerId || "",
+    expiryDate: expiryDate
+  };
+  
+  setStocktakeItems([...stocktakeItems, newItem]);
+  
+  // Reset form
+  setSelectedProduct(null);
+  setSelectedSystemStock(0);
+  setPhysicalStock(0);
+  
+  toast({
+    title: "Produk Ditambahkan",
+    description: `${selectedProduct.name} telah ditambahkan ke Stock Opname.`,
+  });
+};
+
+// Remove item from stocktake
+const handleRemoveItem = (itemId: string) => {
+  setStocktakeItems(stocktakeItems.filter(item => item.id !== itemId));
+  toast({
+    title: "Produk Dihapus",
+    description: "Produk telah dihapus dari Stock Opname.",
+  });
+};
+
+// Update physical stock and reason
+const handleUpdateItem = (itemId: string, physicalStock: number, reason?: string) => {
+  setStocktakeItems(
+    stocktakeItems.map(item => {
+      if (item.id === itemId) {
+        const variance = physicalStock - item.systemStock;
+        return {
+          ...item,
+          physicalStock,
+          variance,
+          hasVariance: variance !== 0,
+          reason: variance !== 0 ? reason : undefined
+        };
+      }
+      return item;
+    })
+  );
+};
+
+// Confirmation state
+const [showConfirmation, setShowConfirmation] = useState(false);
+const [managerName, setManagerName] = useState("");
+const [staffAcknowledgement, setStaffAcknowledgement] = useState(false);
+const [managerAcknowledgement, setManagerAcknowledgement] = useState(false);
+
+// State untuk dialog detail stock opname
+const [selectedHistory, setSelectedHistory] = useState<StocktakeHistory | null>(null);
+
+const printRef = useRef<HTMLDivElement>(null);
+
+// Function to handle PDF report generation
+const generatePDF = (history: StocktakeHistory) => {
+  // Create a new PDF document in landscape orientation
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4'
+  });
+  
+  // Add company header
+  doc.setFontSize(16);
+  doc.setFont('helvetica', 'bold');
+  doc.text('FARMANESIA', 14, 15);
+  
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Laporan Stock Opname', 14, 22);
+  
+  // Add stock opname information
+  doc.setFontSize(10);
+  doc.text(`ID: ${history.id}`, 14, 30);
+  doc.text(`Tanggal: ${new Date(history.date).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })}`, 14, 35);
+  doc.text(`Lokasi: ${history.location}`, 14, 40);
+  doc.text(`Dilakukan oleh: ${history.stocktakeBy}`, 14, 45);
+  doc.text(`Disetujui oleh: ${history.approvedBy}`, 14, 50);
+  doc.text(`Status: ${history.status === 'completed' ? 'Selesai' : 
+    history.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}`, 14, 55);
+  
+  // Add summary information
+  doc.text(`Total Produk: ${history.totalItems}`, 120, 30);
+  doc.text(`Produk Selisih: ${history.itemsWithVariance}`, 120, 35);
+  doc.text(`Produk Sesuai: ${history.totalItems - history.itemsWithVariance}`, 120, 40);
+  doc.text(`Persentase Selisih: ${((history.itemsWithVariance / history.totalItems) * 100).toFixed(1)}%`, 120, 45);
+  
+  // Add products table
+  if (history.items && history.items.length > 0) {
+    // @ts-ignore
+    doc.autoTable({
+      startY: 65,
+      head: [['No', 'Produk', 'SKU', 'Batch', 'Stok Sistem', 'Stok Fisik', 'Selisih', 'Alasan']],
+      body: history.items.map((item, index) => [
+        index + 1,
+        item.productName,
+        item.sku,
+        item.batchNumber || 'N/A',
+        `${item.systemStock} ${item.unit}`,
+        `${item.physicalStock} ${item.unit}`,
+        `${item.variance > 0 ? `+${item.variance}` : item.variance} ${item.unit}`,
+        item.hasVariance ? 
+          (item.reason === 'damaged' ? 'Barang Rusak' : 
+           item.reason === 'expired' ? 'Kadaluarsa' :
+           item.reason === 'miscounted' ? 'Kesalahan Hitung' :
+           item.reason === 'missing' ? 'Barang Hilang' :
+           item.reason === 'stolen' ? 'Barang Dicuri' :
+           item.reason === 'admin' ? 'Kesalahan Admin' : '-') : '-'
+      ]),
+      theme: 'grid',
+      headStyles: { fillColor: [245, 158, 11], textColor: [255, 255, 255] },
+      alternateRowStyles: { fillColor: [255, 243, 224] },
+      rowPageBreak: 'auto',
+      bodyStyles: { cellPadding: 3 },
+      styles: { fontSize: 8 }
+    });
+  }
+  
+  // Add footer
+  // @ts-ignore - jsPDF's typings are incomplete, but getNumberOfPages exists at runtime
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.text(
+      `Halaman ${i} dari ${pageCount} - Dicetak pada: ${new Date().toLocaleString('id-ID')}`,
+      doc.internal.pageSize.getWidth() / 2, 
+      doc.internal.pageSize.getHeight() - 10, 
+      { align: 'center' }
+    );
+  }
+  
+  // Save the PDF with filename
+  doc.save(`stock-opname-${history.id}.pdf`);
+};
+
+// Function to handle printing using react-to-print
+const handlePrint = useReactToPrint({
+  content: () => printRef.current,
+  documentTitle: `Stock Opname - ${selectedHistory?.id || 'Laporan'}`,
+  onAfterPrint: () => {
+    toast({
+      title: "Dokumen dicetak",
+      description: "Laporan stock opname berhasil dicetak",
+    });
+  },
+});
+
+// Handle final submission
+const handleSubmitStocktake = () => {
+  if (!staffAcknowledgement || !managerAcknowledgement || !managerName) {
+    toast({
+      title: "Persetujuan Diperlukan",
+      description: "Semua persetujuan dan tanda tangan diperlukan untuk menyimpan Stock Opname.",
+      variant: "destructive"
+    });
+    return;
+  }
+  
+  // Here you would save the data to your backend
+  toast({
+    title: "Stock Opname Tersimpan",
+    description: `Stock Opname tanggal ${stocktakeDate} telah berhasil disimpan.`
+  });
+  
+  // Reset confirmation dialog
+  setShowConfirmation(false);
+  setManagerName("");
+  setStaffAcknowledgement(false);
+  setManagerAcknowledgement(false);
+};
+
+// Calculate statistics
+const totalItems = stocktakeItems.length;
+const itemsWithVariance = stocktakeItems.filter(item => item.hasVariance).length;
+const totalVarianceValue = stocktakeItems.reduce((sum, item) => {
+  // This is just a placeholder. In a real app, we would have the item price
+  // and calculate the actual value of the variance
+  return sum + Math.abs(item.variance);
+}, 0);
+
+const confirmSaveStocktake = useCallback(() => {
+  setShowSaveConfirmation(false);
+  
+  const newStocktakeId = `SO-${new Date().getFullYear()}-${String(stocktakeHistoryData.length + 1).padStart(3, '0')}`;
+  
+  // Simulate saving to database
+  setTimeout(() => {
+    // Create new stocktake history
+    const newHistory: StocktakeHistory = {
+      id: newStocktakeId,
+      date: new Date(stocktakeDate),
+      location: selectedLocation,
+      stocktakeBy: stocktakeBy,
+      approvedBy: managerName,
+      totalItems,
+      itemsWithVariance,
+      status: 'completed',
+      items: stocktakeItems.map(item => ({
+        id: item.id,
+        productName: item.productName,
+        sku: item.sku,
+        unit: item.unit,
+        systemStock: item.systemStock,
+        physicalStock: item.physicalStock,
+        variance: item.variance,
+        hasVariance: item.hasVariance,
+        reason: item.reason || '',
+        batchNumber: item.batchNumber || '',
+        manufacturer: item.manufacturer || '',
+        expiryDate: item.expiryDate
+      }))
+    };
+    
+    // Add to history data
+    setStocktakeHistoryData([...stocktakeHistoryData, newHistory]);
+    
+    setSavedStocktakeId(newStocktakeId);
+    setShowSaveSuccess(true);
+    
+    toast({
+      title: "Stock Opname Tersimpan",
+      description: `Stock Opname dengan ID ${newStocktakeId} berhasil disimpan.`,
+    });
+  }, 1000);
+}, [stocktakeHistoryData.length, stocktakeDate, selectedLocation, stocktakeBy, managerName, totalItems, itemsWithVariance, stocktakeItems]);
+
+const handlePrintAfterSave = useCallback(() => {
+  handlePrintStocktakeTable();
+  setShowSaveSuccess(false);
+}, [handlePrintStocktakeTable]);
+
+const handleCloseSuccessDialog = useCallback(() => {
+  setShowSaveSuccess(false);
+}, []);
+
+// Handle search on input change
+const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  setSearchQuery(e.target.value);
+  if (e.target.value.length >= 3) {
+    handleSearch();
+  } else if (e.target.value.length === 0) {
+    setSearchResults([]);
+  }
+};
+
+  // Handle barcode scan
+  const handleBarcodeScan = () => {
+    if (!barcodeInput.trim()) {
+      toast({
+        title: "Barcode Kosong",
+        description: "Silakan masukkan atau scan barcode produk",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsSearching(true);
+    
+    // Di implementasi nyata, ini akan memanggil API untuk menemukan produk berdasarkan barcode
+    // Di sini kita menggunakan mock data sebagai contoh
+    const product = mockProducts.find(
+      p => p.barcode?.toLowerCase() === barcodeInput.toLowerCase()
+    );
+    
+    if (product) {
+      // Cek apakah produk sudah ada dalam daftar
+      const existingItem = stocktakeItems.find(item => item.productId === product.id);
+      
+      if (existingItem) {
+        // Jika produk sudah ada, tingkatkan stok fisiknya
+        handleUpdatePhysicalStock(existingItem.id, existingItem.physicalStock + 1);
+        
+        toast({
+          title: "Produk Ditemukan",
+          description: `Stok fisik ${product.name} bertambah 1`
+        });
+      } else {
+        // Jika produk belum ada, tambahkan ke daftar
+        handleAddProduct(product);
+        
+        toast({
+          title: "Produk Ditambahkan",
+          description: `${product.name} berhasil ditambahkan ke daftar`
+        });
+      }
+    } else {
+      toast({
+        title: "Produk Tidak Ditemukan",
+        description: `Tidak ada produk dengan barcode ${barcodeInput}`,
+        variant: "destructive"
+      });
+    }
+    
+    // Reset input barcode
+    setBarcodeInput('');
+    setIsSearching(false);
+    
+    // Fokus kembali ke input barcode setelah scan
+    const barcodeInputElement = document.getElementById('barcode-input');
+    if (barcodeInputElement) {
+      (barcodeInputElement as HTMLInputElement).focus();
+    }
+  };
+
+  // Handle barcode input keydown
+  const handleBarcodeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleBarcodeScan();
+    }
+  };
+
+  // UI Component dengan tampilan tabel stock opname
+  return (
+    <InventoryLayout>
+      <Head>
+        <title>Stock Opname | Farmanesia</title>
+      </Head>
+      
+      <div className="max-w-7xl mx-auto">
+        {/* Decorative header dengan gradien orange-amber sesuai tema */}
+        <div className="relative rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 p-4 mb-4 shadow-md overflow-hidden">
+          <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full bg-white/10 blur-2xl"></div>
+          <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 rounded-full bg-white/10 blur-xl"></div>
+          
+          <div className="relative flex items-center">
+            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-white/20 mr-4 backdrop-blur-sm">
+              <FaClipboardCheck className="text-white text-xl" />
+            </div>
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-white">Stock Opname</h1>
+              <p className="text-sm text-white/80">Hitung dan verifikasi stok fisik dengan stok di sistem</p>
+            </div>
+          </div>
+        </div>
+        
+        {/* Tabs for switching between new stock opname and history */}
+        <Tabs 
+          defaultValue="new" 
+          value={activeTab} 
+          onValueChange={setActiveTab} 
+          className="mb-6"
+        >
+          <TabsList className="grid grid-cols-2 w-full max-w-md mx-auto">
+            <TabsTrigger value="new" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white">
+              <FaClipboardCheck className="mr-2 h-4 w-4" />
+              Stock Opname Baru
+            </TabsTrigger>
+            <TabsTrigger value="history" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white">
+              <FaHistory className="mr-2 h-4 w-4" />
+              Riwayat Stock Opname
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="new">
+            {/* Tabel stock opname dengan batch number dan manufacturer sebagai kolom read-only */}
+            <div className="mt-4">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nama Produk</TableHead>
+                    <TableHead>SKU</TableHead>
+                    <TableHead>Unit</TableHead>
+                    <TableHead>No. Batch</TableHead>
+                    <TableHead>Pabrikan</TableHead>
+                    <TableHead>Kadaluarsa</TableHead>
+                    <TableHead className="text-right">Stok Sistem</TableHead>
+                    <TableHead>Stok Fisik</TableHead>
+                    <TableHead className="text-right">Selisih</TableHead>
+                    <TableHead className="w-[180px]">Alasan & Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredItems.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">{item.productName}</TableCell>
+                      <TableCell>{item.sku}</TableCell>
+                      <TableCell>{item.unit}</TableCell>
+                      <TableCell>
+                        <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
+                          {item.batchNumber || '-'}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
+                          {item.manufacturer || '-'}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
+                          {item.expiryDate ? new Date(item.expiryDate).toLocaleDateString('id-ID', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric'
+                          }) : '-'}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">{item.systemStock}</TableCell>
+                      <TableCell>
+                        <Input 
+                          type="number" 
+                          value={item.physicalStock}
+                          onChange={(e) => handleUpdatePhysicalStock(item.id, parseInt(e.target.value))}
+                          className="w-20 text-right"
+                          min="0"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span className={item.hasVariance ? 'text-red-600 font-medium' : ''}>
+                          {item.variance}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {item.hasVariance && (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              placeholder="Alasan"
+                              value={item.reason || ''}
+                              onChange={(e) => handleUpdateReason(item.id, e.target.value)}
+                              className="flex-1 min-w-0"
+                            />
+                          </div>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveItem(item.id)}
+                          className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-auto"
+                        >
+                          <FaTrash className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </InventoryLayout>
+  );
+};
+
+export default StocktakePage;

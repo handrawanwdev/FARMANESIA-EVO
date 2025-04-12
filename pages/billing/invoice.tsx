@@ -1,0 +1,25 @@
+import { useEffect } from 'react';
+import { useRouter } from 'next/router';
+import Head from 'next/head';
+
+export default function BillingInvoiceRedirect() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace('/billing?tab=invoice&from=settings');
+  }, [router]);
+
+  return (
+    <>
+      <Head>
+        <title>Redirecting to Billing Invoice...</title>
+      </Head>
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="mt-4 text-gray-700 font-medium">Redirecting to Billing Invoice...</p>
+        </div>
+      </div>
+    </>
+  );
+}
