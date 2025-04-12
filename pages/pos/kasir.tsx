@@ -81,6 +81,7 @@ import {
 
 // Define interfaces - adjusted to match the product structure from the hooks
 interface ProductWithStock extends SimplifiedProduct {
+  stock: number;
   minStock: number;
   buyPrice: number;
   barcode?: string;
@@ -93,6 +94,8 @@ interface ProductWithStock extends SimplifiedProduct {
   expiryDate?: string;
   lastUpdated?: string;
   batchNumber?: string;
+  hasImage?: boolean;
+  originalImageUrl?: string;
 }
 
 interface CartItem {
@@ -466,7 +469,7 @@ export default function KasirQuantum() {
             <h4 className="text-sm font-medium text-gray-800 truncate">{item.product.name}</h4>
             
             <div className="flex items-center mt-1">
-              {item.discount > 0 ? (
+              {item.discount !== undefined && item.discount > 0 ? (
                 <>
                   <span className="text-xs text-gray-500 line-through mr-1">
                     {formatIDR(item.product.price)}
@@ -513,7 +516,7 @@ export default function KasirQuantum() {
       {/* Subtotal row */}
       <div className="bg-gray-50 px-2 py-1 mt-1 border-t border-gray-100 flex justify-between items-center">
         <span className="text-xs text-gray-500">Subtotal:</span>
-        <span className="text-sm font-medium text-orange-600">{formatIDR(item.subtotal)}</span>
+        <span className="text-sm font-medium text-red-600">{formatIDR(item.subtotal)}</span>
       </div>
     </div>
   ));
@@ -906,15 +909,37 @@ export default function KasirQuantum() {
                     {/* Decorative top gradient bar */}
                     <div className="h-1 w-full bg-gradient-to-r from-orange-500 to-red-500"></div>
                     
-                    <div className="relative h-32 w-full bg-gray-50 overflow-hidden">
-                      {/* Product image */}
-                      {product.image ? (
-                        <Image src={product.image} alt={product.name} fill className="object-cover" />
-                      ) : (
-                        <div className="h-full w-full flex items-center justify-center">
-                          <FaBoxOpen className="text-orange-200" size={24} />
+                    <div className="relative h-32 w-full overflow-hidden">
+                      {/* Product image - menggunakan gambar default yang sama dengan inventory */}
+                      <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-red-50 to-orange-50">
+                        {product.image ? (
+                          <img 
+                            src={product.image} 
+                            alt={product.name} 
+                            className="object-cover w-full h-full" 
+                            onError={(e) => {
+                              // Jika gambar gagal dimuat, tampilkan gambar default
+                              const target = e.currentTarget as HTMLImageElement;
+                              target.style.display = 'none';
+                              const fallbackEl = e.currentTarget.nextElementSibling as HTMLDivElement;
+                              if (fallbackEl) {
+                                fallbackEl.style.display = 'flex';
+                              }
+                            }}
+                          />
+                        ) : (
+                          <img 
+                            src="/images/obat-image.jpg" 
+                            alt={product.name} 
+                            className="object-cover w-full h-full" 
+                          />
+                        )}
+                        <div className="hidden absolute inset-0 items-center justify-center">
+                          <div className="flex items-center justify-center w-16 h-16 bg-gradient-to-br from-red-500 to-orange-400 rounded-full text-white">
+                            <FaBoxOpen size={24} />
+                          </div>
                         </div>
-                      )}
+                      </div>
                       {/* Small decorative gradient accent */}
                       <div className="absolute top-0 left-0 h-1 w-full bg-gradient-to-r from-orange-500 to-red-500"></div>
                       
@@ -1151,21 +1176,34 @@ export default function KasirQuantum() {
             
             <div className="bg-white relative z-10 rounded-t-2xl -mt-2 px-4 pt-6 pb-4">
               {/* Quick info row */}
-              <div className="flex justify-between items-center mb-4 bg-orange-50 rounded-lg p-2">
-                <div className="text-center px-2">
-                  <p className="text-xs text-gray-500">Harga</p>
-                  <p className="text-sm font-medium text-orange-600">{formatIDR(selectedProduct.price)}</p>
+              <div className="flex flex-col space-y-2">
+                <div className="flex justify-between items-center bg-orange-50 rounded-lg p-2">
+                  <div className="text-center px-2">
+                    <p className="text-xs text-gray-500">Harga</p>
+                    <p className="text-sm font-medium text-orange-600">{formatIDR(selectedProduct.price)}</p>
+                  </div>
+                  <div className="h-8 w-px bg-orange-100"></div>
+                  <div className="text-center px-2">
+                    <p className="text-xs text-gray-500">Stok</p>
+                    <p className="text-sm font-medium text-gray-700">{selectedProduct.stock || 0}</p>
+                  </div>
+                  <div className="h-8 w-px bg-orange-100"></div>
+                  <div className="text-center px-2">
+                    <p className="text-xs text-gray-500">Lokasi</p>
+                    <p className="text-sm font-medium text-gray-700">{selectedProduct.warehouseLocation || "-"}</p>
+                  </div>
                 </div>
-                <div className="h-8 w-px bg-orange-100"></div>
-                <div className="text-center px-2">
-                  <p className="text-xs text-gray-500">Stok</p>
-                  <p className="text-sm font-medium text-gray-700">{selectedProduct.stock || 0}</p>
-                </div>
-                <div className="h-8 w-px bg-orange-100"></div>
-                <div className="text-center px-2">
-                  <p className="text-xs text-gray-500">Lokasi</p>
-                  <p className="text-sm font-medium text-gray-700">{selectedProduct.warehouseLocation || "-"}</p>
-                </div>
+                
+                {/* Link to inventory product */}
+                <Link 
+                  href={`/inventory/products?id=${selectedProduct.id}`} 
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-center py-1.5 px-3 bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-md hover:from-red-600 hover:to-orange-600 transition-all flex items-center justify-center gap-1"
+                >
+                  <FaBoxOpen size={14} />
+                  <span>Lihat Detail di Inventory</span>
+                </Link>
               </div>
               
               <Tabs defaultValue="detail">
@@ -1197,6 +1235,16 @@ export default function KasirQuantum() {
                       <div className="flex justify-between bg-gray-50 p-2 rounded-md">
                         <span className="font-medium text-gray-600">SKU</span>
                         <span className="font-medium text-gray-700">{selectedProduct.sku || "-"}</span>
+                      </div>
+                      
+                      <div className="flex justify-between bg-gray-50 p-2 rounded-md">
+                        <span className="font-medium text-gray-600">ID Produk</span>
+                        <span className="font-medium text-gray-700">{selectedProduct.id}</span>
+                      </div>
+                      
+                      <div className="flex justify-between bg-gray-50 p-2 rounded-md">
+                        <span className="font-medium text-gray-600">Stok Minimum</span>
+                        <span className="font-medium text-gray-700">{selectedProduct.minStock || "-"}</span>
                       </div>
                       
                       <div className="flex justify-between bg-gray-50 p-2 rounded-md">

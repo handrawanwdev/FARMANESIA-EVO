@@ -11,10 +11,11 @@ const PosPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
           {/* POS Kasir Card */}
           <div className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 hover:shadow-lg transition-shadow">
-            <div className="relative h-1 w-full bg-gradient-to-r from-orange-500 to-red-500"></div>
+            <div className="relative h-2 w-full bg-gradient-to-r from-red-200 via-orange-200 to-red-100"></div>
+            <div className="absolute top-0 left-0 right-0 h-10 bg-gradient-to-b from-red-50 to-transparent"></div>
             <div className="p-6">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-gradient-to-r from-orange-400 to-amber-500 text-white rounded-lg flex items-center justify-center shadow-md">
+                <div className="w-12 h-12 bg-gradient-to-r from-red-400 to-orange-300 text-white rounded-lg flex items-center justify-center shadow-md">
                   <FaCashRegister size={24} />
                 </div>
                 <div className="ml-4">
@@ -23,11 +24,11 @@ const PosPage = () => {
                 </div>
               </div>
               <div className="mt-4 flex space-x-2">
-                <Link href="/pos/kasir" className="inline-flex items-center rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-sm font-medium text-white shadow-sm hover:from-orange-600 hover:to-amber-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2">
+                <Link href="/pos/kasir" className="inline-flex items-center rounded-lg bg-gradient-to-r from-red-400 to-orange-400 px-4 py-2 text-sm font-medium text-white shadow-sm hover:from-red-500 hover:to-orange-500 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2">
                   <FaArrowRight className="mr-2" size={14} />
                   Buka Kasir
                 </Link>
-                <Link href="/pos/kasir-backup" className="inline-flex items-center rounded-lg bg-white border border-orange-200 px-4 py-2 text-sm font-medium text-orange-600 shadow-sm hover:bg-orange-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2">
+                <Link href="/pos/kasir-backup" className="inline-flex items-center rounded-lg bg-white border border-red-200 px-4 py-2 text-sm font-medium text-red-500 shadow-sm hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300 focus:ring-offset-2">
                   <FaHistory className="mr-2" size={14} />
                   Versi Lama
                 </Link>

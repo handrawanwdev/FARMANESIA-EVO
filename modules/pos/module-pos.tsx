@@ -1106,9 +1106,11 @@ const ModulePos = () => {
                 </div>
                 
                 <div className="mt-4 md:mt-0 flex gap-2">
-                  <Button className="bg-white text-gray-800 hover:bg-gray-100 shadow-sm hover:shadow-md border-0 text-xs py-2 h-9 transition-all duration-300">
-                    <FaCashRegister className="mr-1.5 h-3.5 w-3.5" /> Mulai Transaksi Baru
-                  </Button>
+                  <Link href="/pos/kasir">
+                    <Button className="bg-gradient-to-r from-orange-500 to-red-500 text-white hover:from-orange-600 hover:to-red-600 shadow-sm hover:shadow-md border-0 text-xs py-2 h-9 transition-all duration-300">
+                      <FaCashRegister className="mr-1.5 h-3.5 w-3.5" /> Mulai Transaksi Baru
+                    </Button>
+                  </Link>
                   <Button 
                     className="bg-white/20 backdrop-blur-sm border border-white/30 hover:bg-white/30 text-white shadow-sm hover:shadow text-xs py-2 h-9 transition-all duration-300"
                     onClick={() => setIsShiftModalOpen(true)}

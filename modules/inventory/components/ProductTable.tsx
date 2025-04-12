@@ -27,7 +27,14 @@ import {
   FaBoxOpen,
   FaArrowRight,
   FaCapsules,
-  FaTags
+  FaTags,
+  FaChevronDown, 
+  FaChevronUp, 
+  FaSortAmountDown, 
+  FaSortAmountDownAlt, 
+  FaWineBottle, 
+  FaSyringe, 
+  FaPumpSoap
 } from "react-icons/fa";
 import { Product, mockCategories, mockStocks, mockProductConsumptionStats } from "../types";
 import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
@@ -308,12 +315,39 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 return (
                   <TableRow key={product.id} className="hover:bg-orange-50/30">
                     <TableCell className="align-middle">
-                      <ProductImage 
-                        imageUrl={product.imageUrl} 
-                        productName={product.name}
-                        productType={determineProductType(product)}
-                        size="small"
-                      />
+                      <div className="relative w-12 h-12 rounded-md overflow-hidden border border-red-100">
+                        <div className="absolute inset-0 bg-gradient-to-br from-red-50 to-orange-50"></div>
+                        {product.imageUrl ? (
+                          <div className="relative w-full h-full p-1">
+                            <img 
+                              src={product.imageUrl} 
+                              alt={product.name} 
+                              className="w-full h-full object-cover rounded"
+                              onError={(e) => {
+                                const target = e.currentTarget as HTMLImageElement;
+                                target.style.display = 'none';
+                                const defaultImage = target.nextElementSibling as HTMLImageElement;
+                                if (defaultImage) {
+                                  defaultImage.style.display = 'block';
+                                }
+                              }}
+                            />
+                            <img 
+                              src="/images/obat-image.jpg" 
+                              alt="Default medicine" 
+                              className="w-full h-full object-cover rounded hidden" 
+                            />
+                          </div>
+                        ) : (
+                          <div className="relative w-full h-full p-1">
+                            <img 
+                              src="/images/obat-image.jpg" 
+                              alt="Default medicine" 
+                              className="w-full h-full object-cover rounded" 
+                            />
+                          </div>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="font-medium text-gray-900">{product.name}</div>
