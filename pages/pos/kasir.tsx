@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -25,6 +26,10 @@ import { Textarea } from "@/components/ui/textarea";
 // Import hooks and data
 import useProduct from '@/hooks/use-product';
 import { SimplifiedProduct } from '@/types/simplified-products';
+
+// Import the POS Wrapper for shift management integration
+const POSWrapper = dynamic(() => import('@/modules/pos/components/pos-wrapper'), { ssr: false });
+import ShiftStatus from '@/modules/pos/components/shift-status';
 
 // Icons
 import {
@@ -54,6 +59,8 @@ import {
   FaList,
   FaTicketAlt,
   FaUserPlus,
+  FaCalendarAlt,
+  FaSignOutAlt,
   FaUserCircle,
   FaPhoneAlt,
   FaEnvelope,
@@ -76,8 +83,16 @@ import {
   FaUpload,
   FaArrowLeft,
   FaCheck,
-  FaShoppingBag
+  FaShoppingBag,
+  FaChevronDown,
+  FaBell,
+  FaEnvelopeOpen,
+  FaBuilding,
+  FaFileInvoice,
+  FaUserClock,
+  FaBars
 } from "react-icons/fa";
+import { TbDiscount } from 'react-icons/tb';
 
 // Define interfaces - adjusted to match the product structure from the hooks
 interface ProductWithStock extends SimplifiedProduct {
@@ -126,10 +141,12 @@ const formatIDR = (value: number): string => {
 };
 
 // Main Page Component
-export default function KasirQuantum() {
+const KasirQuantum = () => {
   const router = useRouter();
   const { toast } = useToast();
   const productHook = useProduct();
+  // State for shift modal
+  const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -776,81 +793,165 @@ export default function KasirQuantum() {
     <div className="flex h-screen w-full overflow-hidden bg-gray-50">
       {/* Left Sidebar - Navigation */}
       <div className="w-16 h-screen bg-white border-r border-gray-100 flex flex-col items-center py-4 shadow-sm flex-shrink-0">
-        <Link href="/dashboard" className="mb-6">
-          <div className="w-11 h-11 bg-gradient-to-r from-orange-500 to-red-500 rounded-lg flex items-center justify-center shadow-md">
+        <Link href="/dashboard" className="mb-6 relative group">
+          <div className="w-11 h-11 bg-gradient-to-r from-red-500 to-orange-500 rounded-lg flex items-center justify-center shadow-md transform transition-all duration-200 group-hover:scale-105">
             <FaClinicMedical className="text-white" size={20} />
+          </div>
+          <div className="absolute left-16 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+            Farmanesia Dashboard
           </div>
         </Link>
         
         <div className="flex flex-col items-center space-y-5 flex-1">
-          <Link href="/dashboard" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-50">
+          <Link href="/dashboard" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group">
             <FaHome size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Dashboard
+            </div>
           </Link>
           
-          <div className="w-10 h-10 bg-orange-50 rounded-lg flex items-center justify-center text-orange-600">
+          <div className="w-10 h-10 bg-gradient-to-r from-red-500 to-orange-500 rounded-lg flex items-center justify-center text-white relative group">
             <FaCashRegister size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              POS Kasir
+            </div>
+            <div className="absolute left-0 w-1 h-10 bg-red-600 rounded-l-lg"></div>
           </div>
           
-          <Link href="/pos/history" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-50">
+          <Link href="/pos/history" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group">
             <FaHistory size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Transaction History
+            </div>
           </Link>
           
-          <Link href="/inventory" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-50">
+          <Link href="/inventory" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group">
             <FaBoxes size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Inventory
+            </div>
           </Link>
           
-          <Link href="/reports" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-50">
+          <Link href="/schedule" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group">
+            <FaCalendarAlt size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Schedule
+            </div>
+          </Link>
+          
+          <Link href="/reports" className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group">
             <FaChartLine size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Reports
+            </div>
           </Link>
         </div>
         
-        <button onClick={() => router.push('/settings')} className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-50 mt-auto mb-4">
-          <FaCog size={18} />
-        </button>
+        <div className="mt-auto space-y-3">
+          <button onClick={() => router.push('/settings')} className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group">
+            <FaCog size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Settings
+            </div>
+          </button>
+          
+          <button onClick={() => router.push('/logout')} className="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all duration-200 relative group mb-2">
+            <FaSignOutAlt size={18} />
+            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
+              Logout
+            </div>
+          </button>
+        </div>
       </div>
       
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* Top Header */}
-        <div className="h-16 bg-white border-b border-gray-100 flex items-center px-4 justify-between shadow-sm flex-shrink-0">
-          <h1 className="text-xl font-semibold text-gray-800">Farmax <span className="text-orange-600">POS</span></h1>
-          
-          <div className="flex items-center space-x-3">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Cari produk..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-56 h-9 pl-8 pr-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-              />
-              <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <FaTimes size={14} />
+        {/* Shift Status Banner - Shows the current shift information */}
+        <div className="bg-red-50 border-b border-red-100 py-2 px-4 flex justify-between items-center text-sm">
+          <ShiftStatus 
+            onOpenShiftClose={() => setIsShiftModalOpen(true)} 
+            isOverride={false} 
+          />
+        </div>
+
+        {/* Top Header - Farmanesia Standard Header */}
+        <div className="h-16 bg-white border-b border-gray-100 flex-shrink-0 shadow-sm">
+          <div className="max-w-[1280px] relative z-10 h-full mx-auto flex items-center justify-between px-4">
+            <div className="flex items-center">
+              <Link className="flex items-center group" href="/dashboard">
+                <div className="h-10 flex items-center justify-center group-hover:scale-105 transition-all duration-200">
+                  <Image alt="Farmanesia Logo" width={48} height={48} className="object-contain" src="/assets/images/farmanesia.png" />
+                </div>
+                <div className="ml-2">
+                  <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-red-500">Farmanesia</h1>
+                  <p className="text-[10px] text-gray-500 -mt-1">Pharmacy System</p>
+                </div>
+              </Link>
+            </div>
+            
+            <div className="flex-1 hidden md:flex justify-center max-w-md mx-4">
+              <div className="relative w-full">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <FaSearch className="h-4 w-4 text-gray-400" />
+                </div>
+                <input 
+                  type="text" 
+                  placeholder="Cari produk, supplier, atau transaksi..." 
+                  className="pl-10 pr-4 py-2 w-full border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+            </div>
+            
+            <div className="flex items-center space-x-3">
+              <Link href="/settings">
+                <button className="relative p-2 rounded-md hover:bg-red-50 text-gray-600 hover:text-red-600 group">
+                  <FaBuilding className="h-5 w-5" />
+                  <span className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-gray-800 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">Pengaturan Bisnis</span>
                 </button>
-              )}
+              </Link>
+              
+              <Link href="/billing">
+                <button className="inline-flex items-center px-3 py-2 rounded-md text-sm font-medium text-white bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 transition-all shadow-md hover:shadow-lg">
+                  <FaFileInvoice className="h-4 w-4 mr-2" />
+                  Kelola Langganan
+                </button>
+              </Link>
+              
+              <Link href="/approvals">
+                <button className="relative p-2 rounded-md hover:bg-red-50 text-gray-600 hover:text-red-600 group">
+                  <FaUserClock className="h-5 w-5" />
+                  <div className="rounded-md border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent text-primary-foreground shadow hover:bg-primary/80 absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0 bg-red-500">5</div>
+                  <span className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-gray-800 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">Persetujuan</span>
+                </button>
+              </Link>
+              
+              <button className="relative p-2 rounded-md hover:bg-red-50 text-gray-600 hover:text-red-600">
+                <FaBell className="h-5 w-5" />
+                <div className="rounded-md border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent text-primary-foreground shadow hover:bg-primary/80 absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0 bg-red-500">2</div>
+              </button>
+
+              <button className="relative p-2 rounded-md hover:bg-red-50 text-gray-600 hover:text-red-600">
+                <FaEnvelopeOpen className="h-5 w-5" />
+                <div className="rounded-md border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent text-primary-foreground shadow hover:bg-primary/80 absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0 bg-red-500">3</div>
+              </button>
+              
+              <button className="flex items-center space-x-1 p-1 rounded-md hover:bg-red-50 transition-colors" type="button">
+                <span className="relative flex shrink-0 overflow-hidden rounded-full h-7 w-7 border border-gray-200">
+                  <span className="relative flex h-full w-full shrink-0 overflow-hidden rounded-full">
+                    <span className="flex h-full w-full items-center justify-center rounded-full bg-red-100 text-red-600 text-xs">AP</span>
+                  </span>
+                </span>
+                <FaChevronDown className="h-3 w-3 text-gray-500" />
+              </button>
+
+              <button className="lg:hidden p-2 rounded-md hover:bg-red-50 text-gray-600 hover:text-red-600">
+                <FaBars className="h-5 w-5" />
+              </button>
             </div>
-            
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Scan barcode..."
-                value={barcodeInput}
-                onChange={(e) => setBarcodeInput(e.target.value)}
-                onKeyDown={handleBarcodeSearch}
-                className="w-40 h-9 pl-8 pr-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-transparent"
-              />
-              <FaBarcode className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-            </div>
-            
-            <button className="w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-orange-600">
-              <FaUser size={16} />
-            </button>
           </div>
+
         </div>
         
         {/* Content Area */}
@@ -864,8 +965,8 @@ export default function KasirQuantum() {
                   onClick={() => setSelectedCategory('all')}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors relative ${
                     selectedCategory === 'all'
-                      ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-sm'
-                      : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
+                      ? 'bg-gradient-to-r from-red-600 to-red-500 text-white shadow-sm'
+                      : 'text-gray-600 hover:bg-red-50 hover:text-red-600'
                   }`}
                 >
                   Semua Produk
@@ -880,8 +981,8 @@ export default function KasirQuantum() {
                     onClick={() => setSelectedCategory(category)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors relative ${
                       selectedCategory === category
-                        ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-sm'
-                        : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
+                        ? 'bg-gradient-to-r from-red-600 to-red-500 text-white shadow-sm'
+                        : 'text-gray-600 hover:bg-red-50 hover:text-red-600'
                     }`}
                   >
                     {category}
@@ -2588,4 +2689,15 @@ export default function KasirQuantum() {
       </Dialog>
     </div>
   );
-}
+};
+
+// Wrapped component with shift validation
+const KasirQuantumWithShiftValidation = () => {
+  return (
+    <POSWrapper>
+      <KasirQuantum />
+    </POSWrapper>
+  );
+};
+
+export default KasirQuantumWithShiftValidation;
