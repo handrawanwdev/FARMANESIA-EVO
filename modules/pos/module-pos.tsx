@@ -1,6 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { FaHome, FaCashRegister, FaBoxes, FaChartLine, FaUsers, FaCog, FaBars, FaChevronLeft, FaChevronRight, FaSignOutAlt, FaMoneyBillWave, FaShoppingCart, FaStore, FaPlus, FaSync } from 'react-icons/fa';
+import Link from 'next/link';
+import Image from 'next/image';
+import { 
+  FaHome, FaCashRegister, FaBoxes, FaChartLine, FaUsers, FaCog, FaBars, 
+  FaChevronLeft, FaChevronRight, FaSignOutAlt, FaMoneyBillWave, FaShoppingCart, 
+  FaStore, FaPlus, FaSync, FaClipboardList, FaArrowUp, FaArrowDown, FaUserFriends,
+  FaBoxOpen, FaChartPie, FaCalendarAlt, FaWallet, FaTag, FaCreditCard, 
+  FaTachometerAlt, FaFileInvoiceDollar, FaChartBar, FaSort, FaSortUp, FaSortDown, 
+  FaInfoCircle, FaSearch, FaCheck, FaFilter, FaBuilding, FaCheckCircle, FaArrowRight, 
+  FaRegFileAlt, FaTags, FaPercentage, FaLayerGroup, FaBell, FaEllipsisV, FaMapMarkerAlt, 
+  FaUserCog, FaShoppingBag, FaChevronDown, FaCaretDown, FaThLarge, FaList, FaGlobe, 
+  FaCalendar, FaDownload, FaReceipt, FaCalculator, FaLock, FaPowerOff, FaPrint,
+  FaCalendarDay, FaCalendarWeek, FaExclamationTriangle
+} from 'react-icons/fa';
 import useBranchInfo from '@/hooks/useBranchInfo';
 
 const ModulePos = () => {
