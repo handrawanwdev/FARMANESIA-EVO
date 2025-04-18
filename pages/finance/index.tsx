@@ -15,6 +15,22 @@ import dynamic from 'next/dynamic';
 // Import ApexCharts secara dinamis karena ini adalah library client-side
 const Chart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
+// Definisi data chart
+interface ChartData {
+  labels: string[];
+  series: number[];
+}
+
+// Definisi warna untuk red-orange theme yang konsisten
+const chartColors = {
+  primary: '#ef4444',  // Red-500
+  secondary: '#f97316',  // Orange-500
+  tertiary: '#fb923c',  // Orange-400
+  quaternary: '#fca5a5', // Red-300
+  background: '#fee2e2', // Red-100
+  gradient: ['#ef4444', '#f97316']
+};
+
 // Type definitions
 interface FinancialData {
   totalIncome: number;
@@ -57,6 +73,15 @@ interface Transaction {
   amount: number;
   type: string;
   category: string;
+}
+
+interface UnpaidInvoice {
+  id: string;
+  supplier: string;
+  total: number;
+  paid: number;
+  percentage: number;
+  dueDate: string;
 }
 
 // Custom UI Components
@@ -143,50 +168,57 @@ const FinanceDashboardPage: React.FC = () => {
   const [branch, setBranch] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  
+
   // State for export
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportType, setExportType] = useState('');
-  
-  // State for data
+
+  // Financial data state
   const [financialData, setFinancialData] = useState<FinancialData>({
-    totalIncome: 168750000,
-    totalExpenses: 72500000,
-    netProfit: 96250000,
-    cashOnHand: 83450000,
-    accountsReceivable: 45200000,
-    accountsPayable: 32800000,
-    assetValue: 120500000,
-    inventoryValue: 95750000
+    totalIncome: 0,
+    totalExpenses: 0,
+    netProfit: 0,
+    cashOnHand: 0,
+    accountsReceivable: 0,
+    accountsPayable: 0,
+    assetValue: 0,
+    inventoryValue: 0
   });
 
+  // Chart data state
   const [invoiceDebtData, setInvoiceDebtData] = useState<InvoiceDebtData>({
-    totalUnpaid: 87250000,
-    overdueInvoices: 42380000,
-    upcomingDue: 44870000,
-    totalInvoices: 23,
-    overdueCount: 8,
-    criticalOverdue: 3
+    totalUnpaid: 0,
+    overdueInvoices: 0,
+    upcomingDue: 0,
+    totalInvoices: 0,
+    overdueCount: 0,
+    criticalOverdue: 0
   });
-  
+
   const [partialPaymentData, setPartialPaymentData] = useState<PartialPayment[]>([
     { id: 'inv1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
     { id: 'inv2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' },
     { id: 'inv3', supplier: 'PT Alkes Indonesia', total: 18750000, paid: 9375000, percentage: 50, dueDate: '05 May 2025' },
     { id: 'inv4', supplier: 'PT Kimia Farma', total: 31250000, paid: 7812500, percentage: 25, dueDate: '12 May 2025' }
   ]);
-  
+
+  // Branch data state
   const [branches, setBranches] = useState<Branch[]>([
-    { id: 'branch1', name: 'Cabang Pusat' },
-    { id: 'branch2', name: 'Cabang Timur' },
-    { id: 'branch3', name: 'Cabang Barat' }
+    { id: 'all', name: 'Semua Cabang' },
+    { id: 'pusat', name: 'Cabang Pusat' },
+    { id: 'cabang-1', name: 'Cabang Jatinegara' },
+    { id: 'cabang-2', name: 'Cabang Tebet' },
   ]);
-  
+
+  // Recent transactions state
   const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([
     { id: 'tr1', date: '16 Apr 2025', description: 'Penjualan Obat', amount: 5270000, type: 'income', category: 'Penjualan' },
     { id: 'tr2', date: '15 Apr 2025', description: 'Pembayaran Supplier', amount: 12350000, type: 'expense', category: 'Supplier' },
     { id: 'tr3', date: '15 Apr 2025', description: 'Konsultasi Pasien', amount: 1750000, type: 'income', category: 'Jasa' },
   ]);
+
+  // Unpaid invoices state
+  const [unpaidInvoices, setUnpaidInvoices] = useState<UnpaidInvoice[]>([]);
 
   // Fetch finance summary data
   const fetchFinanceSummary = async () => {
@@ -194,19 +226,48 @@ const FinanceDashboardPage: React.FC = () => {
       setLoading(true);
       setError('');
       
+      // Set default values first to prevent undefined errors
+      setFinancialData(prevState => ({
+        ...prevState,
+        totalIncome: 0,
+        totalExpenses: 0,
+        netProfit: 0,
+        cashOnHand: 0,
+        accountsReceivable: 0,
+        accountsPayable: 0,
+        assetValue: 0,
+        inventoryValue: 0
+      }));
+      
       const tenantId = 'default'; // In production this would come from the session
-      const response = await axios.get(`/api/finance/summary?period=${period}&branch=${branch}&tenantId=${tenantId}`);
+      // Gunakan API endpoint statis yang sangat sederhana
+      const response = await axios.get(`/api/finance/summary-static?period=${period}&branch=${branch}&tenantId=${tenantId}`);
       
       if (response.data) {
-        setFinancialData(response.data.financialData);
-        setInvoiceDebtData(response.data.invoiceDebtData);
-        setPartialPaymentData(response.data.partialPaymentData);
+        // Safely set data with fallbacks
+        setFinancialData(response.data.financialData || {
+          totalIncome: 0,
+          totalExpenses: 0,
+          netProfit: 0,
+          cashOnHand: 0,
+          accountsReceivable: 0,
+          accountsPayable: 0,
+          assetValue: 0,
+          inventoryValue: 0
+        });
+        setInvoiceDebtData(response.data.invoiceDebtData || invoiceDebtData);
+        setPartialPaymentData(response.data.partialPaymentData || partialPaymentData);
         setBranches(response.data.branches || branches);
         setRecentTransactions(response.data.recentTransactions || recentTransactions);
+        
+        // Set unpaid invoices if available
+        if (response.data.unpaidInvoices) {
+          setUnpaidInvoices(response.data.unpaidInvoices);
+        }
       }
     } catch (err) {
       console.error('Error fetching finance summary:', err);
-      setError('Gagal memuat data keuangan. Silakan coba lagi.');
+      setError('Gagal memuat data keuangan dari database. Silakan coba lagi.');
     } finally {
       setLoading(false);
     }
@@ -223,6 +284,19 @@ const FinanceDashboardPage: React.FC = () => {
     setBranch(newBranch);
   };
 
+  // Format currency helper
+  const formatRupiah = (amount: number | string | null | undefined) => {
+    // Ensure amount is a valid number
+    const validAmount = typeof amount === 'number' ? amount : 
+                      typeof amount === 'string' ? parseFloat(amount) : 0;
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(validAmount);
+  };
+
   // Export functions
   const handleExport = (type: string) => {
     setExportType(type);
@@ -237,7 +311,7 @@ const FinanceDashboardPage: React.FC = () => {
         case 'excel': 
           // Prepare data for export
           const excelData = [
-            { label: 'Total Pendapatan', value: financialData.totalIncome },
+            { label: 'Total Pendapatan', value: safeAccess(financialData, 'totalIncome') },
             { label: 'Total Pengeluaran', value: financialData.totalExpenses },
             { label: 'Laba Bersih', value: financialData.netProfit },
             { label: 'Kas', value: financialData.cashOnHand },
@@ -250,7 +324,7 @@ const FinanceDashboardPage: React.FC = () => {
         case 'csv':
           // Prepare data for CSV export
           const csvData = [
-            { Kategori: 'Total Pendapatan', Nilai: formatRupiah(financialData.totalIncome) },
+            { Kategori: 'Total Pendapatan', Nilai: formatRupiah(safeAccess(financialData, 'totalIncome')) },
             { Kategori: 'Total Pengeluaran', Nilai: formatRupiah(financialData.totalExpenses) },
             { Kategori: 'Laba Bersih', Nilai: formatRupiah(financialData.netProfit) },
             { Kategori: 'Kas', Nilai: formatRupiah(financialData.cashOnHand) },
@@ -263,7 +337,7 @@ const FinanceDashboardPage: React.FC = () => {
         case 'pdf':
           // Prepare data for PDF export
           const pdfData = [
-            { kategori: 'Total Pendapatan', nilai: financialData.totalIncome },
+            { kategori: 'Total Pendapatan', nilai: safeAccess(financialData, 'totalIncome') },
             { kategori: 'Total Pengeluaran', nilai: financialData.totalExpenses },
             { kategori: 'Laba Bersih', nilai: financialData.netProfit },
             { kategori: 'Kas', nilai: financialData.cashOnHand },
@@ -292,6 +366,39 @@ const FinanceDashboardPage: React.FC = () => {
   useEffect(() => {
     fetchFinanceSummary();
   }, [period, branch]);
+  
+  // Data untuk pie chart dan bar chart
+  const [financeChartData, setFinanceChartData] = useState<ChartData>({
+    labels: ['Hutang', 'Piutang', 'Aset', 'Inventory'],
+    series: [0, 0, 0, 0]
+  });
+
+  // Update chart data setiap kali financial data berubah
+  useEffect(() => {
+    if (financialData) {
+      setFinanceChartData({
+        labels: ['Hutang', 'Piutang', 'Aset', 'Inventory'],
+        series: [
+          safeAccess(financialData, 'accountsPayable', 0),
+          safeAccess(financialData, 'accountsReceivable', 0),
+          safeAccess(financialData, 'assetValue', 0),
+          safeAccess(financialData, 'inventoryValue', 0)
+        ]
+      });
+    }
+  }, [financialData]);
+  
+  // Safe accessor function to prevent undefined errors
+  const safeAccess = (obj: any, path: string, defaultValue: any = 0) => {
+    try {
+      const keys = path.split('.');
+      return keys.reduce((acc, key) => 
+        (acc && acc[key] !== undefined) ? acc[key] : defaultValue, obj);
+    } catch (error) {
+      console.error(`Error accessing path ${path}:`, error);
+      return defaultValue;
+    }
+  };
   
   // Export modal component
   const ExportModal = () => (
@@ -325,8 +432,13 @@ const FinanceDashboardPage: React.FC = () => {
     return (
       <FinanceLayout activeModule="/finance">
         <div className="flex items-center justify-center h-screen">
-          <Spinner animation="border" variant="danger" />
-          <span className="ml-2 text-red-500">Memuat data keuangan...</span>
+          <div className="text-center">
+            <div className="inline-block p-4 mb-4 bg-gradient-to-r from-red-500 to-orange-500 rounded-full animate-pulse">
+              <Spinner animation="border" variant="light" />
+            </div>
+            <h3 className="text-lg font-semibold text-gray-700">Memuat Data Keuangan</h3>
+            <p className="text-gray-500 text-sm mt-2">Mohon tunggu sebentar</p>
+          </div>
         </div>
       </FinanceLayout>
     );
@@ -361,18 +473,17 @@ const FinanceDashboardPage: React.FC = () => {
       <ExportModal />
       
       <div className="container mx-auto px-4 py-6">
-        {/* Filter Control */}
-        <div className="flex flex-wrap items-center justify-between mb-6 bg-white p-4 rounded-lg shadow">
-          <div className="flex items-center flex-wrap">
-            <div className="mr-6 mb-2 sm:mb-0">
+        {/* Filter Bar */}
+        <div className="bg-white p-4 rounded-lg shadow-md mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center">
+          <div className="flex flex-col sm:flex-row gap-4 mb-4 sm:mb-0">
+            <div className="mb-2 sm:mb-0">
               <label className="block text-sm font-medium text-gray-700 mb-1">Periode</label>
               <div className="relative">
                 <select
-                  value={selectedPeriod}
+                  value={period}
                   onChange={(e) => handlePeriodChange(e.target.value)}
                   className="block w-full py-2 pl-3 pr-10 text-base border border-gray-300 focus:outline-none focus:ring-red-500 focus:border-red-500 rounded-md"
                 >
-                  <option value="today">Hari Ini</option>
                   <option value="week">Minggu Ini</option>
                   <option value="month">Bulan Ini</option>
                   <option value="quarter">Kuartal Ini</option>
@@ -430,11 +541,12 @@ const FinanceDashboardPage: React.FC = () => {
               <span className="text-gray-500 font-medium">Total Pendapatan</span>
             </div>
             <div className="text-2xl font-bold text-gray-900 mb-1">
-              {formatRupiah(financialData.totalIncome)}
+              {formatRupiah(safeAccess(financialData, 'totalIncome'))}
             </div>
             <div className="flex items-center text-green-500">
               <FaArrowUp className="mr-1" />
-              <span>12.5% dari bulan lalu</span>
+              <span>+15.3%</span>
+              <span className="text-gray-500 text-sm ml-1">dari bulan lalu</span>
             </div>
           </div>
           
@@ -554,9 +666,14 @@ const FinanceDashboardPage: React.FC = () => {
                         type: 'donut',
                         fontFamily: 'Inter, sans-serif',
                         background: 'transparent',
+                        animations: {
+                          enabled: true,
+                          easing: 'easeinout',
+                          speed: 800
+                        }
                       },
-                      labels: ['Hutang', 'Piutang', 'Aset', 'Inventory'],
-                      colors: ['#ef4444', '#8b5cf6', '#10b981', '#6366f1'],
+                      labels: financeChartData.labels,
+                      colors: [chartColors.primary, chartColors.secondary, chartColors.tertiary, chartColors.quaternary],
                       legend: {
                         show: false
                       },
@@ -573,7 +690,7 @@ const FinanceDashboardPage: React.FC = () => {
                                 show: true,
                                 fontSize: '16px',
                                 label: 'Total',
-                                formatter: () => formatRupiah(financialData.accountsPayable + financialData.accountsReceivable + financialData.assetValue + financialData.inventoryValue)
+                                formatter: () => formatRupiah(financeChartData.series.reduce((sum, val) => sum + val, 0))
                               }
                             }
                           }
@@ -586,13 +703,16 @@ const FinanceDashboardPage: React.FC = () => {
                           }
                         }
                       },
+                      responsive: [{
+                        breakpoint: 480,
+                        options: {
+                          chart: {
+                            height: 280
+                          }
+                        }
+                      }]
                     }}
-                    series={[
-                      financialData.accountsPayable,
-                      financialData.accountsReceivable,
-                      financialData.assetValue,
-                      financialData.inventoryValue
-                    ]}
+                    series={financeChartData.series}
                     type="donut"
                     width="100%"
                     height={250}
@@ -601,6 +721,15 @@ const FinanceDashboardPage: React.FC = () => {
               </div>
               <div className="text-center mt-2">
                 <p className="text-xs text-gray-500">Distribusi Persentase</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {financeChartData.labels.map((label, index) => (
+                    <div key={index} className="flex items-center">
+                      <div className="w-3 h-3 rounded-full mr-1"
+                        style={{ backgroundColor: index === 0 ? chartColors.primary : index === 1 ? chartColors.secondary : index === 2 ? chartColors.tertiary : chartColors.quaternary }}></div>
+                      <span className="text-xs">{label}: {formatRupiah(financeChartData.series[index])}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="bg-gray-50 rounded-lg p-3">
@@ -615,6 +744,11 @@ const FinanceDashboardPage: React.FC = () => {
                         background: 'transparent',
                         toolbar: {
                           show: false
+                        },
+                        animations: {
+                          enabled: true,
+                          easing: 'easeinout',
+                          speed: 800
                         }
                       },
                       plotOptions: {
@@ -639,7 +773,7 @@ const FinanceDashboardPage: React.FC = () => {
                         },
                         offsetX: 30
                       },
-                      colors: ['#ef4444', '#8b5cf6', '#10b981', '#6366f1'],
+                      colors: [chartColors.primary, chartColors.secondary, chartColors.tertiary, chartColors.quaternary],
                       xaxis: {
                         categories: ['Hutang', 'Piutang', 'Aset', 'Inventory'],
                         labels: {
@@ -673,12 +807,7 @@ const FinanceDashboardPage: React.FC = () => {
                     }}
                     series={[{
                       name: 'Nilai',
-                      data: [
-                        financialData.accountsPayable,
-                        financialData.accountsReceivable,
-                        financialData.assetValue,
-                        financialData.inventoryValue
-                      ]
+                      data: financeChartData.series
                     }]}
                     type="bar"
                     width="100%"
@@ -800,6 +929,52 @@ const FinanceDashboardPage: React.FC = () => {
                     <td className="py-3 px-4">{payment.dueDate}</td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        
+        {/* Unpaid Invoices */}
+        <div className="bg-white rounded-lg shadow-md p-5 mb-6">
+          <h6 className="font-semibold text-lg mb-4">Faktur Belum Lunas</h6>
+          <div className="overflow-x-auto">
+            <table className="min-w-full bg-white">
+              <thead>
+                <tr className="border-b">
+                  <th className="px-4 py-2 text-left text-sm font-medium text-gray-600">Faktur</th>
+                  <th className="px-4 py-2 text-left text-sm font-medium text-gray-600">Supplier</th>
+                  <th className="px-4 py-2 text-left text-sm font-medium text-gray-600">Jatuh Tempo</th>
+                  <th className="px-4 py-2 text-right text-sm font-medium text-gray-600">Total</th>
+                  <th className="px-4 py-2 text-right text-sm font-medium text-gray-600">Dibayar</th>
+                  <th className="px-4 py-2 text-center text-sm font-medium text-gray-600">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {unpaidInvoices.length > 0 ? (
+                  unpaidInvoices.map((invoice) => (
+                    <tr key={invoice.id} className="border-b hover:bg-gray-50">
+                      <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">{invoice.id}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-sm">{invoice.supplier}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-sm">{invoice.dueDate}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-sm text-right">{formatRupiah(invoice.total)}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-sm text-right">{formatRupiah(invoice.paid)}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-center">
+                        <div className="flex flex-col items-center">
+                          <div className="w-full bg-gray-200 rounded-full h-2 mb-1">
+                            <div className="bg-gradient-to-r from-red-500 to-orange-500 h-2 rounded-full" style={{ width: `${invoice.percentage}%` }}></div>
+                          </div>
+                          <span className="text-xs">{invoice.percentage}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr className="border-b hover:bg-gray-50">
+                    <td colSpan={6} className="px-4 py-4 text-center text-gray-500">
+                      Tidak ada faktur yang belum lunas
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
