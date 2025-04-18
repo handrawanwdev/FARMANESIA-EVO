@@ -1,7 +1,14 @@
 import { StocktakeItem, StocktakeSession } from './stocktake-service';
-import { sampleStockMovements } from '../pos-integration/stok-product';
+import { sampleStockMovements } from '../pos-integration/stock-data';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
+
+// Extended StocktakeItem interface with required properties for POS integration
+interface ExtendedStocktakeItem extends StocktakeItem {
+  stocktakeId: string;
+  countedQuantity: number;
+  locationId: string; // Make locationId required to match StocktakeItem
+}
 
 // Interface untuk stok di POS
 export interface POSStockData {
@@ -65,28 +72,58 @@ export interface StocktakeNotification {
 export const getPOSStockData = async (
   productIds?: string[]
 ): Promise<POSStockData[]> => {
-  // Simulasi delay API
-  await new Promise(resolve => setTimeout(resolve, 500));
-  
-  // Mendapatkan data dari stok-product dan mengubahnya ke format POSStockData
-  const posStockData: POSStockData[] = sampleStockMovements.map(movement => ({
-    productId: movement.productId,
-    productName: movement.productName,
-    sku: movement.productId, // Menggunakan productId sebagai SKU
-    quantity: movement.stockAfter,
-    locationId: movement.branchId,
-    transactionId: movement.referenceId,
-    updatedAt: new Date(movement.date)
-  }));
+  try {
+    // Build query parameters
+    const queryParams = productIds?.length ? 
+      `?${productIds.map(id => `productId=${encodeURIComponent(id)}`).join('&')}` : '';
+    
+    // Make API call to POS stock endpoint
+    const response = await fetch(`/api/pos/stock${queryParams}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Error fetching POS stock data: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    
+    // Map API response to POSStockData format
+    return data.map((item: any) => ({
+      productId: item.productId,
+      productName: item.productName,
+      sku: item.sku || item.productId,
+      quantity: item.quantity,
+      locationId: item.locationId || item.branchId,
+      transactionId: item.transactionId || item.referenceId,
+      updatedAt: new Date(item.updatedAt || item.date)
+    }));
+  } catch (error) {
+    console.error('Error fetching POS stock data:', error);
+    
+    // Fallback to sample data if API fails
+    const posStockData: POSStockData[] = sampleStockMovements.map((movement: any) => ({
+      productId: movement.productId,
+      productName: movement.productName,
+      sku: movement.productId,
+      quantity: movement.stockAfter,
+      locationId: movement.branchId,
+      transactionId: movement.referenceId,
+      updatedAt: new Date(movement.date)
+    }));
 
-  // Filter berdasarkan productIds jika ada
-  if (productIds && productIds.length > 0) {
-    return posStockData.filter(item => 
-      productIds.includes(item.productId)
-    );
+    // Filter based on productIds if provided
+    if (productIds && productIds.length > 0) {
+      return posStockData.filter(item => 
+        productIds.includes(item.productId)
+      );
+    }
+
+    return posStockData;
   }
-
-  return posStockData;
 };
 
 /**
@@ -95,13 +132,43 @@ export const getPOSStockData = async (
 export const updatePOSStock = async (
   stocktakeItems: StocktakeItem[]
 ): Promise<boolean> => {
-  // Simulasi delay API
-  await new Promise(resolve => setTimeout(resolve, 800));
-  
-  console.log('Updating POS stock with stocktake data:', stocktakeItems);
-  
-  // Simulasi sukses
-  return true;
+  try {
+    // Prepare data for API call
+    const payload = (stocktakeItems as ExtendedStocktakeItem[]).map(item => ({
+      productId: item.productId,
+      adjustedQuantity: item.countedQuantity,
+      locationId: item.locationId || '',
+      notes: `Stock adjustment from stocktake ${item.stocktakeId}`,
+      referenceId: item.stocktakeId
+    }));
+    
+    // Make API call to update POS stock
+    const response = await fetch('/api/pos/stock/update', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        stocktakeItems: payload,
+        updateSource: 'stocktake'
+      })
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Error updating POS stock: ${response.statusText}`);
+    }
+    
+    const result = await response.json();
+    return result.success;
+  } catch (error) {
+    console.error('Error updating POS stock:', error);
+    
+    // Log attempted update for debugging
+    console.log('Attempted to update POS stock with stocktake data:', stocktakeItems);
+    
+    // Return false to indicate failure
+    return false;
+  }
 };
 
 /**

@@ -1,0 +1,176 @@
+import React, { useState, useEffect, ReactElement } from "react";
+import type { NextPage } from "next";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { FaChartLine, FaBoxOpen, FaShoppingCart, FaUsers, FaMoneyBillWave, 
+  FaCalendarAlt, FaLock, FaSpinner, FaFileInvoiceDollar, FaExchangeAlt, 
+  FaClipboardList, FaArrowRight } from "react-icons/fa";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
+  ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import axios from 'axios';
+
+// Import layout component with dynamic import
+const FarmanesiaDashboardLayout = dynamic(
+  () => import("@/components/layouts/farmanesia-dashboard-layout"),
+  { ssr: false }
+);
+
+// Define financial data interface
+interface FinancialData {
+  inventoryValue: number;
+  accountsReceivable: number;
+  accountsPayable: number;
+  totalIncome: number;
+  invoiceData: {
+    totalUnpaid: number;
+    overdueInvoices: number;
+    totalInvoices: number;
+  };
+  partialPayments: Array<{
+    id: string;
+    supplier: string;
+    dueDate: string;
+    total: number;
+    paid: number;
+    percentage: number;
+  }>;
+}
+
+// Define transaction data interface
+interface TransactionData {
+  date: string;
+  amount: number;
+  count: number;
+}
+
+// Define activity data interface
+interface ActivityData {
+  id: string;
+  type: string;
+  title: string;
+  time: string;
+  user: string;
+  status?: string;
+  amount?: number;
+  link?: string;
+}
+
+// Define dashboard metric interface
+interface DashboardMetric {
+  id: number;
+  title: string;
+  value: string;
+  subtitle: string;
+  change: string;
+  changeText: string;
+  changeType: string;
+  icon: ReactElement;
+  iconClass: string;
+}
+
+const Dashboard: NextPage = () => {
+  const router = useRouter();
+  
+  // Role-based redirects following the system's URL structure
+  const [userRole, setUserRole] = useState<string>("ADMIN");
+  const [redirectPath, setRedirectPath] = useState<string>("/dashboard");
+  
+  // Financial data state
+  const [financialData, setFinancialData] = useState<FinancialData>({
+    inventoryValue: 0,
+    accountsReceivable: 0,
+    accountsPayable: 0,
+    totalIncome: 0,
+    invoiceData: { totalUnpaid: 0, overdueInvoices: 0, totalInvoices: 0 },
+    partialPayments: []
+  });
+  
+  // Transaction chart data state
+  const [transactionData, setTransactionData] = useState<TransactionData[]>([]);
+  const [chartPeriod, setChartPeriod] = useState<string>('week');
+  
+  // Recent activities state
+  const [recentActivities, setRecentActivities] = useState<ActivityData[]>([]);
+  
+  // Loading states
+  const [isFinancialDataLoading, setIsFinancialDataLoading] = useState<boolean>(true);
+  const [isChartLoading, setIsChartLoading] = useState<boolean>(true);
+  const [isActivitiesLoading, setIsActivitiesLoading] = useState<boolean>(true);
+  
+  // Current date/time
+  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+  
+  // Format currency function
+  const formatCurrency = (value: number | string): string => {
+    const numValue = typeof value === 'string' ? parseFloat(value) : value;
+    return new Intl.NumberFormat('id-ID', { 
+      style: 'currency', 
+      currency: 'IDR', 
+      minimumFractionDigits: 0 
+    }).format(numValue);
+  };
+  
+  // Transform data for pie chart - using the red-orange color scheme
+  const financialPieData = [
+    { name: 'Inventaris', value: financialData.inventoryValue || 0, color: '#ef4444' },  // Red
+    { name: 'Piutang', value: financialData.accountsReceivable || 0, color: '#f97316' }, // Orange
+    { name: 'Hutang', value: financialData.accountsPayable || 0, color: '#fb923c' },     // Light Orange
+    { name: 'Pendapatan', value: financialData.totalIncome || 0, color: '#b91c1c' },     // Dark Red
+  ];
+  
+  // Format date options with correct TypeScript types
+  const dateOptions: Intl.DateTimeFormatOptions = { 
+    weekday: 'long', 
+    year: 'numeric', 
+    month: 'long', 
+    day: 'numeric' 
+  };
+  
+  // Quick summary metrics for the header boxes
+  const summaryMetrics: DashboardMetric[] = [
+    { 
+      id: 1, 
+      title: 'Total Penjualan', 
+      value: formatCurrency(45280000), 
+      subtitle: 'Bulan ini',
+      change: '+3.2%', 
+      changeText: 'vs bulan lalu',
+      changeType: 'positive', 
+      icon: <FaMoneyBillWave className="w-6 h-6" />, 
+      iconClass: 'from-red-500 to-orange-500'
+    },
+    { 
+      id: 2, 
+      title: 'Stok Menipis', 
+      value: '18', 
+      subtitle: 'Produk',
+      change: '-4', 
+      changeText: 'dibanding kemarin',
+      changeType: 'negative', 
+      icon: <FaBoxOpen className="w-6 h-6" />, 
+      iconClass: 'from-red-500 to-red-600'
+    },
+    { 
+      id: 3, 
+      title: 'Transaksi', 
+      value: '124', 
+      subtitle: 'Hari ini',
+      change: '+12%', 
+      changeText: 'vs kemarin',
+      changeType: 'positive', 
+      icon: <FaShoppingCart className="w-6 h-6" />, 
+      iconClass: 'from-red-600 to-orange-500'
+    },
+    { 
+      id: 4, 
+      title: 'Pelanggan Aktif', 
+      value: '364', 
+      subtitle: 'Total pelanggan aktif',
+      change: '+21', 
+      changeText: 'bulan ini',
+      changeType: 'positive', 
+      icon: <FaUsers className="w-6 h-6" />, 
+      iconClass: 'from-red-500 to-orange-400'
+    }
+  ];

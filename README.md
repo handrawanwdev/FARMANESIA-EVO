@@ -1,15 +1,15 @@
 # Farmanesia Platform B2B ERP
 
-Proyek ini adalah implementasi frontend untuk Platform B2B ERP Farmanesia, menggunakan Next.js dengan TypeScript dan Tailwind CSS.
+This project is a frontend implementation for the Farmanesia B2B ERP Platform, built using Next.js with TypeScript and Tailwind CSS.
 
-## Arsitektur Sistem
+## System Architecture
 
-Proyek ini mengimplementasikan arsitektur sistem Farmanesia yang terdiri dari beberapa lapisan:
+This project implements the Farmanesia system architecture which consists of several layers:
 
 1. **Farmanesia Parent System**
-   - Admin Dashboard (Manajemen Mitra & Pelaporan Global)
-   - Monitoring Center (Pelacakan Aktivitas & Analitik Lintas Mitra)
-   - System Admin (Konfigurasi Tenant & Manajemen Akses)
+   - Admin Dashboard (Partner Management & Global Reporting)
+   - Monitoring Center (Activity Tracking & Cross-Partner Analytics)
+   - System Admin (Tenant Configuration & Access Management)
 
 2. **Multi-tenant Management Layer**
    - Tenant Router
@@ -44,38 +44,38 @@ Proyek ini mengimplementasikan arsitektur sistem Farmanesia yang terdiri dari be
    - System Configuration Store
 
 5. **Integration Layer**
-   - BPJS/Asuransi
-   - BPOM
+   - Healthcare Insurance (BPJS)
+   - Food and Drug Regulatory (BPOM)
    - Payment Gateway
    - External Systems
 
-## Memulai Pengembangan
+## Getting Started
 
-Pertama, jalankan server pengembangan:
+First, run the development server:
 
 ```bash
 npm run dev
-# atau
+# or
 yarn dev
-# atau
+# or
 pnpm dev
 ```
 
-Buka [http://localhost:3000](http://localhost:3000) dengan browser Anda untuk melihat hasilnya.
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## Struktur Folder
+## Folder Structure
 
-Proyek ini menggunakan struktur folder berikut:
+This project uses the following folder structure:
 
-- `/pages` - Halaman-halaman aplikasi
-- `/modules` - Modul-modul bisnis sesuai arsitektur sistem
-- `/components` - Komponen UI yang dapat digunakan kembali
+- `/pages` - Application pages
+- `/modules` - Business modules according to system architecture
+- `/components` - Reusable UI components
 - `/hooks` - Custom React hooks
-- `/lib` - Utilitas dan fungsi-fungsi helper
-- `/public` - Aset statis seperti gambar dan ikon
-- `/styles` - File-file CSS global dan konfigurasi Tailwind
+- `/lib` - Utilities and helper functions
+- `/public` - Static assets like images and icons
+- `/styles` - Global CSS files and Tailwind configuration
 
-## Teknologi yang Digunakan
+## Technologies Used
 
 - Next.js
 - TypeScript

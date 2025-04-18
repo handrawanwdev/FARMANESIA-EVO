@@ -18,138 +18,28 @@ import {
   FaStamp, FaUsers, FaClipboardList
 } from 'react-icons/fa'
 import { format } from 'date-fns'
+import { ApprovalsApiService } from '@/modules/approvals/services/approvals-api-service'
 
-// Mock data for approvals
-const mockPendingApprovals = [
-  { 
-    id: 'STCK-20250408-001', 
-    type: 'stock_opname', 
-    name: 'Stock Opname Apotek Utama', 
-    submittedBy: 'Joko Susilo', 
-    submitterRole: 'Apoteker',
-    submittedAt: '2025-04-07T14:35:22',
-    status: 'pending',
-    urgency: 'medium',
-    notes: 'Penyesuaian stok rutin bulan April 2025',
-    summary: '120 produk, 5 dengan perbedaan signifikan'
-  },
-  { 
-    id: 'PO-20250408-005', 
-    type: 'purchase_order', 
-    name: 'Order PT Kimia Farma #005', 
-    submittedBy: 'Sinta Wijaya', 
-    submitterRole: 'Staff Purchasing',
-    submittedAt: '2025-04-08T09:17:45',
-    status: 'pending',
-    urgency: 'high',
-    notes: 'Pemesanan stok obat khusus pasien BPJS',
-    summary: '15 produk, total Rp. 12.500.000'
-  },
-  { 
-    id: 'SCH-20250407-002', 
-    type: 'schedule_change', 
-    name: 'Perubahan Jadwal Shift Mei 2025', 
-    submittedBy: 'Rani Kartika', 
-    submitterRole: 'HRD Assistant',
-    submittedAt: '2025-04-06T16:45:12',
-    status: 'pending',
-    urgency: 'low',
-    notes: 'Penyesuaian shift karena permintaan cuti beberapa pegawai',
-    summary: '4 perubahan jadwal, 2 staff pengganti'
-  },
-  { 
-    id: 'DISC-20250408-003', 
-    type: 'discount_program', 
-    name: 'Program Diskon Ramadhan', 
-    submittedBy: 'Rudi Hartono', 
-    submitterRole: 'Marketing Staff',
-    submittedAt: '2025-04-08T11:22:08',
-    status: 'pending',
-    urgency: 'medium',
-    notes: 'Program diskon spesial selama bulan Ramadhan',
-    summary: '55 produk, diskon 5-20%'
-  },
-  { 
-    id: 'RET-20250407-008', 
-    type: 'product_return', 
-    name: 'Retur Produk Cacat Batch #KF882', 
-    submittedBy: 'Dewi Lestari', 
-    submitterRole: 'Apoteker',
-    submittedAt: '2025-04-07T13:40:28',
-    status: 'pending',
-    urgency: 'high',
-    notes: 'Beberapa produk ditemukan rusak packaging',
-    summary: '2 produk, 25 unit, nilai Rp. 1.875.000'
-  }
-];
+// Define types for approval items
+interface ApprovalItem {
+  id: string;
+  type: string;
+  name: string;
+  submittedBy: string;
+  submitterRole: string;
+  submittedAt: string;
+  status: string;
+  statusColor?: string;
+  urgency?: string;
+  urgencyColor?: string;
+  notes: string;
+  summary: string;
+  approvedBy?: string;
+  approvedAt?: string;
+}
 
-const mockRecentApprovals = [
-  { 
-    id: 'STCK-20250405-045', 
-    type: 'stock_opname', 
-    name: 'Stock Opname Gudang Utama', 
-    submittedBy: 'Ahmad Ridwan', 
-    submitterRole: 'Kepala Gudang',
-    submittedAt: '2025-04-05T10:15:22',
-    approvedBy: 'Sarah Tanaka',
-    approvedAt: '2025-04-05T14:30:12',
-    status: 'approved',
-    notes: 'Stock opname rutin bulan April 2025',
-    summary: '230 produk, 8 dengan perbedaan signifikan'
-  },
-  { 
-    id: 'PO-20250406-012', 
-    type: 'purchase_order', 
-    name: 'Order PT Kalbe Farma #012', 
-    submittedBy: 'Maya Silvia', 
-    submitterRole: 'Staff Purchasing',
-    submittedAt: '2025-04-06T08:45:33',
-    approvedBy: 'Budi Santoso',
-    approvedAt: '2025-04-06T09:30:27',
-    status: 'approved',
-    notes: 'Pemesanan stok antibiotik',
-    summary: '8 produk, total Rp. 8.750.000'
-  },
-  { 
-    id: 'PRICE-20250405-021', 
-    type: 'price_change', 
-    name: 'Perubahan Harga Produk Obat Diabetes', 
-    submittedBy: 'Indra Wijaya', 
-    submitterRole: 'Staff Pricing',
-    submittedAt: '2025-04-05T13:22:15',
-    approvedBy: 'Budi Santoso',
-    approvedAt: '2025-04-05T16:17:05',
-    status: 'approved',
-    notes: 'Penyesuaian harga karena kenaikan HPP',
-    summary: '12 produk, rata-rata kenaikan 5.2%'
-  },
-  { 
-    id: 'SCH-20250404-018', 
-    type: 'schedule_change', 
-    name: 'Penambahan Shift Weekend April 2025', 
-    submittedBy: 'Laras Puspita', 
-    submitterRole: 'HRD Officer',
-    submittedAt: '2025-04-04T11:40:20',
-    approvedBy: 'Sarah Tanaka',
-    approvedAt: '2025-04-04T13:15:42',
-    status: 'approved',
-    notes: 'Penambahan shift untuk antisipasi kenaikan kunjungan di weekend',
-    summary: '6 staff tambahan, 3 hari weekend'
-  },
-  { 
-    id: 'DISC-20250403-032', 
-    type: 'discount_rejection', 
-    name: 'Program Diskon Bulan Maret', 
-    submittedBy: 'Anton Wijaya', 
-    submitterRole: 'Marketing Staff',
-    submittedAt: '2025-04-03T16:12:37',
-    approvedBy: 'Budi Santoso',
-    approvedAt: '2025-04-03T17:05:22',
-    status: 'rejected',
-    notes: 'Margin terlalu kecil dan timing kurang tepat',
-    summary: '45 produk, diskon 10-25%'
-  }
-];
+// Initialize the API service
+const approvalsService = new ApprovalsApiService();
 
 // Function to get icon based on type
 const getApprovalTypeIcon = (type: string) => {
@@ -203,134 +93,217 @@ const getStatusBadge = (status: string) => {
 };
 
 // Function to get badge based on urgency
-const getUrgencyBadge = (urgency: string) => {
-  switch (urgency) {
-    case 'high':
-      return (
-        <Badge className="bg-red-500">
-          Tinggi
-        </Badge>
-      );
-    case 'medium':
-      return (
-        <Badge className="bg-amber-500">
-          Sedang
-        </Badge>
-      );
-    case 'low':
-      return (
-        <Badge className="bg-green-500">
-          Rendah
-        </Badge>
-      );
-    default:
-      return (
-        <Badge className="bg-gray-500">
-          Normal
-        </Badge>
-      );
+const getUrgencyBadge = (urgency: string, urgencyColor?: string) => {
+  // Use urgencyColor if provided, otherwise use default colors based on urgency
+  let bgClass = 'bg-gray-50';
+  let textClass = 'text-gray-700';
+  let borderClass = 'border-gray-200';
+  
+  if (urgencyColor) {
+    // Custom styling based on provided color (red-orange theme)
+    if (urgencyColor === '#ef4444') { // Red for high urgency
+      bgClass = 'bg-red-50';
+      textClass = 'text-red-700';
+      borderClass = 'border-red-200';
+    } else if (urgencyColor === '#f97316') { // Orange for medium urgency
+      bgClass = 'bg-amber-50';
+      textClass = 'text-amber-700';
+      borderClass = 'border-amber-200';
+    } else if (urgencyColor === '#fb923c') { // Light orange for low urgency
+      bgClass = 'bg-orange-50';
+      textClass = 'text-orange-700';
+      borderClass = 'border-orange-200';
+    }
+  } else {
+    // Default styling if no color provided
+    switch (urgency) {
+      case 'high':
+        bgClass = 'bg-red-50';
+        textClass = 'text-red-700';
+        borderClass = 'border-red-200';
+        break;
+      case 'medium':
+        bgClass = 'bg-amber-50';
+        textClass = 'text-amber-700';
+        borderClass = 'border-amber-200';
+        break;
+      case 'low':
+        bgClass = 'bg-orange-50';
+        textClass = 'text-orange-700';
+        borderClass = 'border-orange-200';
+        break;
+    }
   }
+  
+  let label = 'Sedang';
+  if (urgency === 'high') label = 'Tinggi';
+  if (urgency === 'low') label = 'Rendah';
+  
+  return (
+    <Badge variant="outline" className={`${bgClass} ${textClass} ${borderClass}`}>
+      {label}
+    </Badge>
+  );
 };
 
 const ApprovalsPage: NextPage = () => {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('pending');
-  const [filter, setFilter] = useState('all');
-  const [pendingApprovals, setPendingApprovals] = useState(mockPendingApprovals);
-  const [recentApprovals, setRecentApprovals] = useState(mockRecentApprovals);
+  const [filterType, setFilterType] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedUrgency, setSelectedUrgency] = useState('all');
+  const [loading, setLoading] = useState(true);
+  
+  // State for API data
+  const [pendingApprovals, setPendingApprovals] = useState<ApprovalItem[]>([]);
+  const [recentApprovals, setRecentApprovals] = useState<ApprovalItem[]>([]);
+  
+  // State for filtered data
+  const [filteredPendingApprovals, setFilteredPendingApprovals] = useState<ApprovalItem[]>([]);
+  const [filteredRecentApprovals, setFilteredRecentApprovals] = useState<ApprovalItem[]>([]);
 
   // Update document title
   useEffect(() => {
     document.title = "FARMAX - Persetujuan";
   }, []);
 
-  // Filter function
-  const filterApprovals = (approvals: any[], type: string, query: string) => {
-    let filtered = [...approvals];
+  // Fetch approvals data from API
+  useEffect(() => {
+    const fetchApprovals = async () => {
+      setLoading(true);
+      try {
+        const data = await approvalsService.getApprovals();
+        setPendingApprovals(data.pending || []);
+        setRecentApprovals(data.recent || []);
+        setFilteredPendingApprovals(data.pending || []);
+        setFilteredRecentApprovals(data.recent || []);
+      } catch (error) {
+        console.error('Error fetching approvals:', error);
+        toast({
+          title: 'Error',
+          description: 'Gagal memuat data persetujuan. Silakan coba lagi nanti.',
+          variant: 'destructive'
+        });
+        // Keep the existing data if fetch fails
+      } finally {
+        setLoading(false);
+      }
+    };
     
-    // Filter by type
-    if (type !== 'all') {
-      filtered = filtered.filter(approval => approval.type === type);
+    fetchApprovals();
+  }, [toast]);
+
+  // Apply filters when filter values change
+  useEffect(() => {
+    // Filter pending approvals
+    let filtered = [...pendingApprovals];
+    
+    // Apply type filter
+    if (filterType !== 'all') {
+      filtered = filtered.filter(item => item.type === filterType);
     }
     
-    // Filter by search query
-    if (query) {
-      const lowerCaseQuery = query.toLowerCase();
-      filtered = filtered.filter(approval => 
-        approval.id.toLowerCase().includes(lowerCaseQuery) ||
-        approval.name.toLowerCase().includes(lowerCaseQuery) ||
-        approval.submittedBy.toLowerCase().includes(lowerCaseQuery) ||
-        approval.notes.toLowerCase().includes(lowerCaseQuery)
+    // Apply urgency filter
+    if (selectedUrgency !== 'all') {
+      filtered = filtered.filter(item => item.urgency === selectedUrgency);
+    }
+    
+    // Apply search filter
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(
+        item => 
+          item.name.toLowerCase().includes(query) ||
+          item.id.toLowerCase().includes(query) ||
+          item.submittedBy.toLowerCase().includes(query) ||
+          item.summary.toLowerCase().includes(query)
       );
     }
     
-    return filtered;
-  };
-  
-  // Handle approval
+    setFilteredPendingApprovals(filtered);
+    
+    // Filter recent approvals (processed items)
+    let filteredRecent = [...recentApprovals];
+    
+    // Apply type filter
+    if (filterType !== 'all') {
+      filteredRecent = filteredRecent.filter(item => item.type === filterType);
+    }
+    
+    // Apply search filter
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filteredRecent = filteredRecent.filter(
+        item => 
+          item.name.toLowerCase().includes(query) ||
+          item.id.toLowerCase().includes(query) ||
+          item.submittedBy.toLowerCase().includes(query) ||
+          item.summary.toLowerCase().includes(query)
+      );
+    }
+    
+    setFilteredRecentApprovals(filteredRecent);
+  }, [pendingApprovals, recentApprovals, filterType, selectedUrgency, searchQuery]);
+
+  // Function to handle approval
   const handleApprove = (id: string) => {
-    // In a real app, this would call an API
-    const updatedPending = pendingApprovals.filter(item => item.id !== id);
-    
-    // Find the approved item and move it to recent with status change
-    const approvedItem = pendingApprovals.find(item => item.id === id);
-    if (approvedItem) {
-      const updatedItem = {
-        ...approvedItem,
-        status: 'approved',
-        approvedBy: 'Sarah Tanaka',
-        approvedAt: new Date().toISOString()
-      };
-      
-      setRecentApprovals([updatedItem, ...recentApprovals]);
-    }
-    
-    setPendingApprovals(updatedPending);
-    
-    toast({
-      title: "Persetujuan berhasil",
-      description: `Item ${id} telah disetujui`,
-    });
+    // Call API to approve
+    approvalsService.approveItem(id)
+      .then(() => {
+        toast({
+          title: "Disetujui",
+          description: `Item ${id} telah disetujui`,
+        });
+        // Update the lists - ideally, we'd fetch the new data, but for simplicity:
+        const item = pendingApprovals.find(i => i.id === id);
+        if (item) {
+          const updatedItem = { ...item, status: 'approved', approvedAt: new Date().toISOString() };
+          setPendingApprovals(pendingApprovals.filter(i => i.id !== id));
+          setRecentApprovals([updatedItem, ...recentApprovals]);
+        }
+      })
+      .catch(error => {
+        toast({
+          title: "Error",
+          description: `Gagal menyetujui item ${id}`,
+          variant: "destructive",
+        });
+      });
   };
   
-  // Handle rejection
+  // Function to handle rejection
   const handleReject = (id: string) => {
-    // In a real app, this would call an API
-    const updatedPending = pendingApprovals.filter(item => item.id !== id);
-    
-    // Find the rejected item and move it to recent with status change
-    const rejectedItem = pendingApprovals.find(item => item.id === id);
-    if (rejectedItem) {
-      const updatedItem = {
-        ...rejectedItem,
-        status: 'rejected',
-        approvedBy: 'Sarah Tanaka',
-        approvedAt: new Date().toISOString()
-      };
-      
-      setRecentApprovals([updatedItem, ...recentApprovals]);
-    }
-    
-    setPendingApprovals(updatedPending);
-    
-    toast({
-      title: "Penolakan berhasil",
-      description: `Item ${id} telah ditolak`,
-    });
+    // Call API to reject
+    approvalsService.rejectItem(id)
+      .then(() => {
+        toast({
+          title: "Ditolak",
+          description: `Item ${id} telah ditolak`,
+        });
+        // Update the lists
+        const item = pendingApprovals.find(i => i.id === id);
+        if (item) {
+          const updatedItem = { ...item, status: 'rejected', approvedAt: new Date().toISOString() };
+          setPendingApprovals(pendingApprovals.filter(i => i.id !== id));
+          setRecentApprovals([updatedItem, ...recentApprovals]);
+        }
+      })
+      .catch(error => {
+        toast({
+          title: "Error",
+          description: `Gagal menolak item ${id}`,
+          variant: "destructive",
+        });
+      });
   };
   
-  // Handle view details
+  // Function to handle view details
   const handleViewDetails = (id: string) => {
     toast({
       title: "Melihat detail",
       description: `Melihat detail item ${id}`,
     });
   };
-  
-  // Filtered approvals
-  const filteredPending = filterApprovals(pendingApprovals, filter, searchQuery);
-  const filteredRecent = filterApprovals(recentApprovals, filter, searchQuery);
 
   return (
     <>
@@ -355,72 +328,100 @@ const ApprovalsPage: NextPage = () => {
               </p>
             </div>
             
-            {/* Filters and search */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="relative">
-                <Input
-                  placeholder="Cari ID, nama, atau pengaju..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              
-              <Select value={filter} onValueChange={setFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Filter by type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Jenis</SelectItem>
-                  <SelectItem value="stock_opname">Stock Opname</SelectItem>
-                  <SelectItem value="purchase_order">Purchase Order</SelectItem>
-                  <SelectItem value="schedule_change">Perubahan Jadwal</SelectItem>
-                  <SelectItem value="discount_program">Program Diskon</SelectItem>
-                  <SelectItem value="price_change">Perubahan Harga</SelectItem>
-                  <SelectItem value="product_return">Retur Produk</SelectItem>
-                </SelectContent>
-              </Select>
-              
-              <div className="flex justify-end">
-                <Button variant="outline" className="mr-2">
-                  <FaFilter className="mr-2 h-4 w-4" />
-                  Filter Lanjutan
-                </Button>
-                <Button variant="default">
-                  <FaHistory className="mr-2 h-4 w-4" />
-                  Refresh
-                </Button>
-              </div>
-            </div>
+            {/* Filters */}
+            <Card className="border-orange-100">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-medium">Filter Persetujuan</CardTitle>
+                <CardDescription>Cari dan filter berdasarkan kriteria</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-700">Pencarian</label>
+                    <div className="relative">
+                      <FaFilter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                      <Input
+                        className="pl-9"
+                        placeholder="Cari berdasarkan nama atau ID..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-700">Jenis Persetujuan</label>
+                    <Select value={filterType} onValueChange={setFilterType}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Semua jenis" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Semua jenis</SelectItem>
+                        <SelectItem value="stock_opname">Stock Opname</SelectItem>
+                        <SelectItem value="purchase_order">Purchase Order</SelectItem>
+                        <SelectItem value="schedule_change">Perubahan Jadwal</SelectItem>
+                        <SelectItem value="discount_program">Program Diskon</SelectItem>
+                        <SelectItem value="product_return">Retur Produk</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-700">Urgensi</label>
+                    <Select value={selectedUrgency} onValueChange={setSelectedUrgency}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Semua urgensi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Semua urgensi</SelectItem>
+                        <SelectItem value="high">Tinggi</SelectItem>
+                        <SelectItem value="medium">Sedang</SelectItem>
+                        <SelectItem value="low">Rendah</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
             
             {/* Main content */}
-            <Card className="shadow-md">
-              <CardHeader className="pb-2">
-                <CardTitle>Daftar Persetujuan</CardTitle>
-                <CardDescription>
-                  Lihat dan kelola semua persetujuan yang memerlukan tindakan Anda
-                </CardDescription>
+            <Card className="border-orange-100">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-medium">Daftar Persetujuan</CardTitle>
+                <CardDescription>Kelola semua permintaan persetujuan dari satu tempat</CardDescription>
               </CardHeader>
-              
               <CardContent>
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <Tabs defaultValue="pending" value={activeTab} onValueChange={setActiveTab}>
                   <TabsList className="mb-4">
-                    <TabsTrigger value="pending" className="relative">
+                    <TabsTrigger value="pending" className="flex items-center">
+                      <FaClock className="mr-2 h-4 w-4 text-amber-500" />
                       Menunggu Persetujuan
-                      <Badge className="ml-2 bg-orange-600">{filteredPending.length}</Badge>
+                      {filteredPendingApprovals.length > 0 && (
+                        <Badge className="ml-2 bg-orange-100 text-orange-600 border-orange-200">
+                          {filteredPendingApprovals.length}
+                        </Badge>
+                      )}
                     </TabsTrigger>
-                    <TabsTrigger value="recent">
-                      Riwayat Terbaru
-                      <Badge className="ml-2 bg-gray-500">{filteredRecent.length}</Badge>
+                    <TabsTrigger value="recent" className="flex items-center">
+                      <FaHistory className="mr-2 h-4 w-4 text-gray-500" />
+                      Riwayat Persetujuan
                     </TabsTrigger>
                   </TabsList>
                   
                   <TabsContent value="pending">
-                    {filteredPending.length === 0 ? (
+                    {loading ? (
+                      <div className="flex justify-center py-8">
+                        <div className="animate-pulse flex flex-col items-center">
+                          <div className="h-12 w-12 bg-gray-200 rounded-full mb-4"></div>
+                          <div className="h-4 w-32 bg-gray-200 rounded mb-2"></div>
+                          <div className="h-3 w-24 bg-gray-200 rounded"></div>
+                        </div>
+                      </div>
+                    ) : filteredPendingApprovals.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-8">
-                        <FaCheckCircle className="h-12 w-12 text-green-500 mb-4" />
-                        <h3 className="text-lg font-medium text-gray-900">Tidak ada persetujuan yang menunggu</h3>
-                        <p className="text-gray-500">Semua persetujuan telah diproses</p>
+                        <FaClock className="h-12 w-12 text-gray-400 mb-4" />
+                        <h3 className="text-lg font-medium text-gray-900">Tidak ada permintaan persetujuan</h3>
+                        <p className="text-gray-500">Semua permintaan telah diproses atau gunakan filter berbeda</p>
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
@@ -431,12 +432,12 @@ const ApprovalsPage: NextPage = () => {
                               <TableHead>Nama & Keterangan</TableHead>
                               <TableHead>Pengaju</TableHead>
                               <TableHead>Tanggal</TableHead>
-                              <TableHead>Prioritas</TableHead>
+                              <TableHead>Urgensi</TableHead>
                               <TableHead className="text-right">Aksi</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {filteredPending.map((approval) => (
+                            {filteredPendingApprovals.map((approval) => (
                               <TableRow key={approval.id}>
                                 <TableCell className="font-medium">
                                   <div className="flex items-center">
@@ -478,7 +479,7 @@ const ApprovalsPage: NextPage = () => {
                                   </div>
                                 </TableCell>
                                 <TableCell>
-                                  {getUrgencyBadge(approval.urgency)}
+                                  {getUrgencyBadge(approval.urgency || 'medium', approval.urgencyColor)}
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end space-x-2">
@@ -514,7 +515,7 @@ const ApprovalsPage: NextPage = () => {
                   </TabsContent>
                   
                   <TabsContent value="recent">
-                    {filteredRecent.length === 0 ? (
+                    {filteredRecentApprovals.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-8">
                         <FaHistory className="h-12 w-12 text-gray-400 mb-4" />
                         <h3 className="text-lg font-medium text-gray-900">Tidak ada riwayat persetujuan</h3>
@@ -534,7 +535,7 @@ const ApprovalsPage: NextPage = () => {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {filteredRecent.map((approval) => (
+                            {filteredRecentApprovals.map((approval) => (
                               <TableRow key={approval.id}>
                                 <TableCell className="font-medium">
                                   <div className="flex items-center">
@@ -548,8 +549,7 @@ const ApprovalsPage: NextPage = () => {
                                         {approval.type === 'purchase_order' && 'Purchase Order'}
                                         {approval.type === 'schedule_change' && 'Perubahan Jadwal'}
                                         {approval.type === 'discount_program' && 'Program Diskon'}
-                                        {approval.type === 'discount_rejection' && 'Penolakan Diskon'}
-                                        {approval.type === 'price_change' && 'Perubahan Harga'}
+                                        {approval.type === 'product_return' && 'Retur Produk'}
                                       </p>
                                     </div>
                                   </div>
@@ -569,10 +569,10 @@ const ApprovalsPage: NextPage = () => {
                                 <TableCell>
                                   <div>
                                     <span className="text-sm text-gray-900">
-                                      {format(new Date(approval.approvedAt), 'dd MMM yyyy')}
+                                      {format(new Date(approval.submittedAt), 'dd MMM yyyy')}
                                     </span>
                                     <p className="text-xs text-gray-500">
-                                      {format(new Date(approval.approvedAt), 'HH:mm')}
+                                      {format(new Date(approval.approvedAt || approval.submittedAt), 'HH:mm')}
                                     </p>
                                   </div>
                                 </TableCell>
@@ -580,15 +580,13 @@ const ApprovalsPage: NextPage = () => {
                                   {getStatusBadge(approval.status)}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                  <div className="flex justify-end space-x-2">
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => handleViewDetails(approval.id)}
-                                    >
-                                      <FaEye className="h-4 w-4" />
-                                    </Button>
-                                  </div>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleViewDetails(approval.id)}
+                                  >
+                                    <FaEye className="h-4 w-4" />
+                                  </Button>
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -604,7 +602,7 @@ const ApprovalsPage: NextPage = () => {
         </div>
       </MainLayout>
     </>
-  )
-}
+  );
+};
 
-export default ApprovalsPage
+export default ApprovalsPage;

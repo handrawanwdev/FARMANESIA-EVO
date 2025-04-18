@@ -1,0 +1,727 @@
+import React, { useState, useEffect, ReactElement } from "react";
+import type { NextPage } from "next";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { FaChartLine, FaBoxOpen, FaShoppingCart, FaUsers, FaMoneyBillWave, 
+  FaCalendarAlt, FaLock, FaSpinner, FaFileInvoiceDollar, FaExchangeAlt, 
+  FaClipboardList, FaArrowRight } from "react-icons/fa";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
+  ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import axios from 'axios';
+
+// Import layout component with dynamic import
+const FarmanesiaDashboardLayout = dynamic(
+  () => import("@/components/layouts/farmanesia-dashboard-layout"),
+  { ssr: false }
+);
+
+// Define financial data interface
+interface FinancialData {
+  inventoryValue: number;
+  accountsReceivable: number;
+  accountsPayable: number;
+  totalIncome: number;
+  invoiceData: {
+    totalUnpaid: number;
+    overdueInvoices: number;
+    totalInvoices: number;
+  };
+  partialPayments: Array<{
+    id: string;
+    supplier: string;
+    dueDate: string;
+    total: number;
+    paid: number;
+    percentage: number;
+  }>;
+}
+
+// Define transaction data interface
+interface TransactionData {
+  date: string;
+  amount: number;
+  count: number;
+}
+
+// Define activity data interface
+interface ActivityData {
+  id: string;
+  type: string;
+  title: string;
+  time: string;
+  user: string;
+  status?: string;
+  amount?: number;
+  link?: string;
+}
+
+// Define dashboard metric interface
+interface DashboardMetric {
+  id: number;
+  title: string;
+  value: string;
+  subtitle: string;
+  change: string;
+  changeText: string;
+  changeType: string;
+  icon: ReactElement;
+  iconClass: string;
+}
+
+const Dashboard: NextPage = () => {
+  const router = useRouter();
+  
+  // Role-based redirects following the system's URL structure
+  const [userRole, setUserRole] = useState<string>("ADMIN");
+  const [redirectPath, setRedirectPath] = useState<string>("/dashboard");
+  
+  // Financial data state
+  const [financialData, setFinancialData] = useState<FinancialData>({
+    inventoryValue: 0,
+    accountsReceivable: 0,
+    accountsPayable: 0,
+    totalIncome: 0,
+    invoiceData: { totalUnpaid: 0, overdueInvoices: 0, totalInvoices: 0 },
+    partialPayments: []
+  });
+  
+  // Transaction chart data state
+  const [transactionData, setTransactionData] = useState<TransactionData[]>([]);
+  const [chartPeriod, setChartPeriod] = useState<string>('week');
+  
+  // Recent activities state
+  const [recentActivities, setRecentActivities] = useState<ActivityData[]>([]);
+  
+  // Loading states
+  const [isFinancialDataLoading, setIsFinancialDataLoading] = useState<boolean>(true);
+  const [isChartLoading, setIsChartLoading] = useState<boolean>(true);
+  const [isActivitiesLoading, setIsActivitiesLoading] = useState<boolean>(true);
+  
+  // Current date/time
+  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+  
+  // Format currency function
+  const formatCurrency = (value: number | string): string => {
+    const numValue = typeof value === 'string' ? parseFloat(value) : value;
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(numValue);
+  };
+  
+  // Transform data for pie chart - using the red-orange color scheme
+  const financialPieData = [
+    { name: 'Inventaris', value: financialData.inventoryValue || 0, color: '#ef4444' },  // Red from design language
+    { name: 'Piutang', value: financialData.accountsReceivable || 0, color: '#f97316' },   // Orange from design language
+    { name: 'Hutang', value: financialData.accountsPayable || 0, color: '#fb923c' },    // Light Orange
+    { name: 'Pendapatan', value: financialData.totalIncome || 0, color: '#b91c1c' },   // Dark Red
+  ];
+  
+  // Format date options with correct TypeScript types
+  const dateOptions: Intl.DateTimeFormatOptions = { 
+    weekday: 'long', 
+    year: 'numeric', 
+    month: 'long', 
+    day: 'numeric' 
+  };
+  
+  // Quick summary metrics for the header boxes
+  const summaryMetrics: DashboardMetric[] = [
+    { 
+      id: 1, 
+      title: 'Total Penjualan', 
+      value: formatCurrency(45280000), 
+      subtitle: 'Bulan ini',
+      change: '+3.2%', 
+      changeText: 'vs bulan lalu',
+      changeType: 'positive', 
+      icon: <FaMoneyBillWave className="w-6 h-6" />, 
+      iconClass: 'from-red-500 to-orange-500'
+    },
+    { 
+      id: 2, 
+      title: 'Stok Menipis', 
+      value: '18', 
+      subtitle: 'Produk',
+      change: '-4', 
+      changeText: 'dibanding kemarin',
+      changeType: 'negative', 
+      icon: <FaBoxOpen className="w-6 h-6" />, 
+      iconClass: 'from-red-500 to-red-600'
+    },
+    { 
+      id: 3, 
+      title: 'Transaksi', 
+      value: '124', 
+      subtitle: 'Hari ini',
+      change: '+12%', 
+      changeText: 'vs kemarin',
+      changeType: 'positive', 
+      icon: <FaShoppingCart className="w-6 h-6" />, 
+      iconClass: 'from-red-600 to-orange-500'
+    },
+    { 
+      id: 4, 
+      title: 'Pelanggan Aktif', 
+      value: '364', 
+      subtitle: 'Total pelanggan aktif',
+      change: '+21', 
+      changeText: 'bulan ini',
+      changeType: 'positive', 
+      icon: <FaUsers className="w-6 h-6" />, 
+      iconClass: 'from-red-500 to-orange-400'
+    }
+  ];
+  
+  // Update role-based redirects
+  useEffect(() => {
+    switch(userRole) {
+      case "ADMIN":
+        setRedirectPath("/admins/dashboard");
+        break;
+      case "MANAGER":
+        setRedirectPath("/admin/dashboard");
+        break;
+      case "PHARMACIST":
+        setRedirectPath("/inventory");
+        break;
+      case "CASHIER":
+        setRedirectPath("/pos/kasir");
+        break;
+      default:
+        setRedirectPath("/dashboard");
+    }
+  }, [userRole]);
+  
+  // Update current time
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date());
+    }, 60000);
+    
+    return () => clearInterval(timer);
+  }, []);
+  
+  // Fetch financial data from API
+  const fetchFinancialData = async () => {
+    setIsFinancialDataLoading(true);
+    try {
+      const response = await axios.get('/api/finance/summary');
+      setFinancialData(response.data);
+      
+      // Store in localStorage for fallback
+      localStorage.setItem('financialData', JSON.stringify(response.data));
+    } catch (error) {
+      console.error('Error fetching financial data:', error);
+      // Fallback to stored data or defaults
+      const storedData = localStorage.getItem('financialData');
+      if (storedData) {
+        setFinancialData(JSON.parse(storedData));
+      }
+    } finally {
+      setIsFinancialDataLoading(false);
+    }
+  };
+  
+  // Fetch transaction chart data
+  const fetchTransactionChartData = async () => {
+    setIsChartLoading(true);
+    try {
+      const response = await axios.get(`/api/transactions/chart-data?period=${chartPeriod}`);
+      setTransactionData(response.data || []);
+    } catch (error) {
+      console.error('Error fetching transaction data:', error);
+      // Fallback to empty array or defaults
+    } finally {
+      setIsChartLoading(false);
+    }
+  };
+  
+  // Fetch recent activities
+  const fetchRecentActivities = async () => {
+    setIsActivitiesLoading(true);
+    try {
+      const response = await axios.get('/api/activities/recent');
+      setRecentActivities(response.data || []);
+    } catch (error) {
+      console.error('Error fetching recent activities:', error);
+      // Fallback to empty array or defaults
+    } finally {
+      setIsActivitiesLoading(false);
+    }
+  };
+  
+  // Initial data loading
+  useEffect(() => {
+    fetchFinancialData();
+    fetchTransactionChartData();
+    fetchRecentActivities();
+  }, []);
+  
+  // Refresh transaction data when chart period changes
+  useEffect(() => {
+    fetchTransactionChartData();
+  }, [chartPeriod]);
+  
+  // Add storage event listener for cross-page communication
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'financialData' && e.newValue) {
+        try {
+          setFinancialData(JSON.parse(e.newValue));
+        } catch (error) {
+          console.error('Error parsing financial data from storage:', error);
+        }
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
+  
+  // Activity Status Style Helper
+  const getActivityStatusStyle = (status: string) => {
+    switch(status?.toLowerCase()) {
+      case 'selesai':
+      case 'completed':
+        return 'bg-green-100 text-green-800';
+      case 'pending':
+      case 'menunggu':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'dibatalkan':
+      case 'cancelled':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  // Render the dashboard
+  return (
+    <FarmanesiaDashboardLayout
+      pageTitle="Dashboard - FARMANESIA EVO"
+      currentPath="/dashboard"
+    >
+      <div className="bg-gray-50 min-h-screen pb-10">
+        {/* Dashboard Header with Summary Boxes */}
+        <div className="bg-gradient-to-r from-red-600 to-orange-500 pt-8 pb-24 px-6">
+          <div className="container mx-auto">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h1 className="text-2xl font-bold text-white">Dashboard</h1>
+                <p className="text-red-100">
+                  {currentDateTime.toLocaleDateString('id-ID', dateOptions)}
+                </p>
+              </div>
+              <div className="flex space-x-2 text-white">
+                <button className="bg-white/20 hover:bg-white/30 px-3 py-2 rounded-lg flex items-center">
+                  <FaCalendarAlt className="mr-2" />
+                  <span>Lihat Kalender</span>
+                </button>
+                <Link href="/settings" passHref>
+                  <button className="bg-white/20 hover:bg-white/30 px-3 py-2 rounded-lg flex items-center">
+                    <FaLock className="mr-2" />
+                    <span>Pengaturan Akun</span>
+                  </button>
+                </Link>
+              </div>
+            </div>
+
+            {/* Summary Metrics Boxes */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {summaryMetrics.map((metric) => (
+                <div key={metric.id} className="bg-white rounded-xl shadow-md p-4 transform transition-all hover:scale-105">
+                  <div className="flex items-center space-x-4">
+                    <div className={`flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-r ${metric.iconClass} text-white`}>
+                      {metric.icon}
+                    </div>
+                    <div className="flex-1">
+                      <h2 className="text-lg font-semibold text-gray-800">{metric.title}</h2>
+                      <div className="flex items-baseline">
+                        <span className="text-2xl font-bold text-gray-900">{metric.value}</span>
+                        <span className="ml-2 text-sm text-gray-600">{metric.subtitle}</span>
+                      </div>
+                      <div className="flex items-center mt-1">
+                        <span className={`text-xs ${metric.changeType === 'positive' ? 'text-green-600' : 'text-red-600'}`}>
+                          {metric.change}
+                        </span>
+                        <span className="text-xs text-gray-500 ml-1">{metric.changeText}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Dashboard Content */}
+        <div className="container mx-auto -mt-16 px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Transaction Chart */}
+            <div className="lg:col-span-2">
+              <div className="bg-white shadow-md rounded-xl p-5 mb-6">
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="text-lg font-bold text-gray-800">Transaksi</h2>
+                  <div className="flex space-x-2">
+                    <button 
+                      onClick={() => setChartPeriod('week')} 
+                      className={`px-3 py-1 text-sm rounded ${chartPeriod === 'week' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}
+                    >
+                      Minggu Ini
+                    </button>
+                    <button 
+                      onClick={() => setChartPeriod('month')} 
+                      className={`px-3 py-1 text-sm rounded ${chartPeriod === 'month' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}
+                    >
+                      Bulan Ini
+                    </button>
+                    <button 
+                      onClick={() => setChartPeriod('year')} 
+                      className={`px-3 py-1 text-sm rounded ${chartPeriod === 'year' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}
+                    >
+                      Tahun Ini
+                    </button>
+                  </div>
+                </div>
+                
+                {isChartLoading ? (
+                  <div className="flex items-center justify-center h-64">
+                    <FaSpinner className="animate-spin text-red-600 mr-2" size={24} />
+                    <span className="text-gray-600 font-medium">Memuat chart transaksi...</span>
+                  </div>
+                ) : (
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart
+                        data={transactionData}
+                        margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8} />
+                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="date" />
+                        <YAxis />
+                        <Tooltip 
+                          formatter={(value) => [`${formatCurrency(value)}`, 'Jumlah']}
+                          labelFormatter={(label) => `Tanggal: ${label}`}
+                        />
+                        <Area 
+                          type="monotone" 
+                          dataKey="amount" 
+                          stroke="#ef4444" 
+                          fillOpacity={1} 
+                          fill="url(#colorAmount)" 
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
+              
+              {/* Financial Summary */}
+              <div className="bg-white shadow-md rounded-xl p-5 mb-6">
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="text-lg font-bold text-gray-800">Ringkasan Keuangan</h2>
+                  <button className="text-sm px-3 py-1 bg-gray-100 text-gray-600 rounded hover:bg-gray-200">
+                    Lihat Laporan
+                  </button>
+                </div>
+                
+                {isFinancialDataLoading ? (
+                  <div className="flex items-center justify-center h-64">
+                    <FaSpinner className="animate-spin text-red-600 mr-2" size={24} />
+                    <span className="text-gray-600 font-medium">Memuat data keuangan...</span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <div className="mb-4">
+                        <h3 className="text-sm font-medium text-gray-500 mb-2">Total Nilai Inventaris</h3>
+                        <p className="text-2xl font-bold text-gray-800">{formatCurrency(financialData.inventoryValue)}</p>
+                      </div>
+                      <div className="mb-4">
+                        <h3 className="text-sm font-medium text-gray-500 mb-2">Total Piutang</h3>
+                        <p className="text-2xl font-bold text-gray-800">{formatCurrency(financialData.accountsReceivable)}</p>
+                      </div>
+                      <div className="mb-4">
+                        <h3 className="text-sm font-medium text-gray-500 mb-2">Total Hutang</h3>
+                        <p className="text-2xl font-bold text-gray-800">{formatCurrency(financialData.accountsPayable)}</p>
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500 mb-2">Total Pendapatan Bulan Ini</h3>
+                        <p className="text-2xl font-bold text-gray-800">{formatCurrency(financialData.totalIncome)}</p>
+                      </div>
+                    </div>
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={financialPieData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={60}
+                            outerRadius={80}
+                            paddingAngle={2}
+                            dataKey="value"
+                            labelLine={false}
+                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                          >
+                            {financialPieData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Legend />
+                          <Tooltip formatter={(value) => formatCurrency(value)} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            {/* Right Side Column */}
+            <div className="space-y-6">
+              {/* Recent Activities */}
+              <div className="bg-white shadow-md rounded-xl p-5">
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="text-lg font-bold text-gray-800">Aktivitas Terbaru</h2>
+                  <Link href="/activities" passHref>
+                    <button className="text-sm px-3 py-1 flex items-center bg-red-50 text-red-700 rounded-lg hover:bg-red-100">
+                      <span>Semua Aktivitas</span>
+                      <FaArrowRight className="ml-1" size={12} />
+                    </button>
+                  </Link>
+                </div>
+                
+                {isActivitiesLoading ? (
+                  <div className="flex items-center justify-center h-48">
+                    <FaSpinner className="animate-spin text-red-600 mr-2" size={24} />
+                    <span className="text-gray-600 font-medium">Memuat aktivitas...</span>
+                  </div>
+                ) : recentActivities.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-48 bg-gray-50 rounded-lg">
+                    <p className="text-gray-500">Tidak ada aktivitas terbaru</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-96 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-red-50">
+                    {recentActivities.map((activity) => (
+                      <div key={activity.id} className="border border-gray-100 rounded-lg p-3 hover:bg-gray-50 transition-all">
+                        <div className="flex justify-between items-start mb-1">
+                          <div className="flex-1">
+                            <p className="font-medium text-gray-800 text-sm">{activity.title}</p>
+                            <div className="flex items-center">
+                              <p className="text-xs text-gray-500">{activity.time}</p>
+                              <span className="mx-1 text-gray-300">•</span>
+                              <p className="text-xs text-gray-500">{activity.user}</p>
+                            </div>
+                          </div>
+                          {activity.status && (
+                            <span className={`text-xs px-2 py-1 rounded-full ${getActivityStatusStyle(activity.status)}`}>
+                              {activity.status}
+                            </span>
+                          )}
+                        </div>
+                        {activity.amount && (
+                          <p className="text-sm font-medium text-gray-700 mt-1">
+                            {formatCurrency(activity.amount)}
+                          </p>
+                        )}
+                        {activity.link && (
+                          <Link href={activity.link} passHref>
+                            <button className="text-xs mt-2 px-2 py-1 bg-gray-100 text-gray-600 rounded hover:bg-gray-200 transition-all">
+                              Lihat Detail
+                            </button>
+                          </Link>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              
+              {/* Invoice Summary */}
+              <div className="bg-white shadow-md rounded-xl p-5">
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="text-lg font-bold text-gray-800">Status Invoice</h2>
+                  <div className="text-sm px-3 py-1 rounded-full bg-red-100 text-red-700">
+                    {isFinancialDataLoading ? "Memuat..." : `${financialData.invoiceData.overdueInvoices} jatuh tempo`}
+                  </div>
+                </div>
+                
+                {isFinancialDataLoading ? (
+                  <div className="flex items-center justify-center h-36">
+                    <FaSpinner className="animate-spin text-red-600 mr-2" size={24} />
+                    <span className="text-gray-600 font-medium">Memuat data invoice...</span>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">Total Invoice</p>
+                        <p className="text-xs text-gray-500">Semua invoice</p>
+                      </div>
+                      <div className="text-xl font-bold text-gray-900">
+                        {financialData.invoiceData.totalInvoices}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-red-800">Belum Dibayar</p>
+                        <p className="text-xs text-red-600">Menunggu pembayaran</p>
+                      </div>
+                      <div className="text-xl font-bold text-red-700">
+                        {financialData.invoiceData.totalUnpaid}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-orange-800">Jatuh Tempo</p>
+                        <p className="text-xs text-orange-600">Melewati tenggat waktu</p>
+                      </div>
+                      <div className="text-xl font-bold text-orange-700">
+                        {financialData.invoiceData.overdueInvoices}
+                      </div>
+                    </div>
+                    
+                    <div className="flex justify-end pt-2">
+                      <Link href="/finance/invoices" passHref>
+                        <button className="text-sm px-4 py-2 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-all shadow-sm">
+                          Kelola Invoice
+                        </button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              {/* Partial Payments Section */}
+              <div className="bg-white shadow-md rounded-xl p-5">
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="text-lg font-bold text-gray-800">Cicilan Aktif</h2>
+                  <div className="text-sm px-3 py-1 rounded-full bg-blue-100 text-blue-700">
+                    {isFinancialDataLoading ? "Memuat..." : `${financialData.partialPayments.length} cicilan aktif`}
+                  </div>
+                </div>
+                
+                {isFinancialDataLoading ? (
+                  <div className="flex items-center justify-center h-40">
+                    <FaSpinner className="animate-spin text-red-600 mr-2" size={24} />
+                    <span className="text-gray-600 font-medium">Memuat data cicilan...</span>
+                  </div>
+                ) : financialData.partialPayments.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-40 bg-gray-50 rounded-lg">
+                    <p className="text-gray-500 mb-2">Tidak ada cicilan aktif saat ini</p>
+                    <button className="text-sm px-3 py-1 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-all">
+                      Buat Cicilan Baru
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-72 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-red-50">
+                    {financialData.partialPayments.map((payment) => (
+                      <div key={payment.id} className="border border-gray-100 rounded-lg p-3 hover:bg-gray-50 transition-all">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex-1">
+                            <p className="font-medium text-gray-800 text-sm">{payment.supplier}</p>
+                            <p className="text-xs text-gray-500">Due: {payment.dueDate}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold text-sm text-gray-800">{formatCurrency(payment.total)}</p>
+                            <p className="text-xs text-green-600">{formatCurrency(payment.paid)} dibayar</p>
+                          </div>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-1.5 mb-1">
+                          <div 
+                            className="bg-gradient-to-r from-green-500 to-green-300 h-1.5 rounded-full" 
+                            style={{ width: `${payment.percentage}%` }}
+                          ></div>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <p className="text-xs text-gray-500">{payment.percentage}% dibayar</p>
+                          <Link href="/finance/transfers" passHref>
+                            <button className="text-xs px-2 py-1 bg-red-100 text-red-700 rounded hover:bg-red-200 transition-all">
+                              Bayar Cicilan
+                            </button>
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                    
+                    <div className="flex justify-end pt-2">
+                      <Link href="/finance/ledger" passHref>
+                        <button className="text-sm px-4 py-2 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-all shadow-sm">
+                          Kelola Cicilan
+                        </button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        {/* Quick Access Section */}
+        <div className="px-6 mb-6 container mx-auto">
+          <div className="bg-white rounded-xl border border-red-100 shadow-sm overflow-hidden p-5 mt-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-gray-800">Akses Cepat Modul</h2>
+              <div className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-medium">
+                {userRole === "ADMIN" ? "Akses Penuh" : `Akses ${userRole}`}
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <Link href="/finance" passHref>
+                <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 hover:bg-red-50 hover:border-red-200 transition-all cursor-pointer group">
+                  <div className="w-12 h-12 bg-gradient-to-r from-red-600 to-orange-500 rounded-full flex items-center justify-center mb-3 text-white group-hover:shadow-md transition-all">
+                    <FaMoneyBillWave size={20} />
+                  </div>
+                  <h3 className="font-medium text-gray-800">Finance</h3>
+                  <p className="text-xs text-gray-500 mt-1">Laporan keuangan dan manajemen cashflow</p>
+                </div>
+              </Link>
+              
+              <Link href="/finance/invoices" passHref>
+                <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 hover:bg-red-50 hover:border-red-200 transition-all cursor-pointer group">
+                  <div className="w-12 h-12 bg-gradient-to-r from-red-500 to-orange-400 rounded-full flex items-center justify-center mb-3 text-white group-hover:shadow-md transition-all">
+                    <FaFileInvoiceDollar size={20} />
+                  </div>
+                  <h3 className="font-medium text-gray-800">Invoices</h3>
+                  <p className="text-xs text-gray-500 mt-1">Manajemen invoice dan hutang</p>
+                </div>
+              </Link>
+              
+              <Link href="/inventory" passHref>
+                <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 hover:bg-red-50 hover:border-red-200 transition-all cursor-pointer group">
+                  <div className="w-12 h-12 bg-gradient-to-r from-red-400 to-orange-300 rounded-full flex items-center justify-center mb-3 text-white group-hover:shadow-md transition-all">
+                    <FaBoxOpen size={20} />
+                  </div>
+                  <h3 className="font-medium text-gray-800">Inventory</h3>
+                  <p className="text-xs text-gray-500 mt-1">Manajemen stok dan produk</p>
+                </div>
+              </Link>
+              
+              <Link href="/transactions" passHref>
+                <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 hover:bg-red-50 hover:border-red-200 transition-all cursor-pointer group">
+                  <div className="w-12 h-12 bg-gradient-to-r from-red-300 to-orange-200 rounded-full flex items-center justify-center mb-3 text-white group-hover:shadow-md transition-all">
+                    <FaExchangeAlt size={20} />
+                  </div>
+                  <h3 className="font-medium text-gray-800">Transaksi</h3>
+                  <p className="text-xs text-gray-500 mt-1">Semua riwayat transaksi</p>
+                </div>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </FarmanesiaDashboardLayout>
+  );
+};
+
+export default Dashboard;

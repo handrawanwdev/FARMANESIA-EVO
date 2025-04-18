@@ -5,7 +5,7 @@ import axios from 'axios';
  * 
  * Handles all API interactions related to cashier shifts for the POS system
  */
-class ShiftIntegrationService {
+class ShiftIntegrationServiceClass {
   /**
    * Check the current shift status for a user
    * @param {string} userId - The ID of the user to check shift status for
@@ -96,8 +96,37 @@ class ShiftIntegrationService {
       return false;
     }
   }
+  
+  /**
+   * Verify if user has an active shift
+   * @param {string} userId - The user ID to verify
+   * @param {string} branchId - Optional branch ID
+   * @returns {Promise<Object>} - Object containing hasActiveShift flag and shift data
+   */
+  async verifyActiveShift(userId, branchId = null) {
+    try {
+      const response = await this.checkShiftStatus(userId, branchId);
+      
+      return {
+        hasActiveShift: response.isActive,
+        shift: response.shiftData,
+        message: response.message
+      };
+    } catch (error) {
+      console.error('Error verifying active shift:', error);
+      // Return a default response in case of error to prevent UI crashes
+      return {
+        hasActiveShift: false,
+        shift: null,
+        message: 'Error verifying shift status'
+      };
+    }
+  }
 }
 
 // Export as singleton
-const shiftService = new ShiftIntegrationService();
-export default shiftService;
+const ShiftIntegrationService = new ShiftIntegrationServiceClass();
+
+// Export both as named export and default for compatibility
+export { ShiftIntegrationService };
+export default ShiftIntegrationService;

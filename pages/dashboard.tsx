@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from "react";
 import type { NextPage } from "next";
 import dynamic from "next/dynamic";
-import { FaChartLine, FaBoxOpen, FaShoppingCart, FaUsers, FaMoneyBillWave, FaCalendarAlt, FaLock } from "react-icons/fa";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useRouter } from "next/router";
+import { 
+  FaChartLine, FaBoxOpen, FaShoppingCart, FaUsers, FaMoneyBillWave, 
+  FaCalendarAlt, FaLock, FaSpinner, FaFileInvoiceDollar, FaHandHoldingUsd,
+  FaArrowUp, FaArrowDown, FaSyncAlt, FaEllipsisH, FaBell, FaSearch
+} from "react-icons/fa";
+import { 
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend, BarChart, Bar, LineChart, Line
+} from 'recharts';
 
 // Import layout component with dynamic import
 const FarmanesiaDashboardLayout = dynamic(
@@ -10,7 +18,47 @@ const FarmanesiaDashboardLayout = dynamic(
   { ssr: false }
 );
 
+// Define types for dashboard data
+interface MetricsData {
+  totalSales: number;
+  inventoryValue: number;
+  accountsReceivable: number;
+  accountsPayable: number;
+  totalOrders: number;
+}
+
+interface InvoiceData {
+  totalInvoices: number;
+  totalUnpaid: number;
+  overdueInvoices: number;
+}
+
+interface TransactionDataItem {
+  date: string;
+  sales: number;
+  purchases: number;
+}
+
+interface DistributionDataItem {
+  name: string;
+  value: number;
+  color: string;
+}
+
+interface RecentActivity {
+  id: string;
+  type: 'sale' | 'purchase' | 'return' | 'payment';
+  title: string;
+  message?: string;
+  time: string;
+  user: string;
+  amount?: number;
+  status?: 'completed' | 'processing' | 'pending';
+}
+
 const Dashboard: NextPage = () => {
+  const router = useRouter();
+  
   // Role-based redirects following the system's URL structure
   const [userRole, setUserRole] = useState<string>("ADMIN");
   const [redirectPath, setRedirectPath] = useState<string>("/dashboard");
@@ -54,294 +102,762 @@ const Dashboard: NextPage = () => {
     day: 'numeric' 
   };
   
-  // Sample data for transaction chart
-  const transactionData = [
-    { name: '1 Apr', total: 4000, penjualan: 3200, keuntungan: 1800 },
-    { name: '5 Apr', total: 3000, penjualan: 1900, keuntungan: 1200 },
-    { name: '10 Apr', total: 5000, penjualan: 4300, keuntungan: 2400 },
-    { name: '15 Apr', total: 2780, penjualan: 2100, keuntungan: 1000 },
-    { name: '20 Apr', total: 1890, penjualan: 1500, keuntungan: 950 },
-    { name: '25 Apr', total: 2390, penjualan: 2000, keuntungan: 1100 },
-    { name: 'Hari Ini', total: 3490, penjualan: 3000, keuntungan: 1700 },
-  ];
+  const timeOptions: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit'
+  };
+
+  // State untuk loading dan error
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [hasError, setHasError] = useState<boolean>(false);
   
-  // Quick summary metrics for the header boxes
-  const summaryMetrics = [
-    { 
-      id: 1, 
-      title: 'Total Penjualan', 
-      value: 'Rp 45.280.000', 
-      subtitle: 'Bulan ini',
-      change: '+3.2%', 
-      changeText: 'vs bulan lalu',
-      changeType: 'positive', 
-      icon: <FaMoneyBillWave className="w-6 h-6" />, 
-      iconClass: 'from-orange-500 to-amber-500'
-    },
-    { 
-      id: 2, 
-      title: 'Stok Menipis', 
-      value: '18', 
-      subtitle: 'Produk perlu pemesanan',
-      change: '+4%', 
-      changeText: 'dari minggu lalu',
-      changeType: 'negative', 
-      icon: <FaBoxOpen className="w-6 h-6" />, 
-      iconClass: 'from-amber-500 to-orange-500'
-    },
-    { 
-      id: 3, 
-      title: 'Transaksi Hari Ini', 
-      value: '38', 
-      subtitle: 'Per tanggal hari ini',
-      change: '+1.8%', 
-      changeText: 'vs kemarin',
-      changeType: 'positive', 
-      icon: <FaShoppingCart className="w-6 h-6" />, 
-      iconClass: 'from-blue-500 to-indigo-500'
-    },
-    { 
-      id: 4, 
-      title: 'Pelanggan Aktif', 
-      value: '364', 
-      subtitle: 'Total pelanggan aktif',
-      change: '+2.4%', 
-      changeText: 'vs bulan lalu',
-      changeType: 'positive', 
-      icon: <FaUsers className="w-6 h-6" />, 
-      iconClass: 'from-emerald-500 to-green-500'
-    },
-  ];
+  // Custom styling untuk scrollbar khusus merah-oranye
+  const customScrollbarStyles = `
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #fee2e2;
+      border-radius: 10px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: linear-gradient(to bottom, #ef4444, #f97316);
+      border-radius: 10px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(to bottom, #dc2626, #ea580c);
+    }
+  `;
+
+  // Format currency helper
+  const formatCurrency = (amount: number): string => {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(amount);
+  };
   
-  // Activities data
-  const recentActivities = [
-    { id: 1, type: 'transaction', message: 'Transaksi baru: #INV2023001', time: '5 menit yang lalu' },
-    { id: 2, type: 'inventory', message: 'Stok produk Paracetamol menipis', time: '32 menit yang lalu' },
-    { id: 3, type: 'user', message: 'Pengguna baru terdaftar: John Doe', time: '1 jam yang lalu' },
-    { id: 4, type: 'transaction', message: 'Laporan harian telah dibuat', time: '3 jam yang lalu' },
-    { id: 5, type: 'transaction', message: 'Pembayaran dikonfirmasi: #INV2023089', time: '4 jam yang lalu' },
-  ];
+  // Mock data untuk dashboard
+  const [metricsData, setMetricsData] = useState<MetricsData>({
+    totalSales: 45750000,
+    inventoryValue: 68290000,
+    accountsReceivable: 7640000,
+    accountsPayable: 12530000,
+    totalOrders: 127
+  });
+
+  const [transactionData, setTransactionData] = useState<TransactionDataItem[]>([
+    { date: '01 Apr', sales: 5200000, purchases: 3100000 },
+    { date: '02 Apr', sales: 4800000, purchases: 2900000 },
+    { date: '03 Apr', sales: 6700000, purchases: 4200000 },
+    { date: '04 Apr', sales: 5900000, purchases: 3500000 },
+    { date: '05 Apr', sales: 7800000, purchases: 4800000 },
+    { date: '06 Apr', sales: 8900000, purchases: 5100000 },
+    { date: '07 Apr', sales: 7500000, purchases: 4500000 },
+  ]);
+
+  const [distributionData, setDistributionData] = useState<DistributionDataItem[]>([
+    { name: 'Obat Resep', value: 45, color: '#ef4444' },
+    { name: 'OTC', value: 30, color: '#f97316' },
+    { name: 'Nutrisi', value: 15, color: '#fb923c' },
+    { name: 'Alat Medis', value: 10, color: '#fca5a5' },
+  ]);
+
+  const [invoiceData, setInvoiceData] = useState<InvoiceData>({
+    totalInvoices: 48,
+    totalUnpaid: 15650000,
+    overdueInvoices: 5
+  });
+
+  const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([
+    { 
+      id: '1', 
+      type: 'sale', 
+      title: 'Penjualan Selesai', 
+      message: 'Invoice #FA-2023-0458 telah dibayar lunas', 
+      time: '10 menit yang lalu',
+      user: 'Ratna Ayu',
+      amount: 2450000,
+      status: 'completed'
+    },
+    { 
+      id: '2', 
+      type: 'purchase', 
+      title: 'Pembelian Stok', 
+      message: 'PO #PO-2023-089 dari PT Distributor Medika', 
+      time: '45 menit yang lalu',
+      user: 'Budi Darmawan',
+      amount: 8700000,
+      status: 'processing'
+    },
+    { 
+      id: '3', 
+      type: 'return', 
+      title: 'Pengembalian Barang', 
+      message: 'Retur untuk 5 item kedaluwarsa', 
+      time: '1 jam yang lalu',
+      user: 'Dr. Sintya',
+      amount: 1200000,
+      status: 'pending'
+    },
+    { 
+      id: '4', 
+      type: 'payment', 
+      title: 'Pembayaran Supplier', 
+      message: 'Transfer ke PT Pharma Utama', 
+      time: '3 jam yang lalu',
+      user: 'Ratna Ayu',
+      amount: 5430000,
+      status: 'completed'
+    },
+    { 
+      id: '5', 
+      type: 'sale', 
+      title: 'Penjualan Baru', 
+      message: 'Invoice #FA-2023-0459 terbit', 
+      time: '5 jam yang lalu',
+      user: 'Ratna Ayu',
+      amount: 870000,
+      status: 'pending'
+    },
+  ]);
+
+  // Fungsi navigasi ke modul terkait berdasarkan jenis data
+  const navigateToModule = (moduleType: string, id?: string) => {
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      setIsLoading(false);
+      
+      switch(moduleType) {
+        case 'transactions':
+          router.push('/pos/transaksi');
+          break;
+        case 'inventory':
+          router.push('/inventory');
+          break;
+        case 'finance':
+          router.push('/finance/laporan');
+          break;
+        case 'invoice':
+          if (id) {
+            router.push(`/finance/invoices/${id}`);
+          } else {
+            router.push('/finance/invoices');
+          }
+          break;
+        case 'purchases':
+          router.push('/pembelian');
+          break;
+        case 'activities':
+          router.push('/activities');
+          break;
+        case 'staff':
+          router.push('/staff');
+          break;
+        default:
+          router.push('/dashboard');
+      }
+    }, 800); // Simulasi loading saat navigasi
+  };
   
+  // Filter transaksi berdasarkan periode
+  const filterTransactions = (period: string) => {
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      if (period === 'weekly') {
+        setTransactionData([
+          { date: '01 Apr', sales: 5200000, purchases: 3100000 },
+          { date: '02 Apr', sales: 4800000, purchases: 2900000 },
+          { date: '03 Apr', sales: 6700000, purchases: 4200000 },
+          { date: '04 Apr', sales: 5900000, purchases: 3500000 },
+          { date: '05 Apr', sales: 7800000, purchases: 4800000 },
+          { date: '06 Apr', sales: 8900000, purchases: 5100000 },
+          { date: '07 Apr', sales: 7500000, purchases: 4500000 },
+        ]);
+      } else if (period === 'monthly') {
+        setTransactionData([
+          { date: 'Jan', sales: 42500000, purchases: 25100000 },
+          { date: 'Feb', sales: 38700000, purchases: 22900000 },
+          { date: 'Mar', sales: 56500000, purchases: 32200000 },
+          { date: 'Apr', sales: 47500000, purchases: 27800000 },
+        ]);
+      }
+      setIsLoading(false);
+    }, 600);
+  };
+  
+  // Refresh data specific chart
+  const refreshChartData = (chartType: string) => {
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      if (chartType === 'distribution') {
+        // Mengacak ulang nilai distribusi untuk simulasi refresh
+        setDistributionData([
+          { name: 'Obat Resep', value: Math.floor(Math.random() * 30) + 30, color: '#ef4444' },
+          { name: 'OTC', value: Math.floor(Math.random() * 20) + 20, color: '#f97316' },
+          { name: 'Nutrisi', value: Math.floor(Math.random() * 10) + 10, color: '#fb923c' },
+          { name: 'Alat Medis', value: Math.floor(Math.random() * 10) + 5, color: '#fca5a5' },
+        ]);
+      }
+      setIsLoading(false);
+    }, 800);
+  };
+  
+  // Mendapatkan data dari API
+  const fetchDashboardData = async () => {
+    try {
+      // Menggunakan setTimeout untuk mensimulasikan loading state
+      setIsLoading(true);
+      
+      // Di implementasi nyata, ini akan melakukan pemanggilan ke API
+      setTimeout(() => {
+        setIsLoading(false);
+      }, 1500);
+      
+      // Dalam versi produksi, data ini akan diambil dari API
+      // const response = await axios.get('/api/finance/summary');
+      // const data = response.data;
+      // setMetricsData(data.metrics);
+      // setTransactionData(data.transactions);
+      // setDistributionData(data.distribution);
+      // setInvoiceData(data.invoices);
+      // setRecentActivities(data.activities);
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+      setIsLoading(false);
+      setHasError(true);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [userRole]);
+
   return (
-    <FarmanesiaDashboardLayout title="Dashboard">
-      <div className="bg-gray-50 min-h-screen pb-6">
-        {/* Welcome section */}
-        <div className="p-5 mx-6 mt-6 mb-6 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-lg shadow-sm">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-2xl font-bold mb-1">Selamat Datang, {userRole === "ADMIN" ? "Super Admin" : userRole === "MANAGER" ? "Manager" : userRole === "PHARMACIST" ? "Apoteker" : userRole === "CASHIER" ? "Kasir" : "Admin"}</h1>
-              <p className="text-white/80">
-                {currentDateTime.toLocaleDateString('id-ID', dateOptions)}
+    <>
+      <style jsx global>{customScrollbarStyles}</style>
+      <FarmanesiaDashboardLayout title="Dashboard Farmanesia">
+        {/* Loading overlay */}
+      {isLoading && (
+        <div className="fixed inset-0 bg-white bg-opacity-80 z-50 flex items-center justify-center">
+          <div className="text-center">
+            <div className="inline-block p-4 mb-4 bg-gradient-to-r from-red-500 to-orange-500 rounded-full animate-pulse">
+              <FaSpinner className="animate-spin text-white text-2xl" />
+            </div>
+            <h3 className="text-lg font-semibold text-gray-700">Memuat Dashboard...</h3>
+            <p className="text-gray-500 text-sm mt-2">Mohon tunggu sebentar</p>
+          </div>
+        </div>
+      )}
+      
+      {/* Error state */}
+      {hasError && (
+        <div className="p-6 bg-red-50 border border-red-200 rounded-xl mb-6 mx-6">
+          <div className="flex items-center">
+            <div className="bg-red-100 p-2 rounded-full">
+              <FaBell className="text-red-500" />
+            </div>
+            <div className="ml-3">
+              <h3 className="text-lg font-semibold text-red-800">Terjadi Kesalahan</h3>
+              <p className="text-red-600">Tidak dapat memuat data dashboard. Silakan refresh halaman atau hubungi administrator.</p>
+            </div>
+          </div>
+          <div className="mt-4">
+            <button 
+              onClick={() => fetchDashboardData()} 
+              className="px-4 py-2 bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-md hover:opacity-90 shadow-sm"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="p-6 bg-gray-50 min-h-screen">
+        {/* Dashboard Header */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800 mb-2 flex items-center">
+              <span className="bg-gradient-to-r from-red-500 to-orange-500 w-2 h-8 rounded mr-3"></span>
+              Dashboard FARMANESIA
+            </h1>
+            <div className="flex items-center text-gray-500">
+              <FaCalendarAlt className="mr-2 text-red-500" />
+              <p>
+                {currentDateTime.toLocaleDateString('id-ID', dateOptions)} | 
+                <span className="text-orange-500 font-medium ml-1">{currentDateTime.toLocaleTimeString('id-ID', timeOptions)}</span>
               </p>
             </div>
-            <div className="hidden md:flex items-center space-x-4">
-              <div className="text-right">
-                <div className="text-white/80 text-sm">Status Akses</div>
-                <div className="flex items-center space-x-1">
-                  <span className="h-2 w-2 bg-green-400 rounded-full inline-block"></span>
-                  <span className="font-medium flex items-center">
-                    {userRole === "ADMIN" ? (
-                      <>
-                        <FaLock className="mr-1" size={10} /> Akses Penuh
-                      </>
-                    ) : (
-                      <>Akses {userRole}</>
-                    )}
-                  </span>
-                </div>
+          </div>
+          <div className="mt-4 md:mt-0 flex items-center space-x-4">
+            <div className="relative">
+              <input 
+                type="text" 
+                placeholder="Cari..." 
+                className="pl-10 pr-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              />
+              <FaSearch className="absolute left-3 top-3 text-gray-400" />
+            </div>
+            <div className="relative">
+              <div 
+              onClick={() => navigateToModule('finance')}
+              className="bg-white rounded-lg shadow-sm p-2.5 flex items-center justify-center gap-2 text-gray-600 hover:bg-gray-50 transition-colors rounded-full cursor-pointer"
+            >
+              <FaChartLine className="text-red-500" />
+              <span className="text-sm font-medium">Lihat Laporan</span>
+            </div>
+            </div>
+            <div className="relative">
+              <div className="p-2 bg-white rounded-full shadow-sm hover:shadow-md transition-all cursor-pointer">
+                <FaBell className="text-gray-500" />
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">3</span>
               </div>
-              <div className="h-12 w-12 bg-white/20 rounded-lg flex items-center justify-center">
-                <FaCalendarAlt className="text-white" size={20} />
+            </div>
+            <div className="flex items-center bg-gradient-to-r from-red-500 to-orange-500 px-4 py-2 rounded-lg text-white shadow-md">
+              <div className="mr-2">
+                <div className="font-bold">{userRole}</div>
+                <div className="text-xs opacity-80">{redirectPath}</div>
               </div>
+              <div className="bg-white text-red-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">AS</div>
             </div>
           </div>
         </div>
         
-        {/* Business Summary Cards with modern design */}
-        <div className="mb-6 px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 px-2 mb-6">
-            {summaryMetrics.map((metric) => (
-              <div key={metric.id} className="bg-white rounded-xl border border-orange-100 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md hover:border-orange-200 hover:scale-102 relative group">
-                {/* Decorative background effects */}
-                <div className="absolute top-0 right-0 w-24 h-24 -mr-6 -mt-6 bg-gradient-to-br from-amber-300/20 to-orange-300/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                <div className="absolute bottom-0 left-0 w-16 h-16 -ml-4 -mb-4 bg-gradient-to-tr from-orange-400/20 to-amber-400/20 blur-lg opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                
-                <div className="p-5 flex items-start justify-between relative z-10">
-                  <div>
-                    <p className="text-orange-700 text-xs uppercase tracking-wider font-medium mb-1">{metric.title}</p>
-                    <h3 className="text-2xl font-bold text-gray-900 mb-1">{metric.value}</h3>
-                    <p className="text-xs text-orange-600/70 font-medium">{metric.subtitle}</p>
-                    <div className="mt-3 flex items-center">
-                      <span className={`flex items-center text-xs font-medium px-2 py-0.5 rounded-full ${metric.changeType === 'positive' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
-                        <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 448 512" className="h-2.5 w-2.5 mr-1" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                          <path d="M34.9 289.5l-22.2-22.2c-9.4-9.4-9.4-24.6 0-33.9L207 39c9.4-9.4 24.6-9.4 33.9 0l194.3 194.3c9.4 9.4 9.4 24.6 0 33.9L413 289.4c-9.5 9.5-25 9.3-34.3-.4L264 168.6V456c0 13.3-10.7 24-24 24h-32c-13.3 0-24-10.7-24-24V168.6L69.2 289.1c-9.3 9.8-24.8 10-34.3.4z"></path>
-                        </svg>
-                        {metric.change} {metric.changeText}
-                      </span>
-                    </div>
-                  </div>
-                  <div className={`bg-gradient-to-r ${metric.iconClass} text-white p-3 rounded-lg shadow-md relative group-hover:shadow-lg transition-all duration-300 transform group-hover:scale-110`}>
-                    {metric.icon}
-                    <div className="absolute -right-1 -top-1 w-2 h-2 bg-white rounded-full"></div>
-                  </div>
+        {/* Metrics Cards - 4 cards dengan lebar yang sama */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+          {/* Card 1: Total Sales */}
+          <div onClick={() => navigateToModule('transactions')} className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden group cursor-pointer">
+            <div className="p-6">
+              <div className="flex justify-between items-start">
+                <div className="flex flex-col">
+                  <span className="text-sm text-gray-500 mb-1">Total Sales</span>
+                  <span className="text-2xl font-bold text-gray-800">{formatCurrency(metricsData.totalSales)}</span>
                 </div>
-                <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-500 animate-gradient-x"></div>
+                <div className="bg-gradient-to-br from-red-500 to-orange-500 p-3 rounded-lg text-white shadow-md group-hover:scale-110 transition-all duration-300">
+                  <FaShoppingCart className="text-xl" />
+                </div>
               </div>
-            ))}
+              <div className="flex items-center mt-4 text-sm">
+                <div className="flex items-center text-green-600">
+                  <FaArrowUp className="mr-1" />
+                  <span>12.5%</span>
+                </div>
+                <span className="ml-2 text-gray-500">dari bulan lalu</span>
+              </div>
+            </div>
+            <div className="h-2 w-full bg-gradient-to-r from-red-500 to-orange-500"></div>
           </div>
           
-          {/* Transactions Area Chart */}
-          <div className="bg-white rounded-xl border border-orange-100 shadow-sm overflow-hidden mb-6">
-            <div className="p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-gray-800">Grafik Transaksi</h2>
-                <div className="flex space-x-2">
-                  <button className="text-xs px-3 py-1 rounded-full bg-orange-100 text-orange-700 font-medium">Minggu Ini</button>
-                  <button className="text-xs px-3 py-1 rounded-full bg-gray-100 text-gray-600 font-medium">Bulan Ini</button>
-                  <button className="text-xs px-3 py-1 rounded-full bg-gray-100 text-gray-600 font-medium">Tahun Ini</button>
+          {/* Card 2: Inventory Value */}
+          <div onClick={() => navigateToModule('inventory')} className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden group cursor-pointer">
+            <div className="p-6">
+              <div className="flex justify-between items-start">
+                <div className="flex flex-col">
+                  <span className="text-sm text-gray-500 mb-1">Nilai Inventaris</span>
+                  <span className="text-2xl font-bold text-gray-800">{formatCurrency(metricsData.inventoryValue)}</span>
+                </div>
+                <div className="bg-gradient-to-br from-orange-500 to-red-400 p-3 rounded-lg text-white shadow-md group-hover:scale-110 transition-all duration-300">
+                  <FaBoxOpen className="text-xl" />
                 </div>
               </div>
-              
-              <div className="h-80">
+              <div className="flex items-center mt-4 text-sm">
+                <div className="flex items-center text-green-600">
+                  <FaArrowUp className="mr-1" />
+                  <span>3.2%</span>
+                </div>
+                <span className="ml-2 text-gray-500">dari bulan lalu</span>
+              </div>
+            </div>
+            <div className="h-2 w-full bg-gradient-to-r from-orange-500 to-red-500"></div>
+          </div>
+          
+          {/* Card 3: Accounts Receivable */}
+          <div onClick={() => navigateToModule('finance')} className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden group cursor-pointer">
+            <div className="p-6">
+              <div className="flex justify-between items-start">
+                <div className="flex flex-col">
+                  <span className="text-sm text-gray-500 mb-1">Piutang Dagang</span>
+                  <span className="text-2xl font-bold text-gray-800">{formatCurrency(metricsData.accountsReceivable)}</span>
+                </div>
+                <div className="bg-gradient-to-br from-red-400 to-red-600 p-3 rounded-lg text-white shadow-md group-hover:scale-110 transition-all duration-300">
+                  <FaHandHoldingUsd className="text-xl" />
+                </div>
+              </div>
+              <div className="flex items-center mt-4 text-sm">
+                <div className="flex items-center text-red-600">
+                  <FaArrowDown className="mr-1" />
+                  <span>1.5%</span>
+                </div>
+                <span className="ml-2 text-gray-500">dari bulan lalu</span>
+              </div>
+            </div>
+            <div className="h-2 w-full bg-gradient-to-r from-red-400 to-red-600"></div>
+          </div>
+          
+          {/* Card 4: Accounts Payable */}
+          <div onClick={() => navigateToModule('purchases')} className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden group cursor-pointer">
+            <div className="p-6">
+              <div className="flex justify-between items-start">
+                <div className="flex flex-col">
+                  <span className="text-sm text-gray-500 mb-1">Hutang Dagang</span>
+                  <span className="text-2xl font-bold text-gray-800">{formatCurrency(metricsData.accountsPayable)}</span>
+                </div>
+                <div className="bg-gradient-to-br from-orange-400 to-orange-600 p-3 rounded-lg text-white shadow-md group-hover:scale-110 transition-all duration-300">
+                  <FaMoneyBillWave className="text-xl" />
+                </div>
+              </div>
+              <div className="flex items-center mt-4 text-sm">
+                <div className="flex items-center text-green-600">
+                  <FaArrowUp className="mr-1" />
+                  <span>0.8%</span>
+                </div>
+                <span className="ml-2 text-gray-500">dari bulan lalu</span>
+              </div>
+            </div>
+            <div className="h-2 w-full bg-gradient-to-r from-orange-400 to-orange-600"></div>
+          </div>
+        </div>
+        
+        {/* Main Content - dengan proporsi 2:1 */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {/* Main dashboard component - mengambil 2/3 lebar layout */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Transaction Chart with Area Chart */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-800">Transaksi 7 Hari Terakhir</h2>
+                  <p className="text-sm text-gray-500 mt-1">Ringkasan nilai transaksi harian</p>
+                </div>
+                <div className="flex space-x-2">
+                  <button 
+                    onClick={() => filterTransactions('weekly')}
+                    className="px-3 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-md hover:bg-gray-50 focus:outline-none"
+                  >
+                    Mingguan
+                  </button>
+                  <button 
+                    onClick={() => filterTransactions('monthly')}
+                    className="px-3 py-1 text-xs font-medium text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-md hover:opacity-90 focus:outline-none"
+                  >
+                    Bulanan
+                  </button>
+                </div>
+              </div>
+            
+              <div className="h-[280px] md:h-80">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={transactionData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <AreaChart
+                    data={transactionData}
+                    margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                  >
                     <defs>
-                      <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
+                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0.1}/>
+                      </linearGradient>
+                      <linearGradient id="colorPurchases" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#f97316" stopOpacity={0.8}/>
                         <stop offset="95%" stopColor="#f97316" stopOpacity={0.1}/>
                       </linearGradient>
-                      <linearGradient id="colorPenjualan" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
-                      </linearGradient>
-                      <linearGradient id="colorKeuntungan" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
-                      </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="name" tick={{fontSize: 12}} stroke="#94a3b8" />
-                    <YAxis tick={{fontSize: 12}} stroke="#94a3b8" />
-                    <Tooltip 
-                      contentStyle={{
-                        backgroundColor: 'white',
-                        borderRadius: '0.5rem',
-                        border: '1px solid #fed7aa',
-                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-                      }}
-                      labelStyle={{ fontWeight: 'bold', color: '#1e293b' }}
-                      itemStyle={{ padding: '2px 0' }}
-                      formatter={(value) => [`Rp ${value.toLocaleString('id-ID')}`, null]}
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                    <XAxis 
+                      dataKey="date" 
+                      stroke="#6b7280" 
+                      fontSize={12} 
+                      tickMargin={10} 
+                      axisLine={false}
+                      tickLine={false}
                     />
-                    <Area type="monotone" dataKey="total" stroke="#f97316" strokeWidth={2} fillOpacity={1} fill="url(#colorTotal)" name="Total Transaksi" />
-                    <Area type="monotone" dataKey="penjualan" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorPenjualan)" name="Penjualan" />
-                    <Area type="monotone" dataKey="keuntungan" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorKeuntungan)" name="Keuntungan" />
+                    <YAxis 
+                      stroke="#6b7280" 
+                      fontSize={12} 
+                      tickFormatter={(value: number) => formatCurrency(value)} 
+                      width={80}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip 
+                      formatter={(value: number) => [formatCurrency(value), 'Nilai']} 
+                      labelFormatter={(label: string) => `Tanggal: ${label}`}
+                      contentStyle={{ 
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)', 
+                        borderRadius: '8px', 
+                        border: '1px solid #fee2e2', 
+                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' 
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="sales"
+                      stroke="#ef4444"
+                      strokeWidth={2}
+                      fill="url(#colorSales)"
+                      name="Penjualan"
+                      activeDot={{ r: 8, fill: '#ef4444', stroke: '#fff', strokeWidth: 2 }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="purchases"
+                      stroke="#f97316"
+                      strokeWidth={2}
+                      fill="url(#colorPurchases)"
+                      name="Pembelian"
+                      activeDot={{ r: 6, fill: '#f97316', stroke: '#fff', strokeWidth: 2 }}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-              
-              <div className="flex justify-center space-x-6 mt-4">
-                <div className="flex items-center">
-                  <div className="w-3 h-3 rounded-full bg-orange-500 mr-2"></div>
-                  <span className="text-sm text-gray-600">Total Transaksi</span>
+          
+              <div className="flex justify-between mt-4 pt-4 border-t border-gray-100 text-sm">
+                <div className="text-center cursor-pointer hover:bg-red-50 p-2 rounded-lg transition-colors" onClick={() => navigateToModule('transactions')}>
+                  <span className="block text-gray-500">Total Transaksi</span>
+                  <span className="font-bold text-gray-800">{metricsData.totalOrders}</span>
                 </div>
-                <div className="flex items-center">
-                  <div className="w-3 h-3 rounded-full bg-blue-500 mr-2"></div>
-                  <span className="text-sm text-gray-600">Penjualan</span>
+                <div className="text-center cursor-pointer hover:bg-red-50 p-2 rounded-lg transition-colors" onClick={() => navigateToModule('finance')}>
+                  <span className="block text-gray-500">Rata-rata Harian</span>
+                  <span className="font-bold text-gray-800">{formatCurrency(12550000)}</span>
                 </div>
-                <div className="flex items-center">
-                  <div className="w-3 h-3 rounded-full bg-green-500 mr-2"></div>
-                  <span className="text-sm text-gray-600">Keuntungan</span>
+                <div className="text-center cursor-pointer hover:bg-red-50 p-2 rounded-lg transition-colors" onClick={() => navigateToModule('finance')}>
+                  <span className="block text-gray-500">Pertumbuhan</span>
+                  <span className="font-bold text-green-600">+23%</span>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-        
-        {/* Main content area */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 px-6 mb-6">
-          {/* Main dashboard component - takes up 2 columns */}
-          <div className="lg:col-span-2">
-            {/* Activity sidebar */}
-            <div className="bg-white rounded-lg shadow-sm p-4 mb-5">
-              <h2 className="text-lg font-bold text-gray-800 mb-4">Aktivitas Terbaru</h2>
-              <div className="space-y-4">
+            
+            {/* Recent Activities with modern design */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-800">Aktivitas Terbaru</h2>
+                  <p className="text-sm text-gray-500 mt-1">Aktivitas sistem terkini</p>
+                </div>
+                <button 
+                  onClick={() => navigateToModule('activities')}
+                  className="px-3 py-1.5 text-xs font-medium bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-full hover:shadow-md transition-all duration-300 transform hover:scale-105 focus:outline-none"
+                >
+                  Lihat Semua
+                </button>
+              </div>
+
+              <div className="space-y-4 max-h-[360px] overflow-y-auto pr-1 custom-scrollbar">
                 {recentActivities.map((activity) => (
-                  <div key={activity.id} className="flex items-start border-b border-gray-100 pb-3">
-                    <div className="bg-orange-100 rounded-md p-2 mr-3">
-                      {activity.type === 'transaction' && <FaShoppingCart className="text-orange-600" size={14} />}
-                      {activity.type === 'inventory' && <FaBoxOpen className="text-orange-600" size={14} />}
-                      {activity.type === 'user' && <FaUsers className="text-orange-600" size={14} />}
-                      {activity.type === 'report' && <FaChartLine className="text-orange-600" size={14} />}
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm text-gray-800">{activity.message}</p>
-                      <p className="text-xs text-gray-500">{activity.time}</p>
+                  <div key={activity.id} className="rounded-xl p-4 hover:shadow-md transition-all duration-300 bg-gradient-to-r from-white to-gray-50 border border-gray-100 hover:border-red-100 hover:bg-red-50/30">
+                    <div className="flex items-start gap-3">
+                      <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-white ${activity.type === 'sale' ? 'bg-gradient-to-br from-red-500 to-orange-500' : 
+                                                                       activity.type === 'purchase' ? 'bg-gradient-to-br from-orange-500 to-red-400' : 
+                                                                       activity.type === 'return' ? 'bg-gradient-to-br from-red-500 to-red-400' : 
+                                                                       'bg-gradient-to-br from-red-400 to-red-600'}`}>
+                        {activity.type === 'sale' ? <FaShoppingCart /> : 
+                         activity.type === 'purchase' ? <FaBoxOpen /> : 
+                         activity.type === 'return' ? <FaCalendarAlt /> : 
+                         <FaMoneyBillWave />}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex justify-between items-start">
+                          <h3 className="font-medium text-gray-900">{activity.title}</h3>
+                          {activity.status && (
+                            <span className={`ml-2 text-xs px-2 py-1 rounded-full ${activity.status === 'completed' ? 'bg-green-100 text-green-800' :
+                              activity.status === 'processing' ? 'bg-blue-100 text-blue-800' : 
+                              'bg-yellow-100 text-yellow-800'} font-medium shadow-sm`}>
+                              {activity.status === 'completed' ? 'Selesai' : 
+                               activity.status === 'processing' ? 'Proses' : 'Menunggu'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center text-xs text-gray-500 mt-1">
+                          <FaCalendarAlt className="h-3 w-3 mr-1 text-red-400" />
+                          <span>{activity.time}</span>
+                          <span className="mx-1">•</span>
+                          <span className="font-medium text-gray-600">{activity.user}</span>
+                        </div>
+                        {activity.amount && (
+                          <div className="mt-2">
+                            <div className="bg-gradient-to-r from-red-50 to-orange-50 p-2 rounded-md inline-block border border-red-100">
+                              <span className="text-gray-900 font-semibold">{formatCurrency(activity.amount)}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
-              <div className="mt-5">
-                <button className="w-full py-2 px-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-md text-sm font-medium hover:from-orange-600 hover:to-amber-600 transition-all shadow-sm hover:shadow-md">Tampilkan Semua Aktivitas</button>
-              </div>
             </div>
           </div>
           
-          {/* Sidebar column - takes up 1 column */}
-          <div className="lg:col-span-1">
+          {/* Sidebar column - mengambil 1/3 lebar layout */}
+          <div className="lg:col-span-1 space-y-6">
+            {/* Distribution Pie Chart */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-5">
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-800">Distribusi Kategori</h2>
+                  <p className="text-sm text-gray-500 mt-1">Proporsi nilai inventaris</p>
+                </div>
+                <div 
+                  onClick={() => refreshChartData('distribution')}
+                  className="p-2 rounded-full hover:bg-gray-100 cursor-pointer transition-all"
+                >
+                  <FaSyncAlt className="text-gray-400 hover:text-red-500" />
+                </div>
+              </div>
+              
+              <div className="h-[240px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={distributionData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      paddingAngle={2}
+                      dataKey="value"
+                      stroke="#fff"
+                      strokeWidth={2}
+                    >
+                      {distributionData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value: number) => [`${value}%`, 'Persentase']} 
+                      contentStyle={{ 
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)', 
+                        borderRadius: '8px', 
+                        border: '1px solid #fee2e2', 
+                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' 
+                      }}
+                    />
+                    <Legend layout="horizontal" verticalAlign="bottom" align="center" />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <div className="space-y-3">
+                  {distributionData.map((item, index) => (
+                    <div key={index} className="flex items-center">
+                      <div className="w-full bg-gray-100 rounded-full h-2.5">
+                        <div 
+                          className="h-2.5 rounded-full" 
+                          style={{ width: `${item.value}%`, backgroundColor: item.color }}
+                        ></div>
+                      </div>
+                      <div className="ml-3 w-24 text-right">
+                        <div className="text-xs font-medium text-gray-700">{item.name}</div>
+                        <div className="text-xs text-gray-500">{item.value}%</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            
+            {/* Invoice Summary */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-5">
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-800">Status Invoice</h2>
+                  <p className="text-sm text-gray-500 mt-1">Ringkasan tagihan</p>
+                </div>
+                <div className="flex items-center px-3 py-1.5 rounded-full bg-gradient-to-r from-red-50 to-red-100 text-red-700 border border-red-200">
+                  <FaLock className="text-red-500 mr-1.5 text-xs" />
+                  {invoiceData.overdueInvoices} jatuh tempo
+                </div>
+              </div>
+              
+              <div className="bg-gradient-to-r from-red-50 to-white p-5 rounded-xl border border-red-100 shadow-sm mb-4">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="text-xs font-semibold text-red-700 uppercase mb-1">BELUM DIBAYAR</p>
+                    <p className="text-2xl font-bold text-gray-800">{formatCurrency(invoiceData.totalUnpaid)}</p>
+                  </div>
+                  <div className="h-16 w-16 bg-gradient-to-br from-red-500 to-orange-500 rounded-full flex items-center justify-center text-white shadow-md">
+                    <FaFileInvoiceDollar className="text-2xl" />
+                  </div>
+                </div>
+                
+                <div className="mt-4 pt-4 border-t border-red-100 grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-gray-500">Total Invoice</p>
+                    <p className="text-lg font-bold text-gray-800">{invoiceData.totalInvoices}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">Tanggal Update</p>
+                    <p className="text-sm font-medium text-gray-700">{new Date().toLocaleDateString('id-ID')}</p>
+                  </div>
+                </div>
+              </div>
+              
+              <button 
+                onClick={() => navigateToModule('invoice')}
+                className="w-full py-2 text-sm font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+              >
+                Lihat Semua Invoice
+              </button>
+            </div>
+            
             {/* Online Staff Card */}
-            <div className="bg-white rounded-lg shadow-sm p-4">
-              <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+              <h2 className="text-xl font-semibold text-gray-800 mb-4 flex items-center">
                 <div className="h-2 w-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
                 Petugas Online
               </h2>
               <div className="space-y-3">
-                <div className="flex items-center p-2 hover:bg-gray-50 rounded-md transition-colors">
+                <div className="flex items-center p-2 hover:bg-gray-50 rounded-md transition-colors border border-gray-100 hover:border-red-100">
                   <div className="relative">
-                    <div className="h-10 w-10 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full flex items-center justify-center text-white font-medium">DS</div>
+                    <div className="h-10 w-10 bg-gradient-to-r from-red-500 to-orange-500 rounded-full flex items-center justify-center text-white font-medium">DS</div>
                     <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 bg-green-500 rounded-full border-2 border-white"></div>
                   </div>
                   <div className="ml-3 flex-1">
                     <p className="font-medium text-gray-800 text-sm">Dr. Sintya</p>
                     <div className="flex items-center text-xs text-gray-500">
-                      <span className="font-medium text-blue-600">Cabang Pusat</span>
+                      <span className="font-medium text-red-600">Cabang Pusat</span>
                       <span className="mx-1">•</span>
                       <span>Shift Pagi</span>
                     </div>
                   </div>
-                  <div className="bg-green-50 text-green-700 px-2 py-0.5 rounded text-xs font-medium">Apoteker</div>
+                  <div className="bg-red-50 text-red-700 px-2 py-0.5 rounded text-xs font-medium">Apoteker</div>
                 </div>
                 
-                <div className="flex items-center p-2 hover:bg-gray-50 rounded-md transition-colors">
+                <div className="flex items-center p-2 hover:bg-gray-50 rounded-md transition-colors border border-gray-100 hover:border-red-100">
                   <div className="relative">
-                    <div className="h-10 w-10 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-medium">RA</div>
+                    <div className="h-10 w-10 bg-gradient-to-r from-red-400 to-orange-500 rounded-full flex items-center justify-center text-white font-medium">RA</div>
                     <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 bg-green-500 rounded-full border-2 border-white"></div>
                   </div>
                   <div className="ml-3 flex-1">
                     <p className="font-medium text-gray-800 text-sm">Ratna Ayu</p>
                     <div className="flex items-center text-xs text-gray-500">
-                      <span className="font-medium text-blue-600">Cabang Utara</span>
+                      <span className="font-medium text-red-600">Cabang Utara</span>
                       <span className="mx-1">•</span>
                       <span>Shift Siang</span>
                     </div>
                   </div>
-                  <div className="bg-purple-50 text-purple-700 px-2 py-0.5 rounded text-xs font-medium">Kasir</div>
+                  <div className="bg-red-50 text-red-700 px-2 py-0.5 rounded text-xs font-medium">Kasir</div>
                 </div>
                 
-                <div className="flex items-center p-2 hover:bg-gray-50 rounded-md transition-colors">
+                <div className="flex items-center p-2 hover:bg-gray-50 rounded-md transition-colors border border-gray-100 hover:border-red-100">
                   <div className="relative">
-                    <div className="h-10 w-10 bg-gradient-to-r from-orange-500 to-amber-500 rounded-full flex items-center justify-center text-white font-medium">BD</div>
+                    <div className="h-10 w-10 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center text-white font-medium">BD</div>
                     <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 bg-green-500 rounded-full border-2 border-white"></div>
                   </div>
                   <div className="ml-3 flex-1">
                     <p className="font-medium text-gray-800 text-sm">Budi Darmawan</p>
                     <div className="flex items-center text-xs text-gray-500">
-                      <span className="font-medium text-blue-600">Cabang Timur</span>
+                      <span className="font-medium text-red-600">Cabang Timur</span>
                       <span className="mx-1">•</span>
                       <span>Shift Malam</span>
                     </div>
                   </div>
-                  <div className="bg-amber-50 text-amber-700 px-2 py-0.5 rounded text-xs font-medium">Admin</div>
+                  <div className="bg-red-50 text-red-700 px-2 py-0.5 rounded text-xs font-medium">Admin</div>
                 </div>
               </div>
               
@@ -356,6 +872,7 @@ const Dashboard: NextPage = () => {
         </div>
       </div>
     </FarmanesiaDashboardLayout>
+    </>
   );
 };
 
