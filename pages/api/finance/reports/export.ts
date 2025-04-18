@@ -111,21 +111,147 @@ const convertToExcel = (reportData: ReportData, type: string): Buffer => {
 };
 
 /**
- * Creates a simple PDF-like format (just text for now)
- * In a real app, you would use a library like pdfkit or puppeteer to create proper PDFs
+ * Creates a PDF document using jsPDF
  */
 const convertToPDF = (reportData: ReportData, type: string): Buffer => {
-  // For this mock, we'll just use CSV content with some headers
-  const csvContent = convertToCSV(reportData, type);
-  const pdfContent = `
-    FARMANESIA FINANCIAL REPORT
-    ===========================
-    Type: ${type}
-    Generated: ${new Date().toLocaleString()}
+  try {
+    // Import jsPDF dynamically (not available on server build otherwise)
+    const { jsPDF } = require('jspdf');
+    require('jspdf-autotable');
     
-    ${csvContent.replace(/,/g, ' | ')}
-  `;
-  return Buffer.from(pdfContent);
+    // Initialize PDF document
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+    
+    // Helper function to flatten the data for processing
+    const flattenObject = (obj: any, prefix = ''): { [key: string]: any } => {
+      const flattened: { [key: string]: any } = {};
+      
+      for (const key in obj) {
+        if (typeof obj[key] === 'object' && obj[key] !== null) {
+          const flattenedChild = flattenObject(obj[key], `${prefix}${key}_`);
+          Object.assign(flattened, flattenedChild);
+        } else {
+          flattened[`${prefix}${key}`] = obj[key];
+        }
+      }
+      
+      return flattened;
+    };
+    
+    // Get flat data for the specific report type
+    let flatData: { [key: string]: any } = {};
+    switch(type) {
+      case 'income-statement':
+        if (reportData.incomeStatement) {
+          flatData = flattenObject(reportData.incomeStatement);
+        }
+        break;
+      case 'balance-sheet':
+        if (reportData.balanceSheet) {
+          flatData = flattenObject(reportData.balanceSheet);
+        }
+        break;
+      case 'cash-flow':
+        if (reportData.cashFlow) {
+          flatData = flattenObject(reportData.cashFlow);
+        }
+        break;
+      case 'tax':
+        if (reportData.taxSummary) {
+          flatData = flattenObject(reportData.taxSummary);
+        }
+        break;
+      case 'all':
+        // Combined flat data from all reports
+        if (reportData.incomeStatement) {
+          Object.assign(flatData, flattenObject(reportData.incomeStatement));
+        }
+        if (reportData.balanceSheet) {
+          Object.assign(flatData, flattenObject(reportData.balanceSheet));
+        }
+        if (reportData.cashFlow) {
+          Object.assign(flatData, flattenObject(reportData.cashFlow));
+        }
+        if (reportData.taxSummary) {
+          Object.assign(flatData, flattenObject(reportData.taxSummary));
+        }
+        break;
+    }
+    
+    // Add title and metadata
+    doc.setFontSize(16);
+    doc.text(`Financial Report: ${type.replace('-', ' ').toUpperCase()}`, 14, 20);
+    doc.setFontSize(10);
+    const currentDate = new Date();
+    doc.text(`Generated on: ${currentDate.toLocaleDateString('id-ID')}`, 14, 30);
+    
+    // Add company info if available
+    doc.text('FARMANESIA', 14, 40);
+    doc.text('Sistem Manajemen Apotek Terpadu', 14, 45);
+    
+    // Set up table data
+    const tableColumns = [[
+      { content: 'ITEM', styles: { halign: 'left', fontStyle: 'bold' } }, 
+      { content: 'VALUE', styles: { halign: 'right', fontStyle: 'bold' } }
+    ]];
+    
+    const tableRows = Object.entries(flatData).map(([key, value]) => [
+      key.replace(/([A-Z])/g, ' $1').trim(),
+      typeof value === 'number' ? new Intl.NumberFormat('id-ID').format(value) : String(value)
+    ]);
+    
+    // Draw the table
+    // @ts-ignore - jspdf-autotable adds this method
+    doc.autoTable({
+      head: tableColumns,
+      body: tableRows,
+      startY: 60,
+      margin: { top: 20 },
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [220, 80, 40], textColor: 255 },  // Red-orange theme
+      alternateRowStyles: { fillColor: [255, 240, 235] } // Light orange background for alternate rows
+    });
+    
+    // Add footer
+    // Ensure pageCount is a number by converting the return value with Number()
+    const pageCount = Number(doc.internal.getNumberOfPages()) || 1;
+    for(let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.text(
+        `Halaman ${i} dari ${pageCount} - Dihasilkan oleh Sistem FARMANESIA`, 
+        // Ensure these are numbers by using Number() explicitly
+        Number(doc.internal.pageSize.width) / 2, 
+        Number(doc.internal.pageSize.height) - 10, 
+        { align: 'center' }
+      );
+    }
+    
+    // Convert to buffer and return
+    return Buffer.from(doc.output('arraybuffer'));
+  } catch (error) {
+    console.error('Error generating PDF:', error);
+    // Fallback to simple text if PDF generation fails
+    const flatData = {};
+    // Get data based on report type
+    switch(type) {
+      case 'income-statement':
+        if (reportData.incomeStatement) {
+          Object.assign(flatData, reportData.incomeStatement);
+        }
+        break;
+      default:
+        // Just use a simple representation
+        Object.assign(flatData, { type, date: new Date().toISOString() });
+    }
+    
+    const text = `Report Data for ${type}:\n${JSON.stringify(flatData, null, 2)}`;
+    return Buffer.from(text, 'utf-8');
+  }
 };
 
 export default async function handler(

@@ -1,104 +1,432 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { withApiHandler, success, error } from '@/utils/api-utils';
+import { authenticateUser, isAuthorized } from '@/middleware/auth';
+import prisma from '@/lib/prismaClient';
 
-type FinanceSummaryData = {
-  financialData: {
-    totalIncome: number;
-    totalExpenses: number;
-    netProfit: number;
-    cashOnHand: number;
-    accountsReceivable: number;
-    accountsPayable: number;
-    assetValue: number;
-    inventoryValue: number;
-  };
-  invoiceDebtData: {
-    totalUnpaid: number;
-    overdueInvoices: number;
-    upcomingDue: number;
-    totalInvoices: number;
-    overdueCount: number;
-    criticalOverdue: number;
-  };
-  partialPaymentData: Array<{
-    id: string;
-    supplier: string;
-    total: number;
-    paid: number;
-    percentage: number;
-    dueDate: string;
-  }>;
-  branches: Array<{
-    id: string;
-    name: string;
-  }>;
-  recentTransactions: Array<{
-    id: string;
-    date: string;
-    description: string;
-    amount: number;
-    type: string;
-    category: string;
-  }>;
-}
-
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse<FinanceSummaryData | { error: string }>
-) {
-  // Menghilangkan pengecekan autentikasi untuk sementara agar dapat diakses tanpa login
-
-  // Get query parameters
-  const { period = 'month', branch = 'all', tenantId } = req.query;
-
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
-    // Normally this would fetch from your backend API
-    // This is just a mock response for now
+    // Authenticate user
+    const user = await authenticateUser(req);
     
-    // This will be replaced with an actual API call to your backend
-    // const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/finance/summary?period=${period}&branch=${branch}&tenantId=${tenantId}`);
-    // const data = await response.json();
+    // Ensure user has access to financial data (ADMIN, MANAGER can access)
+    if (!isAuthorized(user, ['ADMIN', 'MANAGER', 'PHARMACIST'])) {
+      return error(res, 'Anda tidak memiliki akses untuk data keuangan', 403);
+    }
+
+    // Only allow GET method for this endpoint
+    if (req.method !== 'GET') {
+      return error(res, 'Metode tidak diperbolehkan', 405);
+    }
     
-    // Using mock data for now
-    const data: FinanceSummaryData = {
-      financialData: {
-        totalIncome: 168750000,
-        totalExpenses: 72500000,
-        netProfit: 96250000,
-        cashOnHand: 83450000,
-        accountsReceivable: 45200000,
-        accountsPayable: 32800000,
-        assetValue: 120500000,
-        inventoryValue: 95750000
+    // Get tenant ID from user or query
+    const tenantId = req.query.tenantId as string || user.tenantId || 'default-tenant';
+    const period = req.query.period as string || 'month';
+    const branch = req.query.branch as string || 'all';
+
+    // Get real data from database
+    // 1. Get transactions from database
+    let whereCondition: any = {
+      tenantId,
+    };
+
+    // Add date filters based on period
+    const now = new Date();
+    const startDate = new Date();
+    
+    switch (period) {
+      case 'week':
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case 'month':
+        startDate.setMonth(now.getMonth() - 1);
+        break;
+      case 'quarter':
+        startDate.setMonth(now.getMonth() - 3);
+        break;
+      case 'year':
+        startDate.setFullYear(now.getFullYear() - 1);
+        break;
+      default:
+        startDate.setMonth(now.getMonth() - 1); // Default to month
+    }
+
+    // Add branch filter if specific branch is selected
+    if (branch !== 'all') {
+      whereCondition.branch = branch;
+    }
+
+    // Add date filter
+    whereCondition.transactionDate = {
+      gte: startDate,
+      lte: now
+    };
+    
+    // Get all financial transactions
+    const transactions = await prisma.financeTransaction.findMany({
+      where: whereCondition,
+      include: {
+        category: true,
+        account: true,
+        customer: true
+      }
+    });
+
+    // Get all accounts
+    const accounts = await prisma.financeAccount.findMany({
+      where: {
+        tenantId,
+        isActive: true
+      }
+    });
+
+    // Get all branches (using distinct values from transactions)
+    const branchesResult = await prisma.financeTransaction.findMany({
+      where: {
+        tenantId,
+        branch: {
+          not: null
+        }
       },
-      invoiceDebtData: {
-        totalUnpaid: 87250000,
-        overdueInvoices: 42380000,
-        upcomingDue: 44870000,
-        totalInvoices: 23,
-        overdueCount: 8,
-        criticalOverdue: 3
-      },
-      partialPaymentData: [
-        { id: 'inv1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
-        { id: 'inv2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' },
-        { id: 'inv3', supplier: 'PT Alkes Indonesia', total: 18750000, paid: 9375000, percentage: 50, dueDate: '05 May 2025' },
-        { id: 'inv4', supplier: 'PT Kimia Farma', total: 31250000, paid: 7812500, percentage: 25, dueDate: '12 May 2025' }
-      ],
-      branches: [
-        { id: 'branch1', name: 'Cabang Pusat' },
-        { id: 'branch2', name: 'Cabang Timur' },
-        { id: 'branch3', name: 'Cabang Barat' }
-      ],
-      recentTransactions: [
-        { id: 'tr1', date: '16 Apr 2025', description: 'Penjualan Obat', amount: 5270000, type: 'income', category: 'Penjualan' },
-        { id: 'tr2', date: '15 Apr 2025', description: 'Pembayaran Supplier', amount: 12350000, type: 'expense', category: 'Supplier' },
-        { id: 'tr3', date: '15 Apr 2025', description: 'Konsultasi Pasien', amount: 1750000, type: 'income', category: 'Jasa' },
+      distinct: ['branch'],
+      select: {
+        branch: true
+      }
+    });
+
+    const branches = branchesResult.map((item: any, index: number) => ({
+      id: item.branch || `branch-${index}`,
+      name: item.branch || `Cabang ${index + 1}`
+    }));
+    
+    // Calculate financial summary from transactions
+    // 1. Calculate total income
+    const incomeTransactions = transactions.filter((tx: any) => tx.type === 'income');
+    const totalIncome = incomeTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 2. Calculate total expenses
+    const expenseTransactions = transactions.filter((tx: any) => tx.type === 'expense');
+    const totalExpenses = expenseTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 3. Calculate net profit
+    const netProfit = totalIncome - totalExpenses;
+
+    // 4. Get total cash on hand (from cash accounts)
+    const cashAccounts = accounts.filter((acc: any) => acc.accountType === 'cash');
+    const cashOnHand = cashAccounts.reduce((sum: number, acc: any) => sum + acc.currentBalance, 0);
+
+    // 5. Get total bank balance (from bank accounts)
+    const bankAccounts = accounts.filter((acc: any) => acc.accountType === 'bank');
+    const bankBalance = bankAccounts.reduce((sum: number, acc: any) => sum + acc.currentBalance, 0);
+
+    // 6. Calculate accounts receivable (pending income)
+    const pendingIncomeTransactions = transactions.filter((tx: any) => 
+      tx.type === 'income' && tx.status === 'pending'
+    );
+    const accountsReceivable = pendingIncomeTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 7. Calculate accounts payable (pending expenses)
+    const pendingExpenseTransactions = transactions.filter((tx: any) => 
+      tx.type === 'expense' && tx.status === 'pending'
+    );
+    const accountsPayable = pendingExpenseTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 8. Get latest inventory value from products
+    const products = await prisma.product.findMany({
+      where: { tenantId }
+    });
+    const inventoryValue = products.reduce((sum: number, product: any) => sum + (product.costPrice * product.stock), 0);
+
+    // 9. Calculate total asset value (cash + bank + inventory)
+    const assetValue = cashOnHand + bankBalance + inventoryValue;
+
+    // 10. Get recent transactions (latest 10)
+    const recentTransactions = transactions
+      .sort((a: any, b: any) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())
+      .slice(0, 10)
+      .map((tx: any) => ({
+        id: tx.id,
+        date: tx.transactionDate,
+        description: tx.description || 'Transaksi Keuangan',
+        category: tx.category?.name || (tx.type === 'income' ? 'Pendapatan' : 'Pengeluaran'),
+        amount: tx.amount,
+        type: tx.type,
+        status: tx.status
+      }));
+
+    // Create invoice and debt data for charts
+    // Generate data for pie chart based on transaction categories
+    const categorySummary: {[key: string]: number} = {};
+    transactions.forEach((tx: any) => {
+      const categoryName = tx.category?.name || (tx.type === 'income' ? 'Pendapatan Lain' : 'Pengeluaran Lain');
+      if (!categorySummary[categoryName]) {
+        categorySummary[categoryName] = 0;
+      }
+      categorySummary[categoryName] += tx.amount;
+    });
+
+    const invoiceDebtData = {
+      labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
+      values: [
+        transactions.filter((tx: any) => tx.status === 'completed').length,
+        transactions.filter((tx: any) => tx.status === 'pending').length,
+        transactions.filter((tx: any) => tx.status === 'canceled').length
       ]
     };
 
-    res.status(200).json(data);
-  } catch (error) {
-    console.error('Error fetching finance summary:', error);
-    res.status(500).json({ error: 'Failed to fetch finance summary' });
+    const partialPaymentData = {
+      labels: Object.keys(categorySummary).slice(0, 5),
+      values: Object.values(categorySummary).slice(0, 5)
+    };
+
+    // Get latest unpaid invoices
+    const unpaidInvoices = await prisma.financeInvoice.findMany({
+      where: {
+        tenantId,
+        status: 'pending'
+      },
+      take: 5,
+      orderBy: {
+        dueDate: 'asc'
+      }
+    });
+
+    // Format unpaid invoices
+    const formattedUnpaidInvoices = unpaidInvoices.map((invoice: any) => ({
+      id: invoice.id,
+      supplier: invoice.supplierName || 'Unknown',
+      total: invoice.totalAmount,
+      paid: invoice.paidAmount,
+      percentage: Math.round((invoice.paidAmount / invoice.totalAmount) * 100),
+      dueDate: invoice.dueDate.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      })
+    }));
+
+    // Create response data object
+    const responseData = {
+      financialData: {
+        totalIncome,
+        totalExpenses,
+        netProfit,
+        cashOnHand,
+        accountsReceivable,
+        accountsPayable,
+        assetValue,
+        inventoryValue
+      },
+      invoiceDebtData,
+      partialPaymentData,
+      period,
+      branch: branch === 'all' ? 'Semua Cabang' : branch,
+      branches: [
+        { id: 'all', name: 'Semua Cabang' },
+        ...branches
+      ],
+      recentTransactions,
+      unpaidInvoices: formattedUnpaidInvoices
+    };
+
+    return success(res, responseData);
+  } catch (err) {
+    console.error('Error in finance summary endpoint:', err);
+    return error(res, 'Terjadi kesalahan saat memuat data keuangan', 500);
   }
 }
+
+    // Only allow GET method for this endpoint
+    if (req.method !== 'GET') {
+      return error(res, 'Metode tidak diperbolehkan', 405);
+    }
+    
+    // Get tenant ID from user or query
+    const tenantId = req.query.tenantId as string || user.tenantId || 'default-tenant';
+    const period = req.query.period as string || 'month';
+    const branch = req.query.branch as string || 'all';
+
+    // Get real data from database
+    // 1. Get transactions from database
+    let whereCondition: any = {
+      tenantId,
+    };
+
+    // Add date filters based on period
+    const now = new Date();
+    const startDate = new Date();
+      
+    switch (period) {
+      case 'week':
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case 'month':
+        startDate.setMonth(now.getMonth() - 1);
+        break;
+      case 'quarter':
+        startDate.setMonth(now.getMonth() - 3);
+        break;
+      case 'year':
+        startDate.setFullYear(now.getFullYear() - 1);
+        break;
+      default:
+        startDate.setMonth(now.getMonth() - 1); // Default to month
+    }
+
+    // Add branch filter if specific branch is selected
+    if (branch !== 'all') {
+      whereCondition.branch = branch;
+    }
+
+    // Add date filter
+    whereCondition.transactionDate = {
+      gte: startDate,
+      lte: now
+    };
+      
+    // Get all financial transactions
+    const transactions = await prisma.financeTransaction.findMany({
+      where: whereCondition,
+      include: {
+        category: true,
+        account: true,
+        customer: true
+      }
+    });
+
+    // Get all accounts
+    const accounts = await prisma.financeAccount.findMany({
+      where: {
+        tenantId,
+        isActive: true
+      }
+    });
+
+    // Get all branches (using distinct values from transactions)
+    const branchesResult = await prisma.financeTransaction.findMany({
+      where: {
+        tenantId,
+        branch: {
+          not: null
+        }
+      },
+      distinct: ['branch'],
+      select: {
+        branch: true
+      }
+    });
+
+    const branches = branchesResult.map((item: any, index: number) => ({
+      id: item.branch || `branch-${index}`,
+      name: item.branch || `Cabang ${index + 1}`
+    }));
+  
+    // Calculate financial summary from transactions
+    // 1. Calculate total income
+    const incomeTransactions = transactions.filter((tx: any) => tx.type === 'income');
+    const totalIncome = incomeTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 2. Calculate total expenses
+    const expenseTransactions = transactions.filter((tx: any) => tx.type === 'expense');
+    const totalExpenses = expenseTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 3. Calculate net profit
+    const netProfit = totalIncome - totalExpenses;
+
+    // 4. Get total cash on hand (from cash accounts)
+    const cashAccounts = accounts.filter((acc: any) => acc.accountType === 'cash');
+    const cashOnHand = cashAccounts.reduce((sum: number, acc: any) => sum + acc.currentBalance, 0);
+
+    // 5. Get total bank balance (from bank accounts)
+    const bankAccounts = accounts.filter((acc: any) => acc.accountType === 'bank');
+    const bankBalance = bankAccounts.reduce((sum: number, acc: any) => sum + acc.currentBalance, 0);
+
+    // 6. Calculate accounts receivable (pending income)
+    const pendingIncomeTransactions = transactions.filter((tx: any) => 
+      tx.type === 'income' && tx.status === 'pending'
+    );
+    const accountsReceivable = pendingIncomeTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 7. Calculate accounts payable (pending expenses)
+    const pendingExpenseTransactions = transactions.filter((tx: any) => 
+      tx.type === 'expense' && tx.status === 'pending'
+    );
+    const accountsPayable = pendingExpenseTransactions.reduce((sum: number, tx: any) => sum + tx.amount, 0);
+
+    // 8. Get latest inventory value from products
+    const products = await prisma.product.findMany({
+      where: { tenantId }
+    });
+    const inventoryValue = products.reduce((sum: number, product: any) => sum + (product.costPrice * product.stock), 0);
+
+    // 9. Calculate total asset value (cash + bank + inventory)
+    const assetValue = cashOnHand + bankBalance + inventoryValue;
+
+    // 10. Get recent transactions (latest 10)
+    const recentTransactions = transactions
+      .sort((a: any, b: any) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())
+      .slice(0, 10)
+      .map((tx: any) => ({
+        id: tx.id,
+        date: tx.transactionDate,
+        description: tx.description || 'Transaksi Keuangan',
+        category: tx.category?.name || (tx.type === 'income' ? 'Pendapatan' : 'Pengeluaran'),
+        amount: tx.amount,
+        type: tx.type,
+        status: tx.status
+      }));
+
+    // Create invoice and debt data for charts
+    // Generate data for pie chart based on transaction categories
+    const categorySummary: {[key: string]: number} = {};
+    transactions.forEach((tx: any) => {
+      const categoryName = tx.category?.name || (tx.type === 'income' ? 'Pendapatan Lain' : 'Pengeluaran Lain');
+      if (!categorySummary[categoryName]) {
+        categorySummary[categoryName] = 0;
+      }
+      categorySummary[categoryName] += tx.amount;
+    });
+
+    const invoiceDebtData = {
+      labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
+      values: [
+        transactions.filter((tx: any) => tx.status === 'completed').length,
+        transactions.filter((tx: any) => tx.status === 'pending').length,
+        transactions.filter((tx: any) => tx.status === 'canceled').length
+      ]
+    };
+
+    const partialPaymentData = {
+      labels: Object.keys(categorySummary).slice(0, 5),
+      values: Object.values(categorySummary).slice(0, 5)
+    };
+
+    // Get latest unpaid invoices
+    const unpaidInvoices = await prisma.financeInvoice.findMany({
+      where: {
+        tenantId,
+        status: 'pending'
+      },
+      take: 5,
+      orderBy: {
+        dueDate: 'asc'
+      }
+    });
+
+// Format unpaid invoices
+const formattedUnpaidInvoices = unpaidInvoices.map((invoice: any) => ({
+  id: invoice.id,
+  supplier: invoice.supplierName || 'Unknown',
+  total: invoice.totalAmount,
+  paid: invoice.paidAmount,
+  percentage: Math.round((invoice.paidAmount / invoice.totalAmount) * 100),
+  dueDate: invoice.dueDate.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })
+}));
+
+
+}
+
+export default withApiHandler(handler);
