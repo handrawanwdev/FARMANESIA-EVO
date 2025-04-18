@@ -14,6 +14,21 @@ import {
   FaCalendar, FaDownload, FaReceipt, FaCalculator, FaLock, FaPowerOff, FaPrint,
   FaCalendarDay, FaCalendarWeek, FaExclamationTriangle
 } from 'react-icons/fa';
+
+// UI components
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
+
 import useBranchInfo from '@/hooks/useBranchInfo';
 
 const ModulePos = () => {
