@@ -1,6 +1,7 @@
 import { NextPage } from "next";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
+import dynamic from "next/dynamic";
 import FinanceLayout from "@/components/layouts/finance-layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -224,10 +225,18 @@ const LedgerPage: NextPage = () => {
   const router = useRouter();
   const { invoiceId } = router.query;
   
-  // State
+  // State for data fetching
+  const [pharmacyInfo, setPharmacyInfo] = useState<any>(null);
+  const [branchInfo, setBranchInfo] = useState<any>(null);
+  const [branchOptions, setBranchOptions] = useState<Array<{id: string; name: string}>>([]);
+  const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  
+  // State for filters
   const [filterText, setFilterText] = useState<string>("");
   const [dateFilter, setDateFilter] = useState<{start: string; end: string}>({start: "", end: ""});
   const [accountFilter, setAccountFilter] = useState<string>("all");
+  const [branchFilter, setBranchFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [itemsPerPage, setItemsPerPage] = useState<number>(10);
   const [sortConfig, setSortConfig] = useState<{key: string; direction: 'asc' | 'desc'}>({
@@ -302,31 +311,14 @@ const LedgerPage: NextPage = () => {
     return sortableItems;
   };
   
-  // Filter ledger entries
-  const filteredEntries = mockLedgerEntries
+  // Apply filters client-side for search
+  const filteredEntries = ledgerEntries
     .filter(entry => {
-      // Text filter
+      // Text filter (for immediate search feedback)
       if (filterText && !entry.description.toLowerCase().includes(filterText.toLowerCase()) && 
           !entry.referenceNumber.toLowerCase().includes(filterText.toLowerCase()) &&
           !entry.id.toLowerCase().includes(filterText.toLowerCase())) {
         return false;
-      }
-      
-      // Account filter
-      if (accountFilter !== "all" && entry.account !== accountFilter) {
-        return false;
-      }
-      
-      // Date filter
-      if (dateFilter.start && dateFilter.end) {
-        const entryDate = new Date(entry.date);
-        const startDate = new Date(dateFilter.start);
-        const endDate = new Date(dateFilter.end);
-        endDate.setHours(23, 59, 59, 999); // End of day
-        
-        if (entryDate < startDate || entryDate > endDate) {
-          return false;
-        }
       }
       
       // Invoice filter (if provided via URL)
@@ -348,7 +340,7 @@ const LedgerPage: NextPage = () => {
   );
   
   // Unique accounts for filter dropdown
-  const uniqueAccounts = Array.from(new Set(mockLedgerEntries.map(entry => entry.account)));
+  const uniqueAccounts = Array.from(new Set(ledgerEntries.map(entry => entry.account)));
   
   // Calculate totals
   const totalDebit = sortedEntries.reduce((sum, entry) => sum + entry.debit, 0);
@@ -588,12 +580,131 @@ const LedgerPage: NextPage = () => {
     setIsExportModalOpen(true);
   };
   
-  const handleExport = () => {
-    // In a real app, this would trigger an API call to generate the export
-    // For now, we'll simulate this with a toast notification
-    alert(`Laporan Buku Besar di-export sebagai ${exportFormat.toUpperCase()}`);
-    
-    setIsExportModalOpen(false);
+  // Load ledger data from API
+  const fetchLedgerData = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Prepare query parameters
+      const params = new URLSearchParams();
+      if (dateFilter.start) params.append('startDate', dateFilter.start);
+      if (dateFilter.end) params.append('endDate', dateFilter.end);
+      if (accountFilter && accountFilter !== 'all') params.append('account', accountFilter);
+      if (branchFilter && branchFilter !== 'all') params.append('branchId', branchFilter);
+      if (filterText) params.append('searchText', filterText);
+      
+      // Make the API request
+      const response = await fetch(`/api/finance/ledger?${params.toString()}`);
+      
+      if (!response.ok) throw new Error('Failed to fetch ledger data');
+      
+      const data = await response.json();
+      
+      // Set state with the fetched data
+      setPharmacyInfo(data.pharmacyInfo);
+      setBranchInfo(data.branchInfo);
+      setLedgerEntries(data.entries);
+      setBranchOptions(data.branches || []);
+      
+    } catch (error) {
+      console.error('Error loading ledger data:', error);
+      alert('Terjadi kesalahan saat memuat data buku besar.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  // Fetch data when filters change
+  useEffect(() => {
+    fetchLedgerData();
+  }, [accountFilter, branchFilter, dateFilter]);
+  
+  // Fetch initial data on component mount
+  useEffect(() => {
+    fetchLedgerData();
+  }, []);
+  
+  const handleExport = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Prepare query parameters for export
+      const params = new URLSearchParams();
+      params.append('startDate', exportDateRange.start);
+      params.append('endDate', exportDateRange.end);
+      if (accountFilter && accountFilter !== 'all') params.append('account', accountFilter);
+      if (branchFilter && branchFilter !== 'all') params.append('branchId', branchFilter);
+      
+      // Fetch data for export
+      const response = await fetch(`/api/finance/ledger?${params.toString()}`);
+      
+      if (!response.ok) throw new Error('Failed to fetch ledger data for export');
+      
+      const data = await response.json();
+      
+      // Prepare data format for export
+      const formattedData = data.entries.map((entry: LedgerEntry) => ({
+        Tanggal: entry.date,
+        'No. Referensi': entry.referenceNumber,
+        'Kode Akun': entry.accountCode,
+        Akun: entry.account,
+        Deskripsi: entry.description,
+        Debit: entry.debit,
+        Kredit: entry.credit,
+        Status: entry.status
+      }));
+
+      const fileName = `Laporan_Buku_Besar_${new Date().toISOString().slice(0, 10)}`;
+      const dateRangeText = `Periode: ${formatDateDisplay(exportDateRange.start)} - ${formatDateDisplay(exportDateRange.end)}`;
+
+      // Export based on selected format
+      switch (exportFormat) {
+        case 'pdf':
+          // Import function dynamically to avoid SSR issues
+          import('@/utils/exportUtils').then(({ exportToPDF }) => {
+            exportToPDF(formattedData, {
+              title: 'Laporan Buku Besar',
+              subtitle: dateRangeText,
+              fileName,
+              columns: ['Tanggal', 'No. Referensi', 'Kode Akun', 'Akun', 'Deskripsi', 'Debit', 'Kredit', 'Status'],
+              columnLabels: ['Tanggal', 'No. Referensi', 'Kode Akun', 'Akun', 'Deskripsi', 'Debit', 'Kredit', 'Status'],
+              orientation: 'landscape',
+              pharmacyInfo: data.pharmacyInfo,
+              branchInfo: data.branchInfo
+            });
+          });
+          break;
+        
+        case 'excel':
+          import('@/utils/exportUtils').then(({ exportToExcel }) => {
+            exportToExcel(formattedData, fileName, 'Buku Besar', {
+              pharmacyInfo: data.pharmacyInfo,
+              branchInfo: data.branchInfo,
+              title: 'Laporan Buku Besar',
+              dateRange: dateRangeText
+            });
+          });
+          break;
+        
+        case 'csv':
+          import('@/utils/exportUtils').then(({ exportToCSV }) => {
+            exportToCSV(formattedData, fileName, {
+              pharmacyInfo: data.pharmacyInfo,
+              branchInfo: data.branchInfo,
+              title: 'Laporan Buku Besar',
+              dateRange: dateRangeText
+            });
+          });
+          break;
+      }
+      
+      setIsExportModalOpen(false);
+    } catch (error) {
+      console.error('Error exporting ledger data:', error);
+      alert('Terjadi kesalahan saat mengekspor data. Silakan coba lagi.');
+    } finally {
+      setIsLoading(false);
+    }
   };
   
   // Helper function to format dates for display
@@ -1280,7 +1391,47 @@ const LedgerPage: NextPage = () => {
                           className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
                           onClick={applyAdvancedFilters}
                         >
-                          Terapkan Filter
+                          <div className="flex items-center space-x-1">
+                            <Label htmlFor="account-filter" className="whitespace-nowrap mr-2">Akun:</Label>
+                            <Select
+                              value={accountFilter}
+                              onValueChange={(value) => {
+                                setAccountFilter(value);
+                                setCurrentPage(1);
+                              }}
+                            >
+                              <SelectTrigger className="h-8 w-[180px] border-orange-200 focus:ring-orange-400">
+                                <SelectValue placeholder="Pilih Akun" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">Semua Akun</SelectItem>
+                                {uniqueAccounts.map(account => (
+                                  <SelectItem key={account} value={account}>{account}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          
+                          <div className="flex items-center space-x-1">
+                            <Label htmlFor="branch-filter" className="whitespace-nowrap mr-2">Cabang:</Label>
+                            <Select
+                              value={branchFilter}
+                              onValueChange={(value) => {
+                                setBranchFilter(value);
+                                setCurrentPage(1);
+                              }}
+                            >
+                              <SelectTrigger className="h-8 w-[180px] border-orange-200 focus:ring-orange-400">
+                                <SelectValue placeholder="Pilih Cabang" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">Semua Cabang</SelectItem>
+                                {branchOptions.map(branch => (
+                                  <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </Button>
                       </div>
                     </div>

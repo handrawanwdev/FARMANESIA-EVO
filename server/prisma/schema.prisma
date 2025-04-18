@@ -7,14 +7,47 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Tenant {
+  id           String     @id @default(uuid())
+  name         String
+  slug         String     @unique
+  logo         String?
+  address      String?
+  phone        String?
+  email        String?
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  
+  // Relasi
+  users        User[]
+  products     Product[]
+  customers    Customer[]
+  transactions Transaction[]
+  subscriptions Subscription[]
+  billingInfo   BillingInfo?
+  
+  // Finance Relations
+  financeAccounts      FinanceAccount[]
+  financeCategories    FinanceCategory[]
+  financeTransactions  FinanceTransaction[]
+  financeInvoices      FinanceInvoice[]
+  financeTransfersFrom FinanceTransferFrom[]
+  financeTransfersTo   FinanceTransferTo[]
+}
+
 model User {
   id       String   @id @default(uuid())
-  username String   @unique
+  username String
   password String
   name     String
   role     String
+  tenant   Tenant?  @relation(fields: [tenantId], references: [id])
+  tenantId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  
+  @@unique([username, tenantId])
 }
 
 model Product {
@@ -26,6 +59,8 @@ model Product {
   barcode     String?
   category    String
   stock       Int      @default(0)
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id])
+  tenantId    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   transactionItems TransactionItem[]
@@ -37,19 +72,24 @@ model Customer {
   phone     String?
   email     String?
   address   String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  tenantId  String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   transactions Transaction[]
+  financeTransactions FinanceTransaction[]
 }
 
 model Transaction {
-  id         String   @id @default(uuid())
-  customer   Customer? @relation(fields: [customerId], references: [id])
-  customerId String?
-  items      TransactionItem[]
-  total      Float
+  id           String   @id @default(uuid())
+  customer     Customer? @relation(fields: [customerId], references: [id])
+  customerId   String?
+  items        TransactionItem[]
+  total        Float
   paymentMethod String
-  createdAt  DateTime @default(now())
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id])
+  tenantId     String?
+  createdAt    DateTime @default(now())
 }
 
 model TransactionItem {
@@ -60,4 +100,199 @@ model TransactionItem {
   productId    String
   quantity     Int
   price        Float
+}
+
+model SubscriptionPlan {
+  id           String        @id @default(uuid())
+  name         String
+  description  String?
+  price        Float
+  interval     String        // "monthly", "quarterly", "annual"
+  features     String[]
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id               String          @id @default(uuid())
+  tenant           Tenant          @relation(fields: [tenantId], references: [id])
+  tenantId         String
+  plan             SubscriptionPlan @relation(fields: [planId], references: [id])
+  planId           String
+  status           String          // "active", "canceled", "expired", "pending"
+  startDate        DateTime
+  endDate          DateTime
+  autoRenew        Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  billingHistory   BillingHistory[]
+}
+
+model BillingInfo {
+  id               String          @id @default(uuid())
+  tenant           Tenant          @relation(fields: [tenantId], references: [id])
+  tenantId         String          @unique
+  companyName      String?
+  taxId            String?
+  billingEmail     String
+  billingAddress   String
+  paymentMethod    String          // "credit_card", "bank_transfer", "paypal"
+  cardLastFour     String?
+  cardExpiry       String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model BillingHistory {
+  id               String          @id @default(uuid())
+  subscription     Subscription    @relation(fields: [subscriptionId], references: [id])
+  subscriptionId   String
+  amount           Float
+  status           String          // "paid", "pending", "failed"
+  paymentMethod    String
+  invoiceNumber    String          @unique
+  paymentDate      DateTime?
+  dueDate          DateTime
+  receiptUrl       String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+// Finance Module Models
+model FinanceAccount {
+  id               String           @id @default(uuid())
+  name             String
+  accountNumber    String?
+  accountType      String           // "cash", "bank", "credit_card", "digital_wallet"
+  bankName         String?
+  description      String?
+  initialBalance   Float            @default(0)
+  currentBalance   Float            @default(0)
+  currency         String           @default("IDR")
+  isActive         Boolean          @default(true)
+  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  transactions     FinanceTransaction[]
+  transfers        FinanceTransferFrom[]
+  transfersTo      FinanceTransferTo[]
+}
+
+model FinanceCategory {
+  id               String           @id @default(uuid())
+  name             String
+  type             String           // "income", "expense"
+  description      String?
+  icon             String?
+  color            String?          // Hex color code
+  parent           FinanceCategory?  @relation(name: "SubCategories", fields: [parentId], references: [id])
+  parentId         String?
+  subCategories    FinanceCategory[] @relation(name: "SubCategories")
+  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  transactions     FinanceTransaction[]
+}
+
+model FinanceTransaction {
+  id               String           @id @default(uuid())
+  transactionDate  DateTime
+  amount           Float
+  type             String           // "income", "expense"
+  description      String?
+  reference        String?
+  paymentMethod    String           // "cash", "transfer", "card", "digital"
+  attachment       String?
+  status           String           @default("completed") // "pending", "completed", "canceled"
+  notes            String?
+  category         FinanceCategory? @relation(fields: [categoryId], references: [id])
+  categoryId       String?
+  account          FinanceAccount   @relation(fields: [accountId], references: [id])
+  accountId        String
+  customer         Customer?        @relation(fields: [customerId], references: [id])
+  customerId       String?
+  relatedInvoice   FinanceInvoice?  @relation(fields: [invoiceId], references: [id])
+  invoiceId        String?
+  branch           String?
+  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model FinanceInvoice {
+  id               String           @id @default(uuid())
+  invoiceNumber    String           @unique
+  invoiceDate      DateTime
+  dueDate          DateTime
+  totalAmount      Float
+  paidAmount       Float            @default(0)
+  remainingAmount  Float            @default(0)
+  status           String           @default("unpaid") // "unpaid", "paid", "partial", "overdue", "canceled"
+  customerName     String?
+  customerEmail    String?
+  customerPhone    String?
+  customerAddress  String?
+  supplierName     String?
+  supplierContact  String?
+  description      String?
+  notes            String?
+  type             String           // "customer", "supplier"
+  branch           String?
+  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  transactions     FinanceTransaction[]
+  items            FinanceInvoiceItem[]
+}
+
+model FinanceInvoiceItem {
+  id               String           @id @default(uuid())
+  invoice          FinanceInvoice   @relation(fields: [invoiceId], references: [id])
+  invoiceId        String
+  description      String
+  quantity         Float
+  unitPrice        Float
+  totalPrice       Float
+  tax              Float?
+  discount         Float?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model FinanceTransferFrom {
+  id               String           @id @default(uuid())
+  transferDate     DateTime
+  amount           Float
+  description      String?
+  sourceAccount    FinanceAccount   @relation(fields: [sourceAccountId], references: [id])
+  sourceAccountId  String
+  destAccount      String
+  reference        String?
+  attachment       String?
+  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model FinanceTransferTo {
+  id               String           @id @default(uuid())
+  transferDate     DateTime
+  amount           Float
+  description      String?
+  sourceAccount    String
+  destAccount      FinanceAccount   @relation(fields: [destAccountId], references: [id])
+  destAccountId    String
+  reference        String?
+  attachment       String?
+  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 }

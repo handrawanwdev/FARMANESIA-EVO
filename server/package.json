@@ -7,7 +7,11 @@
     "start": "node src/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "node scripts/setup-database.js",
+    "db:reset": "prisma migrate reset --force",
+    "db:setup": "npm run prisma:generate && npm run db:migrate && npm run db:seed"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

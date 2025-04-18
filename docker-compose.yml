@@ -1,19 +1,69 @@
 version: '3.8'
 
 networks:
-  external_network:
-    name: external_network
+  farmanesia_network:
+    name: farmanesia_network
 
 services:
- pos-apotek:
-    image: pos-apotek:1.0
+  # Frontend service
+  farmanesia-frontend:
+    image: farmanesia-frontend:1.0
     build:
+      context: .
       dockerfile: Dockerfile
-    container_name:  pos-apotek
+    container_name: farmanesia-frontend
     restart: always
     networks:
-      - external_network
+      - farmanesia_network
     ports:
-      - 7000:7000
+      - "7000:7000"
     expose:
       - "7000"
+    depends_on:
+      - farmanesia-backend
+      - farmanesia-db
+    environment:
+      - NEXT_PUBLIC_API_URL=http://farmanesia-backend:3001/api
+
+  # Backend service
+  farmanesia-backend:
+    image: farmanesia-backend:1.0
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: farmanesia-backend
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "3001:3001"
+    expose:
+      - "3001"
+    depends_on:
+      - farmanesia-db
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DATABASE_URL=postgresql://farmax:farmax123@farmanesia-db:5432/farmaxdb?schema=public
+      - JWT_SECRET=farmanesia-secret-jwt-multi-tenant
+
+  # PostgreSQL Database
+  farmanesia-db:
+    image: postgres:14-alpine
+    container_name: farmanesia-db
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "5432:5432"
+    expose:
+      - "5432"
+    environment:
+      - POSTGRES_USER=farmax
+      - POSTGRES_PASSWORD=farmax123
+      - POSTGRES_DB=farmaxdb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

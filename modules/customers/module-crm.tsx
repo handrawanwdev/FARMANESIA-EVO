@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
+import * as dateFns from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, 
@@ -912,7 +912,7 @@ const CustomerDetailModal = ({
       const d = new Date();
       d.setMonth(now.getMonth() - i);
       months.push({
-        name: format(d, 'MMM yy'),
+        name: dateFns.format(d, 'MMM yy'),
         count: 0,
         value: 0
       });

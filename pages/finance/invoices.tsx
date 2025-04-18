@@ -61,8 +61,31 @@ import {
 } from "react-icons/fa";
 import { Label } from "@/components/ui/label";
 
-// Data dummy untuk tagihan dan faktur
-const mockInvoices = [
+// State untuk data dari API
+interface ApiState {
+  invoices: Invoice[];
+  loading: boolean;
+  error: string | null;
+  filters: {
+    status: string;
+    supplier: string;
+    paymentStatus: string;
+    inventoryStatus: string;
+    search: string;
+    dateRange: { start: string; end: string };
+    type: string;
+    sortBy: string;
+    sortOrder: 'asc' | 'desc';
+  }
+  pagination: {
+    currentPage: number;
+    totalPages: number;
+    totalItems: number;
+  }
+}
+
+// Mock invoices akan digunakan sebagai fallback jika API gagal
+const mockInvoices: Invoice[] = [
   {
     id: "INV-2025-001",
     supplier: "PT. Pharma Utama",
@@ -123,8 +146,8 @@ const mockInvoices = [
     paymentHistory: [],
     purchaseOrder: "PO-2025-002",
     items: [
-      { id: 1, product: "Stetoskop Premium", quantity: 10, price: 500000, total: 5000000, received: 5 },
-      { id: 2, product: "Tensimeter Digital", quantity: 20, price: 350000, total: 7000000, received: 10 }
+      { id: 1, product: "Stetoskop Premium", quantity: 10, price: 500000, total: 5000000 },
+      { id: 2, product: "Tensimeter Digital", quantity: 20, price: 350000, total: 7000000 }
     ],
     inventoryStatus: "partial",
     inventoryReceipts: [
@@ -545,6 +568,29 @@ const InvoicesPage: NextPage = () => {
       }
     }
   }, [isFullPayment, selectedInvoice]);
+
+  // Fetch invoices from the API
+  const fetchInvoices = async () => {
+    try {
+      // Make API request
+      const response = await fetch('/api/finance/invoices');
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch invoices');
+      }
+      
+      const data = await response.json();
+      
+      // Update state with the fetched data
+      console.log(data);
+    } catch (error) {
+      console.error('Error fetching invoices:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchInvoices();
+  }, []);
 
   return (
     <FinanceLayout>
