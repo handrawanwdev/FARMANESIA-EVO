@@ -1,47 +1,246 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
-import Image from 'next/image';
-import { 
-  FaHome, FaCashRegister, FaBoxes, FaChartLine, FaUsers, FaCog, FaBars, 
-  FaChevronLeft, FaChevronRight, FaSignOutAlt, FaMoneyBillWave, FaShoppingCart, 
-  FaStore, FaPlus, FaSync, FaClipboardList, FaArrowUp, FaArrowDown, FaUserFriends,
-  FaBoxOpen, FaChartPie, FaCalendarAlt, FaWallet, FaTag, FaCreditCard, 
-  FaTachometerAlt, FaFileInvoiceDollar, FaChartBar, FaSort, FaSortUp, FaSortDown, 
-  FaInfoCircle, FaSearch, FaCheck, FaFilter, FaBuilding, FaCheckCircle, FaArrowRight, 
-  FaRegFileAlt, FaTags, FaPercentage, FaLayerGroup, FaBell, FaEllipsisV, FaMapMarkerAlt, 
-  FaUserCog, FaShoppingBag, FaChevronDown, FaCaretDown, FaThLarge, FaList, FaGlobe, 
-  FaCalendar, FaDownload, FaReceipt, FaCalculator, FaLock, FaPowerOff, FaPrint,
-  FaCalendarDay, FaCalendarWeek, FaExclamationTriangle
+import {
+  FaHome, FaCashRegister, FaBoxes, FaChartLine, FaUsers, 
+  FaCog, FaBars, FaChevronLeft, FaChevronRight, FaSignOutAlt, 
+  FaMoneyBillWave, FaShoppingCart, FaStore, FaUserCog
 } from 'react-icons/fa';
-
-// UI components
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuTrigger 
-} from "@/components/ui/dropdown-menu";
-
 import useBranchInfo from '@/hooks/useBranchInfo';
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+interface SidebarItemProps {
+  icon: React.ReactNode;
+  title: string;
+  collapsed: boolean;
+  isActive: boolean;
+  onClick: () => void;
+}
+
+const SidebarItem: React.FC<SidebarItemProps> = ({
+  icon,
+  title,
+  collapsed,
+  isActive,
+  onClick,
+}) => {
+  return (
+    <li>
+      <button
+        onClick={onClick}
+        className={`w-full flex items-center p-3 ${
+          isActive ? 'bg-red-600/30' : 'hover:bg-red-600/20'
+        } transition-colors duration-200`}
+      >
+        <span className="inline-flex items-center justify-center w-8">
+          {icon}
+        </span>
+        {!collapsed && <span className="ml-2">{title}</span>}
+      </button>
+    </li>
+  );
+};
 
 const ModulePos = () => {
   const router = useRouter();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isDaytime, setIsDaytime] = useState(true);
+  const [activeNavItem, setActiveNavItem] = useState('dashboard');
   const { branchInfo, isLoading } = useBranchInfo();
 
-  useEffect(() => {
-    setIsDaytime(new Date().getHours() >= 6 && new Date().getHours() < 18);
-  }, []);
+  const handleNavigation = (path: string) => {
+    router.push(path);
+  };
 
-  // ... rest of the code remains the same ...
+  return (
+    <div className="flex h-screen bg-gray-50">
+      {/* Sidebar */}
+      <div 
+        className={`${
+          isSidebarCollapsed ? 'w-20' : 'w-64'
+        } bg-gradient-to-b from-red-500 to-orange-500 text-white transition-all duration-300 ease-in-out`}
+      >
+        <div className="flex items-center justify-between p-4 border-b border-red-400">
+          <div className={`${isSidebarCollapsed ? 'hidden' : 'block'}`}>
+            <h2 className="font-bold text-xl">POS System</h2>
+            <p className="text-sm font-light text-white/80">{branchInfo?.name || 'Loading branch...'}</p>
+          </div>
+          <button
+            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            className="p-2 rounded-full hover:bg-red-400/20"
+          >
+            {isSidebarCollapsed ? <FaChevronRight /> : <FaChevronLeft />}
+          </button>
+        </div>
+
+        <nav className="mt-4">
+          <ul>
+            <SidebarItem
+              icon={<FaHome size={20} />}
+              title="Dashboard"
+              collapsed={isSidebarCollapsed}
+              isActive={activeNavItem === 'dashboard'}
+              onClick={() => {
+                setActiveNavItem('dashboard');
+                handleNavigation('/pos');
+              }}
+            />
+            <SidebarItem
+              icon={<FaCashRegister size={20} />}
+              title="Kasir"
+              collapsed={isSidebarCollapsed}
+              isActive={activeNavItem === 'kasir'}
+              onClick={() => {
+                setActiveNavItem('kasir');
+                handleNavigation('/pos/kasir');
+              }}
+            />
+            <SidebarItem
+              icon={<FaBoxes size={20} />}
+              title="Inventory"
+              collapsed={isSidebarCollapsed}
+              isActive={activeNavItem === 'inventory'}
+              onClick={() => {
+                setActiveNavItem('inventory');
+                handleNavigation('/inventory');
+              }}
+            />
+            <SidebarItem
+              icon={<FaChartLine size={20} />}
+              title="Laporan"
+              collapsed={isSidebarCollapsed}
+              isActive={activeNavItem === 'reports'}
+              onClick={() => {
+                setActiveNavItem('reports');
+                handleNavigation('/pos/reports');
+              }}
+            />
+            <SidebarItem
+              icon={<FaUsers size={20} />}
+              title="Pelanggan"
+              collapsed={isSidebarCollapsed}
+              isActive={activeNavItem === 'customers'}
+              onClick={() => {
+                setActiveNavItem('customers');
+                handleNavigation('/pos/customers');
+              }}
+            />
+            <SidebarItem
+              icon={<FaCog size={20} />}
+              title="Pengaturan"
+              collapsed={isSidebarCollapsed}
+              isActive={activeNavItem === 'settings'}
+              onClick={() => {
+                setActiveNavItem('settings');
+                handleNavigation('/pos/settings');
+              }}
+            />
+          </ul>
+        </nav>
+
+        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-red-400">
+          <button
+            onClick={() => router.push('/login')}
+            className="flex items-center justify-center p-2 w-full rounded-md hover:bg-red-400/20"
+          >
+            <FaSignOutAlt size={20} />
+            {!isSidebarCollapsed && <span className="ml-2">Logout</span>}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50">
+        {/* Header */}
+        <header className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
+          <div className="flex items-center">
+            <button
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              className="lg:hidden mr-2 p-2 rounded-md hover:bg-gray-100"
+            >
+              <FaBars />
+            </button>
+            <h1 className="text-xl font-semibold text-gray-800">POS Dashboard</h1>
+          </div>
+          <div className="flex items-center space-x-4">
+            <span className="text-sm text-gray-600 hidden md:inline-block">
+              <span className="font-bold text-red-600">{branchInfo?.name || 'Loading branch...'}</span>
+            </span>
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center text-white">
+              <FaUserCog />
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <main className="p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg font-medium">Transaksi Hari Ini</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-red-600">0</div>
+                <p className="text-xs text-gray-500 mt-1">Total transaksi hari ini</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg font-medium">Pendapatan Hari Ini</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-orange-600">Rp 0</div>
+                <p className="text-xs text-gray-500 mt-1">Total pendapatan hari ini</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg font-medium">Status Shift</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-lg font-medium text-gray-800">Tidak Aktif</div>
+                <Button className="mt-3 bg-gradient-to-r from-red-500 to-orange-600 hover:from-red-600 hover:to-orange-700">
+                  Mulai Shift
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="md:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Grafik Penjualan (Demo)</CardTitle>
+                </CardHeader>
+                <CardContent className="h-80 flex items-center justify-center bg-gray-50">
+                  <div className="text-center text-gray-500">
+                    <FaChartLine className="mx-auto mb-2 text-red-500" size={40} />
+                    <p>Grafik penjualan akan ditampilkan di sini</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+            <div>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Top Produk (Demo)</CardTitle>
+                </CardHeader>
+                <CardContent className="h-80 flex items-center justify-center bg-gray-50">
+                  <div className="text-center text-gray-500">
+                    <FaShoppingCart className="mx-auto mb-2 text-orange-500" size={40} />
+                    <p>Daftar produk terlaris akan ditampilkan di sini</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
@@ -895,29 +1094,39 @@ const ModulePos = () => {
   );
 };
 
-const styles = `
-@keyframes pulse-slow {
-  0%, 100% {
-    opacity: 0.4;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.1);
-  }
-}
-.animate-pulse-slow {
-  animation: pulse-slow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-`;
+// Add animation styles to document
+const ModulePosWithAnimation = () => {
+  // Add animation styles to document
+  React.useEffect(() => {
+    // Define custom animation styles
+    const animationStyles = document.createElement('style');
+    animationStyles.innerHTML = `
+      @keyframes pulse-slow {
+        0%, 100% {
+          opacity: 0.4;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.7;
+          transform: scale(1.1);
+        }
+      }
+      .animate-pulse-slow {
+        animation: pulse-slow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+    `;
+    
+    // Add styles to document head
+    document.head.appendChild(animationStyles);
+    
+    // Clean up on unmount
+    return () => {
+      document.head.removeChild(animationStyles);
+    };
+  }, []);
 
-const ModulePosWithStyles = () => {
-  return (
-    <>
-      <style jsx global>{styles}</style>
-      <ModulePos />
-    </>
-  );
+  return <ModulePos />;
 };
 
-export default ModulePosWithStyles;
+// Export the component with animations
+export default ModulePosWithAnimation;
