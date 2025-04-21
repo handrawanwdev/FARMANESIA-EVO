@@ -146,19 +146,19 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
   
   return (
     <Dialog open={isOpen} onOpenChange={handleCloseDialog}>
-      <DialogContent className="sm:max-w-[600px] p-0 overflow-hidden rounded-xl">
-        <div className="bg-gradient-to-r from-red-600 to-orange-500 p-5 text-white">
-          <DialogTitle className="text-xl font-bold flex items-center gap-2 mb-3">
+      <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-xl max-h-[85vh] flex flex-col">
+        <div className="bg-gradient-to-r from-red-600 to-orange-500 p-3 text-white flex-shrink-0">
+          <DialogTitle className="text-base font-bold flex items-center gap-2 mb-2">
             <FaWallet />
-            Payment
+            Pembayaran
           </DialogTitle>
           
-          <div className="flex items-center justify-between bg-white bg-opacity-10 rounded-lg p-3">
+          <div className="flex items-center justify-between bg-white bg-opacity-10 rounded-lg p-2">
             <div className="flex items-center">
               <FaShoppingCart className="mr-2 opacity-70" size={18} />
-              <span className="opacity-90">Total Amount</span>
+              <span className="opacity-90">Total Pembayaran</span>
             </div>
-            <span className="text-2xl font-bold">{formatIDR(total)}</span>
+            <span className="text-lg font-bold">{formatIDR(total)}</span>
           </div>
         </div>
         
@@ -167,20 +167,20 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
             <div className="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center mb-5">
               <FaSpinner className="text-red-500 w-10 h-10 animate-spin" />
             </div>
-            <h3 className="text-xl font-semibold text-gray-800 mb-2">Processing Payment</h3>
-            <p className="text-gray-600 text-center">Please wait a moment while we process your payment</p>
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">Memproses Pembayaran</h3>
+            <p className="text-gray-600 text-center">Mohon tunggu sebentar sementara kami memproses pembayaran Anda</p>
           </div>
         ) : isSuccess ? (
           <div className="flex flex-col items-center justify-center py-12 px-6 bg-green-50">
             <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-5">
               <FaCheckCircle className="text-green-500 w-12 h-12" />
             </div>
-            <h3 className="text-xl font-semibold text-gray-800 mb-2">Payment Successful</h3>
-            <p className="text-gray-600 text-center">Thank you for your purchase</p>
-            <p className="text-gray-500 text-sm mt-4">Generating receipt...</p>
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">Pembayaran Berhasil</h3>
+            <p className="text-gray-600 text-center">Terima kasih atas pembelian Anda</p>
+            <p className="text-gray-500 text-sm mt-4">Membuat struk...</p>
           </div>
         ) : (
-          <div className="p-6">
+          <div className="p-3 overflow-y-auto flex-grow">
             {/* Customer info card */}
             {customer && (
               <div className="bg-gray-50 p-4 rounded-xl mb-6 border border-gray-100 flex items-center">
@@ -208,19 +208,19 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
             )}
             
             {/* Payment method selector */}
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">Select Payment Method</h3>
+            <h3 className="text-sm font-semibold text-gray-800 mb-2">Pilih Metode Pembayaran</h3>
             <Tabs defaultValue="cash" value={paymentMethod} onValueChange={(value) => setPaymentMethod(value as any)}>
               <TabsList className="grid grid-cols-4 mb-4 p-1 bg-gray-50">
                 <TabsTrigger value="cash" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white rounded-md">
                   <div className="flex flex-col items-center gap-1 py-2">
                     <FaCashRegister size={16} />
-                    <span className="text-xs font-medium">Cash</span>
+                    <span className="text-xs font-medium">Tunai</span>
                   </div>
                 </TabsTrigger>
                 <TabsTrigger value="card" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white rounded-md">
                   <div className="flex flex-col items-center gap-1 py-2">
                     <FaCreditCard size={16} />
-                    <span className="text-xs font-medium">Card</span>
+                    <span className="text-xs font-medium">Kartu</span>
                   </div>
                 </TabsTrigger>
                 <TabsTrigger value="qris" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white rounded-md">
@@ -237,13 +237,13 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
                 </TabsTrigger>
               </TabsList>
               
-              <TabsContent value="cash" className="space-y-4">
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                  <div className="mb-5">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+              <TabsContent value="cash" className="space-y-3">
+                <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
+                  <div className="mb-3">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
                       <div className="flex items-center gap-1">
-                        <FaMoneyBillWave size={14} className="text-red-500" />
-                        <span>Amount Received</span>
+                        <FaMoneyBillWave size={12} className="text-red-500" />
+                        <span>Uang Diterima</span>
                       </div>
                     </label>
                     <Input
@@ -251,20 +251,20 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
                       value={cashAmountInput}
                       onChange={(e) => handleCashAmountChange(e.target.value)}
                       placeholder="0"
-                      className="text-lg font-bold border-gray-200 focus:border-red-400 focus:ring-red-400 py-6"
+                      className="text-base font-bold border-gray-200 focus:border-red-400 focus:ring-red-400 py-2 h-10"
                     />
                   </div>
                 
-                  <div className="mb-5">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Quick Add
+                  <div className="mb-3">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      Tambah Cepat
                     </label>
                     <div className="grid grid-cols-5 gap-2">
                       {quickCashOptions.map((amount) => (
                         <button
                           key={amount}
                           onClick={() => handleAddCashAmount(amount)}
-                          className="py-2 px-3 bg-red-50 border border-red-100 rounded-lg text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
+                          className="py-1 px-2 bg-red-50 border border-red-100 rounded-lg text-xs font-medium text-red-600 hover:bg-red-100 transition-colors"
                         >
                           {formatIDR(amount)}
                         </button>
@@ -275,20 +275,20 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
                   {/* Change calculation */}
                   {cashAmount > 0 && (
                     <div className="rounded-xl overflow-hidden border border-gray-200">
-                      <div className="bg-gray-50 p-3">
+                      <div className="bg-gray-50 p-2">
                         <div className="flex justify-between items-center mb-2">
-                          <span className="text-sm text-gray-600">Total Payment</span>
+                          <span className="text-sm text-gray-600">Total Pembayaran</span>
                           <span className="text-sm font-medium text-gray-800">{formatIDR(total)}</span>
                         </div>
                         <div className="flex justify-between items-center mb-2">
-                          <span className="text-sm text-gray-600">Amount Received</span>
+                          <span className="text-sm text-gray-600">Uang Diterima</span>
                           <span className="text-sm font-medium text-gray-800">{formatIDR(cashAmount)}</span>
                         </div>
                       </div>
-                      <div className="p-3 flex justify-between items-center bg-white">
-                        <span className="font-medium text-gray-800">Change</span>
+                      <div className="p-2 flex justify-between items-center bg-white">
+                        <span className="font-medium text-gray-800">Kembalian</span>
                         <span className={`font-bold text-base ${cashAmount >= total ? 'text-green-600' : 'text-red-600'}`}>
-                          {cashAmount >= total ? formatIDR(calculateChange()) : 'Insufficient: ' + formatIDR(total - cashAmount)}
+                          {cashAmount >= total ? formatIDR(calculateChange()) : 'Kurang: ' + formatIDR(total - cashAmount)}
                         </span>
                       </div>
                     </div>
@@ -296,70 +296,70 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
                 </div>
               </TabsContent>
               
-              <TabsContent value="card">
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm text-center">
-                  <div className="bg-blue-50 w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center">
-                    <FaCreditCard className="text-blue-500" size={24} />
+              <TabsContent value="card" className="max-h-[calc(50vh-150px)] overflow-y-auto">
+                <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm text-center">
+                  <div className="bg-blue-50 w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center">
+                    <FaCreditCard className="text-blue-500" size={18} />
                   </div>
-                  <h3 className="font-semibold text-gray-800 mb-2">Card Payment</h3>
-                  <p className="text-sm text-gray-600 mb-6">Please swipe or tap your card on the EDC machine</p>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Pembayaran Kartu</h3>
+                  <p className="text-xs text-gray-600 mb-3">Silakan gesek atau tap kartu Anda pada mesin EDC</p>
                   
-                  <div className="flex flex-col items-center justify-center p-4 mb-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl">
-                    <span className="text-sm mb-1 opacity-80">Amount to Pay</span>
-                    <span className="font-bold text-2xl">{formatIDR(total)}</span>
+                  <div className="flex flex-col items-center justify-center p-2 mb-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl">
+                    <span className="text-xs mb-0.5 opacity-80">Jumlah Bayar</span>
+                    <span className="font-bold text-base">{formatIDR(total)}</span>
                   </div>
                   
                   <div className="grid grid-cols-2 gap-3 mt-6">
                     <div className="text-center p-3 border border-gray-200 rounded-lg">
-                      <p className="text-xs text-gray-500 mb-1">Debit Card</p>
-                      <p className="text-sm font-medium">All Banks</p>
+                      <p className="text-xs text-gray-500 mb-1">Kartu Debit</p>
+                      <p className="text-sm font-medium">Semua Bank</p>
                     </div>
                     <div className="text-center p-3 border border-gray-200 rounded-lg">
-                      <p className="text-xs text-gray-500 mb-1">Credit Card</p>
+                      <p className="text-xs text-gray-500 mb-1">Kartu Kredit</p>
                       <p className="text-sm font-medium">Visa / Mastercard</p>
                     </div>
                   </div>
                 </div>
               </TabsContent>
               
-              <TabsContent value="qris">
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm text-center">
-                  <div className="bg-green-50 w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center">
-                    <FaQrcode className="text-green-500" size={24} />
+              <TabsContent value="qris" className="max-h-[calc(50vh-150px)] overflow-y-auto">
+                <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm text-center">
+                  <div className="bg-green-50 w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center">
+                    <FaQrcode className="text-green-500" size={18} />
                   </div>
-                  <h3 className="font-semibold text-gray-800 mb-2">QRIS Payment</h3>
-                  <p className="text-sm text-gray-600 mb-4">Scan the following QR code with your e-wallet app</p>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Pembayaran QRIS</h3>
+                  <p className="text-xs text-gray-600 mb-2">Pindai kode QR berikut dengan aplikasi e-wallet Anda</p>
                   
-                  <div className="w-48 h-48 bg-white p-3 mx-auto mb-4 rounded-lg border border-gray-200 shadow-sm">
+                  <div className="w-36 h-36 bg-white p-2 mx-auto mb-3 rounded-lg border border-gray-200 shadow-sm">
                     <div className="w-full h-full bg-white border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center">
-                      <span className="text-sm text-gray-400">QR Code Demo</span>
+                      <span className="text-sm text-gray-400">Demo Kode QR</span>
                     </div>
                   </div>
                   
-                  <div className="flex flex-col items-center justify-center p-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl">
-                    <span className="text-sm mb-1 opacity-80">Amount to Pay</span>
-                    <span className="font-bold text-xl">{formatIDR(total)}</span>
+                  <div className="flex flex-col items-center justify-center p-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl">
+                    <span className="text-xs mb-0.5 opacity-80">Jumlah Bayar</span>
+                    <span className="font-bold text-base">{formatIDR(total)}</span>
                   </div>
                 </div>
               </TabsContent>
               
-              <TabsContent value="ewallet">
-                <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-                  <div className="flex items-center justify-center mb-5">
-                    <div className="bg-purple-50 w-12 h-12 rounded-full flex items-center justify-center mr-3">
-                      <FaMobileAlt className="text-purple-500" size={18} />
+              <TabsContent value="ewallet" className="max-h-[calc(50vh-150px)] overflow-y-auto">
+                <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
+                  <div className="flex items-center justify-center mb-3">
+                    <div className="bg-purple-50 w-10 h-10 rounded-full flex items-center justify-center mr-2">
+                      <FaMobileAlt className="text-purple-500" size={16} />
                     </div>
                     <div className="text-left">
-                      <h3 className="font-semibold text-gray-800">E-Wallet Payment</h3>
-                      <p className="text-sm text-gray-600">Select your preferred e-wallet</p>
+                      <h3 className="font-semibold text-gray-800 text-sm">Pembayaran E-Wallet</h3>
+                      <p className="text-xs text-gray-600">Pilih e-wallet favorit Anda</p>
                     </div>
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-3 mb-5">
+                  <div className="grid grid-cols-2 gap-2 mb-3">
                     {['GoPay', 'OVO', 'Dana', 'ShopeePay'].map((wallet) => (
                       <button
                         key={wallet}
-                        className="p-3 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-800 hover:bg-purple-50 hover:border-purple-200 transition-colors flex items-center justify-center gap-2"
+                        className="p-2 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-800 hover:bg-purple-50 hover:border-purple-200 transition-colors flex items-center justify-center gap-1"
                       >
                         <div className="w-6 h-6 rounded-full bg-purple-100 flex items-center justify-center">
                           <FaWallet size={10} className="text-purple-500" />
@@ -369,9 +369,9 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
                     ))}
                   </div>
                   
-                  <div className="flex flex-col items-center justify-center p-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl">
-                    <span className="text-sm mb-1 opacity-80">Amount to Pay</span>
-                    <span className="font-bold text-xl">{formatIDR(total)}</span>
+                  <div className="flex flex-col items-center justify-center p-2 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl">
+                    <span className="text-xs mb-0.5 opacity-80">Jumlah Bayar</span>
+                    <span className="font-bold text-base">{formatIDR(total)}</span>
                   </div>
                 </div>
               </TabsContent>
@@ -380,15 +380,15 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
         )}
         
         {!isProcessing && !isSuccess && (
-          <div className="p-6 bg-gray-50 border-t border-gray-200">
+          <div className="p-3 bg-gray-50 border-t border-gray-200 flex-shrink-0">
             <div className="flex gap-3">
               <Button
                 variant="outline"
                 onClick={handleCloseDialog}
-                className="flex-1 border-gray-200 text-gray-700 hover:bg-gray-100 h-12"
+                className="flex-1 border-gray-200 text-gray-700 hover:bg-gray-100 h-9 text-xs"
                 disabled={isProcessing}
               >
-                <FaTimes className="mr-2" size={12} /> Cancel
+                <FaTimes className="mr-2" size={12} /> Batal
               </Button>
               
               <Button
@@ -397,10 +397,10 @@ const PaymentProcessor: React.FC<PaymentProcessorProps> = ({
                   (paymentMethod === 'cash' && cashAmount < total) ||
                   isProcessing
                 }
-                className="flex-1 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white h-12"
+                className="flex-1 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white h-9 text-xs"
               >
                 <FaCheckCircle className="mr-2" size={12} /> 
-                Process Payment
+                Proses Pembayaran
               </Button>
             </div>
           </div>

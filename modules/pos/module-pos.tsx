@@ -9,9 +9,41 @@ import {
 import useBranchInfo from '@/hooks/useBranchInfo';
 import useRoleAccess, { UserRole } from '@/hooks/useRoleAccess';
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Table, TableBody, TableHead, TableHeader, TableRow, TableCell } from "@/components/ui/table";
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from "chart.js";
+import { Line } from "react-chartjs-2";
+
+// register ChartJS components
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
+
+// static sales chart data (demo)
+const salesChartData = {
+  labels: ['Sen','Sel','Rab','Kam','Jum','Sab','Min'],
+  datasets: [{
+    label: 'Penjualan (7 hari)',
+    data: [1200000,1500000,2000000,1800000,2200000,1700000,2100000],
+    borderColor: '#ef4444',
+    backgroundColor: 'rgba(239,68,68,0.1)',
+    tension: 0.3,
+    fill: true
+  }]
+};
+const salesChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  scales: {
+    y: {
+      beginAtZero: true,
+      grid: { color: 'rgba(239,68,68,0.1)' },
+      ticks: { callback: (v:any)=> 'Rp'+(v/1000000).toFixed(1)+'jt' }
+    },
+    x: { grid: { display: false } }
+  }
+};
 
 // Sidebar item component props
 interface SidebarItemProps {
@@ -72,21 +104,62 @@ const ModulePos = () => {
   // Define accessible menu items based on user role
   const [accessibleMenuItems, setAccessibleMenuItems] = useState<string[]>([]);
   
-  // Sample transaction data for demo purposes
-  const [transactionCount, setTransactionCount] = useState<number | null>(null);
-  const [todayRevenue, setTodayRevenue] = useState<number | null>(null);
+  // Dashboard data
+  const [transactionCount, setTransactionCount] = useState<number>(0);
+  const [todayRevenue, setTodayRevenue] = useState<number>(0);
   const [isShiftActive, setIsShiftActive] = useState(false);
-  
-  // Load demo data with slight delay to simulate API call
+  const [lastTransactions, setLastTransactions] = useState<any[] | null>(null);
+  const [topProducts, setTopProducts] = useState<any[] | null>(null);
+  const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
+  const [cashAmount, setCashAmount] = useState<number | ''>('');
+
+  // Load shift status, last transactions, and top products
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setTransactionCount(27);
-      setTodayRevenue(4500000);
-    }, 1500);
-    
-    return () => clearTimeout(timer);
+    async function loadDashboard() {
+      try {
+        const st = await fetch('/api/pos/shifts/status');
+        const js = await st.json();
+        if(js.isActive && js.shiftData) {
+          setIsShiftActive(true);
+          setTransactionCount(js.shiftData.transactions);
+          setTodayRevenue(js.shiftData.totalSales);
+        } else {
+          setIsShiftActive(false);
+          setTransactionCount(0);
+          setTodayRevenue(0);
+        }
+        const tx = await fetch('/api/finance/transactions');
+        const txj = await tx.json();
+        setLastTransactions(txj.transactions.slice(-5).reverse());
+        const pr = await fetch('/api/inventory/products');
+        const prj = await pr.json();
+        setTopProducts(prj.data.slice(0,10));
+      } catch(err) {
+        console.error('Error loading dashboard data:', err);
+      }
+    }
+    loadDashboard();
   }, []);
-  
+
+  // confirm shift open/close
+  const handleShiftConfirm = async () => {
+    try {
+      const res = await fetch('/api/pos/shifts/start',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ startingCash: cashAmount })
+      });
+      const js = await res.json();
+      if(js.success && js.shiftData) {
+        setIsShiftActive(true);
+        setTransactionCount(js.shiftData.transactions);
+        setTodayRevenue(js.shiftData.totalSales);
+      }
+    } catch(err) {
+      console.error('Error starting shift:', err);
+    }
+    setShiftDialogOpen(false);
+  };
+
   // Determine accessible menu items based on user role
   useEffect(() => {
     if (!userRole) return;
@@ -139,9 +212,9 @@ const ModulePos = () => {
     return <ErrorFallback />;
   }
   
-  try {
-    return (
-      <div className="flex h-screen bg-gray-50">
+  return (
+    <>
+    <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
       <div 
         className={`${
@@ -322,11 +395,7 @@ const ModulePos = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {transactionCount === null ? (
-                    <Skeleton className="h-8 w-24" />
-                  ) : (
-                    <div className="text-2xl font-bold text-red-600">{transactionCount}</div>
-                  )}
+                  <div className="text-2xl font-bold text-red-600">{transactionCount}</div>
                   <p className="text-xs text-gray-500 mt-1">Total transaksi hari ini</p>
                 </CardContent>
               </Card>
@@ -340,13 +409,9 @@ const ModulePos = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {todayRevenue === null ? (
-                    <Skeleton className="h-8 w-32" />
-                  ) : (
-                    <div className="text-2xl font-bold text-orange-600">
-                      {formatRupiah(todayRevenue)}
-                    </div>
-                  )}
+                  <div className="text-2xl font-bold text-orange-600">
+                    {formatRupiah(todayRevenue)}
+                  </div>
                   <p className="text-xs text-gray-500 mt-1">Total pendapatan hari ini</p>
                 </CardContent>
               </Card>
@@ -374,7 +439,7 @@ const ModulePos = () => {
                   {/* Only CASHIER, MANAGER, ADMIN can manage shifts */}
                   {(userRole === 'CASHIER' || userRole === 'MANAGER' || userRole === 'ADMIN') ? (
                     <Button 
-                      onClick={handleShiftToggle}
+                      onClick={() => setShiftDialogOpen(true)}
                       className={`mt-3 ${
                         isShiftActive 
                           ? 'bg-red-500 hover:bg-red-600' 
@@ -454,15 +519,74 @@ const ModulePos = () => {
               </Card>
             </div>
           </div>
+
+          {/* Transaksi Terakhir */}
+          <div className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Transaksi Terakhir</CardTitle>
+                <CardDescription>5 transaksi terakhir</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>ID</TableHead>
+                      <TableHead>Tanggal</TableHead>
+                      <TableHead>Jumlah</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lastTransactions && lastTransactions.map(tx=>(
+                      <TableRow key={tx.id}>
+                        <TableCell>{tx.id}</TableCell>
+                        <TableCell>{tx.date}</TableCell>
+                        <TableCell>{formatRupiah(tx.amount)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Chart Penjualan */}
+          <div className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Chart Penjualan</CardTitle>
+              </CardHeader>
+              <CardContent className="h-64">
+                <Line data={salesChartData} options={salesChartOptions} />
+              </CardContent>
+            </Card>
+          </div>
         </main>
       </div>
     </div>
-    );
-  } catch (error) {
-    console.error('Error rendering POS module:', error);
-    setHasError(true);
-    return <ErrorFallback />;
-  }
+
+    <Dialog
+      open={shiftDialogOpen}
+      onOpenChange={setShiftDialogOpen}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{isShiftActive?'Tutup Shift':'Buka Shift'}</DialogTitle>
+        </DialogHeader>
+        <div className="mt-2">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            {isShiftActive?'Jumlah uang di laci':'Masukkan jumlah uang awal di laci'}
+          </label>
+          <input type="number" className="w-full border px-2 py-1" value={cashAmount||''} onChange={e=>setCashAmount(Number(e.target.value))} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={()=>setShiftDialogOpen(false)}>Batal</Button>
+          <Button onClick={handleShiftConfirm} disabled={cashAmount==='' }>Konfirmasi</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
+  );
 };
 
 export default ModulePos;

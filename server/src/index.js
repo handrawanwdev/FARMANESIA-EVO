@@ -3,9 +3,8 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const jwt = require('jsonwebtoken');
-const { PrismaClient } = require('@prisma/client');
-
-const prisma = new PrismaClient();
+// Use the shared Prisma client instance
+const prisma = require('./lib/prisma');
 const app = express();
 
 // Middleware diimport dari file terpisah

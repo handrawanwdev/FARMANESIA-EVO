@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -6,11 +6,15 @@ import { useToast } from '@/components/ui/use-toast';
 
 // Import custom components
 import ProductSearch from '@/modules/pos/components/ProductSearch';
-import CartComponent from '@/modules/pos/components/CartComponent';
 import ProductDetail from '@/modules/pos/components/ProductDetail';
+import CartComponent from '@/modules/pos/components/CartComponent';
 import CustomerSelection from '@/modules/pos/components/CustomerSelection';
 import PaymentProcessor from '@/modules/pos/components/PaymentProcessor';
 import ReceiptGenerator from '@/modules/pos/components/ReceiptGenerator';
+import RealTimeClock from '@/modules/pos/components/RealTimeClock';
+import ShiftManager from '@/modules/pos/components/ShiftManager';
+import POSSidebar from '@/modules/pos/components/POSSidebar';
+import VoucherSelector from '@/modules/pos/components/VoucherSelector';
 
 // Import hooks and data
 import useProduct from '@/hooks/use-product';
@@ -19,32 +23,38 @@ import { Voucher } from '@/pages/api/promotion/vouchers';
 
 // Import the POS Wrapper for shift management integration
 const POSWrapper = dynamic(() => import('@/modules/pos/components/pos-wrapper'), { ssr: false });
-import ShiftStatus from '@/modules/pos/components/shift-status';
+
+// Import UI components
+import { Button } from "@/components/ui/button";
 
 // Icons
-import {
-  FaHome,
-  FaUser,
-  FaShoppingCart,
-  FaBarcode,
-  FaBox,
-  FaCashRegister,
-  FaBoxes,
-  FaClinicMedical,
-  FaHistory,
-  FaChartLine,
-  FaWallet,
-  FaCalendarAlt,
-  FaSignOutAlt,
-  FaUserCircle,
-  FaTicketAlt,
-  FaPercent,
-  FaQuestionCircle,
-  FaPowerOff,
-  FaBell,
-  FaCheckCircle,
-  FaTimes,
-  FaUpload
+import { 
+  FaHome, 
+  FaUser, 
+  FaShoppingCart, 
+  FaBarcode, 
+  FaBox, 
+  FaCashRegister, 
+  FaPrescription, 
+  FaBoxes, 
+  FaClinicMedical, 
+  FaHistory, 
+  FaChartLine, 
+  FaWallet, 
+  FaCalendarAlt, 
+  FaSignOutAlt, 
+  FaUserCircle, 
+  FaTicketAlt, 
+  FaPercent, 
+  FaQuestionCircle, 
+  FaPowerOff, 
+  FaBell, 
+  FaCheckCircle, 
+  FaTimes, 
+  FaUpload, 
+  FaArrowLeft, 
+  FaArrowRight, 
+  FaBars 
 } from "react-icons/fa";
 import { TbDiscount } from 'react-icons/tb';
 
@@ -100,25 +110,72 @@ const KasirUpdated = () => {
   const { toast } = useToast();
   const productHook = useProduct();
   
+  // Current user info - in a real app, this would come from auth context
+  const currentUser = {
+    id: '3',
+    name: 'Budi Santoso',
+    role: 'Kasir'
+  };
+  
   // State for product search and cart
   const [searchQuery, setSearchQuery] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [prescriptionFile, setPrescriptionFile] = useState<File | null>(null);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedProduct, setSelectedProduct] = useState<ProductWithStock | null>(null);
   const [isProductDetailOpen, setIsProductDetailOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [salesData, setSalesData] = useState<any[]>([]);
+  // Sidebar state - collapsed by default
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   
   // State for vouchers and discounts
   const [voucherCode, setVoucherCode] = useState('');
   const [appliedVoucher, setAppliedVoucher] = useState<Voucher | null>(null);
   const [isVoucherListOpen, setIsVoucherListOpen] = useState(false);
   
+  // Reference to VoucherSelector component
+  const voucherDialogRef = useRef<() => void>(() => {});
+  
   // Sample vouchers for demonstration
-  const availableVouchers = [
-    { code: 'SAVE10', discount: 10, description: 'Diskon 10% untuk semua produk' },
-    { code: 'SAVE15', discount: 15, description: 'Diskon 15% untuk semua produk' },
-    { code: 'SAVE20', discount: 20, description: 'Diskon 20% untuk pembelian min. Rp 100.000' }
+  const availableVouchers: Voucher[] = [
+    {
+      id: '1',
+      code: 'SAVE10',
+      discount: 10,
+      discountType: 'percentage',
+      minPurchase: 0,
+      maxDiscount: 50000,
+      validUntil: '2025-12-31T23:59:59Z',
+      description: 'Diskon 10% untuk semua produk',
+      status: 'active',
+      tenantId: 'default-tenant'
+    },
+    {
+      id: '2',
+      code: 'SAVE15',
+      discount: 15,
+      discountType: 'percentage',
+      minPurchase: 50000,
+      maxDiscount: 100000,
+      validUntil: '2025-12-31T23:59:59Z',
+      description: 'Diskon 15% untuk pembelian min. Rp 50.000',
+      status: 'active',
+      tenantId: 'default-tenant'
+    },
+    {
+      id: '3',
+      code: 'SAVE20',
+      discount: 20,
+      discountType: 'percentage',
+      minPurchase: 100000,
+      maxDiscount: 200000,
+      validUntil: '2025-12-31T23:59:59Z',
+      description: 'Diskon 20% untuk pembelian min. Rp 100.000',
+      status: 'active',
+      tenantId: 'default-tenant'
+    }
   ];
   
   // Customer selection states
@@ -144,31 +201,25 @@ const KasirUpdated = () => {
   
   // Prescription states
   const [hasPrescription, setHasPrescription] = useState(false);
-  const [prescriptionFile, setPrescriptionFile] = useState<File | null>(null);
   const [prescriptionPreviewUrl, setPrescriptionPreviewUrl] = useState<string | null>(null);
   const [isPrescriptionModalOpen, setIsPrescriptionModalOpen] = useState(false);
   
-  // Handle prescription file change
-  const handlePrescriptionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const file = e.target.files[0];
-      setPrescriptionFile(file);
-      
-      // Create a preview URL
-      const fileReader = new FileReader();
-      fileReader.onload = () => {
-        setPrescriptionPreviewUrl(fileReader.result as string);
-      };
-      fileReader.readAsDataURL(file);
-      
-      setHasPrescription(true);
-      setIsPrescriptionModalOpen(false);
-      
-      toast({
-        title: "Resep berhasil diunggah",
-        description: `File ${file.name} telah diunggah`,
-      });
-    }
+  // Handle prescription upload
+  const handlePrescriptionUpload = (file: File) => {
+    setPrescriptionFile(file);
+    const fileReader = new FileReader();
+    fileReader.onload = () => {
+      setPrescriptionPreviewUrl(fileReader.result as string);
+    };
+    fileReader.readAsDataURL(file);
+    
+    setHasPrescription(true);
+    setIsPrescriptionModalOpen(false);
+    
+    toast({
+      title: "Resep Diunggah",
+      description: `File ${file.name} berhasil diunggah`,
+    });
   };
 
   // Remove prescription file
@@ -389,73 +440,50 @@ const KasirUpdated = () => {
     setQuantity(1); // Reset quantity when opening product detail
   };
   
-  // Apply voucher code
-  const applyVoucher = () => {
-    if (!voucherCode.trim()) {
+  // Apply voucher directly from the voucher selector
+  const applyVoucher = (voucher: Voucher) => {
+    // Check minimum purchase
+    const subtotal = calculateSubtotal();
+    if (voucher.minPurchase && subtotal < voucher.minPurchase) {
+      const formattedMinPurchase = new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(voucher.minPurchase);
+      
       toast({
-        title: "Kode voucher kosong",
-        description: "Silakan masukkan kode voucher",
+        title: "Minimal pembelian tidak terpenuhi",
+        description: `Minimal pembelian ${formattedMinPurchase} untuk menggunakan voucher ini`,
         variant: "destructive"
       });
       return;
     }
     
-    // Make comparison case-insensitive
-    const voucherToUse = voucherCode.trim().toUpperCase();
-    const voucher = availableVouchers.find(v => v.code.toUpperCase() === voucherToUse);
-    
-    if (!voucher) {
-      toast({
-        title: "Voucher tidak valid",
-        description: "Kode voucher yang Anda masukkan tidak valid",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    // Check minimum purchase for SAVE20
-    if (voucher.code === 'SAVE20') {
-      const subtotal = calculateSubtotal();
-      if (subtotal < 100000) {
-        toast({
-          title: "Minimal pembelian tidak terpenuhi",
-          description: "Minimal pembelian Rp 100.000 untuk menggunakan voucher ini",
-          variant: "destructive"
-        });
-        return;
-      }
-    }
-    
-    // Create a voucher that matches the required interface
-    const validVoucher: Voucher = {
-      id: '1',
-      code: voucher.code,
-      discount: voucher.discount,
-      discountType: 'percentage',
-      minPurchase: 0,
-      validUntil: '2025-12-31T23:59:59Z',
-      description: voucher.description || 'Diskon voucher',
-      status: 'active',
-      tenantId: 'default-tenant'
-    };
-    
-    setAppliedVoucher(validVoucher);
-    setVoucherCode('');
+    setAppliedVoucher(voucher);
     setIsVoucherListOpen(false);
     
     toast({
-      title: "Voucher diterapkan",
-      description: `Voucher ${voucher.code} berhasil diterapkan dengan diskon ${voucher.discount}%`,
+      title: "Voucher berhasil diterapkan",
+      description: `Voucher ${voucher.code} (${voucher.discount}%) telah diterapkan pada pesanan Anda`
+    });
+  };
+
+  // Remove applied voucher
+  const handleRemoveVoucher = () => {
+    setAppliedVoucher(null);
+    
+    toast({
+      title: "Voucher removed",
+      description: "The voucher has been removed from your order",
     });
   };
   
-  // Remove applied voucher
-  const removeVoucher = () => {
-    setAppliedVoucher(null);
-    toast({
-      title: "Voucher dihapus",
-      description: "Voucher telah dihapus dari transaksi ini",
-    });
+  // Handle voucher button in cart
+  const handleVoucherButtonClick = () => {
+    setIsVoucherListOpen(true);
+    // Clear any previous voucher code input
+    setVoucherCode('');
   };
   
   // Handle proceed to payment
@@ -472,145 +500,128 @@ const KasirUpdated = () => {
     setIsCustomerSelectionOpen(true);
   };
   
-  // Render the POS system with red-orange color scheme
+  // Toggle sidebar
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed(!isSidebarCollapsed);
+  };
+
+  // Reset after receipt is shown
+  const handleReceiptClose = () => {
+    setShowReceipt(false);
+    setCart([]);
+    setAppliedVoucher(null);
+    setSelectedCustomer(null);
+    setCashAmount(0);
+    setSelectedPaymentMethod(null);
+    setIsPaymentSuccess(false);
+    setPrescriptionFile(null);
+    // Inform user
+    toast({
+      title: "Transaksi Selesai",
+      description: "Transaksi telah selesai. Keranjang telah dikosongkan.",
+    });
+  };
+  
+  // Handle payment
+  const handlePayment = () => {
+    // Show warning if prescription products exist in cart but no prescription uploaded
+    const hasPrescriptionItems = cart.some(item => item.product.name.toLowerCase().includes('resep'));
+    if (hasPrescriptionItems && !prescriptionFile) {
+      toast({
+        title: "Perhatian",
+        description: "Anda memiliki obat resep di keranjang. Mohon upload resep dokter sebelum melanjutkan.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setIsCustomerSelectionOpen(true);
+  };
+
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-gray-50">
-      {/* Left Sidebar - Navigation */}
-      <div className="w-16 h-screen bg-white border-r border-gray-100 flex flex-col items-center py-4 shadow-sm flex-shrink-0">
-        <Link href="/dashboard" className="mb-6 relative group">
-          <div className="w-11 h-11 bg-gradient-to-r from-red-500 to-orange-500 rounded-lg flex items-center justify-center shadow-md transform transition-all duration-200 group-hover:scale-105">
-            <FaClinicMedical className="text-white" size={20} />
-          </div>
-          <div className="absolute left-16 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-            Farmanesia Dashboard
-          </div>
-        </Link>
-        
-        <div className="flex-1 w-full flex flex-col items-center gap-3">
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaHome className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Dashboard
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-500 flex items-center justify-center group transition-colors">
-            <FaCashRegister className="text-white" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Kasir
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaBoxes className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Inventory
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaUser className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Pelanggan
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaChartLine className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Laporan
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <TbDiscount className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Promo
-            </div>
-          </button>
-        </div>
-        
-        <div className="mt-auto flex flex-col items-center gap-3">
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaBell className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Notifikasi
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaUserCircle className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Profil
-            </div>
-          </button>
-          
-          <button className="relative w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center group hover:bg-red-100 transition-colors">
-            <FaSignOutAlt className="text-red-500" size={18} />
-            <div className="absolute left-12 bg-black text-white text-xs px-2 py-1 rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 whitespace-nowrap z-50">
-              Logout
-            </div>
-          </button>
-        </div>
-      </div>
+    <div className="flex h-screen max-h-screen overflow-hidden bg-gray-50">
+      {/* Sidebar */}
+      <POSSidebar isCollapsed={isSidebarCollapsed} toggleSidebar={toggleSidebar} />
       
-      {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col overflow-hidden">        
+        {/* Header */}
+        <header className="bg-white shadow-sm border-b border-gray-200 z-10">
+          <div className="px-4 sm:px-6">
+            <div className="flex justify-between items-center py-2">
+              <div className="flex items-center space-x-3">
+                <button 
+                  onClick={toggleSidebar} 
+                  className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-md"
+                >
+                  <FaBars size={16} />
+                </button>
+                <Link href="/dashboard" className="flex items-center">
+                  <FaHome className="h-5 w-5 text-red-500" />
+                  <span className="ml-2 text-sm font-medium text-gray-700">Dashboard</span>
+                </Link>
+                <div className="h-5 border-r border-gray-300" />
+                <h1 className="text-lg font-bold text-gray-900">Point of Sale</h1>
+              </div>
+              
+              <div className="flex items-center space-x-4">
+                {/* Real-time clock */}
+                <RealTimeClock className="mr-4" />
+                <div className="flex items-center bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">
+                  <FaCheckCircle className="mr-1" size={10} />
+                  <span>Shift Aktif</span>
+                </div>
+                <div className="ml-3 flex items-center">
+                  <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
+                    <FaUserCircle className="text-red-500" size={14} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-gray-800">Kasir</p>
+                    <p className="text-[10px] text-gray-500">Online</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+      
+        {/* Main Content Area */}
+        <div className="flex-1 flex overflow-hidden">
         {/* Product Search & Listing (Left) */}
-        <div className="w-2/3 p-4 flex flex-col overflow-hidden">
+        <div className="w-2/3 p-3 flex flex-col overflow-hidden">
           {/* Header with Title and User */}
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-3">
             <div>
-              <h1 className="text-2xl font-bold text-gray-800">Kasir FARMANESIA</h1>
-              <p className="text-sm text-gray-500">Sistem Point of Sale dengan UI Modern</p>
+              <h1 className="text-xl font-bold text-gray-800">Kasir FARMANESIA</h1>
+              <p className="text-xs text-gray-500">Sistem Point of Sale dengan UI Modern</p>
             </div>
             
             <div className="flex items-center">
-              <div className="flex items-center bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
-                <FaCheckCircle className="mr-1" size={12} />
+              <div className="flex items-center bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">
+                <FaCheckCircle className="mr-1" size={10} />
                 <span>Shift Aktif</span>
               </div>
-              <div className="ml-4 flex items-center">
-                <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center mr-2">
-                  <FaUserCircle className="text-red-500" size={16} />
+              <div className="ml-3 flex items-center">
+                <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
+                  <FaUserCircle className="text-red-500" size={14} />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-800">Kasir</p>
-                  <p className="text-xs text-gray-500">Online</p>
+                  <p className="text-xs font-medium text-gray-800">Kasir</p>
+                  <p className="text-[10px] text-gray-500">Online</p>
                 </div>
               </div>
             </div>
           </div>
           
           {/* Prescription Button */}
-          <div className="mb-4">
-            <button 
+          <div className="mb-2">
+            <Button
+              variant="ghost"
+              className="bg-gray-100 hover:bg-gray-200 py-1 h-8"
               onClick={() => setIsPrescriptionModalOpen(true)}
-              className={`w-full py-2 px-4 rounded-lg flex items-center justify-center gap-2 ${hasPrescription ? 'bg-green-100 text-green-700' : 'bg-red-50 text-red-600'}`}
             >
-              {hasPrescription ? (
-                <>
-                  <div className="flex-1 text-left flex items-center">
-                    <FaCheckCircle className="mr-2" size={14} />
-                    <span className="font-medium">Resep Dokter Terunggah</span>
-                  </div>
-                  <button 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRemovePrescription();
-                    }}
-                    className="text-red-500 hover:text-red-700"
-                  >
-                    <FaTimes size={14} />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <FaTicketAlt size={14} />
-                  <span>Unggah Resep Dokter</span>
-                </>
-              )}
-            </button>
+              <FaPrescription className="mr-2 h-4 w-4" />
+              <span>Resep</span>
+            </Button>
           </div>
           
           {/* Product Search Component */}
@@ -625,30 +636,40 @@ const KasirUpdated = () => {
         </div>
         
         {/* Cart & Checkout (Right) */}
-        <div className="w-1/3 border-l border-gray-200 flex flex-col">
+        <div className="w-1/3 border-l border-gray-200 flex flex-col overflow-hidden">
           <CartComponent
             cartItems={cart}
             onUpdateQuantity={handleUpdateCartQuantity}
             onRemoveItem={handleRemoveFromCart}
             appliedVoucher={appliedVoucher}
-            onRemoveVoucher={removeVoucher}
+            onRemoveVoucher={handleRemoveVoucher}
+            onApplyVoucher={applyVoucher}
             calculateSubtotal={calculateSubtotal}
             calculateDiscountAmount={calculateDiscountAmount}
             calculateTax={calculateTax}
             calculateTotal={calculateTotal}
-            onProceedToPayment={handleProceedToPayment}
-            onApplyVoucher={applyVoucher}
-            onOpenVoucherDialog={() => setIsVoucherListOpen(true)}
+            onProceedToPayment={handlePayment}
+            onOpenVoucherDialog={handleVoucherButtonClick}
+            onPrescriptionUpload={handlePrescriptionUpload}
           />
         </div>
       </div>
       
+      </div>
       {/* Product Detail Modal */}
       <ProductDetail
         product={selectedProduct}
         isOpen={isProductDetailOpen}
         onClose={() => setIsProductDetailOpen(false)}
         onAddToCart={handleAddSelectedToCart}
+      />
+      
+      {/* Voucher Selector Modal */}
+      <VoucherSelector
+        isOpen={isVoucherListOpen}
+        onClose={() => setIsVoucherListOpen(false)}
+        onApplyVoucher={applyVoucher}
+        currentSubtotal={calculateSubtotal()}
       />
       
       {/* Customer Selection Modal */}
@@ -732,6 +753,8 @@ const KasirUpdated = () => {
         discount={calculateDiscountAmount()}
         tax={calculateTax()}
         total={calculateTotal()}
+        // Add prescription info to receipt data
+        hasPrescription={prescriptionFile !== null}
         onPrint={() => {
           // Reset all states
           setCart([]);
@@ -789,4 +812,7 @@ const KasirUpdated = () => {
 };
 
 // Don't need to wrap with shift validation - the pos-wrapper does this internally
-export default KasirUpdated;
+// Wrap the KasirUpdated component with POSWrapper for shift validation
+export default dynamic(() => Promise.resolve(KasirUpdated), {
+  ssr: false
+});

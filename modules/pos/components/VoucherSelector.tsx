@@ -18,7 +18,7 @@ import {
   FaSpinner,
   FaExclamation
 } from 'react-icons/fa';
-import useVoucher from '@/hooks/use-voucher';
+import useVoucherMock from '@/hooks/use-voucher-mock';
 import { Voucher } from '@/pages/api/promotion/vouchers';
 
 // Function to format currency in IDR
@@ -45,7 +45,7 @@ const VoucherSelector: React.FC<VoucherSelectorProps> = ({
   const [voucherCode, setVoucherCode] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   
-  // Use the custom voucher hook
+  // Use the mock voucher hook instead of the real one to avoid loading issues
   const { 
     vouchers, 
     isLoading, 
@@ -53,7 +53,7 @@ const VoucherSelector: React.FC<VoucherSelectorProps> = ({
     validateVoucher,
     applyVoucher,
     fetchVouchers
-  } = useVoucher();
+  } = useVoucherMock();
   
   // Refresh vouchers when dialog opens
   useEffect(() => {

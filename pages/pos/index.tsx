@@ -8,7 +8,27 @@ const PosPage = () => {
     <PosLayout>
       <ModulePos />
       <div className="container mx-auto max-w-7xl px-4 pb-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+        <h1 className="text-3xl font-bold text-gray-800 mt-6">Dashboard POS</h1>
+        {/* Metrics */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <div className="bg-white rounded-xl shadow p-6 border border-gray-100">
+            <h4 className="text-sm font-medium text-gray-500">Total Penjualan</h4>
+            <p className="text-2xl font-bold text-gray-800">Rp 0</p>
+          </div>
+          <div className="bg-white rounded-xl shadow p-6 border border-gray-100">
+            <h4 className="text-sm font-medium text-gray-500">Transaksi Hari Ini</h4>
+            <p className="text-2xl font-bold text-gray-800">0</p>
+          </div>
+          <div className="bg-white rounded-xl shadow p-6 border border-gray-100">
+            <h4 className="text-sm font-medium text-gray-500">Jumlah Produk</h4>
+            <p className="text-2xl font-bold text-gray-800">0</p>
+          </div>
+          <div className="bg-white rounded-xl shadow p-6 border border-gray-100">
+            <h4 className="text-sm font-medium text-gray-500">Voucher Aktif</h4>
+            <p className="text-2xl font-bold text-gray-800">0</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-8">
           {/* POS Kasir Card */}
           <div className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 hover:shadow-lg transition-shadow">
             <div className="relative h-2 w-full bg-gradient-to-r from-red-200 via-orange-200 to-red-100"></div>

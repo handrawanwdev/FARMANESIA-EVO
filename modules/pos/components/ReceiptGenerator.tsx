@@ -59,6 +59,8 @@ interface ReceiptGeneratorProps {
   cartItems?: CartItem[];
   customer?: Customer | null;
   paymentMethod: 'cash' | 'card' | 'qris' | 'ewallet' | null;
+  // Prescription tracking
+  hasPrescription?: boolean;
   cashAmount?: number;
   subtotal: number;
   discount: number;
@@ -147,23 +149,23 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
   // Format payment method for display
   const getPaymentMethodDisplay = (): string => {
     switch (paymentMethod) {
-      case 'cash': return 'Cash';
-      case 'card': return 'Credit/Debit Card';
+      case 'cash': return 'Tunai';
+      case 'card': return 'Kartu Kredit/Debit';
       case 'qris': return 'QRIS';
       case 'ewallet': return 'E-Wallet';
-      default: return 'Unknown';
+      default: return 'Tidak Diketahui';
     }
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden rounded-xl">
+      <DialogContent className="max-w-md p-0 overflow-hidden rounded-xl max-h-[90vh] flex flex-col">
         {/* Receipt Header with Success Message */}
-        <div className="bg-gradient-to-r from-red-600 to-orange-500 p-5 text-white">
-          <div className="flex items-center justify-between mb-4">
-            <DialogTitle className="text-xl font-bold text-white flex items-center gap-2 m-0">
+        <div className="bg-gradient-to-r from-red-600 to-orange-500 p-3 text-white flex-shrink-0">
+          <div className="flex items-center justify-between mb-2">
+            <DialogTitle className="text-base font-bold text-white flex items-center gap-2 m-0">
               <FaFileInvoice />
-              Payment Receipt
+              Bukti Pembayaran
             </DialogTitle>
             <Button 
               variant="outline" 
@@ -171,57 +173,57 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
               onClick={() => window.print()}
               className="border-white text-white hover:bg-white hover:bg-opacity-10"
             >
-              <FaPrint className="mr-1" size={12} /> Print
+              <FaPrint className="mr-1" size={12} /> Cetak
             </Button>
           </div>
           
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
-              <FaCheckCircle className="text-white" size={24} />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+              <FaCheckCircle className="text-white" size={18} />
             </div>
             <div>
-              <h3 className="font-semibold text-lg">Payment Successful</h3>
-              <p className="opacity-80 text-sm">Transaction ID: {transactionId}</p>
+              <h3 className="font-semibold text-sm">Pembayaran Berhasil</h3>
+              <p className="opacity-80 text-xs">ID Transaksi: {transactionId}</p>
             </div>
           </div>
         </div>
         
         {/* Receipt Content */}
-        <div className="px-6 py-6">
-          <div className="p-8 bg-white">
-            <div className="text-center mb-6">
-              <h2 className="font-bold text-xl text-red-600">FARMANESIA</h2>
-              <div className="h-1 w-32 bg-gradient-to-r from-red-600 to-orange-500 mx-auto my-2"></div>
-              <p className="text-gray-600">Jl. Pharmacy No. 123, Jakarta</p>
-              <p className="text-gray-600">Tel: (021) 123-4567</p>
-              <p className="text-gray-600 text-sm">{new Date(date).toLocaleString('id-ID')}</p>
+        <div className="px-3 py-3 overflow-y-auto flex-grow">
+          <div className="p-3 bg-white">
+            <div className="text-center mb-3">
+              <h2 className="font-bold text-base text-red-600">FARMANESIA</h2>
+              <div className="h-0.5 w-24 bg-gradient-to-r from-red-600 to-orange-500 mx-auto my-1"></div>
+              <p className="text-gray-600 text-xs">Jl. Pharmacy No. 123, Jakarta</p>
+              <p className="text-gray-600 text-xs">Tel: (021) 123-4567</p>
+              <p className="text-gray-600 text-xs">{new Date(date).toLocaleString('id-ID')}</p>
             </div>
           
           </div>
 
           {/* Transaction Info */}
-          <div className="flex justify-between items-center mb-6 text-sm">
+          <div className="flex justify-between items-center mb-3 text-xs">
             <div className="space-y-1">
-              <p className="text-gray-500">Date: <span className="text-gray-800 font-medium">{new Date().toLocaleDateString('en-US', {day: '2-digit', month: 'short', year: 'numeric'})}</span></p>
-              <p className="text-gray-500">Time: <span className="text-gray-800 font-medium">{new Date().toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'})}</span></p>
+              <p className="text-gray-500">Tanggal: <span className="text-gray-800 font-medium">{new Date().toLocaleDateString('id-ID', {day: '2-digit', month: 'long', year: 'numeric'})}</span></p>
+              <p className="text-gray-500">Waktu: <span className="text-gray-800 font-medium">{new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</span></p>
             </div>
             <div className="space-y-1 text-right">
-              <p className="text-gray-500">Cashier: <span className="text-gray-800 font-medium">Admin</span></p>
+              <p className="text-gray-500">Kasir: <span className="text-gray-800 font-medium">Admin</span></p>
               {displayCustomerName && (
-                <p className="text-gray-500">Customer: <span className="text-gray-800 font-medium">{displayCustomerName}</span></p>
+                <p className="text-gray-500">Pelanggan: <span className="text-gray-800 font-medium">{displayCustomerName}</span></p>
               )}
             </div>
           </div>
           
           {/* Items */}
-          <div className="mb-6">
-            <h3 className="font-medium text-gray-800 mb-3 text-sm uppercase">Purchase Details</h3>
+          <div className="mb-3">
+            <h3 className="font-medium text-gray-800 mb-2 text-xs uppercase">Detail Pembelian</h3>
             <div className="bg-gray-50 rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-gray-200 text-red-600">
-                    <th className="text-left py-2">Item</th>
-                    <th className="text-center py-2">Qty</th>
+                    <th className="text-left py-2">Produk</th>
+                    <th className="text-center py-2">Jumlah</th>
                     <th className="text-right py-2">Subtotal</th>
                   </tr>
                 </thead>
@@ -242,7 +244,7 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
           </div>
           
           {/* Summary */}
-          <div className="bg-gray-50 rounded-xl p-4 mb-6">
+          <div className="bg-gray-50 rounded-xl p-3 mb-3">
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span>Subtotal</span>
@@ -294,9 +296,9 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
           </div>
           
           {/* Footer */}
-          <div className="text-center border-t border-gray-100 pt-5">
-            <p className="font-medium text-gray-800">Thank You For Your Visit</p>
-            <p className="text-gray-500 text-xs mt-1">Please keep this receipt as proof of payment</p>
+          <div className="text-center border-t border-gray-100 pt-3">
+            <p className="font-medium text-gray-800">Terima Kasih Atas Kunjungan Anda</p>
+            <p className="text-gray-500 text-xs mt-1">Simpan struk ini sebagai bukti pembayaran</p>
           </div>
         </div>
         
@@ -304,12 +306,12 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
         {isWhatsappInputVisible && (
           <div className="px-6 pb-6">
             <div className="border border-red-100 rounded-xl p-4 bg-red-50">
-              <h4 className="text-sm font-medium text-gray-800 mb-3">Enter WhatsApp Number</h4>
+              <h4 className="text-sm font-medium text-gray-800 mb-3">Masukkan Nomor WhatsApp</h4>
               <div className="flex gap-2">
                 <Input
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
-                  placeholder="Example: 081234567890"
+                  placeholder="Contoh: 081234567890"
                   className="border-red-200 focus:border-red-400 focus:ring-red-400"
                 />
                 <Button 
@@ -317,7 +319,7 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
                   disabled={!whatsappNumber || whatsappNumber.length < 10}
                   className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white"
                 >
-                  Send
+                  Kirim
                 </Button>
               </div>
             </div>
@@ -325,8 +327,8 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
         )}
         
         {/* Footer Actions */}
-        <div className="p-6 bg-gray-50 border-t border-gray-200">
-          <div className="flex justify-between mt-8">
+        <div className="p-3 bg-gray-50 border-t border-gray-200 flex-shrink-0">
+          <div className="flex justify-between">
             <Button 
               variant="outline" 
               className="flex items-center gap-1"
