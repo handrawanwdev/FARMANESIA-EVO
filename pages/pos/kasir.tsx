@@ -654,12 +654,7 @@ const KasirUpdated = () => {
                   <span className="text-xs font-medium">Scan Barcode</span>
                 </button>
                 
-                {/* Pengaturan Struk */}
-                <Link href="/pos/settings" className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-colors shadow-sm">
-                  <FaCog size={14} />
-                  <span className="text-xs font-medium">Pengaturan Struk</span>
-                </Link>
-                
+
                 {/* Tombol Buka/Tutup Shift */}
                 <button
                   onClick={() => setIsShiftDialogOpen(true)}
@@ -694,32 +689,10 @@ const KasirUpdated = () => {
               <p className="text-xs text-gray-500">Sistem Point of Sale dengan UI Modern</p>
             </div>
             
-            <div className="flex items-center">
 
-              <div className="ml-3 flex items-center">
-                <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
-                  <FaUserCircle className="text-red-500" size={14} />
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-gray-800">Kasir</p>
-                  <p className="text-[10px] text-gray-500">Online</p>
-                </div>
-              </div>
-            </div>
           </div>
           
-          {/* Prescription Button */}
-          <div className="mb-2">
-            <Button
-              variant="ghost"
-              className="bg-gray-100 hover:bg-gray-200 py-1 h-8"
-              onClick={() => setIsPrescriptionModalOpen(true)}
-            >
-              <FaPrescription className="mr-2 h-4 w-4" />
-              <span>Resep</span>
-            </Button>
-          </div>
-          
+
           {/* Product Search Component */}
           <div className="flex-1 overflow-hidden">
             <ProductSearch

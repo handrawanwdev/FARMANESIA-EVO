@@ -176,9 +176,9 @@ const CartComponent: React.FC<CartComponentProps> = ({
             <div className="flex items-center space-x-1.5">
               {/* Product info */}
               <div className="flex-1 min-w-0 pr-2">
-                <h4 className="text-xs font-medium text-gray-800 line-clamp-1">{item.product.name}</h4>
+                <h4 className="text-sm font-medium text-gray-800 line-clamp-1">{item.product.name}</h4>
                 <div className="flex items-baseline mt-0.5">
-                  <span className="text-xs font-bold text-red-600">{formatIDR(item.product.price)}</span>
+                  <span className="text-sm font-bold text-red-600">{formatIDR(item.product.price)}</span>
                   {item.discount !== undefined && item.discount > 0 && (
                     <span className="ml-1 text-[10px] text-gray-500 line-through">
                       {formatIDR(item.product.price * (1 + item.discount / 100))}
@@ -219,7 +219,7 @@ const CartComponent: React.FC<CartComponentProps> = ({
             
             {/* Item total */}
             <div className="flex justify-end mt-0.5">
-              <span className="text-xs text-gray-500">{formatIDR(item.subtotal)}</span>
+              <span className="text-sm text-gray-500">{formatIDR(item.subtotal)}</span>
             </div>
           </div>
         ))}
