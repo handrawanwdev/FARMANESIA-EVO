@@ -54,6 +54,34 @@ import {
   FaUpload, 
   FaArrowLeft, 
   FaArrowRight, 
+  FaSearch, 
+  FaUserPlus, 
+  FaCreditCard, 
+  FaPlus, 
+  FaMinus, 
+  FaTrash, 
+  FaFilter, 
+  FaUsers, 
+  FaPercentage, 
+  FaBoxOpen, 
+  FaStore, 
+  FaChevronLeft, 
+  FaChevronRight, 
+  FaCheck, 
+  FaReceipt, 
+  FaInfoCircle, 
+  FaMapMarkerAlt, 
+  FaWarehouse, 
+  FaTag, 
+  FaClock, 
+  FaCalendar, 
+  FaMoneyCheck, 
+  FaChevronDown, 
+  FaWhatsapp, 
+  FaPrint, 
+  FaDownload, 
+  FaExclamationTriangle,
+  FaUserClock, 
   FaBars 
 } from "react-icons/fa";
 import { TbDiscount } from 'react-icons/tb';
@@ -602,6 +630,15 @@ const KasirUpdated = () => {
               <div className="flex items-center space-x-4">
                 {/* Real-time clock */}
                 <RealTimeClock className="mr-4" />
+                
+                {/* Tombol Buka/Tutup Shift */}
+                <button
+                  onClick={() => setIsShiftDialogOpen(true)}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-colors shadow-sm"
+                >
+                  <FaUserClock size={14} />
+                  <span className="text-xs font-medium">{currentShift && currentShift.active ? "Tutup Shift" : "Buka Shift"}</span>
+                </button>
 
                 <div className="ml-3 flex items-center">
                   <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
