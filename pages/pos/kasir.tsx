@@ -24,31 +24,27 @@ import { Voucher } from '@/pages/api/promotion/vouchers';
 // Import the POS Wrapper for shift management integration
 const POSWrapper = dynamic(() => import('@/modules/pos/components/pos-wrapper'), { ssr: false });
 
+// Import barcode scanner components
+const BarcodeScannerCamera = dynamic(() => import('@/modules/pos/components/BarcodeScannerCamera'), { ssr: false });
+
 // Import UI components
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 // Icons
 import { 
-  FaHome, 
-  FaUser, 
-  FaShoppingCart, 
   FaBarcode, 
-  FaBox, 
-  FaCashRegister, 
-  FaPrescription, 
-  FaBoxes, 
-  FaClinicMedical, 
-  FaHistory, 
-  FaChartLine, 
-  FaWallet, 
-  FaCalendarAlt, 
-  FaSignOutAlt, 
   FaUserCircle, 
   FaTicketAlt, 
   FaPercent, 
   FaQuestionCircle, 
-  FaPowerOff, 
+  FaPowerOff,
+  FaHome,
+  FaCog,
+  FaBars,
+  FaUserClock,
+  FaPrescription,
+  FaQrcode, 
   FaBell, 
   FaCheckCircle, 
   FaTimes, 
@@ -82,8 +78,7 @@ import {
   FaPrint, 
   FaDownload, 
   FaExclamationTriangle,
-  FaUserClock, 
-  FaBars 
+  // Eliminados duplicados
 } from "react-icons/fa";
 import { TbDiscount } from 'react-icons/tb';
 
@@ -158,6 +153,9 @@ const KasirUpdated = () => {
   const [salesData, setSalesData] = useState<any[]>([]);
   // Sidebar state - collapsed by default
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+  
+  // State for barcode scanner camera
+  const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
   
   // State untuk manajemen shift
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
@@ -480,21 +478,36 @@ const KasirUpdated = () => {
   // Handle barcode search
   const handleBarcodeSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && barcodeInput.trim() !== '') {
-      // Find product by barcode
-      const product = productHook.products?.find(
-        (p: ProductWithStock) => p.barcode === barcodeInput.trim()
-      );
-      
-      if (product) {
-        handleAddToCart(product);
-        setBarcodeInput('');
-      } else {
-        toast({
-          title: "Produk tidak ditemukan",
-          description: `Tidak ada produk dengan barcode ${barcodeInput}`,
-          variant: "destructive",
-        });
-      }
+      searchProductByBarcode(barcodeInput.trim());
+    }
+  };
+  
+  // Handle barcode scan result
+  const handleBarcodeScan = (barcode: string) => {
+    searchProductByBarcode(barcode);
+  };
+  
+  // Search product by barcode
+  const searchProductByBarcode = (barcode: string) => {
+    // Find product by barcode
+    const product = productHook.products?.find(
+      (p: ProductWithStock) => p.barcode === barcode
+    );
+    
+    if (product) {
+      handleAddToCart(product);
+      setBarcodeInput('');
+      toast({
+        title: "Produk ditemukan",
+        description: `${product.name} ditambahkan ke keranjang`,
+        variant: "default",
+      });
+    } else {
+      toast({
+        title: "Produk tidak ditemukan",
+        description: `Tidak ada produk dengan barcode ${barcode}`,
+        variant: "destructive",
+      });
     }
   };
   
@@ -631,6 +644,21 @@ const KasirUpdated = () => {
               <div className="flex items-center space-x-4">
                 {/* Real-time clock */}
                 <RealTimeClock className="mr-4" />
+                
+                {/* Barcode Scanner Button */}
+                <button
+                  onClick={() => setIsBarcodeScannerOpen(true)}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-colors shadow-sm"
+                >
+                  <FaBarcode size={14} />
+                  <span className="text-xs font-medium">Scan Barcode</span>
+                </button>
+                
+                {/* Pengaturan Struk */}
+                <Link href="/pos/settings" className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-colors shadow-sm">
+                  <FaCog size={14} />
+                  <span className="text-xs font-medium">Pengaturan Struk</span>
+                </Link>
                 
                 {/* Tombol Buka/Tutup Shift */}
                 <button
@@ -895,6 +923,13 @@ const KasirUpdated = () => {
           />
         </DialogContent>
       </Dialog>
+      
+      {/* Barcode Scanner Camera */}
+      <BarcodeScannerCamera 
+        isOpen={isBarcodeScannerOpen}
+        onClose={() => setIsBarcodeScannerOpen(false)}
+        onScan={handleBarcodeScan}
+      />
     </div>
   );
 };

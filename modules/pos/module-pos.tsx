@@ -133,7 +133,17 @@ const ModulePos = () => {
         setLastTransactions(txj.transactions.slice(-5).reverse());
         const pr = await fetch('/api/inventory/products');
         const prj = await pr.json();
-        setTopProducts(prj.data.slice(0,10));
+        // Verificar si prj.data es un array antes de usar slice
+        if (prj.data && Array.isArray(prj.data)) {
+          setTopProducts(prj.data.slice(0, 10));
+        } else if (prj.products && Array.isArray(prj.products)) {
+          // Alternativa si los datos están en prj.products en lugar de prj.data
+          setTopProducts(prj.products.slice(0, 10));
+        } else {
+          // Fallback: establecer una matriz vacía o mostrar un mensaje de error
+          console.warn('Formato de datos de productos inesperado:', prj);
+          setTopProducts([]);
+        }
       } catch(err) {
         console.error('Error loading dashboard data:', err);
       }

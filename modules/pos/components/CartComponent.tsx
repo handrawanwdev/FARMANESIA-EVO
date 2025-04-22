@@ -145,7 +145,7 @@ const CartComponent: React.FC<CartComponentProps> = ({
           </div>
           <Button 
             onClick={onProceedToPayment}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
+            className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white shadow-md" 
             disabled
           >
             <span>Lanjut ke Pembayaran</span>

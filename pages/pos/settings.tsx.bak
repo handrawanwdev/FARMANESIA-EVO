@@ -1,0 +1,813 @@
+import React, { useState, useEffect } from 'react';
+import { NextPage } from 'next';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle, 
+  CardDescription 
+} from '@/components/ui/card';
+import { 
+  Tabs, 
+  TabsContent, 
+  TabsList, 
+  TabsTrigger 
+} from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
+import { useToast } from '@/components/ui/use-toast';
+import { 
+  FaCog, 
+  FaPrint, 
+  FaFileInvoice, 
+  FaWrench, 
+  FaSave, 
+  FaPaperPlane,
+  FaHome,
+  FaBarcode,
+  FaShoppingCart,
+  FaReceipt,
+  FaPercentage,
+  FaBoxes,
+  FaUsers,
+  FaChartLine,
+  FaBars,
+  FaChevronRight,
+  FaUserClock,
+  FaUserCircle,
+  FaClock,
+  FaCalendar
+} from 'react-icons/fa';
+
+
+
+interface PrinterSettings {
+  printerName: string;
+  printerType: 'thermal' | 'inkjet' | 'laser' | 'dotmatrix';
+  connectionType: 'usb' | 'bluetooth' | 'network' | 'serial';
+  ipAddress?: string;
+  port?: string;
+  driverName?: string;
+}
+
+interface ReceiptSettings {
+  paperSize: '58mm' | '80mm' | 'a4' | 'letter';
+  paperWidth: number;
+  paperHeight: number;
+  fontSize: number;
+  headerText: string;
+  footerText: string;
+  showLogo: boolean;
+  showBarcode: boolean;
+  showTimestamp: boolean;
+  showCashierName: boolean;
+  showCustomerInfo: boolean;
+  showTaxDetails: boolean;
+  additionalText: string;
+}
+
+const defaultPrinterSettings: PrinterSettings = {
+  printerName: '',
+  printerType: 'thermal',
+  connectionType: 'usb',
+  ipAddress: '',
+  port: '',
+  driverName: '',
+};
+
+const defaultReceiptSettings: ReceiptSettings = {
+  paperSize: '80mm',
+  paperWidth: 80,
+  paperHeight: 297,
+  fontSize: 10,
+  headerText: 'FARMANESIA APOTEK',
+  footerText: 'Terima kasih telah berbelanja',
+  showLogo: true,
+  showBarcode: true,
+  showTimestamp: true,
+  showCashierName: true,
+  showCustomerInfo: true,
+  showTaxDetails: true,
+  additionalText: '',
+};
+
+const SettingsPage: NextPage = () => {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<string>('printer');
+  const [isTestingPrinter, setIsTestingPrinter] = useState<boolean>(false);
+  const [printerSettings, setPrinterSettings] = useState<PrinterSettings>(defaultPrinterSettings);
+  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings>(defaultReceiptSettings);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(true);
+  
+  // Load saved settings on component mount
+  useEffect(() => {
+    const loadSettings = () => {
+      try {
+        const savedPrinterSettings = localStorage.getItem('pos-printer-settings');
+        const savedReceiptSettings = localStorage.getItem('pos-receipt-settings');
+        
+        if (savedPrinterSettings) {
+          setPrinterSettings(JSON.parse(savedPrinterSettings));
+        }
+        
+        if (savedReceiptSettings) {
+          setReceiptSettings(JSON.parse(savedReceiptSettings));
+        }
+      } catch (error) {
+        console.error('Error loading settings:', error);
+        toast({
+          title: 'Kesalahan',
+          description: 'Gagal memuat pengaturan tersimpan',
+          variant: 'destructive',
+        });
+      }
+    };
+    
+    loadSettings();
+  }, [toast]);
+  
+  // Save printer settings
+  const handleSavePrinterSettings = () => {
+    try {
+      localStorage.setItem('pos-printer-settings', JSON.stringify(printerSettings));
+      toast({
+        title: 'Sukses',
+        description: 'Pengaturan printer berhasil disimpan',
+        variant: 'default',
+      });
+    } catch (error) {
+      console.error('Error saving printer settings:', error);
+      toast({
+        title: 'Kesalahan',
+        description: 'Gagal menyimpan pengaturan printer',
+        variant: 'destructive',
+      });
+    }
+  };
+  
+  // Save receipt settings
+  const handleSaveReceiptSettings = () => {
+    try {
+      localStorage.setItem('pos-receipt-settings', JSON.stringify(receiptSettings));
+      toast({
+        title: 'Sukses',
+        description: 'Pengaturan struk berhasil disimpan',
+        variant: 'default',
+      });
+    } catch (error) {
+      console.error('Error saving receipt settings:', error);
+      toast({
+        title: 'Kesalahan',
+        description: 'Gagal menyimpan pengaturan struk',
+        variant: 'destructive',
+      });
+    }
+  };
+  
+  // Update printer settings
+  const updatePrinterSetting = (key: keyof PrinterSettings, value: any) => {
+    setPrinterSettings((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
+  };
+  
+  // Update receipt settings
+  const updateReceiptSetting = (key: keyof ReceiptSettings, value: any) => {
+    setReceiptSettings((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
+  };
+  
+  // Test print
+  const handleTestPrint = async () => {
+    setIsTestingPrinter(true);
+    
+    try {
+      // Simulate printer test
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      toast({
+        title: 'Sukses',
+        description: 'Pengujian printer berhasil',
+        variant: 'default',
+      });
+    } catch (error) {
+      console.error('Error testing printer:', error);
+      toast({
+        title: 'Kesalahan',
+        description: 'Gagal menguji printer',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsTestingPrinter(false);
+    }
+  };
+  
+  // Reset to default settings
+  const handleResetPrinterSettings = () => {
+    setPrinterSettings(defaultPrinterSettings);
+    toast({
+      title: 'Reset',
+      description: 'Pengaturan printer dikembalikan ke default',
+    });
+  };
+  
+  const handleResetReceiptSettings = () => {
+    setReceiptSettings(defaultReceiptSettings);
+    toast({
+      title: 'Reset',
+      description: 'Pengaturan struk dikembalikan ke default',
+    });
+  };
+  
+  // Toggle sidebar
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed(!isSidebarCollapsed);
+  };
+
+  return (
+    <div className="flex h-screen max-h-screen overflow-hidden bg-gray-50">
+      {/* Sidebar */}
+      <div className="bg-gradient-to-b from-red-700 to-red-900 text-white flex flex-col h-full transition-all duration-300 w-16">
+        <div className="p-3 border-b border-red-800 flex items-center justify-between h-14">
+          <button className="text-white p-1 rounded hover:bg-red-800 ml-auto w-full flex justify-center" onClick={toggleSidebar}>
+            <FaChevronRight size={16} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto hide-scrollbar">
+          <nav className="mt-2">
+            <Link href="/pos" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaHome /></span>
+            </Link>
+            <Link href="/pos/kasir" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaShoppingCart /></span>
+            </Link>
+            <Link href="/pos/transaksi" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaReceipt /></span>
+            </Link>
+            <Link href="/pos/discounts" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaPercentage /></span>
+            </Link>
+            <Link href="/inventory/products" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaBoxes /></span>
+            </Link>
+            <Link href="/customers" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaUsers /></span>
+            </Link>
+            <Link href="/pos/reports" className="flex items-center px-3 py-2.5 text-red-100 hover:bg-red-800 hover:text-white justify-center">
+              <span className="text-xl"><FaChartLine /></span>
+            </Link>
+            <Link href="/pos/settings" className="flex items-center px-3 py-2.5 bg-red-800 text-white justify-center">
+              <span className="text-xl"><FaCog /></span>
+            </Link>
+          </nav>
+        </div>
+        <div className="p-3 border-t border-red-800 flex items-center justify-center">
+          <div className="text-xs text-red-200">©</div>
+        </div>
+      </div>
+      
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header */}
+        <header className="bg-white shadow-sm border-b border-gray-200 z-10">
+          <div className="px-4 sm:px-6">
+            <div className="flex justify-between items-center py-2">
+              <div className="flex items-center space-x-3">
+                <button 
+                  onClick={toggleSidebar} 
+                  className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-md"
+                >
+                  <FaBars size={16} />
+                </button>
+                <Link href="/dashboard" className="flex items-center">
+                  <FaHome className="h-5 w-5 text-red-500" />
+                  <span className="ml-2 text-sm font-medium text-gray-700">Dashboard</span>
+                </Link>
+                <div className="h-5 border-r border-gray-300" />
+                <h1 className="text-lg font-bold text-gray-900">Point of Sale</h1>
+              </div>
+              
+              <div className="flex items-center space-x-4">
+                {/* Real-time clock */}
+                <div className="flex items-center mr-4">
+                  <div className="p-2 bg-red-50 rounded-lg mr-3">
+                    <FaClock className="text-red-500" />
+                  </div>
+                  <div>
+                    <p className="text-xl font-bold text-gray-800">10:05:30</p>
+                    <p className="text-sm text-gray-500">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                  </div>
+                </div>
+
+                {/* Barcode Button */}
+                <Link href="/pos/kasir" className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-colors shadow-sm">
+                  <FaBarcode size={14} />
+                  <span className="text-xs font-medium">Scan Barcode</span>
+                </Link>
+
+                {/* Settings active */}
+                <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg shadow-sm">
+                  <FaCog size={14} />
+                  <span className="text-xs font-medium">Pengaturan Struk</span>
+                </div>
+
+                {/* Shift button */}
+                <button className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-lg hover:from-red-700 hover:to-orange-600 transition-colors shadow-sm">
+                  <FaUserClock size={14} />
+                  <span className="text-xs font-medium">Buka Shift</span>
+                </button>
+
+                <div className="ml-3 flex items-center">
+                  <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
+                    <FaUserCircle className="text-red-500" size={14} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-gray-800">Kasir</p>
+                    <p className="text-[10px] text-gray-500">Online</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <div className="container mx-auto py-6 px-4 overflow-y-auto">
+          <h1 className="text-2xl font-bold mb-6 flex items-center gap-2">
+            <FaCog className="text-red-500" />
+            Pengaturan POS
+          </h1>
+      
+      <Tabs
+        defaultValue="printer"
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="w-full"
+      >
+        <TabsList className="grid w-full grid-cols-2 mb-6">
+          <TabsTrigger
+            value="printer"
+            className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white"
+          >
+            <FaPrint className="mr-2" /> Printer
+          </TabsTrigger>
+          <TabsTrigger
+            value="receipt"
+            className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white"
+          >
+            <FaFileInvoice className="mr-2" /> Struk
+          </TabsTrigger>
+        </TabsList>
+        
+        {/* Printer Settings */}
+        <TabsContent value="printer">
+          <Card>
+            <CardHeader className="bg-gradient-to-r from-red-500 to-orange-400 text-white">
+              <CardTitle className="flex items-center gap-2">
+                <FaPrint />
+                Pengaturan Printer
+              </CardTitle>
+              <CardDescription className="text-white text-opacity-90">
+                Konfigurasi printer untuk mencetak struk pembayaran
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-3">
+                    <Label htmlFor="printerName">Nama Printer</Label>
+                    <Input
+                      id="printerName"
+                      placeholder="Contoh: Epson TM-T82"
+                      value={printerSettings.printerName}
+                      onChange={(e) => updatePrinterSetting('printerName', e.target.value)}
+                    />
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <Label htmlFor="printerType">Jenis Printer</Label>
+                    <Select
+                      value={printerSettings.printerType}
+                      onValueChange={(value) => updatePrinterSetting('printerType', value)}
+                    >
+                      <SelectTrigger id="printerType">
+                        <SelectValue placeholder="Pilih jenis printer" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="thermal">Thermal</SelectItem>
+                        <SelectItem value="inkjet">Inkjet</SelectItem>
+                        <SelectItem value="laser">Laser</SelectItem>
+                        <SelectItem value="dotmatrix">Dot Matrix</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                
+                <div className="space-y-3">
+                  <Label htmlFor="connectionType">Jenis Koneksi</Label>
+                  <Select
+                    value={printerSettings.connectionType}
+                    onValueChange={(value) => updatePrinterSetting('connectionType', value)}
+                  >
+                    <SelectTrigger id="connectionType">
+                      <SelectValue placeholder="Pilih jenis koneksi" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="usb">USB</SelectItem>
+                      <SelectItem value="bluetooth">Bluetooth</SelectItem>
+                      <SelectItem value="network">Network/IP</SelectItem>
+                      <SelectItem value="serial">Serial</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                {printerSettings.connectionType === 'network' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-3">
+                      <Label htmlFor="ipAddress">Alamat IP</Label>
+                      <Input
+                        id="ipAddress"
+                        placeholder="Contoh: 192.168.1.100"
+                        value={printerSettings.ipAddress}
+                        onChange={(e) => updatePrinterSetting('ipAddress', e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-3">
+                      <Label htmlFor="port">Port</Label>
+                      <Input
+                        id="port"
+                        placeholder="Contoh: 9100"
+                        value={printerSettings.port}
+                        onChange={(e) => updatePrinterSetting('port', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+                
+                <div className="space-y-3">
+                  <Label htmlFor="driverName">Nama Driver (opsional)</Label>
+                  <Input
+                    id="driverName"
+                    placeholder="Contoh: EPSON TM-T82 Receipt"
+                    value={printerSettings.driverName}
+                    onChange={(e) => updatePrinterSetting('driverName', e.target.value)}
+                  />
+                </div>
+                
+                <Separator className="my-4" />
+                
+                <div className="flex flex-col sm:flex-row gap-3 justify-between">
+                  <div className="flex gap-3">
+                    <Button
+                      variant="outline"
+                      onClick={handleResetPrinterSettings}
+                      className="border-red-200 text-red-600 hover:bg-red-50"
+                    >
+                      Reset ke Default
+                    </Button>
+                    <Button
+                      onClick={handleTestPrint}
+                      disabled={isTestingPrinter}
+                      className="bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600"
+                    >
+                      {isTestingPrinter ? (
+                        <>
+                          <span className="animate-spin mr-2">⟳</span> Menguji...
+                        </>
+                      ) : (
+                        <>
+                          <FaPrint className="mr-2" /> Test Print
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <Button
+                    onClick={handleSavePrinterSettings}
+                    className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
+                  >
+                    <FaSave className="mr-2" /> Simpan Pengaturan
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        
+        {/* Receipt Settings */}
+        <TabsContent value="receipt">
+          <Card>
+            <CardHeader className="bg-gradient-to-r from-red-500 to-orange-400 text-white">
+              <CardTitle className="flex items-center gap-2">
+                <FaFileInvoice />
+                Pengaturan Struk
+              </CardTitle>
+              <CardDescription className="text-white text-opacity-90">
+                Konfigurasi tampilan dan ukuran struk pembayaran
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-3">
+                    <Label htmlFor="paperSize">Ukuran Kertas</Label>
+                    <Select
+                      value={receiptSettings.paperSize}
+                      onValueChange={(value: any) => updateReceiptSetting('paperSize', value)}
+                    >
+                      <SelectTrigger id="paperSize">
+                        <SelectValue placeholder="Pilih ukuran kertas" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="58mm">58mm (Thermal kecil)</SelectItem>
+                        <SelectItem value="80mm">80mm (Thermal standar)</SelectItem>
+                        <SelectItem value="a4">A4</SelectItem>
+                        <SelectItem value="letter">Letter</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <Label htmlFor="fontSize">Ukuran Font</Label>
+                    <Select
+                      value={receiptSettings.fontSize.toString()}
+                      onValueChange={(value) => updateReceiptSetting('fontSize', parseInt(value))}
+                    >
+                      <SelectTrigger id="fontSize">
+                        <SelectValue placeholder="Pilih ukuran font" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="8">Kecil (8pt)</SelectItem>
+                        <SelectItem value="10">Normal (10pt)</SelectItem>
+                        <SelectItem value="12">Besar (12pt)</SelectItem>
+                        <SelectItem value="14">Sangat Besar (14pt)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                
+                {receiptSettings.paperSize === '58mm' || receiptSettings.paperSize === '80mm' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-3">
+                      <Label htmlFor="paperWidth">Lebar Kertas (mm)</Label>
+                      <Input
+                        id="paperWidth"
+                        type="number"
+                        value={receiptSettings.paperWidth}
+                        onChange={(e) => updateReceiptSetting('paperWidth', parseInt(e.target.value))}
+                      />
+                    </div>
+                    <div className="space-y-3">
+                      <Label htmlFor="paperHeight">Maksimum Tinggi (mm, 0 = tidak terbatas)</Label>
+                      <Input
+                        id="paperHeight"
+                        type="number"
+                        value={receiptSettings.paperHeight}
+                        onChange={(e) => updateReceiptSetting('paperHeight', parseInt(e.target.value))}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                
+                <div className="space-y-3">
+                  <Label htmlFor="headerText">Teks Header</Label>
+                  <Input
+                    id="headerText"
+                    placeholder="Teks yang muncul di bagian atas struk"
+                    value={receiptSettings.headerText}
+                    onChange={(e) => updateReceiptSetting('headerText', e.target.value)}
+                  />
+                </div>
+                
+                <div className="space-y-3">
+                  <Label htmlFor="footerText">Teks Footer</Label>
+                  <Input
+                    id="footerText"
+                    placeholder="Teks yang muncul di bagian bawah struk"
+                    value={receiptSettings.footerText}
+                    onChange={(e) => updateReceiptSetting('footerText', e.target.value)}
+                  />
+                </div>
+                
+                <div className="space-y-3">
+                  <Label htmlFor="additionalText">Teks Tambahan</Label>
+                  <Input
+                    id="additionalText"
+                    placeholder="Informasi tambahan (promosi, dll)"
+                    value={receiptSettings.additionalText}
+                    onChange={(e) => updateReceiptSetting('additionalText', e.target.value)}
+                  />
+                </div>
+                
+                <Separator className="my-4" />
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 gap-x-6">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showLogo"
+                      checked={receiptSettings.showLogo}
+                      onCheckedChange={(checked) => updateReceiptSetting('showLogo', !!checked)}
+                      className="data-[state=checked]:bg-red-500 data-[state=checked]:border-red-500"
+                    />
+                    <Label htmlFor="showLogo" className="cursor-pointer">Tampilkan Logo</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showBarcode"
+                      checked={receiptSettings.showBarcode}
+                      onCheckedChange={(checked) => updateReceiptSetting('showBarcode', !!checked)}
+                      className="data-[state=checked]:bg-red-500 data-[state=checked]:border-red-500"
+                    />
+                    <Label htmlFor="showBarcode" className="cursor-pointer">Tampilkan Barcode/QR</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showTimestamp"
+                      checked={receiptSettings.showTimestamp}
+                      onCheckedChange={(checked) => updateReceiptSetting('showTimestamp', !!checked)}
+                      className="data-[state=checked]:bg-red-500 data-[state=checked]:border-red-500"
+                    />
+                    <Label htmlFor="showTimestamp" className="cursor-pointer">Tampilkan Tanggal & Waktu</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showCashierName"
+                      checked={receiptSettings.showCashierName}
+                      onCheckedChange={(checked) => updateReceiptSetting('showCashierName', !!checked)}
+                      className="data-[state=checked]:bg-red-500 data-[state=checked]:border-red-500"
+                    />
+                    <Label htmlFor="showCashierName" className="cursor-pointer">Tampilkan Nama Kasir</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showCustomerInfo"
+                      checked={receiptSettings.showCustomerInfo}
+                      onCheckedChange={(checked) => updateReceiptSetting('showCustomerInfo', !!checked)}
+                      className="data-[state=checked]:bg-red-500 data-[state=checked]:border-red-500"
+                    />
+                    <Label htmlFor="showCustomerInfo" className="cursor-pointer">Tampilkan Info Pelanggan</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="showTaxDetails"
+                      checked={receiptSettings.showTaxDetails}
+                      onCheckedChange={(checked) => updateReceiptSetting('showTaxDetails', !!checked)}
+                      className="data-[state=checked]:bg-red-500 data-[state=checked]:border-red-500"
+                    />
+                    <Label htmlFor="showTaxDetails" className="cursor-pointer">Tampilkan Detail Pajak</Label>
+                  </div>
+                </div>
+                
+                <Separator className="my-4" />
+                
+                <div className="flex flex-col sm:flex-row gap-3 justify-between">
+                  <Button
+                    variant="outline"
+                    onClick={handleResetReceiptSettings}
+                    className="border-red-200 text-red-600 hover:bg-red-50"
+                  >
+                    Reset ke Default
+                  </Button>
+                  <Button
+                    onClick={handleSaveReceiptSettings}
+                    className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
+                  >
+                    <FaSave className="mr-2" /> Simpan Pengaturan
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          {/* Receipt Preview */}
+          <div className="mt-6">
+            <Card>
+              <CardHeader className="bg-gradient-to-r from-red-400 to-orange-300 text-white">
+                <CardTitle className="flex items-center gap-2">
+                  <FaFileInvoice />
+                  Preview Struk
+                </CardTitle>
+                <CardDescription className="text-white text-opacity-90">
+                  Pratinjau tampilan struk berdasarkan pengaturan
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="bg-white border border-gray-200 p-4 max-w-sm mx-auto rounded shadow-sm overflow-hidden" style={{ width: receiptSettings.paperSize === '80mm' ? '80mm' : receiptSettings.paperSize === '58mm' ? '58mm' : '100%' }}>
+                  {receiptSettings.showLogo && (
+                    <div className="flex justify-center mb-3">
+                      <div className="w-16 h-16 bg-gradient-to-r from-red-500 to-orange-400 rounded-full flex items-center justify-center text-white text-xl font-bold">
+                        F
+                      </div>
+                    </div>
+                  )}
+                  
+                  <div className="text-center" style={{ fontSize: `${receiptSettings.fontSize}pt` }}>
+                    <p className="font-bold text-lg">{receiptSettings.headerText}</p>
+                    {receiptSettings.showTimestamp && (
+                      <p className="text-xs text-gray-600 mt-1">{new Date().toLocaleString('id-ID')}</p>
+                    )}
+                    
+                    {receiptSettings.showCashierName && (
+                      <p className="text-xs text-gray-600 mt-1">Kasir: Admin</p>
+                    )}
+                    
+                    {receiptSettings.showCustomerInfo && (
+                      <div className="text-xs text-gray-600 mt-1">
+                        <p>Pelanggan: Umum</p>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="my-3 border-t border-b border-gray-200 py-2">
+                    <div className="text-xs mb-2">
+                      <div className="flex justify-between">
+                        <span>Item Example #1</span>
+                        <span>Rp 35.000</span>
+                      </div>
+                      <div className="text-gray-500 ml-2">1 x Rp 35.000</div>
+                    </div>
+                    
+                    <div className="text-xs">
+                      <div className="flex justify-between">
+                        <span>Item Example #2</span>
+                        <span>Rp 50.000</span>
+                      </div>
+                      <div className="text-gray-500 ml-2">2 x Rp 25.000</div>
+                    </div>
+                  </div>
+                  
+                  <div className="text-xs">
+                    <div className="flex justify-between py-1">
+                      <span>Subtotal</span>
+                      <span>Rp 85.000</span>
+                    </div>
+                    
+                    {receiptSettings.showTaxDetails && (
+                      <div className="flex justify-between py-1 text-gray-600">
+                        <span>PPN (11%)</span>
+                        <span>Rp 9.350</span>
+                      </div>
+                    )}
+                    
+                    <div className="flex justify-between py-1 font-bold border-t border-gray-200 mt-1 pt-1">
+                      <span>TOTAL</span>
+                      <span>Rp 94.350</span>
+                    </div>
+                    
+                    <div className="flex justify-between py-1">
+                      <span>Tunai</span>
+                      <span>Rp 100.000</span>
+                    </div>
+                    
+                    <div className="flex justify-between py-1">
+                      <span>Kembali</span>
+                      <span>Rp 5.650</span>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-4 text-center">
+                    <p className="text-xs">{receiptSettings.footerText}</p>
+                    
+                    {receiptSettings.additionalText && (
+                      <p className="text-xs mt-1">{receiptSettings.additionalText}</p>
+                    )}
+                    
+                    {receiptSettings.showBarcode && (
+                      <div className="flex justify-center mt-2">
+                        <div className="bg-gray-300 h-10 w-32"></div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+// Export the settings page directly without wrapping
+export default dynamic(() => Promise.resolve(SettingsPage), {
+  ssr: false
+});
