@@ -44,27 +44,17 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
   const [userSchedules, setUserSchedules] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState('shift');
   
-  // Import hook integrasi
-  const { getScheduleData, saveShiftToSchedule } = useModuleIntegration();
+  // Import hook integrasi yang lengkap
+  const { getScheduleData, saveShiftToSchedule, getActiveShift, getShiftHistory, branchId } = useModuleIntegration();
   
   // Load shift data dan jadwal dari modul terkait
   useEffect(() => {
     const loadData = async () => {
       try {
-        // Periksa shift saat ini
-        const storedShift = localStorage.getItem('currentShift');
-        if (storedShift) {
-          const parsedShift = JSON.parse(storedShift);
-          
-          // Parse date strings back to Date objects
-          if (parsedShift.startTime) {
-            parsedShift.startTime = new Date(parsedShift.startTime);
-          }
-          if (parsedShift.endTime) {
-            parsedShift.endTime = parsedShift.endTime ? new Date(parsedShift.endTime) : null;
-          }
-          
-          setCurrentShift(parsedShift);
+        // Periksa shift aktif dari API
+        const activeShift = await getActiveShift(userId);
+        if (activeShift) {
+          setCurrentShift(activeShift);
         }
         
         // Ambil data jadwal dari modul jadwal
@@ -76,7 +66,7 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
     };
     
     loadData();
-  }, [userId, getScheduleData]);
+  }, [userId, getScheduleData, getActiveShift]);
   
   const openShift = async () => {
     try {
@@ -92,18 +82,25 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
       const newShift: ShiftData = {
         id: `shift_${Date.now()}`,
         userId,
+        userName, // Tambahkan nama user
         startTime: new Date(),
         endTime: null,
         startCash: parseFloat(initialCash),
         endCash: null,
-        status: 'active'
+        status: 'active',
+        branchId, // Tambahkan ID cabang
+        notes: notes || ''
       };
       
-      // Simpan ke localStorage
+      // Simpan ke localStorage dan server
       localStorage.setItem('currentShift', JSON.stringify(newShift));
       
-      // Integrasi dengan modul jadwal
-      await saveShiftToSchedule(newShift);
+      // Integrasi dengan modul jadwal dan API
+      const success = await saveShiftToSchedule(newShift);
+      
+      if (!success) {
+        toast.warning('Shift disimpan secara lokal, tetapi gagal tersinkronisasi dengan server.');
+      }
       
       setCurrentShift(newShift);
       setIsOpenShiftDialogOpen(false);
@@ -142,21 +139,28 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
         ...currentShift,
         endTime: new Date(),
         endCash: parseFloat(finalCash),
-        status: 'closed'
+        status: 'closed',
+        notes: notes || ''
+      };
+      
+      // Hitung metadata
+      const shiftMetadata = {
+        ...updatedShift,
+        duration: getShiftDuration(updatedShift.startTime, updatedShift.endTime as Date),
+        cashDifference: updatedShift.endCash - updatedShift.startCash
       };
       
       // Simpan ke localStorage
       localStorage.setItem('currentShift', JSON.stringify(updatedShift));
-      localStorage.setItem(`closedShift_${updatedShift.id}`, JSON.stringify({
-        ...updatedShift,
-        notes,
-        closedAt: new Date()
-      }));
+      localStorage.setItem(`closedShift_${updatedShift.id}`, JSON.stringify(shiftMetadata));
       
-      // Integrasi dengan modul jadwal
-      await saveShiftToSchedule(updatedShift);
+      // Integrasi dengan modul jadwal dan API
+      const success = await saveShiftToSchedule(updatedShift);
       
-      // Remove current shift
+      if (!success) {
+        toast.warning('Shift disimpan secara lokal, tetapi gagal tersinkronisasi dengan server.');
+      }
+      
       setCurrentShift(null);
       setIsCloseShiftDialogOpen(false);
       

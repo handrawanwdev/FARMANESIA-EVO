@@ -26,6 +26,7 @@ const POSWrapper = dynamic(() => import('@/modules/pos/components/pos-wrapper'),
 
 // Import UI components
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 // Icons
 import { 
@@ -874,6 +875,26 @@ const KasirUpdated = () => {
           window.open(`https://wa.me/${formattedNumber}?text=${encodeURIComponent(receiptText)}`, '_blank');
         }}
       />
+      
+      {/* Shift Manager Dialog */}
+      <Dialog
+        open={isShiftDialogOpen}
+        onOpenChange={(open) => setIsShiftDialogOpen(open)}
+      >
+        <DialogContent className="max-w-md">
+          <ShiftManager
+            userId="cashier_1" // Gunakan ID kasir yang sesuai dari konteks otentikasi
+            userName="Kasir" // Gunakan nama kasir yang sesuai dari konteks otentikasi
+            onShiftUpdate={(isActive) => {
+              setCurrentShift({
+                active: isActive,
+                startTime: isActive ? new Date() : undefined
+              });
+              setIsShiftDialogOpen(false);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
