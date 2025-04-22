@@ -13,12 +13,12 @@ const POSSidebar: React.FC<POSSidebarProps> = ({ isCollapsed, toggleSidebar }) =
   const router = useRouter();
   
   const menuItems = [
-    { icon: <FaHome />, label: 'Dashboard', path: '/dashboard' },
+    { icon: <FaHome />, label: 'Dashboard', path: '/pos' },
     { icon: <FaShoppingCart />, label: 'POS Kasir', path: '/pos/kasir' },
     { icon: <FaReceipt />, label: 'Transaksi', path: '/pos/transaksi' },
     { icon: <FaPercentage />, label: 'Diskon', path: '/pos/discounts' },
-    { icon: <FaBoxes />, label: 'Produk', path: '/pos/products' },
-    { icon: <FaUsers />, label: 'Pelanggan', path: '/pos/customers' },
+    { icon: <FaBoxes />, label: 'Produk', path: '/inventory/products' },
+    { icon: <FaUsers />, label: 'Pelanggan', path: '/customers' },
     { icon: <FaChartLine />, label: 'Laporan', path: '/pos/reports' },
     { icon: <FaCogs />, label: 'Pengaturan', path: '/pos/settings' },
   ];
