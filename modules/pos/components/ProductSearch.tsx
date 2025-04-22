@@ -27,6 +27,24 @@ const formatIDR = (value: number): string => {
 };
 
 // Define categories with icons
+// Function to get category icon based on category name
+const getCategoryIcon = (category?: string) => {
+  const categoryLower = (category || '').toLowerCase();
+  
+  if (categoryLower.includes('tablet')) return <FaTablets size={16} className="text-white" />;
+  if (categoryLower.includes('kapsul')) return <FaCapsules size={16} className="text-white" />;
+  if (categoryLower.includes('injeksi') || categoryLower.includes('suntik')) return <FaSyringe size={16} className="text-white" />;
+  if (categoryLower.includes('cair') || categoryLower.includes('sirup')) return <FaFlask size={16} className="text-white" />;
+  if (categoryLower.includes('mata')) return <FaEye size={16} className="text-white" />;
+  if (categoryLower.includes('jantung')) return <FaHeart size={16} className="text-white" />;
+  if (categoryLower.includes('anak') || categoryLower.includes('bayi')) return <FaBaby size={16} className="text-white" />;
+  if (categoryLower.includes('alergi')) return <FaAllergies size={16} className="text-white" />;
+  if (categoryLower.includes('gigi')) return <FaTooth size={16} className="text-white" />;
+  
+  // Default icon
+  return <FaPills size={16} className="text-white" />;
+};
+
 const categories = [
   { id: 'all', name: 'All Products', icon: <FaPills size={16} /> },
   { id: 'tablet', name: 'Tablets', icon: <FaTablets size={16} /> },
@@ -131,29 +149,37 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
             {filteredProducts.map((product) => (
               <div 
                 key={product.id} 
-                className="bg-white rounded-lg overflow-hidden shadow hover:shadow-md transition-all flex flex-col relative group border border-gray-100"
+                className="rounded-lg overflow-hidden shadow hover:shadow-md transition-all flex flex-col relative group border border-gray-100 transform hover:scale-[1.01] hover:border-red-200"
               >
-                {/* Product Image */}
+                {/* Stylish Card Header with Category Icon */}
                 <div 
-                  className="h-24 bg-gray-100 flex items-center justify-center relative overflow-hidden"
+                  className="relative overflow-hidden cursor-pointer"
                   onClick={() => onDetailView(product)}
                 >
-                  {product.image ? (
-                    <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-red-50">
-                      <FaPills className="text-red-400" size={24} />
+                  <div className="h-16 bg-gradient-to-r from-red-500 to-orange-400 flex items-center justify-between p-2 relative overflow-hidden">
+                    {/* Dynamic category icon based on product category */}
+                    <div className="bg-white bg-opacity-20 h-10 w-10 rounded-full flex items-center justify-center backdrop-blur-sm">
+                      {getCategoryIcon(product.category)}
                     </div>
-                  )}
+                    
+                    {/* Product Type Pill */}
+                    <div className="text-xs font-semibold text-white px-2 py-0.5 rounded-full bg-white bg-opacity-20 backdrop-blur-sm">
+                      {product.unit || 'Pcs'}
+                    </div>
+                    
+                    {/* Decorative elements */}
+                    <div className="absolute -right-6 -bottom-6 w-12 h-12 bg-white opacity-10 rounded-full"></div>
+                    <div className="absolute -left-2 -top-2 w-8 h-8 bg-white opacity-10 rounded-full"></div>
+                  </div>
                   
-                  {/* Stock Badge */}
-                  <div className={`absolute top-2 right-2 text-xs font-medium px-1.5 py-0.5 rounded-full ${product.stock > product.minStock ? 'bg-green-100 text-green-800' : product.stock > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>
+                  {/* Stock Badge - Positioned at the bottom of the gradient header */}
+                  <div className={`absolute bottom-0 right-0 text-xs font-medium px-2 py-0.5 rounded-tl-md ${product.stock > product.minStock ? 'bg-green-100 text-green-800' : product.stock > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>
                     {product.stock > product.minStock ? 'Stok Ada' : product.stock > 0 ? 'Stok Rendah' : 'Habis'}
                   </div>
                 </div>
                 
                 {/* Product Details */}
-                <div className="p-1.5 flex-1 flex flex-col justify-between">
+                <div className="p-2.5 flex-1 flex flex-col justify-between bg-white">
                   <div>
                     <h3 
                       className="font-medium text-gray-800 line-clamp-2 text-xs"
@@ -162,10 +188,8 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
                     >
                       {product.name}
                     </h3>
-                    <div className="mt-0.5 flex items-center text-[10px] text-gray-500">
-                      <span>{product.category || 'General'}</span>
-                      <span className="mx-1">•</span>
-                      <span>{product.unit || 'Pcs'}</span>
+                    <div className="mt-1 flex items-center text-[10px] text-gray-500">
+                      <span className="font-medium text-orange-600">{product.category || 'General'}</span>
                     </div>
                   </div>
                   
@@ -176,11 +200,11 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
                         e.stopPropagation();
                         onProductSelect(product);
                       }}
-                      className="p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+                      className="p-1 bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-md hover:from-red-600 hover:to-orange-600 transition-colors shadow-sm"
                       title="Add to cart"
                       disabled={product.stock <= 0}
                     >
-                      <FaPlus size={12} />
+                      <FaPlus size={10} />
                     </button>
                   </div>
                 </div>
@@ -191,10 +215,10 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
                     e.stopPropagation();
                     onDetailView(product);
                   }}
-                  className="absolute top-2 left-2 h-6 w-6 rounded-full bg-white bg-opacity-80 text-red-500 flex items-center justify-center hover:bg-opacity-100"
+                  className="absolute top-1 left-1 h-5 w-5 rounded-full bg-white bg-opacity-30 text-white flex items-center justify-center hover:bg-opacity-50 backdrop-blur-sm"
                   title="View Details"
                 >
-                  <FaInfoCircle size={12} />
+                  <FaInfoCircle size={10} />
                 </button>
               </div>
             ))}

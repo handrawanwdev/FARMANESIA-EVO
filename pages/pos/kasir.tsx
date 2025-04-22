@@ -130,6 +130,10 @@ const KasirUpdated = () => {
   // Sidebar state - collapsed by default
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   
+  // State untuk manajemen shift
+  const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
+  const [currentShift, setCurrentShift] = useState<{ active: boolean; startTime?: Date } | null>(null);
+  
   // State for vouchers and discounts
   const [voucherCode, setVoucherCode] = useState('');
   const [appliedVoucher, setAppliedVoucher] = useState<Voucher | null>(null);
@@ -259,6 +263,38 @@ const KasirUpdated = () => {
     
     return subtotal - discount + tax;
   };
+  
+  // Handle shift status update
+  const handleShiftUpdate = useCallback((isActive: boolean) => {
+    if (isActive) {
+      // Ketika shift dibuka
+      const storedShift = localStorage.getItem('currentShift');
+      if (storedShift) {
+        const parsedShift = JSON.parse(storedShift);
+        setCurrentShift({
+          active: true,
+          startTime: new Date(parsedShift.startTime)
+        });
+        
+        // Notifikasi pengguna
+        toast({
+          title: "Shift dibuka",
+          description: "Shift kasir telah berhasil dibuka",
+          variant: "default",
+        });
+      }
+    } else {
+      // Ketika shift ditutup
+      setCurrentShift({ active: false });
+      
+      // Notifikasi pengguna
+      toast({
+        title: "Shift ditutup",
+        description: "Shift kasir telah berhasil ditutup",
+        variant: "default",
+      });
+    }
+  }, [toast]);
   
   // Add product to cart
   const handleAddToCart = (product: ProductWithStock) => {
@@ -566,10 +602,7 @@ const KasirUpdated = () => {
               <div className="flex items-center space-x-4">
                 {/* Real-time clock */}
                 <RealTimeClock className="mr-4" />
-                <div className="flex items-center bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">
-                  <FaCheckCircle className="mr-1" size={10} />
-                  <span>Shift Aktif</span>
-                </div>
+
                 <div className="ml-3 flex items-center">
                   <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
                     <FaUserCircle className="text-red-500" size={14} />
@@ -596,10 +629,7 @@ const KasirUpdated = () => {
             </div>
             
             <div className="flex items-center">
-              <div className="flex items-center bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">
-                <FaCheckCircle className="mr-1" size={10} />
-                <span>Shift Aktif</span>
-              </div>
+
               <div className="ml-3 flex items-center">
                 <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center mr-2">
                   <FaUserCircle className="text-red-500" size={14} />
