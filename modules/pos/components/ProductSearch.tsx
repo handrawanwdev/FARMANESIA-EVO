@@ -9,6 +9,7 @@ interface ProductWithStock extends SimplifiedProduct {
   buyPrice: number;
   barcode?: string;
   sku?: string;
+  categoryId?: string; // Added to match inventory product structure
 }
 
 interface ProductSearchProps {
@@ -31,34 +32,33 @@ const formatIDR = (value: number): string => {
 const getCategoryIcon = (category?: string) => {
   const categoryLower = (category || '').toLowerCase();
   
-  if (categoryLower.includes('tablet')) return <FaTablets size={16} className="text-white" />;
-  if (categoryLower.includes('kapsul')) return <FaCapsules size={16} className="text-white" />;
-  if (categoryLower.includes('injeksi') || categoryLower.includes('suntik')) return <FaSyringe size={16} className="text-white" />;
-  if (categoryLower.includes('cair') || categoryLower.includes('sirup')) return <FaFlask size={16} className="text-white" />;
-  if (categoryLower.includes('mata')) return <FaEye size={16} className="text-white" />;
-  if (categoryLower.includes('jantung')) return <FaHeart size={16} className="text-white" />;
-  if (categoryLower.includes('anak') || categoryLower.includes('bayi')) return <FaBaby size={16} className="text-white" />;
-  if (categoryLower.includes('alergi')) return <FaAllergies size={16} className="text-white" />;
-  if (categoryLower.includes('gigi')) return <FaTooth size={16} className="text-white" />;
+  if (categoryLower.includes('bebas terbatas')) return <FaTablets size={16} className="text-white" />;
+  if (categoryLower.includes('keras')) return <FaCapsules size={16} className="text-white" />;
+  if (categoryLower.includes('bebas')) return <FaPills size={16} className="text-white" />;
+  if (categoryLower.includes('suplemen')) return <FaFlask size={16} className="text-white" />;
+  if (categoryLower.includes('alat kesehatan') || categoryLower.includes('alkes')) return <FaSyringe size={16} className="text-white" />;
+  if (categoryLower.includes('kosmetik')) return <FaEye size={16} className="text-white" />;
+  if (categoryLower.includes('herbal')) return <FaAllergies size={16} className="text-white" />;
+  if (categoryLower.includes('bayi') || categoryLower.includes('anak')) return <FaBaby size={16} className="text-white" />;
+  if (categoryLower.includes('alat bantu')) return <FaStethoscope size={16} className="text-white" />;
+  if (categoryLower.includes('perawatan')) return <FaHeart size={16} className="text-white" />;
   
   // Default icon
   return <FaPills size={16} className="text-white" />;
 };
 
 const categories = [
-  { id: 'all', name: 'All Products', icon: <FaPills size={16} /> },
-  { id: 'tablet', name: 'Tablets', icon: <FaTablets size={16} /> },
-  { id: 'capsule', name: 'Capsules', icon: <FaCapsules size={16} /> },
-  { id: 'syrup', name: 'Syrups', icon: <FaFlask size={16} /> },
-  { id: 'injection', name: 'Injections', icon: <FaSyringe size={16} /> },
-  { id: 'topical', name: 'Topical', icon: <FaBandAid size={16} /> },
-  { id: 'eyedrop', name: 'Eye Drops', icon: <FaEye size={16} /> },
-  { id: 'vitamin', name: 'Vitamins', icon: <FaHeart size={16} /> },
-  { id: 'baby', name: 'Baby Care', icon: <FaBaby size={16} /> },
-  { id: 'equipment', name: 'Medical Equip', icon: <FaStethoscope size={16} /> },
-  { id: 'prescription', name: 'Prescription', icon: <FaUserMd size={16} /> },
-  { id: 'herbal', name: 'Herbal', icon: <FaAllergies size={16} /> },
-  { id: 'dental', name: 'Dental', icon: <FaTooth size={16} /> },
+  { id: 'all', name: 'Semua Produk', icon: <FaPills size={16} /> },
+  { id: '1', name: 'Obat Bebas', icon: <FaPills size={16} /> },
+  { id: '2', name: 'Obat Bebas Terbatas', icon: <FaTablets size={16} /> },
+  { id: '3', name: 'Obat Keras', icon: <FaCapsules size={16} /> },
+  { id: '4', name: 'Suplemen', icon: <FaFlask size={16} /> },
+  { id: '5', name: 'Alat Kesehatan', icon: <FaSyringe size={16} /> },
+  { id: '6', name: 'Kosmetik', icon: <FaEye size={16} /> },
+  { id: '7', name: 'Herbal', icon: <FaAllergies size={16} /> },
+  { id: '8', name: 'Bayi & Anak', icon: <FaBaby size={16} /> },
+  { id: '9', name: 'Alat Bantu', icon: <FaStethoscope size={16} /> },
+  { id: '10', name: 'Perawatan Tubuh', icon: <FaHeart size={16} /> },
 ];
 
 const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect, onDetailView, isLoading }) => {
@@ -76,7 +76,8 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
                            (product.sku && product.sku.includes(searchTerm));
       
       const matchesCategory = selectedCategory === 'all' || 
-                             (product.category && product.category.toLowerCase() === selectedCategory.toLowerCase());
+                             (product.categoryId === selectedCategory) || 
+                             (product.category && typeof product.category === 'string' && product.category.toLowerCase().includes(selectedCategory.toLowerCase()));
       
       return matchesSearch && matchesCategory;
     });
@@ -109,7 +110,7 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
       <div className="mb-2">
         <div className="relative">
           <Input
-            placeholder="Search for medicines, health products..."
+            placeholder="Cari produk kesehatan, obat..."
             value={searchTerm}
             onChange={handleSearchChange}
             className="pl-10 py-2 h-9 border-gray-200 rounded focus:ring-2 focus:ring-red-500 focus:border-red-500"
@@ -128,7 +129,7 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
               className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition-colors ${selectedCategory === category.id ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-red-50'}`}
             >
               <span>{category.icon}</span>
-              <span>{category.name}</span>
+              <span className="whitespace-nowrap">{category.name}</span>
             </button>
           ))}
         </div>
@@ -141,8 +142,8 @@ const ProductSearch: React.FC<ProductSearchProps> = ({ products, onProductSelect
             <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center mb-4">
               <FaPills className="text-red-300" size={32} />
             </div>
-            <h3 className="text-lg font-medium text-gray-800">No Products Found</h3>
-            <p className="text-gray-500 mt-1">Try adjusting your search or category</p>
+            <h3 className="text-lg font-medium text-gray-800">Produk Tidak Ditemukan</h3>
+            <p className="text-gray-500 mt-1">Coba sesuaikan pencarian atau kategori</p>
           </div>
         ) : (
           <div className="grid grid-cols-4 gap-2">

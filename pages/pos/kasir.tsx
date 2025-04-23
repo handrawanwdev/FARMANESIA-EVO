@@ -44,6 +44,7 @@ import {
   FaBars,
   FaUserClock,
   FaPrescription,
+  FaCashRegister,
   FaQrcode, 
   FaBell, 
   FaCheckCircle, 
@@ -683,13 +684,27 @@ const KasirUpdated = () => {
         {/* Product Search & Listing (Left) */}
         <div className="w-2/3 p-3 flex flex-col overflow-hidden">
           {/* Header with Title and User */}
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h1 className="text-xl font-bold text-gray-800">Kasir FARMANESIA</h1>
-              <p className="text-xs text-gray-500">Sistem Point of Sale dengan UI Modern</p>
+          <div className="relative overflow-hidden rounded-lg mb-5 shadow-md">
+            {/* Ornamentos animados */}
+            <div className="absolute top-0 left-0 w-full h-full">
+              <div className="absolute -top-4 -left-4 w-16 h-16 bg-white opacity-10 rounded-full animate-pulse"></div>
+              <div className="absolute top-10 right-10 w-12 h-12 bg-white opacity-10 rounded-full animate-pulse"></div>
+              <div className="absolute bottom-2 left-1/3 w-8 h-8 bg-white opacity-10 rounded-full animate-pulse"></div>
+              <div className="absolute -bottom-4 right-1/4 w-20 h-20 bg-white opacity-5 rounded-full animate-pulse"></div>
             </div>
             
-
+            {/* Fondo con gradiente */}
+            <div className="bg-gradient-to-r from-red-600 to-orange-500 p-4 relative">
+              <div className="flex items-center">
+                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center mr-4">
+                  <FaCashRegister className="text-white" size={20} />
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold text-white">Kasir FARMANESIA</h1>
+                  <p className="text-xs text-white/80">Sistem Point of Sale dengan UI Modern</p>
+                </div>
+              </div>
+            </div>
           </div>
           
 
