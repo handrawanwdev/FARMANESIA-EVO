@@ -16,12 +16,14 @@ import {
   FaChartPie, FaCalendarAlt, FaShoppingCart, FaCreditCard, FaMoneyBillWave, 
   FaFileInvoiceDollar, FaExchangeAlt, FaChartLine, FaSyncAlt, FaCog, FaUsers, 
   FaClipboardCheck, FaTicketAlt, FaShieldAlt, FaQrcode, FaBell, FaCheckCircle, 
-  FaPlus, FaExclamationTriangle, FaLock, FaChevronRight, FaInfoCircle, FaPrint
+  FaPlus, FaExclamationTriangle, FaLock, FaChevronRight, FaInfoCircle, FaPrint,
+  FaClock, FaUserClock, FaHandshake, FaMoneyBill
 } from 'react-icons/fa';
 
 const PosPage = () => {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
   
   // Mock sales data for charts/stats
   const totalSales = 12500000;
@@ -30,6 +32,22 @@ const PosPage = () => {
   const totalCustomers = 45;
   const todayTransactions = 15;
   const todaySales = 2500000;
+  
+  // Mock shift data
+  const shiftData = {
+    currentShift: "Siang",
+    shiftStart: new Date('2025-04-23T14:00:00'),
+    shiftEnd: new Date('2025-04-23T22:00:00'),
+    previousShift: "Pagi",
+    previousShiftPerson: "Budi Santoso",
+    currentShiftPerson: "Ani Wijaya",
+    nextShift: "Malam",
+    nextShiftPerson: "Dimas Prayoga",
+    cashDrawerAmount: 3750000,
+    salesDuringShift: 1850000,
+    transactionsDuringShift: 8,
+    shiftNotes: "Tutup kasir untuk sebentar pada pukul 16:00-16:30 untuk maintenance sistem."  
+  };
   
   // Feature cards data
   const featureCards = [
@@ -122,6 +140,146 @@ const PosPage = () => {
       hour: '2-digit',
       minute: '2-digit'
     }).format(date);
+  };
+  
+  // Handle print shift report
+  const handlePrintShiftReport = () => {
+    // Show loading toast
+    toast({
+      title: "Menyiapkan laporan shift",
+      description: "Laporan shift sedang disiapkan untuk dicetak.",
+      duration: 2000,
+    });
+    
+    // Simulate API call with timeout
+    setTimeout(() => {
+      setPrintDialogOpen(true);
+      
+      // Generate the report content
+      const reportContent = `
+        <html>
+          <head>
+            <title>Laporan Shift ${shiftData.currentShift} - ${formatDateTime(shiftData.shiftStart)}</title>
+            <style>
+              body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+              .header { text-align: center; margin-bottom: 20px; }
+              .logo { font-weight: bold; font-size: 24px; margin-bottom: 5px; }
+              .title { font-size: 18px; font-weight: bold; margin-bottom: 15px; }
+              .info-section { margin-bottom: 20px; }
+              .info-title { font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
+              .info-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+              .info-label { font-weight: normal; color: #555; }
+              .info-value { font-weight: bold; }
+              .notes { background-color: #f9f9f9; padding: 10px; border: 1px solid #eee; margin-top: 20px; }
+              table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+              th { background-color: #f2f2f2; text-align: left; padding: 8px; }
+              td { border-bottom: 1px solid #ddd; padding: 8px; }
+              .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #666; }
+              @media print { .no-print { display: none; } }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <div class="logo">FARMANESIA EVO</div>
+              <div>Laporan Shift Kasir</div>
+            </div>
+            
+            <div class="title">Shift ${shiftData.currentShift} - ${formatDateTime(shiftData.shiftStart)}</div>
+            
+            <div class="info-section">
+              <div class="info-title">Informasi Shift</div>
+              <div class="info-row">
+                <span class="info-label">Petugas Kasir:</span>
+                <span class="info-value">${shiftData.currentShiftPerson}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Waktu Shift:</span>
+                <span class="info-value">
+                  ${shiftData.shiftStart.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'})} - 
+                  ${shiftData.shiftEnd.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'})}
+                </span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Shift Sebelumnya:</span>
+                <span class="info-value">${shiftData.previousShift} - ${shiftData.previousShiftPerson}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Shift Berikutnya:</span>
+                <span class="info-value">${shiftData.nextShift} - ${shiftData.nextShiftPerson}</span>
+              </div>
+            </div>
+            
+            <div class="info-section">
+              <div class="info-title">Keuangan Shift</div>
+              <div class="info-row">
+                <span class="info-label">Saldo Awal Kas:</span>
+                <span class="info-value">${formatIDR(shiftData.cashDrawerAmount - shiftData.salesDuringShift)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Total Penjualan:</span>
+                <span class="info-value">${formatIDR(shiftData.salesDuringShift)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Jumlah Transaksi:</span>
+                <span class="info-value">${shiftData.transactionsDuringShift}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Rata-rata per Transaksi:</span>
+                <span class="info-value">${formatIDR(shiftData.salesDuringShift / shiftData.transactionsDuringShift)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Total Kas di Laci:</span>
+                <span class="info-value">${formatIDR(shiftData.cashDrawerAmount)}</span>
+              </div>
+            </div>
+            
+            ${shiftData.shiftNotes ? `
+            <div class="notes">
+              <div class="info-title">Catatan Shift</div>
+              <p>${shiftData.shiftNotes}</p>
+            </div>
+            ` : ''}
+            
+            <div class="footer">
+              <p>Laporan dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+              <p>FARMANESIA EVO - Sistem Manajemen Apotek</p>
+            </div>
+            
+            <div class="no-print" style="margin-top: 30px; text-align: center;">
+              <button onclick="window.print()" style="padding: 10px 20px; background-color: #e11d48; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                Cetak Laporan
+              </button>
+              <button onclick="window.close()" style="margin-left: 10px; padding: 10px 20px; background-color: #6b7280; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                Tutup
+              </button>
+            </div>
+          </body>
+        </html>
+      `;
+      
+      // Create a new window for printing
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        printWindow.document.write(reportContent);
+        printWindow.document.close();
+        
+        // Automatically trigger print dialog after content is loaded
+        printWindow.onload = function() {
+          setTimeout(() => {
+            // printWindow.print(); // Uncomment for auto-print
+            setPrintDialogOpen(false);
+          }, 500);
+        };
+      } else {
+        // If popup blocked
+        toast({
+          variant: "destructive",
+          title: "Popup diblokir!",
+          description: "Harap izinkan popup untuk mencetak laporan.",
+        });
+        setPrintDialogOpen(false);
+      }
+    }, 1000);
   };
 
   return (
@@ -239,6 +397,101 @@ const PosPage = () => {
           </TabsList>
           
           <TabsContent value="overview" className="space-y-4">
+            {/* Shift Log Information Card */}
+            <Card className="border-orange-100 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                  <FaUserClock className="h-5 w-5 text-orange-500" />
+                  Informasi Shift Kasir
+                </CardTitle>
+                <CardDescription>Status dan pergantian shift kasir hari ini</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-sm font-medium text-gray-500">Shift Saat Ini</h3>
+                      <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-200 border-0">
+                        <FaClock className="h-3 w-3 mr-1" />
+                        {shiftData.currentShift}
+                      </Badge>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Waktu</p>
+                      <p className="text-sm font-medium">
+                        {shiftData.shiftStart.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'})} - {shiftData.shiftEnd.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'})}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Petugas</p>
+                      <p className="text-sm font-medium">{shiftData.currentShiftPerson}</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-sm font-medium text-gray-500">Status Keuangan</h3>
+                      <FaMoneyBill className="h-4 w-4 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Kas di Laci</p>
+                      <p className="text-sm font-medium">{formatIDR(shiftData.cashDrawerAmount)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Penjualan Shift Ini</p>
+                      <p className="text-sm font-medium">{formatIDR(shiftData.salesDuringShift)} ({shiftData.transactionsDuringShift} transaksi)</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-sm font-medium text-gray-500">Serah Terima</h3>
+                      <FaHandshake className="h-4 w-4 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Shift Sebelumnya</p>
+                      <p className="text-sm font-medium">{shiftData.previousShift} - {shiftData.previousShiftPerson}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Shift Berikutnya</p>
+                      <p className="text-sm font-medium">{shiftData.nextShift} - {shiftData.nextShiftPerson}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {shiftData.shiftNotes && (
+                  <div className="mt-4 p-3 bg-gray-50 rounded-md border border-gray-200">
+                    <div className="flex gap-2">
+                      <FaInfoCircle className="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
+                      <p className="text-sm text-gray-700">{shiftData.shiftNotes}</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t border-gray-100 pt-4 flex justify-between">
+                <Button variant="outline" size="sm" className="text-gray-600 border-gray-200">
+                  <FaExchangeAlt className="h-4 w-4 mr-1" /> Serah Terima Shift
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="text-red-600 border-red-200 hover:bg-red-50"
+                  onClick={handlePrintShiftReport}
+                  disabled={printDialogOpen}
+                >
+                  {printDialogOpen ? (
+                    <>
+                      <FaSyncAlt className="h-4 w-4 mr-1 animate-spin" /> Menyiapkan...
+                    </>
+                  ) : (
+                    <>
+                      <FaPrint className="h-4 w-4 mr-1" /> Cetak Laporan Shift
+                    </>
+                  )}
+                </Button>
+              </CardFooter>
+            </Card>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="md:col-span-2">
                 <Card className="border-red-100">
