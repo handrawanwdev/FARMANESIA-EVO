@@ -45,12 +45,80 @@ const Hero = () => {
                 transition={{ duration: 0.8, delay: 0.3 }}
                 className="w-16 h-16 md:w-24 md:h-24 relative"
               >
-                <Image 
-                  src="/logo-farmanesia.svg" 
-                  alt="Farmanesia Logo" 
-                  fill 
-                  className="object-contain filter drop-shadow-lg"
-                />
+                <div className="absolute inset-0 w-full h-full overflow-hidden">
+                  {/* Animated glowing ring */}
+                  <motion.div 
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-red-500/50 to-orange-400/50 blur-sm"
+                    animate={{
+                      scale: [1, 1.1, 1],
+                      opacity: [0.6, 0.8, 0.6]
+                    }}
+                    transition={{
+                      duration: 3,
+                      repeat: Infinity,
+                      ease: "easeInOut"
+                    }}
+                  />
+                  
+                  {/* Rotating shine effect */}
+                  <motion.div 
+                    className="absolute top-0 left-0 w-full h-full rounded-full bg-gradient-to-r from-white/0 via-white/30 to-white/0 overflow-hidden"
+                    animate={{
+                      rotate: [0, 360]
+                    }}
+                    transition={{
+                      duration: 8,
+                      repeat: Infinity,
+                      ease: "linear"
+                    }}
+                  />
+                </div>
+                
+                {/* The actual logo with pulse and hover animation */}
+                <motion.div
+                  className="relative w-full h-full"
+                  animate={{
+                    scale: [1, 1.03, 1]
+                  }}
+                  transition={{
+                    duration: 3,
+                    repeat: Infinity,
+                    ease: "easeInOut"
+                  }}
+                  whileHover={{ scale: 1.1, rotate: 5 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Image 
+                    src="/images/farmanesia.png" 
+                    alt="Farmanesia Logo" 
+                    fill 
+                    className="object-contain filter drop-shadow-lg z-10 relative"
+                  />
+                </motion.div>
+                
+                {/* Particle effects around logo */}
+                <div className="absolute inset-0 w-full h-full">
+                  {[...Array(6)].map((_, index) => (
+                    <motion.div 
+                      key={index}
+                      className="absolute w-1.5 h-1.5 bg-orange-300 rounded-full"
+                      style={{
+                        top: `${20 + (index * 10)}%`,
+                        left: `${index % 2 === 0 ? '-5%' : '105%'}`
+                      }}
+                      animate={{
+                        x: index % 2 === 0 ? [0, 10, 0] : [0, -10, 0],
+                        y: [0, -5, 0],
+                        opacity: [0, 1, 0]
+                      }}
+                      transition={{
+                        duration: 2 + index * 0.3,
+                        repeat: Infinity,
+                        delay: index * 0.2
+                      }}
+                    />
+                  ))}
+                </div>
               </motion.div>
               <TextReveal 
                 text="FARMANESIA"
