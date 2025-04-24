@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import PosLayout from "@/components/layouts/pos-layout";
 import { 
   FaTags, FaPercent, FaTicketAlt, FaCreditCard, FaChartLine, 
-  FaCalendarAlt, FaUsers, FaPlus, FaEdit, FaTrash, FaCheck, FaTimes, FaFileExport
+  FaCalendarAlt, FaUsers, FaPlus, FaEdit, FaTrash, FaCheck, FaTimes, FaFileExport,
+  FaBoxes, FaBox, FaShoppingBasket, FaSearch
 } from 'react-icons/fa';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -195,6 +196,23 @@ const PromoPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
   
+  // State untuk riwayat penggunaan promo
+  const [promoUsageHistory, setPromoUsageHistory] = useState([
+    { id: '1', type: 'voucher', code: 'FARMACIA10', name: 'Diskon 10% Farmacia', transactionId: 'TRX-001', transactionDate: '2025-04-22', customerName: 'Budi Santoso', discountAmount: 25000 },
+    { id: '2', type: 'promotion', code: '', name: 'Promo Vitamin C 25%', transactionId: 'TRX-002', transactionDate: '2025-04-22', customerName: 'Siti Aminah', discountAmount: 15000 },
+    { id: '3', type: 'voucher', code: 'NEWCUST', name: 'Voucher New Customer', transactionId: 'TRX-005', transactionDate: '2025-04-23', customerName: 'Dewi Wahyuni', discountAmount: 50000 },
+    { id: '4', type: 'promotion', code: '', name: 'Bundling Produk Kesehatan', transactionId: 'TRX-007', transactionDate: '2025-04-23', customerName: 'Ahmad Hidayat', discountAmount: 35000 },
+    { id: '5', type: 'voucher', code: 'MEMBER25', name: 'Diskon Member 25%', transactionId: 'TRX-012', transactionDate: '2025-04-24', customerName: 'Rini Susanti', discountAmount: 45000 },
+    { id: '6', type: 'promotion', code: '', name: 'Buy 1 Get 1 Paracetamol', transactionId: 'TRX-015', transactionDate: '2025-04-24', customerName: 'Hendro Wibowo', discountAmount: 12000 },
+  ]);
+  
+  // State untuk filter riwayat penggunaan
+  const [usageFilter, setUsageFilter] = useState({
+    startDate: '',
+    endDate: '',
+    promoType: 'all', // 'all', 'voucher', 'promotion'
+  });
+  
   // State untuk dialog
   const [isAddVoucherOpen, setIsAddVoucherOpen] = useState(false);
   const [isEditVoucherOpen, setIsEditVoucherOpen] = useState(false);
@@ -216,11 +234,40 @@ const PromoPage = () => {
     status: 'active' as 'active' | 'inactive' | 'expired'
   });
 
+  // Mock products for inventory integration (in a real implementation, these would come from API)
+  const [products, setProducts] = useState([
+    { id: '1', name: 'Paracetamol 500mg', price: 15000, sku: 'PCM-500', stock: 150, category: 'Obat Bebas', categoryId: '1' },
+    { id: '2', name: 'Amoxicillin 500mg', price: 25000, sku: 'AMX-500', stock: 100, category: 'Obat Keras', categoryId: '3' },
+    { id: '3', name: 'Vitamin C 1000mg', price: 35000, sku: 'VTC-1000', stock: 200, category: 'Suplemen', categoryId: '5' },
+    { id: '4', name: 'Mefenamic Acid 500mg', price: 18000, sku: 'MFA-500', stock: 80, category: 'Obat Keras', categoryId: '3' },
+    { id: '5', name: 'Cetirizine 10mg', price: 12000, sku: 'CTZ-10', stock: 120, category: 'Obat Bebas Terbatas', categoryId: '2' },
+    { id: '6', name: 'Masker Medis N95', price: 9000, sku: 'MSK-N95', stock: 300, category: 'Alat Kesehatan', categoryId: '4' },
+    { id: '7', name: 'Konidin', price: 3500, sku: 'KND-001', stock: 250, category: 'Obat Bebas', categoryId: '1' },
+    { id: '8', name: 'Omeprazole 20mg', price: 22000, sku: 'OMP-20', stock: 120, category: 'Obat Keras', categoryId: '3' },
+    { id: '9', name: 'Antasida Doen', price: 8000, sku: 'ATD-001', stock: 180, category: 'Obat Bebas', categoryId: '1' },
+    { id: '10', name: 'Betadine Solution', price: 28000, sku: 'BTD-SOL', stock: 75, category: 'Obat Luar', categoryId: '6' },
+  ]);
+  
+  // Mock categories for product filtering
+  const [categories, setCategories] = useState([
+    { id: '1', name: 'Obat Bebas', code: 'OB' },
+    { id: '2', name: 'Obat Bebas Terbatas', code: 'OBT' },
+    { id: '3', name: 'Obat Keras', code: 'OK' },
+    { id: '4', name: 'Alat Kesehatan', code: 'AK' },
+    { id: '5', name: 'Suplemen', code: 'SUP' },
+    { id: '6', name: 'Obat Luar', code: 'OL' },
+  ]);
+  
+  // State for product search in modal
+  const [productSearchTerm, setProductSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [showProductSelector, setShowProductSelector] = useState(false);
+
   // Form state untuk promosi
   const [promotionForm, setPromotionForm] = useState({
     name: '',
     description: '',
-    discountType: 'percentage' as 'percentage' | 'fixed' | 'buy-x-get-y',
+    discountType: 'percentage' as 'percentage' | 'fixed' | 'buy-x-get-y' | 'bundle',
     discountValue: 0,
     productCategories: [] as string[],
     minPurchase: 0,
@@ -231,7 +278,15 @@ const PromoPage = () => {
     buyQuantity: 0,
     getQuantity: 0,
     applyTo: 'all' as 'all' | 'category' | 'product',
-    selectedItem: ''
+    selectedItem: '',
+    // Product selection fields
+    selectedProducts: [] as {id: string, name: string, sku: string, quantity: number, discount: number}[],
+    // Bundle specific fields
+    bundleProducts: [] as {id: string, quantity: number, discount: number}[],
+    minQtyBundle: 1,
+    maxQtyBundle: 999,
+    bundleDiscount: 0,
+    bundleDiscountType: 'percentage' as 'percentage' | 'fixed'
   });
   
   // Gunakan hook untuk state dan operasi voucher/promosi
@@ -409,7 +464,15 @@ const PromoPage = () => {
       getQuantity: promotion.getQuantity || 0,
       // Additional fields
       applyTo: promotion.applyTo || 'all',
-      selectedItem: promotion.selectedItem || ''
+      selectedItem: promotion.selectedItem || '',
+      // Product selection field
+      selectedProducts: promotion.selectedProducts || [],
+      // Bundle fields
+      bundleProducts: promotion.bundleProducts || [],
+      minQtyBundle: promotion.minQtyBundle || 1,
+      maxQtyBundle: promotion.maxQtyBundle || 999,
+      bundleDiscount: promotion.bundleDiscount || 0,
+      bundleDiscountType: promotion.bundleDiscountType || 'percentage'
     });
     setIsEditPromotionOpen(true);
   };
@@ -417,6 +480,26 @@ const PromoPage = () => {
   // Handle save promotion
   const handleSavePromotion = async () => {
     try {
+      // Validasi untuk promosi bundle
+      if (promotionForm.discountType === 'bundle' && promotionForm.bundleProducts.length === 0) {
+        toast({
+          title: "Validasi Gagal",
+          description: "Bundle produk harus memiliki minimal 1 produk",
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      // Validasi untuk promosi produk tertentu
+      if (promotionForm.applyTo === 'product' && promotionForm.selectedProducts.length === 0) {
+        toast({
+          title: "Validasi Gagal",
+          description: "Pilih minimal 1 produk untuk promosi produk tertentu",
+          variant: "destructive"
+        });
+        return;
+      }
+      
       // Persiapkan data lengkap untuk dikirim ke backend
       const currentDate = new Date().toISOString();
       const promotionData = {
@@ -432,6 +515,14 @@ const PromoPage = () => {
         ...(promotionForm.discountType === 'buy-x-get-y' && {
           buyQuantity: promotionForm.buyQuantity,
           getQuantity: promotionForm.getQuantity
+        }),
+        // Pastikan data bundle dikirim dengan benar
+        ...(promotionForm.discountType === 'bundle' && {
+          bundleProducts: promotionForm.bundleProducts,
+          minQtyBundle: promotionForm.minQtyBundle,
+          maxQtyBundle: promotionForm.maxQtyBundle,
+          bundleDiscount: promotionForm.bundleDiscount,
+          bundleDiscountType: promotionForm.bundleDiscountType
         }),
         // Tambahkan field tenantId jika diperlukan oleh backend
         ...(selectedPromotion?.tenantId && { tenantId: selectedPromotion.tenantId })
@@ -455,7 +546,13 @@ const PromoPage = () => {
         buyQuantity: 0,
         getQuantity: 0,
         applyTo: 'all',
-        selectedItem: ''
+        selectedItem: '',
+        selectedProducts: [],
+        bundleProducts: [],
+        minQtyBundle: 1,
+        maxQtyBundle: 999,
+        bundleDiscount: 0,
+        bundleDiscountType: 'percentage'
       });
       setSelectedPromotion(null);
       setIsAddPromotionOpen(false);
@@ -476,6 +573,14 @@ const PromoPage = () => {
         variant: "destructive"
       });
     }
+  };
+
+  // Handler untuk memilih produk
+  const handleSelectProduct = (product: {id: string, name: string, sku: string, quantity: number, discount: number}) => {
+    setPromotionForm(prev => ({
+      ...prev,
+      selectedProducts: [...prev.selectedProducts, product]
+    }));
   };
 
   return (
@@ -556,7 +661,7 @@ const PromoPage = () => {
           className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-100"
         >
           <div className="flex justify-between items-center px-4 py-3 border-b border-gray-100">
-            <TabsList className="grid grid-cols-2 bg-gray-100 rounded-lg p-0.5 w-64">
+            <TabsList className="grid grid-cols-3 bg-gray-100 rounded-lg p-0.5 w-96">
               <TabsTrigger 
                 value="vouchers" 
                 className="text-xs py-1.5 data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white"
@@ -569,9 +674,35 @@ const PromoPage = () => {
               >
                 <FaPercent className="mr-1.5 text-xs" /> Promosi
               </TabsTrigger>
+              <TabsTrigger 
+                value="usage-history" 
+                className="text-xs py-1.5 data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white"
+              >
+                <FaChartLine className="mr-1.5 text-xs" /> Riwayat
+              </TabsTrigger>
             </TabsList>
             
-            <div>
+            <div className="flex items-center gap-2">              
+              {/* Add Button that changes based on active tab */}
+              {activeTab === 'vouchers' ? (
+                <Button 
+                  size="sm" 
+                  className="text-xs flex items-center gap-1 bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500"
+                  onClick={() => setIsAddVoucherOpen(true)}
+                >
+                  <FaPlus className="w-3 h-3" />
+                  <span>Tambah Voucher</span>
+                </Button>
+              ) : (
+                <Button 
+                  size="sm" 
+                  className="text-xs flex items-center gap-1 bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500"
+                  onClick={() => setIsAddPromotionOpen(true)}
+                >
+                  <FaPlus className="w-3 h-3" />
+                  <span>Tambah Promosi</span>
+                </Button>
+              )}
               {/* Dialog tambah/edit voucher */}
               <Dialog open={isAddVoucherOpen || isEditVoucherOpen} onOpenChange={(open) => {
                 if (!open) {
@@ -812,7 +943,17 @@ const PromoPage = () => {
                     maxDiscount: 0,
                     startDate: '',
                     endDate: '',
-                    status: 'active'
+                    status: 'active',
+                    buyQuantity: 0,
+                    getQuantity: 0,
+                    applyTo: 'all',
+                    selectedItem: '',
+                    selectedProducts: [],
+                    bundleProducts: [],
+                    minQtyBundle: 1,
+                    maxQtyBundle: 999,
+                    bundleDiscount: 0,
+                    bundleDiscountType: 'percentage'
                   });
                 }
               }}>
@@ -823,14 +964,14 @@ const PromoPage = () => {
                   </Button>
                 </DialogTrigger>
                 
-                <DialogContent className="max-w-md overflow-hidden rounded-lg border-0">
+                <DialogContent className="w-[450px] max-w-[90vw] h-[95vh] max-h-[800px] overflow-hidden rounded-xl border border-gray-200 shadow-xl flex flex-col p-0 mx-auto my-auto">
                   {/* Decorative top header with gradient */}
                   <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-r from-red-500 to-orange-400 z-0">
                     <div className="absolute -bottom-6 -right-6 w-12 h-12 rounded-full bg-white/20"></div>
                     <div className="absolute -bottom-3 -left-3 w-8 h-8 rounded-full bg-white/10"></div>
                   </div>
                   
-                  <DialogHeader className="relative z-10 pt-4 pb-2 px-4">
+                  <DialogHeader className="relative z-10 pt-4 pb-2 px-6">
                     <DialogTitle className="text-lg font-semibold text-white">
                       {isEditPromotionOpen ? 'Edit Promosi' : 'Tambah Promosi Baru'}
                     </DialogTitle>
@@ -839,9 +980,11 @@ const PromoPage = () => {
                     </DialogDescription>
                   </DialogHeader>
                   
-                  <div className="bg-white relative z-10 rounded-t-2xl -mt-2 px-4 pt-4 pb-3">
-                    <div className="space-y-3">
-                      <div className="space-y-1">
+                  <div className="bg-white relative z-10 rounded-t-2xl -mt-2 px-6 pt-4 pb-5 flex-1 overflow-y-auto">
+                    <div className="grid grid-cols-1 gap-4">
+                      {/* Column 1 */}
+                      <div className="space-y-3">
+                        <div className="space-y-1">
                         <label htmlFor="name" className="text-xs font-medium text-gray-700">Nama Promosi</label>
                         <Input 
                           id="name"
@@ -875,6 +1018,7 @@ const PromoPage = () => {
                             <option value="percentage">Persentase (%)</option>
                             <option value="fixed">Nominal Tetap (Rp)</option>
                             <option value="buy-x-get-y">Beli X Gratis Y</option>
+                            <option value="bundle">Bundling Produk</option>
                           </select>
                         </div>
                         
@@ -906,6 +1050,283 @@ const PromoPage = () => {
                             </div>
                           </div>
                         )}
+                        
+                        {/* Product Selection Type UI - Display when category is selected */}
+                        {promotionForm.applyTo === 'category' && (
+                          <div className="space-y-3 mt-3 bg-orange-50 p-3 rounded-md border border-orange-100">
+                            <h4 className="text-xs font-medium text-orange-700 flex items-center">
+                              <FaTags className="h-3 w-3 mr-1" /> Pilih Kategori Produk
+                            </h4>
+                            <div className="flex flex-wrap gap-2">
+                              {categories.map((category: any) => (
+                                <button
+                                  key={category.id}
+                                  type="button"
+                                  onClick={() => {
+                                    const newCategories = [...promotionForm.productCategories];
+                                    if (newCategories.includes(category.id)) {
+                                      const index = newCategories.indexOf(category.id);
+                                      newCategories.splice(index, 1);
+                                    } else {
+                                      newCategories.push(category.id);
+                                    }
+                                    setPromotionForm({
+                                      ...promotionForm,
+                                      productCategories: newCategories
+                                    });
+                                  }}
+                                  className={`px-2 py-1 rounded-full text-xs ${promotionForm.productCategories.includes(category.id) 
+                                    ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' 
+                                    : 'bg-white text-gray-800 border border-gray-200 hover:bg-gray-50'}`}
+                                >
+                                  {category.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Product Selection Type UI - Display when product is selected */}
+                        {promotionForm.applyTo === 'product' && (
+                          <div className="space-y-3 mt-3 bg-red-50 p-3 rounded-md border border-red-100">
+                            <h4 className="text-xs font-medium text-red-700 flex items-center justify-between">
+                              <span className="flex items-center">
+                                <FaBox className="h-3 w-3 mr-1" /> Pilih Produk Spesifik
+                              </span>
+                              <button 
+                                type="button" 
+                                className="text-xs flex items-center gap-1 text-red-600 hover:text-red-700"
+                                onClick={() => setShowProductSelector(true)}
+                              >
+                                <FaPlus className="h-3 w-3" /> Tambah Produk
+                              </button>
+                            </h4>
+                            <div className="border border-gray-200 rounded-md overflow-hidden bg-white">
+                              {promotionForm.selectedProducts.length === 0 ? (
+                                <div className="p-3 text-center text-xs text-gray-500">
+                                  Belum ada produk yang dipilih
+                                </div>
+                              ) : (
+                                <div className="divide-y divide-gray-200">
+                                  {promotionForm.selectedProducts.map((product, index) => (
+                                    <div key={product.id} className="p-2 flex items-center gap-2 text-xs">
+                                      <div className="flex-1">
+                                        <div className="font-medium">{product.name}</div>
+                                        <div className="text-gray-500 text-[10px]">{product.sku}</div>
+                                      </div>
+                                      <div className="w-20">
+                                        <Input 
+                                          type="number" 
+                                          className="h-6 text-xs"
+                                          min="1"
+                                          value={product.quantity}
+                                          onChange={(e) => {
+                                            const newValue = parseInt(e.target.value) || 1;
+                                            const updatedProducts = [...promotionForm.selectedProducts];
+                                            updatedProducts[index].quantity = newValue;
+                                            setPromotionForm({
+                                              ...promotionForm,
+                                              selectedProducts: updatedProducts
+                                            });
+                                          }}
+                                          placeholder="Min. Qty"
+                                        />
+                                      </div>
+                                      <button 
+                                        type="button"
+                                        className="text-gray-400 hover:text-red-500"
+                                        onClick={() => {
+                                          const updatedProducts = promotionForm.selectedProducts.filter((_, i) => i !== index);
+                                          setPromotionForm({
+                                            ...promotionForm,
+                                            selectedProducts: updatedProducts
+                                          });
+                                        }}
+                                      >
+                                        <FaTrash className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Product Bundling fields */}
+                        {promotionForm.discountType === 'bundle' && (
+                          <div className="space-y-3 mt-3 bg-red-50 p-3 rounded-md border border-red-100">
+                            <h4 className="text-xs font-medium text-red-700 flex items-center">
+                              <FaBoxes className="h-3 w-3 mr-1" /> Pengaturan Bundling Produk
+                            </h4>
+                            
+                            {/* Bundle limits */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label htmlFor="minQtyBundle" className="text-xs font-medium text-gray-700">Min. Quantity</label>
+                                <Input 
+                                  id="minQtyBundle"
+                                  type="number" 
+                                  value={promotionForm.minQtyBundle} 
+                                  onChange={handlePromotionFormChange}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label htmlFor="maxQtyBundle" className="text-xs font-medium text-gray-700">Maks. Quantity</label>
+                                <Input 
+                                  id="maxQtyBundle"
+                                  type="number" 
+                                  value={promotionForm.maxQtyBundle} 
+                                  onChange={handlePromotionFormChange}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                            </div>
+                            
+                            {/* Bundle discount */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label htmlFor="bundleDiscountType" className="text-xs font-medium text-gray-700">Tipe Diskon Bundle</label>
+                                <select 
+                                  id="bundleDiscountType"
+                                  className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 px-2"
+                                  value={promotionForm.bundleDiscountType}
+                                  onChange={handlePromotionFormChange}
+                                >
+                                  <option value="percentage">Persentase (%)</option>
+                                  <option value="fixed">Nominal Tetap (Rp)</option>
+                                </select>
+                              </div>
+                              <div className="space-y-1">
+                                <label htmlFor="bundleDiscount" className="text-xs font-medium text-gray-700">Nilai Diskon Bundle</label>
+                                <Input 
+                                  id="bundleDiscount"
+                                  type="number" 
+                                  value={promotionForm.bundleDiscount} 
+                                  onChange={handlePromotionFormChange}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                            </div>
+                            
+                            {/* Product selection */}
+                            <div className="space-y-1 mt-2">
+                              <label className="text-xs font-medium text-gray-700 flex items-center justify-between">
+                                <span>Produk dalam Bundle</span>
+                                <button 
+                                  type="button" 
+                                  className="text-xs flex items-center gap-1 text-red-600 hover:text-red-700"
+                                  onClick={() => {
+                                    // Open product selector modal or dropdown here
+                                    // For simplicity, we'll just add a sample product to the bundle
+                                    if (products.length > 0) {
+                                      const newBundleProducts = [...promotionForm.bundleProducts];
+                                      const randomProduct = products[Math.floor(Math.random() * products.length)];
+                                      
+                                      // Check if product already exists in bundle
+                                      if (!newBundleProducts.some(p => p.id === randomProduct.id)) {
+                                        newBundleProducts.push({
+                                          id: randomProduct.id,
+                                          quantity: 1,
+                                          discount: 0
+                                        });
+                                        
+                                        setPromotionForm({
+                                          ...promotionForm,
+                                          bundleProducts: newBundleProducts
+                                        });
+                                      }
+                                    }
+                                  }}
+                                >
+                                  <FaPlus className="h-3 w-3" /> Tambah Produk
+                                </button>
+                              </label>
+                              
+                              {/* Product list in bundle */}
+                              <div className="mt-2 border border-gray-200 rounded-md overflow-hidden">
+                                {promotionForm.bundleProducts.length === 0 ? (
+                                  <div className="p-3 text-center text-xs text-gray-500">
+                                    Belum ada produk dalam bundle
+                                  </div>
+                                ) : (
+                                  <div className="divide-y divide-gray-200">
+                                    {promotionForm.bundleProducts.map((bundleProduct, index) => {
+                                      const product = products.find(p => p.id === bundleProduct.id);
+                                      return (
+                                        <div key={bundleProduct.id} className="p-2 flex items-center gap-2 text-xs">
+                                          <div className="flex-1">
+                                            <div className="font-medium">{product?.name || 'Produk tidak ditemukan'}</div>
+                                            <div className="text-gray-500 text-[10px]">{product?.sku} · Stock: {product?.stock}</div>
+                                          </div>
+                                          <div className="w-20">
+                                            <Input 
+                                              type="number" 
+                                              className="h-6 text-xs"
+                                              min="1"
+                                              value={bundleProduct.quantity}
+                                              onChange={(e) => {
+                                                const newValue = parseInt(e.target.value) || 1;
+                                                const updatedProducts = [...promotionForm.bundleProducts];
+                                                updatedProducts[index].quantity = newValue;
+                                                setPromotionForm({
+                                                  ...promotionForm,
+                                                  bundleProducts: updatedProducts
+                                                });
+                                              }}
+                                            />
+                                          </div>
+                                          <button 
+                                            type="button"
+                                            className="text-gray-400 hover:text-red-500"
+                                            onClick={() => {
+                                              const updatedProducts = promotionForm.bundleProducts.filter((_, i) => i !== index);
+                                              setPromotionForm({
+                                                ...promotionForm,
+                                                bundleProducts: updatedProducts
+                                              });
+                                            }}
+                                          >
+                                            <FaTrash className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                    <TableRow className="bg-gray-50">
+                      <TableCell colSpan={4} className="font-semibold">Total</TableCell>
+                      <TableCell className="font-semibold">
+                        {usageFilter.promoType === 'all' ? 'Semua Tipe' : 
+                          usageFilter.promoType === 'voucher' ? 'Voucher' : 'Promosi'}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">
+                        {formatIDR(promoUsageHistory
+                          .filter(usage => {
+                            // Filter berdasarkan tipe
+                            if (usageFilter.promoType !== 'all' && usage.type !== usageFilter.promoType) {
+                              return false;
+                            }
+                            
+                            // Filter berdasarkan tanggal
+                            if (usageFilter.startDate && new Date(usage.transactionDate) < new Date(usageFilter.startDate)) {
+                              return false;
+                            }
+                            
+                            if (usageFilter.endDate && new Date(usage.transactionDate) > new Date(usageFilter.endDate)) {
+                              return false;
+                            }
+                            
+                            return true;
+                          })
+                          .reduce((total, item) => total + item.discountAmount, 0))}
+                      </TableCell>
+                    </TableRow>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
                         <div className="space-y-1">
                           <label htmlFor="discountValue" className="text-xs font-medium text-gray-700">Nilai Diskon</label>
                           <Input 
@@ -919,69 +1340,74 @@ const PromoPage = () => {
                         </div>
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label htmlFor="minPurchase" className="text-xs font-medium text-gray-700">Min. Pembelian (Rp)</label>
-                          <Input 
-                            id="minPurchase"
-                            type="number" 
-                            placeholder="100000" 
-                            className="text-xs h-8"
-                            value={promotionForm.minPurchase}
-                            onChange={handlePromotionFormChange}
-                          />
+                      {/* Column 2 - First part */}
+                      {/* Column 2 */}
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label htmlFor="minPurchase" className="text-xs font-medium text-gray-700">Min. Pembelian (Rp)</label>
+                            <Input 
+                              id="minPurchase"
+                              type="number" 
+                              placeholder="100000" 
+                              className="text-xs h-8"
+                              value={promotionForm.minPurchase}
+                              onChange={handlePromotionFormChange}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor="maxDiscount" className="text-xs font-medium text-gray-700">Maks. Diskon (Rp)</label>
+                            <Input 
+                              id="maxDiscount"
+                              type="number" 
+                              placeholder="50000" 
+                              className="text-xs h-8"
+                              value={promotionForm.maxDiscount}
+                              onChange={handlePromotionFormChange}
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <label htmlFor="maxDiscount" className="text-xs font-medium text-gray-700">Maks. Diskon (Rp)</label>
-                          <Input 
-                            id="maxDiscount"
-                            type="number" 
-                            placeholder="50000" 
-                            className="text-xs h-8"
-                            value={promotionForm.maxDiscount}
-                            onChange={handlePromotionFormChange}
-                          />
-                        </div>
-                      </div>
                       
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label htmlFor="startDate" className="text-xs font-medium text-gray-700">Berlaku Dari</label>
-                          <Input 
-                            id="startDate"
-                            type="date" 
-                            className="text-xs h-8"
-                            value={promotionForm.startDate}
-                            onChange={handlePromotionFormChange}
-                          />
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label htmlFor="startDate" className="text-xs font-medium text-gray-700">Berlaku Dari</label>
+                            <Input 
+                              id="startDate"
+                              type="date" 
+                              className="text-xs h-8"
+                              value={promotionForm.startDate}
+                              onChange={handlePromotionFormChange}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor="endDate" className="text-xs font-medium text-gray-700">Berlaku Sampai</label>
+                            <Input 
+                              id="endDate"
+                              type="date" 
+                              className="text-xs h-8"
+                              value={promotionForm.endDate}
+                              onChange={handlePromotionFormChange}
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <label htmlFor="endDate" className="text-xs font-medium text-gray-700">Berlaku Sampai</label>
-                          <Input 
-                            id="endDate"
-                            type="date" 
-                            className="text-xs h-8"
-                            value={promotionForm.endDate}
-                            onChange={handlePromotionFormChange}
-                          />
-                        </div>
-                      </div>
                       
-                      <div className="space-y-1">
-                        <label htmlFor="status" className="text-xs font-medium text-gray-700">Status</label>
-                        <select 
-                          id="status"
-                          className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
-                          value={promotionForm.status}
-                          onChange={handlePromotionFormChange}
-                        >
-                          <option value="active">Aktif</option>
-                          <option value="inactive">Tidak Aktif</option>
-                        </select>
+                        <div className="space-y-1">
+                          <label htmlFor="status" className="text-xs font-medium text-gray-700">Status</label>
+                          <select 
+                            id="status"
+                            className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                            value={promotionForm.status}
+                            onChange={handlePromotionFormChange}
+                          >
+                            <option value="active">Aktif</option>
+                            <option value="inactive">Tidak Aktif</option>
+                          </select>
+                        </div>
                       </div>
                     </div>
+                  </div>
                     
-                    <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
+                  <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
                       <Button 
                         type="button" 
                         variant="outline" 
@@ -998,7 +1424,17 @@ const PromoPage = () => {
                             maxDiscount: 0,
                             startDate: '',
                             endDate: '',
-                            status: 'active'
+                            status: 'active',
+                            buyQuantity: 0,
+                            getQuantity: 0,
+                            applyTo: 'all',
+                            selectedItem: '',
+                            selectedProducts: [],
+                            bundleProducts: [],
+                            minQtyBundle: 1,
+                            maxQtyBundle: 999,
+                            bundleDiscount: 0,
+                            bundleDiscountType: 'percentage'
                           });
                           setSelectedPromotion(null);
                           setIsAddPromotionOpen(false);
@@ -1010,7 +1446,7 @@ const PromoPage = () => {
                       <Button 
                         type="button"
                         size="sm" 
-                        className="text-xs h-8 bg-gradient-to-r from-red-500 to-orange-400"
+                        className="text-xs h-9 px-6 bg-gradient-to-r from-red-500 to-orange-400"
                         onClick={handleSavePromotion}
                       >
                         Simpan
@@ -1205,9 +1641,350 @@ const PromoPage = () => {
               </Table>
             </div>
           </TabsContent>
+          
+          {/* Tab Riwayat Penggunaan Promo */}
+          <TabsContent value="usage-history" className="px-4 py-3">
+            <div className="space-y-4">
+              {/* Ringkasan Total */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <Card className="border border-gray-200 shadow-sm">
+                  <CardHeader className="pb-2 pt-3 px-4 bg-gradient-to-r from-red-500 to-orange-400 text-white rounded-t-lg">
+                    <CardTitle className="text-sm font-medium">Total Penggunaan</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-3 pb-3 px-4">
+                    <div className="text-2xl font-bold">{formatIDR(promoUsageHistory.reduce((acc, curr) => acc + curr.discountAmount, 0))}</div>
+                    <div className="text-xs text-gray-500">{promoUsageHistory.length} transaksi</div>
+                  </CardContent>
+                </Card>
+                
+                <Card className="border border-gray-200 shadow-sm">
+                  <CardHeader className="pb-2 pt-3 px-4 bg-blue-600 text-white rounded-t-lg">
+                    <CardTitle className="text-sm font-medium">Total Voucher</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-3 pb-3 px-4">
+                    <div className="text-2xl font-bold">
+                      {formatIDR(promoUsageHistory
+                        .filter(usage => usage.type === 'voucher')
+                        .reduce((acc, curr) => acc + curr.discountAmount, 0))}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {promoUsageHistory.filter(usage => usage.type === 'voucher').length} transaksi
+                    </div>
+                  </CardContent>
+                </Card>
+                
+                <Card className="border border-gray-200 shadow-sm">
+                  <CardHeader className="pb-2 pt-3 px-4 bg-green-600 text-white rounded-t-lg">
+                    <CardTitle className="text-sm font-medium">Total Promosi</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-3 pb-3 px-4">
+                    <div className="text-2xl font-bold">
+                      {formatIDR(promoUsageHistory
+                        .filter(usage => usage.type === 'promotion')
+                        .reduce((acc, curr) => acc + curr.discountAmount, 0))}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {promoUsageHistory.filter(usage => usage.type === 'promotion').length} transaksi
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+              {/* Filter Section */}
+              <div className="bg-white rounded-lg border border-gray-200 p-3 mb-4">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-700">Tipe Promo</label>
+                    <select
+                      className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                      value={usageFilter.promoType}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, promoType: e.target.value }))}
+                    >
+                      <option value="all">Semua Tipe</option>
+                      <option value="voucher">Voucher</option>
+                      <option value="promotion">Promosi</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-700">Tanggal Mulai</label>
+                    <Input
+                      type="date"
+                      className="text-xs h-8"
+                      value={usageFilter.startDate}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, startDate: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-700">Tanggal Akhir</label>
+                    <Input
+                      type="date"
+                      className="text-xs h-8"
+                      value={usageFilter.endDate}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, endDate: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button 
+                      type="button" 
+                      size="sm"
+                      className="w-full h-8 text-xs bg-gradient-to-r from-red-500 to-orange-400"
+                    >
+                      <FaSearch className="mr-1" size={12} /> Filter
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Table Riwayat Penggunaan */}
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-gray-50">
+                    <TableRow>
+                      <TableHead>Transaksi</TableHead>
+                      <TableHead>Tanggal</TableHead>
+                      <TableHead>Pelanggan</TableHead>
+                      <TableHead>Tipe</TableHead>
+                      <TableHead>Kode/Nama Promo</TableHead>
+                      <TableHead className="text-right">Nilai Diskon</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {promoUsageHistory.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-4 text-sm text-gray-500">
+                          Tidak ada riwayat penggunaan promo
+                        </TableCell>
+                      </TableRow>
+                    ) : promoUsageHistory
+                      .filter(usage => {
+                        // Filter berdasarkan tipe
+                        if (usageFilter.promoType !== 'all' && usage.type !== usageFilter.promoType) {
+                          return false;
+                        }
+                        
+                        // Filter berdasarkan tanggal
+                        if (usageFilter.startDate && new Date(usage.transactionDate) < new Date(usageFilter.startDate)) {
+                          return false;
+                        }
+                        
+                        if (usageFilter.endDate && new Date(usage.transactionDate) > new Date(usageFilter.endDate)) {
+                          return false;
+                        }
+                        
+                        return true;
+                      })
+                      .map(usage => (
+                        <TableRow key={usage.id}>
+                          <TableCell className="font-medium">{usage.transactionId}</TableCell>
+                          <TableCell>{new Date(usage.transactionDate).toLocaleDateString('id-ID')}</TableCell>
+                          <TableCell>{usage.customerName}</TableCell>
+                          <TableCell>
+                            <Badge className={usage.type === 'voucher' ? 'bg-blue-100 text-blue-800 hover:bg-blue-100' : 'bg-green-100 text-green-800 hover:bg-green-100'} variant="outline">
+                              {usage.type === 'voucher' ? 'Voucher' : 'Promosi'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {usage.type === 'voucher' ? (
+                              <div>
+                                <span className="font-medium">{usage.code}</span>
+                                <span className="text-gray-500 text-xs block">{usage.name}</span>
+                              </div>
+                            ) : (
+                              <span>{usage.name}</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatIDR(usage.discountAmount)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </TabsContent>
         </Tabs>
       </div>
+      {/* Product Selector Modal */}
+      <ProductSelectorModal 
+        isOpen={showProductSelector}
+        onClose={() => setShowProductSelector(false)}
+        products={products}
+        categories={categories}
+        onProductSelect={handleSelectProduct}
+        selectedProducts={promotionForm.selectedProducts}
+      />
     </PosLayout>
+  );
+};
+
+// Type for product selector props
+interface ProductSelectorModalProps {
+  isOpen: boolean;
+  onClose: (open: boolean) => void;
+  products: Array<any>;
+  categories: Array<{id: string, name: string, code: string}>;
+  onProductSelect: (product: {id: string, name: string, sku: string, quantity: number, discount: number}) => void;
+  selectedProducts: Array<{id: string, name: string, sku: string, quantity: number, discount: number}>;
+}
+
+// Component for product selection modal
+const ProductSelectorModal = ({ isOpen, onClose, products, categories, onProductSelect, selectedProducts }: ProductSelectorModalProps) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [selectedItems, setSelectedItems] = useState<{[key: string]: boolean}>({});
+  
+  // Initialize selected items from props
+  useEffect(() => {
+    const initialSelected: {[key: string]: boolean} = {};
+    selectedProducts.forEach(prod => {
+      initialSelected[prod.id] = true;
+    });
+    setSelectedItems(initialSelected);
+  }, [selectedProducts]);
+  
+  const filteredProducts = products.filter(product => {
+    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          product.sku?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = categoryFilter === 'all' || product.categoryId === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
+  
+  const handleCheckboxChange = (product: any) => {
+    // If product is already in selected products, do nothing
+    if (selectedProducts.some(p => p.id === product.id)) return;
+    
+    // Add the product to selected products
+    onProductSelect({
+      id: product.id,
+      name: product.name,
+      sku: product.sku,
+      quantity: 1,
+      discount: 0
+    });
+    
+    // Update local state
+    setSelectedItems(prev => ({
+      ...prev,
+      [product.id]: true
+    }));
+  };
+  
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="w-[450px] max-w-[90vw] h-[95vh] max-h-[800px] overflow-hidden rounded-xl border border-gray-200 shadow-xl flex flex-col p-0 mx-auto my-auto">
+        {/* Decorative top header with gradient */}
+        <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-r from-red-500 to-orange-400 z-0">
+          <div className="absolute -bottom-6 -right-6 w-12 h-12 rounded-full bg-white/20"></div>
+          <div className="absolute -bottom-3 -left-3 w-8 h-8 rounded-full bg-white/10"></div>
+        </div>
+        
+        <DialogHeader className="relative z-10 pt-4 pb-2 px-6">
+          <DialogTitle className="text-lg font-semibold text-white">
+            Pilih Produk untuk Promosi
+          </DialogTitle>
+          <DialogDescription className="text-sm text-white/90">
+            Cari dan centang produk yang akan ditambahkan ke promosi.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="bg-white relative z-10 rounded-t-2xl -mt-2 px-6 pt-4 pb-5 flex-1 flex flex-col overflow-hidden">
+          {/* Search and filter */}
+          <div className="grid grid-cols-1 gap-3 mb-3">
+            <div className="w-full">
+              <div className="relative">
+                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder="Cari produk berdasarkan nama atau SKU..."
+                  className="pl-9 h-9 text-sm"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+            </div>
+            <div>
+              <select
+                className="w-full rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent px-2 h-9 text-sm"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              >
+                <option value="all">Semua Kategori</option>
+                {categories.map((category: any) => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          
+          {/* Products list with checkbox selection */}
+          <div className="flex-1 overflow-auto border rounded-lg">
+            <Table>
+              <TableHeader className="sticky top-0 bg-white z-10">
+                <TableRow className="bg-gray-50 border-b">
+                  <TableHead className="w-16 text-center">Pilih</TableHead>
+                  <TableHead>Nama Produk</TableHead>
+                  <TableHead>SKU</TableHead>
+                  <TableHead>Kategori</TableHead>
+                  <TableHead className="text-right">Stok</TableHead>
+                  <TableHead className="text-right">Harga</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredProducts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-4 text-sm text-gray-500">
+                      Tidak ada produk yang sesuai dengan pencarian
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredProducts.map((product: any) => {
+                    const isSelected = selectedProducts.some((p: any) => p.id === product.id);
+                    const category = categories.find((c: any) => c.id === product.categoryId);
+                    
+                    return (
+                      <TableRow key={product.id} className={isSelected ? 'bg-orange-50 hover:bg-orange-100' : 'hover:bg-gray-50'} 
+                        onClick={() => !isSelected && handleCheckboxChange(product)}>
+                        <TableCell className="text-center">
+                          <div className="flex items-center justify-center">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleCheckboxChange(product)}
+                              disabled={isSelected}
+                              className="h-5 w-5 rounded border-gray-300 text-orange-500 focus:ring-orange-500"
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium text-sm">{product.name}</TableCell>
+                        <TableCell className="text-sm">{product.sku}</TableCell>
+                        <TableCell className="text-sm">{category?.name || '-'}</TableCell>
+                        <TableCell className="text-right text-sm">{product.stock}</TableCell>
+                        <TableCell className="text-right text-sm">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(product.price)}</TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+        
+        <DialogFooter className="sticky bottom-0 bg-white border-t border-gray-100 px-4 py-3 mt-0">
+          <div className="flex w-full justify-between items-center">
+            <div className="text-sm font-medium text-gray-700">
+              {selectedProducts.length} produk dipilih
+            </div>
+            <Button
+              type="button"
+              className="bg-gradient-to-r from-red-500 to-orange-400 px-6 h-9"
+              onClick={() => onClose(false)}
+            >
+              Selesai
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 

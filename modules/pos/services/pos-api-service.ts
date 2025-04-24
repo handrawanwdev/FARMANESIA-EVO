@@ -5,7 +5,7 @@ export interface Promotion {
   id: string;
   name: string;
   description: string;
-  discountType: 'percentage' | 'fixed' | 'buy-x-get-y';
+  discountType: 'percentage' | 'fixed' | 'buy-x-get-y' | 'bundle';
   discountValue: number;
   productCategories: string[];
   minPurchase: number;
@@ -22,6 +22,14 @@ export interface Promotion {
   usageCount?: number;
   buyQuantity?: number;
   getQuantity?: number;
+  // Product selection for product-specific promotions
+  selectedProducts?: {id: string, name: string, sku: string, quantity: number, discount: number}[];
+  // Product bundling related fields
+  bundleProducts?: {id: string, quantity: number, discount: number}[];
+  minQtyBundle?: number;
+  maxQtyBundle?: number;
+  bundleDiscount?: number;
+  bundleDiscountType?: 'percentage' | 'fixed';
 }
 
 // Statistics interface for promo/voucher dashboard

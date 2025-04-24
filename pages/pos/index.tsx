@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import PosLayout from "@/components/layouts/pos-layout";
 import Link from 'next/link';
 import { useToast } from "@/components/ui/use-toast";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ShiftManager from '@/modules/pos/components/ShiftManager';
 
 import { 
   FaCashRegister, FaArrowRight, FaStar, FaHistory, FaChartBar, FaUserFriends, 
@@ -17,13 +18,15 @@ import {
   FaFileInvoiceDollar, FaExchangeAlt, FaChartLine, FaSyncAlt, FaCog, FaUsers, 
   FaClipboardCheck, FaTicketAlt, FaShieldAlt, FaQrcode, FaBell, FaCheckCircle, 
   FaPlus, FaExclamationTriangle, FaLock, FaChevronRight, FaInfoCircle, FaPrint,
-  FaClock, FaUserClock, FaHandshake, FaMoneyBill
+  FaClock, FaUserClock, FaHandshake, FaMoneyBill, FaUnlock, FaSignOutAlt
 } from 'react-icons/fa';
 
 const PosPage = () => {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
+  const [currentShift, setCurrentShift] = useState<{active: boolean, startTime?: Date}>({ active: false });
   
   // Mock sales data for charts/stats
   const totalSales = 12500000;
@@ -315,6 +318,24 @@ const PosPage = () => {
                     Kelola Promo
                   </Button>
                 </Link>
+                <Button 
+                  variant="outline" 
+                  className="bg-red-700/20 text-white border-red-400/30 hover:bg-red-700/30 hover:text-white gap-1" 
+                  size="sm"
+                  onClick={() => setIsShiftDialogOpen(true)}
+                >
+                  {currentShift.active ? (
+                    <>
+                      <FaSignOutAlt className="h-4 w-4" />
+                      Tutup Shift
+                    </>
+                  ) : (
+                    <>
+                      <FaUserClock className="h-4 w-4" />
+                      Buka Shift
+                    </>
+                  )}
+                </Button>
               </div>
             </div>
           </div>
@@ -633,6 +654,34 @@ const PosPage = () => {
           </TabsContent>
         </Tabs>
       </div>
+      {/* Shift Dialog */}
+      <Dialog
+        open={isShiftDialogOpen}
+        onOpenChange={(open) => setIsShiftDialogOpen(open)}
+      >
+        <DialogContent className="max-w-md">
+          <ShiftManager
+            userId="cashier_1" // Gunakan ID kasir yang sesuai dari konteks otentikasi
+            userName="Kasir" // Gunakan nama kasir yang sesuai dari konteks otentikasi
+            onShiftUpdate={(isActive) => {
+              setCurrentShift({
+                active: isActive,
+                startTime: isActive ? new Date() : undefined
+              });
+              setIsShiftDialogOpen(false);
+              
+              // Show toast notification
+              toast({
+                title: isActive ? "Shift dibuka" : "Shift ditutup",
+                description: isActive
+                  ? `Shift berhasil dibuka pada ${new Date().toLocaleTimeString()}`
+                  : `Shift berhasil ditutup pada ${new Date().toLocaleTimeString()}`,
+                variant: "default",
+              });
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </PosLayout>
   );
 };
