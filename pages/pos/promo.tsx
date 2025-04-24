@@ -7,10 +7,10 @@ import {
   FaPrint, FaDownload, FaShippingFast, FaClock, FaExclamationTriangle
 } from 'react-icons/fa';
 // Mengimpor service dari berbagai modul untuk integrasi
-import { posApiService, Promotion, PromoUsageHistory, PromoUsageFilter } from "@/modules/pos/services/pos-api-service";
+import { posApiService, Promotion, PromoUsageHistory, PromoUsageFilter, PromoStatistics } from "@/modules/pos/services/pos-api-service";
 import { InventoryApiService } from "@/modules/inventory/services/inventory-api-service";
 import { CustomerApiService } from "@/modules/customers/services/customer-api-service";
-import { Product, Category } from "@/modules/inventory/types";
+import { Product, Category, ExtendedProduct } from "@/modules/inventory/types";
 // Integrasi dengan shift/employee services
 import { ShiftIntegrationService } from "@/modules/pos/services/shift-integration-service";
 // Integrasi dengan finance module
@@ -53,7 +53,6 @@ import { useToast } from '@/components/ui/use-toast';
 import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import usePosVoucher from '@/hooks/use-pos-voucher';
 // Implementasi edit handler langsung di dalam file ini, bukan dari hook eksternal
-import { Promotion, PromoStatistics, posApiService } from '@/modules/pos/services/pos-api-service';
 
 // Sample data for vouchers
 const sampleVouchers = [
@@ -210,7 +209,8 @@ const PromoPage = () => {
   const inventoryService = useMemo(() => new InventoryApiService(), []);
   const customerService = useMemo(() => new CustomerApiService(), []);
   const financeService = useMemo(() => new FinanceApiService(), []);
-  const shiftService = useMemo(() => new ShiftIntegrationService(), []);
+  // ShiftIntegrationService es un singleton, no una clase constructora
+  const shiftService = useMemo(() => ShiftIntegrationService, []);
   
   // State untuk riwayat penggunaan promo dengan integrasi backend
   const [promoUsageHistory, setPromoUsageHistory] = useState<PromoUsageHistory[]>([]);
@@ -256,17 +256,17 @@ const PromoPage = () => {
   });
 
   // Products loaded from inventory service rather than mock data
-  const [products, setProducts] = useState<Product[]>([
-    { id: '1', name: 'Paracetamol 500mg', price: 15000, sku: 'PCM-500', stock: 150, category: 'Obat Bebas', categoryId: '1' },
-    { id: '2', name: 'Amoxicillin 500mg', price: 25000, sku: 'AMX-500', stock: 100, category: 'Obat Keras', categoryId: '3' },
-    { id: '3', name: 'Vitamin C 1000mg', price: 35000, sku: 'VTC-1000', stock: 200, category: 'Suplemen', categoryId: '5' },
-    { id: '4', name: 'Mefenamic Acid 500mg', price: 18000, sku: 'MFA-500', stock: 80, category: 'Obat Keras', categoryId: '3' },
-    { id: '5', name: 'Cetirizine 10mg', price: 12000, sku: 'CTZ-10', stock: 120, category: 'Obat Bebas Terbatas', categoryId: '2' },
-    { id: '6', name: 'Masker Medis N95', price: 9000, sku: 'MSK-N95', stock: 300, category: 'Alat Kesehatan', categoryId: '4' },
-    { id: '7', name: 'Konidin', price: 3500, sku: 'KND-001', stock: 250, category: 'Obat Bebas', categoryId: '1' },
-    { id: '8', name: 'Omeprazole 20mg', price: 22000, sku: 'OMP-20', stock: 120, category: 'Obat Keras', categoryId: '3' },
-    { id: '9', name: 'Antasida Doen', price: 8000, sku: 'ATD-001', stock: 180, category: 'Obat Bebas', categoryId: '1' },
-    { id: '10', name: 'Betadine Solution', price: 28000, sku: 'BTD-SOL', stock: 75, category: 'Obat Luar', categoryId: '6' },
+  const [products, setProducts] = useState<ExtendedProduct[]>([
+    { id: '1', name: 'Paracetamol 500mg', prices: { 'default': 15000 }, sku: 'PCM-500', stock: 150, category: 'Obat Bebas', categoryId: '1', unit: 'box', dateAdded: new Date() },
+    { id: '2', name: 'Amoxicillin 500mg', prices: { 'default': 25000 }, sku: 'AMX-500', stock: 100, category: 'Obat Keras', categoryId: '3', unit: 'box', dateAdded: new Date() },
+    { id: '3', name: 'Vitamin C 1000mg', prices: { 'default': 35000 }, sku: 'VTC-1000', stock: 200, category: 'Suplemen', categoryId: '5', unit: 'bottle', dateAdded: new Date() },
+    { id: '4', name: 'Mefenamic Acid 500mg', prices: { 'default': 18000 }, sku: 'MFA-500', stock: 80, category: 'Obat Keras', categoryId: '3', unit: 'box', dateAdded: new Date() },
+    { id: '5', name: 'Cetirizine 10mg', prices: { 'default': 12000 }, sku: 'CTZ-10', stock: 120, category: 'Obat Bebas Terbatas', categoryId: '2', unit: 'box', dateAdded: new Date() },
+    { id: '6', name: 'Masker Medis N95', prices: { 'default': 9000 }, sku: 'MSK-N95', stock: 300, category: 'Alat Kesehatan', categoryId: '4', unit: 'pcs', dateAdded: new Date() },
+    { id: '7', name: 'Konidin', prices: { 'default': 3500 }, sku: 'KND-001', stock: 250, category: 'Obat Bebas', categoryId: '1', unit: 'strip', dateAdded: new Date() },
+    { id: '8', name: 'Omeprazole 20mg', prices: { 'default': 22000 }, sku: 'OMP-20', stock: 120, category: 'Obat Keras', categoryId: '3', unit: 'box', dateAdded: new Date() },
+    { id: '9', name: 'Antasida Doen', prices: { 'default': 8000 }, sku: 'ATD-001', stock: 180, category: 'Obat Bebas', categoryId: '1', unit: 'bottle', dateAdded: new Date() },
+    { id: '10', name: 'Betadine Solution', prices: { 'default': 28000 }, sku: 'BTD-SOL', stock: 75, category: 'Obat Luar', categoryId: '6', unit: 'bottle', dateAdded: new Date() },
   ]);
   
   // Mock categories for product filtering
@@ -330,7 +330,15 @@ const PromoPage = () => {
     getAvailableVouchers();
     getAvailablePromotions();
     getPromoStatistics();
+    fetchUsageHistory();
   }, [getAvailableVouchers, getAvailablePromotions, getPromoStatistics]);
+  
+  // Memuat riwayat penggunaan saat filter berubah
+  useEffect(() => {
+    if (activeTab === 'usage-history') {
+      fetchUsageHistory();
+    }
+  }, [activeTab, usageFilter]);
   
   // Filter vouchers berdasarkan pencarian
   const filteredVouchers = vouchers.filter(voucher => 
@@ -341,6 +349,31 @@ const PromoPage = () => {
   const filteredPromotions = promotions.filter(promo => 
     promo.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+  
+  // Fetch usage history dengan filter yang dipilih
+  const fetchUsageHistory = async () => {
+    setIsLoadingUsageHistory(true);
+    try {
+      const result = await posApiService.getPromoUsageHistory(usageFilter);
+      setPromoUsageHistory(result);
+    } catch (error) {
+      console.error("Error fetching promo usage history:", error);
+      toast({
+        title: "Error",
+        description: "Gagal memuat data riwayat penggunaan promo",
+        variant: "destructive"
+      });
+      // Gunakan mock data jika API gagal
+      const mockData: PromoUsageHistory[] = [
+        { id: 'usage1', transactionId: 'TRX-001', transactionDate: '2025-04-24', customerName: 'Budi Santoso', type: 'voucher', code: 'DISC10', name: 'Diskon 10%', discountAmount: 15000, storeName: 'Farmacia Pusat', employeeName: 'Anita Wijaya' },
+        { id: 'usage2', transactionId: 'TRX-002', transactionDate: '2025-04-23', customerName: 'Diana Putri', type: 'promotion', name: 'Buy 1 Get 1', discountAmount: 25000, storeName: 'Farmacia Cabang Utara', employeeName: 'Clara Sihotang' },
+        { id: 'usage3', transactionId: 'TRX-003', transactionDate: '2025-04-22', customerName: 'Ahmad Fauzi', type: 'voucher', code: 'WELCOME', name: 'Welcome Discount', discountAmount: 50000, storeName: 'Farmacia Pusat', employeeName: 'Bambang Hernowo' }
+      ];
+      setPromoUsageHistory(mockData);
+    } finally {
+      setIsLoadingUsageHistory(false);
+    }
+  };
   
   // Handle hapus voucher
   const handleDeleteVoucher = async (voucherId: string) => {
@@ -1279,7 +1312,7 @@ const PromoPage = () => {
                                         <div key={bundleProduct.id} className="p-2 flex items-center gap-2 text-xs">
                                           <div className="flex-1">
                                             <div className="font-medium">{product?.name || 'Produk tidak ditemukan'}</div>
-                                            <div className="text-gray-500 text-[10px]">{product?.sku} · Stock: {product?.stock}</div>
+                                            <div className="text-gray-500 text-[10px]">{product?.sku} · Stock: {product?.stock || 0}</div>
                                           </div>
                                           <div className="w-20">
                                             <Input 
@@ -1917,6 +1950,15 @@ interface ProductSelectorModalProps {
 }
 
 // Component for product selection modal
+interface ProductSelectorModalProps {
+  isOpen: boolean;
+  onClose: (open: boolean) => void;
+  products: Array<ExtendedProduct>;
+  categories: Array<{id: string, name: string, code: string}>;
+  onProductSelect: (product: {id: string, name: string, sku: string, quantity: number, discount: number}) => void;
+  selectedProducts: Array<{id: string, name: string, sku: string, quantity: number, discount: number}>;
+}
+
 const ProductSelectorModal = ({ isOpen, onClose, products, categories, onProductSelect, selectedProducts }: ProductSelectorModalProps) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -2047,8 +2089,8 @@ const ProductSelectorModal = ({ isOpen, onClose, products, categories, onProduct
                         <TableCell className="font-medium text-sm">{product.name}</TableCell>
                         <TableCell className="text-sm">{product.sku}</TableCell>
                         <TableCell className="text-sm">{category?.name || '-'}</TableCell>
-                        <TableCell className="text-right text-sm">{product.stock}</TableCell>
-                        <TableCell className="text-right text-sm">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(product.price)}</TableCell>
+                        <TableCell className="text-right text-sm">{product.stock || 0}</TableCell>
+                        <TableCell className="text-right text-sm">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(product.prices?.['default'] || 0)}</TableCell>
                       </TableRow>
                     );
                   })
