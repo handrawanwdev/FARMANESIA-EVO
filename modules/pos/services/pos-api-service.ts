@@ -44,6 +44,42 @@ export interface PromoStatistics {
   topProductCategory: string;
 }
 
+// Promo usage history interface for tracking usage
+export interface PromoUsageHistory {
+  id: string;
+  type: 'voucher' | 'promotion';
+  code?: string;
+  name: string;
+  transactionId: string;
+  transactionDate: string;
+  customerName: string;
+  customerId?: string;
+  discountAmount: number;
+  productItems?: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    price: number;
+    discountApplied: number;
+  }[];
+  employeeId?: string;
+  employeeName?: string;
+  storeId?: string;
+  storeName?: string;
+}
+
+// Filter interface for promo usage history
+export interface PromoUsageFilter {
+  startDate?: string;
+  endDate?: string;
+  promoType?: 'all' | 'voucher' | 'promotion';
+  customerId?: string;
+  storeId?: string;
+  employeeId?: string;
+  minAmount?: number;
+  maxAmount?: number;
+}
+
 /**
  * POS API Service for handling all POS-related API calls
  * Including: vouchers, promotions, discounts, and integrations with inventory/finance
@@ -122,25 +158,14 @@ class PosApiService {
       const response = await fetch(`${this.baseUrl}/promotion/statistics`);
       
       if (!response.ok) {
-        try {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Failed to fetch promo statistics');
-        } catch (parseError) {
-          // Handle case where response is not valid JSON (e.g. HTML error page)
-          throw new Error(`Server error: ${response.status} ${response.statusText}`);
-        }
+        throw new Error(`Server error: ${response.status}`);
       }
       
-      try {
-        const result = await response.json();
-        return result.data || {};
-      } catch (parseError) {
-        console.error("Error parsing response as JSON:", parseError);
-        throw new Error('Invalid response format from server');
-      }
+      const result = await response.json();
+      return result.data || this.getMockStatistics();
     } catch (error) {
       console.error("Error fetching promo statistics:", error);
-      // Return mock data for now, will be replaced with actual API call
+      // Return mock data for now
       return this.getMockStatistics();
     }
   }
@@ -345,6 +370,59 @@ class PosApiService {
     }
   }
 
+  /**
+   * Get promo usage history with filtering options
+   * Integrated with transaction, customer, and inventory data
+   */
+  async getPromoUsageHistory(filter: PromoUsageFilter = {}): Promise<PromoUsageHistory[]> {
+    try {
+      // Build query parameters from filter
+      const params = new URLSearchParams();
+      if (filter.startDate) params.append('startDate', filter.startDate);
+      if (filter.endDate) params.append('endDate', filter.endDate);
+      if (filter.promoType && filter.promoType !== 'all') params.append('type', filter.promoType);
+      if (filter.customerId) params.append('customerId', filter.customerId);
+      if (filter.storeId) params.append('storeId', filter.storeId);
+      if (filter.employeeId) params.append('employeeId', filter.employeeId);
+      if (filter.minAmount) params.append('minAmount', filter.minAmount.toString());
+      if (filter.maxAmount) params.append('maxAmount', filter.maxAmount.toString());
+      
+      const response = await fetch(`${this.baseUrl}/promotion/usage?${params.toString()}`);
+      
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      return result.data || [];
+    } catch (error) {
+      console.error("Error fetching promo usage history:", error);
+      // Return mock data for now
+      return this.getMockPromoUsageHistory();
+    }
+  }
+  
+  /**
+   * Get detailed usage analytics for a specific promotion or voucher
+   * Includes customer demographics, product categories, and time-based trends
+   */
+  async getPromoAnalytics(promoId: string, type: 'voucher' | 'promotion'): Promise<any> {
+    try {
+      const response = await fetch(`${this.baseUrl}/promotion/analytics/${type}/${promoId}`);
+      
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      return result.data || {};
+    } catch (error) {
+      console.error("Error fetching promo analytics:", error);
+      // Return empty object for now
+      return {};
+    }
+  }
+
   // Mock data for development
   private getMockVouchers(): Voucher[] {
     return [
@@ -449,15 +527,26 @@ class PosApiService {
 
   private getMockStatistics(): PromoStatistics {
     return {
-      totalDiscountAmount: 8750000,
-      totalDiscountCount: 345,
+      totalDiscountAmount: 2450000,
+      totalDiscountCount: 124,
       popularVoucher: {
-        code: 'WELCOME20',
-        usageCount: 156
+        code: "WELCOME25",
+        usageCount: 45
       },
-      conversionRate: 64.7,
-      topProductCategory: 'Vitamin & Supplement'
+      conversionRate: 78.5,
+      topProductCategory: "Obat Resep"
     };
+  }
+  
+  private getMockPromoUsageHistory(): PromoUsageHistory[] {
+    return [
+      { id: '1', type: 'voucher', code: 'FARMACIA10', name: 'Diskon 10% Farmacia', transactionId: 'TRX-001', transactionDate: '2025-04-22', customerName: 'Budi Santoso', customerId: 'CUST-001', discountAmount: 25000, employeeName: 'Anita Wijaya', employeeId: 'EMP-012', storeId: 'ST-1', storeName: 'Farmacia Pusat' },
+      { id: '2', type: 'promotion', name: 'Promo Vitamin C 25%', transactionId: 'TRX-002', transactionDate: '2025-04-22', customerName: 'Siti Aminah', customerId: 'CUST-042', discountAmount: 15000, employeeName: 'Bambang Hernowo', employeeId: 'EMP-005', storeId: 'ST-1', storeName: 'Farmacia Pusat' },
+      { id: '3', type: 'voucher', code: 'NEWCUST', name: 'Voucher New Customer', transactionId: 'TRX-005', transactionDate: '2025-04-23', customerName: 'Dewi Wahyuni', customerId: 'CUST-103', discountAmount: 50000, employeeName: 'Anita Wijaya', employeeId: 'EMP-012', storeId: 'ST-1', storeName: 'Farmacia Pusat' },
+      { id: '4', type: 'promotion', name: 'Bundling Produk Kesehatan', transactionId: 'TRX-007', transactionDate: '2025-04-23', customerName: 'Ahmad Hidayat', customerId: 'CUST-078', discountAmount: 35000, employeeName: 'Bambang Hernowo', employeeId: 'EMP-005', storeId: 'ST-2', storeName: 'Farmacia Cabang Utara' },
+      { id: '5', type: 'voucher', code: 'MEMBER25', name: 'Diskon Member 25%', transactionId: 'TRX-012', transactionDate: '2025-04-24', customerName: 'Rini Susanti', customerId: 'CUST-054', discountAmount: 45000, employeeName: 'Clara Sihotang', employeeId: 'EMP-008', storeId: 'ST-2', storeName: 'Farmacia Cabang Utara' },
+      { id: '6', type: 'promotion', name: 'Buy 1 Get 1 Paracetamol', transactionId: 'TRX-015', transactionDate: '2025-04-24', customerName: 'Hendro Wibowo', customerId: 'CUST-067', discountAmount: 12000, employeeName: 'Clara Sihotang', employeeId: 'EMP-008', storeId: 'ST-1', storeName: 'Farmacia Pusat' },
+    ];
   }
 }
 

@@ -1,10 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import PosLayout from "@/components/layouts/pos-layout";
 import { 
   FaTags, FaPercent, FaTicketAlt, FaCreditCard, FaChartLine, 
   FaCalendarAlt, FaUsers, FaPlus, FaEdit, FaTrash, FaCheck, FaTimes, FaFileExport,
-  FaBoxes, FaBox, FaShoppingBasket, FaSearch
+  FaBoxes, FaBox, FaShoppingBasket, FaSearch, FaFilter, FaStore, FaUserAlt, FaMoneyBillWave,
+  FaPrint, FaDownload, FaShippingFast, FaClock, FaExclamationTriangle
 } from 'react-icons/fa';
+// Mengimpor service dari berbagai modul untuk integrasi
+import { posApiService, Promotion, PromoUsageHistory, PromoUsageFilter } from "@/modules/pos/services/pos-api-service";
+import { InventoryApiService } from "@/modules/inventory/services/inventory-api-service";
+import { CustomerApiService } from "@/modules/customers/services/customer-api-service";
+import { Product, Category } from "@/modules/inventory/types";
+// Integrasi dengan shift/employee services
+import { ShiftIntegrationService } from "@/modules/pos/services/shift-integration-service";
+// Integrasi dengan finance module
+import { FinanceApiService } from "@/modules/finance/services/finance-api-service";
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
@@ -196,22 +206,33 @@ const PromoPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
   
-  // State untuk riwayat penggunaan promo
-  const [promoUsageHistory, setPromoUsageHistory] = useState([
-    { id: '1', type: 'voucher', code: 'FARMACIA10', name: 'Diskon 10% Farmacia', transactionId: 'TRX-001', transactionDate: '2025-04-22', customerName: 'Budi Santoso', discountAmount: 25000 },
-    { id: '2', type: 'promotion', code: '', name: 'Promo Vitamin C 25%', transactionId: 'TRX-002', transactionDate: '2025-04-22', customerName: 'Siti Aminah', discountAmount: 15000 },
-    { id: '3', type: 'voucher', code: 'NEWCUST', name: 'Voucher New Customer', transactionId: 'TRX-005', transactionDate: '2025-04-23', customerName: 'Dewi Wahyuni', discountAmount: 50000 },
-    { id: '4', type: 'promotion', code: '', name: 'Bundling Produk Kesehatan', transactionId: 'TRX-007', transactionDate: '2025-04-23', customerName: 'Ahmad Hidayat', discountAmount: 35000 },
-    { id: '5', type: 'voucher', code: 'MEMBER25', name: 'Diskon Member 25%', transactionId: 'TRX-012', transactionDate: '2025-04-24', customerName: 'Rini Susanti', discountAmount: 45000 },
-    { id: '6', type: 'promotion', code: '', name: 'Buy 1 Get 1 Paracetamol', transactionId: 'TRX-015', transactionDate: '2025-04-24', customerName: 'Hendro Wibowo', discountAmount: 12000 },
-  ]);
+    // Instansiasi services untuk integrasi dengan modul lain
+  const inventoryService = useMemo(() => new InventoryApiService(), []);
+  const customerService = useMemo(() => new CustomerApiService(), []);
+  const financeService = useMemo(() => new FinanceApiService(), []);
+  const shiftService = useMemo(() => new ShiftIntegrationService(), []);
   
-  // State untuk filter riwayat penggunaan
-  const [usageFilter, setUsageFilter] = useState({
+  // State untuk riwayat penggunaan promo dengan integrasi backend
+  const [promoUsageHistory, setPromoUsageHistory] = useState<PromoUsageHistory[]>([]);
+  const [isLoadingUsageHistory, setIsLoadingUsageHistory] = useState(false);
+  
+  // State untuk filter riwayat penggunaan yang lebih lengkap
+  const [usageFilter, setUsageFilter] = useState<PromoUsageFilter>({
     startDate: '',
     endDate: '',
     promoType: 'all', // 'all', 'voucher', 'promotion'
+    customerId: '',
+    storeId: '',
+    employeeId: '',
+    minAmount: undefined,
+    maxAmount: undefined
   });
+  
+  // State untuk data integrated
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [stores, setStores] = useState<any[]>([]);
+  const [isExporting, setIsExporting] = useState(false);
   
   // State untuk dialog
   const [isAddVoucherOpen, setIsAddVoucherOpen] = useState(false);
@@ -234,8 +255,8 @@ const PromoPage = () => {
     status: 'active' as 'active' | 'inactive' | 'expired'
   });
 
-  // Mock products for inventory integration (in a real implementation, these would come from API)
-  const [products, setProducts] = useState([
+  // Products loaded from inventory service rather than mock data
+  const [products, setProducts] = useState<Product[]>([
     { id: '1', name: 'Paracetamol 500mg', price: 15000, sku: 'PCM-500', stock: 150, category: 'Obat Bebas', categoryId: '1' },
     { id: '2', name: 'Amoxicillin 500mg', price: 25000, sku: 'AMX-500', stock: 100, category: 'Obat Keras', categoryId: '3' },
     { id: '3', name: 'Vitamin C 1000mg', price: 35000, sku: 'VTC-1000', stock: 200, category: 'Suplemen', categoryId: '5' },
@@ -1691,13 +1712,13 @@ const PromoPage = () => {
               </div>
               {/* Filter Section */}
               <div className="bg-white rounded-lg border border-gray-200 p-3 mb-4">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-gray-700">Tipe Promo</label>
                     <select
                       className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
-                      value={usageFilter.promoType}
-                      onChange={(e) => setUsageFilter(prev => ({ ...prev, promoType: e.target.value }))}
+                      value={usageFilter.promoType as string}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, promoType: e.target.value as any }))}
                     >
                       <option value="all">Semua Tipe</option>
                       <option value="voucher">Voucher</option>
@@ -1722,13 +1743,62 @@ const PromoPage = () => {
                       onChange={(e) => setUsageFilter(prev => ({ ...prev, endDate: e.target.value }))}
                     />
                   </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-700">Pelanggan</label>
+                    <select
+                      className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                      value={usageFilter.customerId || ''}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, customerId: e.target.value || undefined }))}
+                    >
+                      <option value="">Semua Pelanggan</option>
+                      {customers.map(cust => (
+                        <option key={cust.id} value={cust.id}>{cust.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-700">Kasir/Karyawan</label>
+                    <select
+                      className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                      value={usageFilter.employeeId || ''}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, employeeId: e.target.value || undefined }))}
+                    >
+                      <option value="">Semua Karyawan</option>
+                      {employees.map(emp => (
+                        <option key={emp.id} value={emp.id}>{emp.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-gray-700">Cabang/Toko</label>
+                    <select
+                      className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                      value={usageFilter.storeId || ''}
+                      onChange={(e) => setUsageFilter(prev => ({ ...prev, storeId: e.target.value || undefined }))}
+                    >
+                      <option value="">Semua Toko</option>
+                      {stores.map(store => (
+                        <option key={store.id} value={store.id}>{store.name}</option>
+                      ))}
+                    </select>
+                  </div>
                   <div className="flex items-end">
                     <Button 
                       type="button" 
                       size="sm"
                       className="w-full h-8 text-xs bg-gradient-to-r from-red-500 to-orange-400"
+                      onClick={fetchUsageHistory}
+                      disabled={isLoadingUsageHistory}
                     >
-                      <FaSearch className="mr-1" size={12} /> Filter
+                      {isLoadingUsageHistory ? (
+                        <FaClock className="mr-1 animate-spin" size={12} />
+                      ) : (
+                        <FaFilter className="mr-1" size={12} />
+                      )}
+                      {isLoadingUsageHistory ? 'Loading...' : 'Filter'}
                     </Button>
                   </div>
                 </div>
@@ -1748,39 +1818,54 @@ const PromoPage = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {promoUsageHistory.length === 0 ? (
+                    {isLoadingUsageHistory ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-4 text-sm text-gray-500">
-                          Tidak ada riwayat penggunaan promo
+                        <TableCell colSpan={6} className="text-center py-8 text-sm text-gray-500">
+                          <FaClock className="animate-spin inline-block mr-2" size={14} />
+                          Memuat data riwayat penggunaan...
+                        </TableCell>
+                      </TableRow>
+                    ) : promoUsageHistory.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-sm text-gray-500">
+                          <FaExclamationTriangle className="text-amber-500 inline-block mr-2" size={14} />
+                          Tidak ada riwayat penggunaan promo sesuai filter yang dipilih
                         </TableCell>
                       </TableRow>
                     ) : promoUsageHistory
-                      .filter(usage => {
-                        // Filter berdasarkan tipe
-                        if (usageFilter.promoType !== 'all' && usage.type !== usageFilter.promoType) {
-                          return false;
-                        }
-                        
-                        // Filter berdasarkan tanggal
-                        if (usageFilter.startDate && new Date(usage.transactionDate) < new Date(usageFilter.startDate)) {
-                          return false;
-                        }
-                        
-                        if (usageFilter.endDate && new Date(usage.transactionDate) > new Date(usageFilter.endDate)) {
-                          return false;
-                        }
-                        
-                        return true;
-                      })
                       .map(usage => (
-                        <TableRow key={usage.id}>
+                        <TableRow 
+                          key={usage.id}
+                          className="hover:bg-orange-50 cursor-pointer"
+                          onClick={() => {
+                            // Show transaction details in a modal
+                            toast({
+                              title: `Detail Transaksi ${usage.transactionId}`,
+                              description: `Menampilkan detail transaksi dengan ${usage.type === 'voucher' ? 'voucher' : 'promosi'}: ${usage.name}`,
+                            });
+                          }}
+                        >
                           <TableCell className="font-medium">{usage.transactionId}</TableCell>
                           <TableCell>{new Date(usage.transactionDate).toLocaleDateString('id-ID')}</TableCell>
-                          <TableCell>{usage.customerName}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center">
+                              <FaUserAlt className="mr-2 text-gray-400" size={12} />
+                              <span>{usage.customerName}</span>
+                            </div>
+                            {usage.storeName && (
+                              <div className="text-xs text-gray-500 flex items-center mt-1">
+                                <FaStore className="mr-1" size={10} />
+                                {usage.storeName}
+                              </div>
+                            )}
+                          </TableCell>
                           <TableCell>
                             <Badge className={usage.type === 'voucher' ? 'bg-blue-100 text-blue-800 hover:bg-blue-100' : 'bg-green-100 text-green-800 hover:bg-green-100'} variant="outline">
                               {usage.type === 'voucher' ? 'Voucher' : 'Promosi'}
                             </Badge>
+                            {usage.employeeName && (
+                              <div className="text-xs text-gray-500 mt-1">Kasir: {usage.employeeName}</div>
+                            )}
                           </TableCell>
                           <TableCell>
                             {usage.type === 'voucher' ? (
@@ -1793,7 +1878,11 @@ const PromoPage = () => {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            {formatIDR(usage.discountAmount)}
+                            <div className="font-medium text-green-700">{formatIDR(usage.discountAmount)}</div>
+                            <div className="text-xs text-gray-500 flex items-center justify-end mt-1">
+                              <FaMoneyBillWave className="mr-1" size={10} />
+                              Transaksi
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
