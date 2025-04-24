@@ -15,11 +15,11 @@ const PurchasingPage = () => {
             <p className="text-sm text-gray-500">Kelola pemesanan dan pembelian produk dari supplier</p>
           </div>
           <div className="flex space-x-2">
-            <Button variant="outline" className="text-sm h-9 px-4 border-orange-200 hover:bg-orange-50 text-orange-700">
+            <Button variant="outline" className="text-sm h-9 px-4 border-red-200 hover:bg-red-50 text-red-700">
               <FaNotesMedical className="mr-1.5 h-4 w-4" />
               Laporan
             </Button>
-            <Button className="text-sm h-9 px-4 bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white border-none">
+            <Button className="text-sm h-9 px-4 bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white border-none">
               <FaShoppingCart className="mr-1.5 h-4 w-4" />
               Pesanan Baru
             </Button>

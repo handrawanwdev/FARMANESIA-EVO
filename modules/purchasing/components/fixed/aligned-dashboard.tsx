@@ -564,7 +564,7 @@ export function AlignedPurchasingDashboard() {
       {/* Heading and Search */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center space-y-4 md:space-y-0">
         <div>
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-orange-600 to-amber-500 text-transparent bg-clip-text">
+          <h2 className="text-3xl font-bold bg-gradient-to-r from-red-500 to-orange-400 text-transparent bg-clip-text">
             Dashboard Pembelian
           </h2>
           <p className="text-gray-500 mt-1">
@@ -578,12 +578,12 @@ export function AlignedPurchasingDashboard() {
             <Input 
               ref={searchRef}
               placeholder="Cari produk..." 
-              className="pl-9 pr-4 border-orange-100 focus:border-orange-300 focus:ring-orange-200"
+              className="pl-9 pr-4 border-red-100 focus:border-red-300 focus:ring-red-200"
             />
           </div>
           <Button 
             type="submit" 
-            className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+            className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
           >
             Cari
           </Button>
@@ -592,9 +592,9 @@ export function AlignedPurchasingDashboard() {
       
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-orange-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-orange-500/10 to-amber-500/5 blur-xl"></div>
+        <Card className="border-red-100 shadow-md overflow-hidden relative">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
           
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
@@ -609,9 +609,9 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="border-orange-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-orange-500/10 to-amber-500/5 blur-xl"></div>
+        <Card className="border-red-100 shadow-md overflow-hidden relative">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
           
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
@@ -626,9 +626,9 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="border-orange-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-orange-500/10 to-amber-500/5 blur-xl"></div>
+        <Card className="border-red-100 shadow-md overflow-hidden relative">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
           
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
@@ -643,9 +643,9 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="border-orange-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-orange-500/10 to-amber-500/5 blur-xl"></div>
+        <Card className="border-red-100 shadow-md overflow-hidden relative">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
           
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
@@ -665,15 +665,15 @@ export function AlignedPurchasingDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left column - Defecta List with drag & drop */}
         <div>
-          <Card className="border-orange-100 shadow-md bg-gradient-to-br from-white to-orange-50/50 overflow-hidden relative h-full">
-            <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-orange-500/10 to-amber-500/5 rounded-full blur-xl -z-0"></div>
-            <div className="absolute bottom-0 left-0 h-32 w-32 bg-gradient-to-tr from-amber-500/10 to-orange-500/5 rounded-full blur-xl -z-0"></div>
-            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
+          <Card className="border-red-100 shadow-md bg-gradient-to-br from-white to-red-50/50 overflow-hidden relative h-full">
+            <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-red-500/10 to-orange-400/5 rounded-full blur-xl -z-0"></div>
+            <div className="absolute bottom-0 left-0 h-32 w-32 bg-gradient-to-tr from-orange-400/10 to-red-500/5 rounded-full blur-xl -z-0"></div>
+            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
             
-            <CardHeader className="pb-2 border-b border-orange-100/50 relative z-10">
+            <CardHeader className="pb-2 border-b border-red-100/50 relative z-10">
               <div className="flex justify-between items-center">
                 <div>
-                  <CardTitle className="text-xl font-bold bg-gradient-to-r from-orange-600 to-amber-500 text-transparent bg-clip-text">
+                  <CardTitle className="text-xl font-bold bg-gradient-to-r from-red-500 to-orange-400 text-transparent bg-clip-text">
                     Daftar Defekta
                   </CardTitle>
                   <CardDescription>
@@ -682,7 +682,7 @@ export function AlignedPurchasingDashboard() {
                 </div>
                 <Button 
                   size="sm" 
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+                  className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
                   onClick={() => setIsProductDialogOpen(true)}
                 >
                   Tambah Item
@@ -692,11 +692,11 @@ export function AlignedPurchasingDashboard() {
             
             <CardContent className="p-0 relative z-10">
               <Tabs value={defectaActiveTab} onValueChange={setDefectaActiveTab}>
-                <TabsList className="w-full bg-orange-50/80 overflow-x-auto flex-nowrap p-1 gap-1">
+                <TabsList className="w-full bg-red-50/80 overflow-x-auto flex-nowrap p-1 gap-1">
                   <TabsTrigger 
                     value="all"
-                    className="flex-shrink-0 text-orange-700 hover:bg-orange-100
-                    data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 
+                    className="flex-shrink-0 text-red-700 hover:bg-red-100
+                    data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 
                     data-[state=active]:text-white data-[state=active]:font-medium
                     data-[state=active]:shadow-sm data-[state=active]:shadow-orange-500/20
                     rounded-md px-4 py-2"
@@ -707,8 +707,8 @@ export function AlignedPurchasingDashboard() {
                     <TabsTrigger 
                       key={supplier}
                       value={supplier}
-                      className="flex-shrink-0 text-orange-700 hover:bg-orange-100
-                      data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 
+                      className="flex-shrink-0 text-red-700 hover:bg-red-100
+                      data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 
                       data-[state=active]:text-white data-[state=active]:font-medium
                       data-[state=active]:shadow-sm data-[state=active]:shadow-orange-500/20
                       rounded-md px-4 py-2"
@@ -719,11 +719,11 @@ export function AlignedPurchasingDashboard() {
                 </TabsList>
                 
                 {defectaActiveTab !== 'all' && (
-                  <div className="p-2 bg-orange-50/50 border-b border-orange-100 flex justify-end">
+                  <div className="p-2 bg-red-50/50 border-b border-red-100 flex justify-end">
                     <Button 
                       size="sm" 
                       onClick={() => addAllItemsFromSupplier(defectaActiveTab)}
-                      className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+                      className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
                     >
                       Tambahkan Semua ke PO
                     </Button>
@@ -731,7 +731,7 @@ export function AlignedPurchasingDashboard() {
                 )}
                 
                 <Table>
-                  <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
+                  <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
                     <TableRow>
                       <TableHead>Nama Produk</TableHead>
                       <TableHead>SKU</TableHead>
@@ -755,7 +755,7 @@ export function AlignedPurchasingDashboard() {
                         <TableCell className="text-center">
                           <Badge className={
                             item.priority === 'high' 
-                              ? "border-orange-200 text-orange-700 bg-orange-50" 
+                              ? "border-red-200 text-red-700 bg-red-50" 
                               : item.priority === 'medium'
                               ? "border-amber-200 text-amber-700 bg-amber-50"
                               : "border-green-200 text-green-700 bg-green-50"
@@ -780,13 +780,13 @@ export function AlignedPurchasingDashboard() {
         <div>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <div className="flex justify-between items-center mb-2">
-              <TabsList className="bg-orange-50/80 p-1 gap-1">
+              <TabsList className="bg-red-50/80 p-1 gap-1">
                 {poForms.map((form) => (
                   <TabsTrigger 
                     key={form.id} 
                     value={form.id}
-                    className="text-orange-700 hover:bg-orange-100
-                    data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 
+                    className="text-red-700 hover:bg-red-100
+                    data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 
                     data-[state=active]:text-white data-[state=active]:font-medium
                     data-[state=active]:shadow-sm data-[state=active]:shadow-orange-500/20
                     rounded-md px-4 py-2"
@@ -823,7 +823,7 @@ export function AlignedPurchasingDashboard() {
                         description: `PO ${activeTab.replace('po', '')} telah dihapus`
                       });
                     }}
-                    className="hover:bg-orange-100 hover:text-orange-600"
+                    className="hover:bg-red-100 hover:text-red-600"
                   >
                     <FaTrash className="h-3.5 w-3.5 mr-1" /> Hapus PO
                   </Button>
@@ -838,12 +838,12 @@ export function AlignedPurchasingDashboard() {
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, form.id)}
                 >
-                  <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-orange-500/10 to-amber-500/5 rounded-full blur-xl -z-0"></div>
-                  <div className="absolute bottom-0 left-0 h-32 w-32 bg-gradient-to-tr from-amber-500/10 to-orange-500/5 rounded-full blur-xl -z-0"></div>
-                  <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
+                  <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-red-500/10 to-orange-400/5 rounded-full blur-xl -z-0"></div>
+                  <div className="absolute bottom-0 left-0 h-32 w-32 bg-gradient-to-tr from-orange-400/10 to-red-500/5 rounded-full blur-xl -z-0"></div>
+                  <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
                   
                   <CardHeader className="relative z-10">
-                    <CardTitle className="text-xl font-bold bg-gradient-to-r from-orange-600 to-amber-500 text-transparent bg-clip-text">
+                    <CardTitle className="text-xl font-bold bg-gradient-to-r from-red-500 to-orange-400 text-transparent bg-clip-text">
                       Form Purchase Order
                     </CardTitle>
                     <CardDescription>
@@ -895,7 +895,7 @@ export function AlignedPurchasingDashboard() {
 
                       <div>
                         <Table>
-                          <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
+                          <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
                             <TableRow>
                               <TableHead>Nama Produk</TableHead>
                               <TableHead>Jumlah</TableHead>
@@ -1009,9 +1009,9 @@ export function AlignedPurchasingDashboard() {
                       </div>
                       
                       <div className="flex justify-end space-x-2 pt-4">
-                        <Button variant="outline" className="border-orange-200 hover:bg-orange-50 hover:text-orange-600">Simpan Draft</Button>
+                        <Button variant="outline" className="border-red-200 hover:bg-red-50 hover:text-red-600">Simpan Draft</Button>
                         <Button 
-                          className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+                          className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
                           disabled={form.items.length === 0 || !form.supplier}
                           onClick={() => {
                             // Only open review dialog if there are items and a supplier selected
@@ -1034,12 +1034,12 @@ export function AlignedPurchasingDashboard() {
       
       {/* Product Dialog */}
       <Dialog open={isProductDialogOpen} onOpenChange={setIsProductDialogOpen}>
-        <DialogContent className="sm:max-w-[900px] max-h-[80vh] overflow-y-auto bg-gradient-to-br from-white to-orange-50/20">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-          <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-orange-500/10 to-amber-500/5 rounded-full blur-xl -z-0"></div>
+        <DialogContent className="sm:max-w-[900px] max-h-[80vh] overflow-y-auto bg-gradient-to-br from-white to-red-50/20">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-red-500/10 to-orange-400/5 rounded-full blur-xl -z-0"></div>
           
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold bg-gradient-to-r from-orange-600 to-amber-500 text-transparent bg-clip-text">
+            <DialogTitle className="text-xl font-bold bg-gradient-to-r from-red-500 to-orange-400 text-transparent bg-clip-text">
               Daftar Produk
             </DialogTitle>
             <DialogDescription>
@@ -1047,12 +1047,12 @@ export function AlignedPurchasingDashboard() {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="border-b border-orange-100 pb-3">
+          <div className="border-b border-red-100 pb-3">
             <div className="relative flex-1">
               <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <Input 
                 placeholder="Cari produk..."
-                className="pl-9 focus-visible:ring-orange-500"
+                className="pl-9 focus-visible:ring-red-500"
                 value={productSearchQuery}
                 onChange={(e) => setProductSearchQuery(e.target.value)}
               />
@@ -1060,7 +1060,7 @@ export function AlignedPurchasingDashboard() {
           </div>
           
           <Tabs value={dialogActiveTab} onValueChange={setDialogActiveTab}>
-            <TabsList className="w-full bg-orange-50/80 p-1 gap-1">
+            <TabsList className="w-full bg-red-50/80 p-1 gap-1">
               <TabsTrigger 
                 value="low-stock"
                 className="text-orange-700 hover:bg-orange-100
@@ -1115,7 +1115,7 @@ export function AlignedPurchasingDashboard() {
                             addItemFromDialog(item);
                             setIsProductDialogOpen(false);
                           }}
-                          className="hover:bg-orange-100 hover:text-orange-600"
+                          className="hover:bg-red-100 hover:text-red-600"
                         >
                           <FaPlus className="h-3.5 w-3.5" />
                         </Button>
@@ -1158,7 +1158,7 @@ export function AlignedPurchasingDashboard() {
                             addItemFromDialog(item);
                             setIsProductDialogOpen(false);
                           }}
-                          className="hover:bg-orange-100 hover:text-orange-600"
+                          className="hover:bg-red-100 hover:text-red-600"
                         >
                           <FaPlus className="h-3.5 w-3.5" />
                         </Button>
@@ -1174,12 +1174,12 @@ export function AlignedPurchasingDashboard() {
       
       {/* PO Review Dialog */}
       <Dialog open={isReviewDialogOpen} onOpenChange={setIsReviewDialogOpen}>
-        <DialogContent className="sm:max-w-[600px] bg-gradient-to-br from-white to-orange-50/20">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-          <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-orange-500/10 to-amber-500/5 rounded-full blur-xl -z-0"></div>
+        <DialogContent className="sm:max-w-[600px] bg-gradient-to-br from-white to-red-50/20">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-red-500/10 to-orange-400/5 rounded-full blur-xl -z-0"></div>
           
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold bg-gradient-to-r from-orange-600 to-amber-500 text-transparent bg-clip-text">
+            <DialogTitle className="text-xl font-bold bg-gradient-to-r from-red-500 to-orange-400 text-transparent bg-clip-text">
               Konfirmasi Purchase Order
             </DialogTitle>
             <DialogDescription>
@@ -1229,7 +1229,7 @@ export function AlignedPurchasingDashboard() {
                   </div>
                   <div className="max-h-[200px] overflow-y-auto p-2">
                     <Table>
-                      <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
+                      <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
                         <TableRow>
                           <TableHead>Nama Produk</TableHead>
                           <TableHead>Jumlah</TableHead>
@@ -1270,7 +1270,7 @@ export function AlignedPurchasingDashboard() {
                   Kembali
                 </Button>
                 <Button 
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+                  className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
                   onClick={processPO}
                   disabled={isProcessing}
                 >
