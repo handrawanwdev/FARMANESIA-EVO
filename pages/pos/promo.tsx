@@ -41,6 +41,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import usePosVoucher from '@/hooks/use-pos-voucher';
+// Implementasi edit handler langsung di dalam file ini, bukan dari hook eksternal
 import { Promotion, PromoStatistics, posApiService } from '@/modules/pos/services/pos-api-service';
 
 // Sample data for vouchers
@@ -193,12 +194,45 @@ const PromoPage = () => {
   const [activeTab, setActiveTab] = useState<string>('vouchers');
   const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
+  
+  // State untuk dialog
   const [isAddVoucherOpen, setIsAddVoucherOpen] = useState(false);
   const [isEditVoucherOpen, setIsEditVoucherOpen] = useState(false);
   const [isAddPromotionOpen, setIsAddPromotionOpen] = useState(false);
   const [isEditPromotionOpen, setIsEditPromotionOpen] = useState(false);
+  
+  // State untuk item yang dipilih
   const [selectedVoucher, setSelectedVoucher] = useState<any>(null);
-  const [selectedPromotion, setSelectedPromotion] = useState<any>(null);
+  const [selectedPromotion, setSelectedPromotion] = useState<Promotion | null>(null);
+  
+  // Form state untuk voucher
+  const [voucherForm, setVoucherForm] = useState({
+    code: '',
+    discount: 0,
+    discountType: 'percentage' as 'percentage' | 'fixed',
+    minPurchase: 0,
+    maxDiscount: 0,
+    validUntil: '',
+    status: 'active' as 'active' | 'inactive' | 'expired'
+  });
+
+  // Form state untuk promosi
+  const [promotionForm, setPromotionForm] = useState({
+    name: '',
+    description: '',
+    discountType: 'percentage' as 'percentage' | 'fixed' | 'buy-x-get-y',
+    discountValue: 0,
+    productCategories: [] as string[],
+    minPurchase: 0,
+    maxDiscount: 0,
+    startDate: '',
+    endDate: '',
+    status: 'active' as 'active' | 'inactive' | 'expired',
+    buyQuantity: 0,
+    getQuantity: 0,
+    applyTo: 'all' as 'all' | 'category' | 'product',
+    selectedItem: ''
+  });
   
   // Gunakan hook untuk state dan operasi voucher/promosi
   const {
@@ -234,33 +268,211 @@ const PromoPage = () => {
   
   // Handle hapus voucher
   const handleDeleteVoucher = async (voucherId: string) => {
-    try {
-      await deleteVoucher(voucherId);
-      toast({
-        title: "Voucher dihapus",
-        description: "Voucher berhasil dihapus"
-      });
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Gagal menghapus voucher",
-        variant: "destructive"
-      });
+    if (confirm('Apakah Anda yakin ingin menghapus voucher ini?')) {
+      try {
+        await deleteVoucher(voucherId);
+        toast({
+          title: "Voucher dihapus",
+          description: "Voucher berhasil dihapus"
+        });
+      } catch (error: any) {
+        toast({
+          title: "Error",
+          description: error.message || "Gagal menghapus voucher",
+          variant: "destructive"
+        });
+      }
     }
   };
   
   // Handle hapus promosi
   const handleDeletePromotion = async (promotionId: string) => {
+    if (confirm('Apakah Anda yakin ingin menghapus promosi ini?')) {
+      try {
+        await deletePromotion(promotionId);
+        toast({
+          title: "Promosi dihapus",
+          description: "Promosi berhasil dihapus"
+        });
+      } catch (error: any) {
+        toast({
+          title: "Error",
+          description: error.message || "Gagal menghapus promosi",
+          variant: "destructive"
+        });
+      }
+    }
+  };
+  
+  // Handler untuk perubahan form voucher
+  const handleVoucherFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { id, value, type } = e.target;
+    setVoucherForm(prev => ({
+      ...prev,
+      [id]: type === 'number' ? parseFloat(value) || 0 : value
+    }));
+  };
+  
+  // Handler untuk perubahan form promosi
+  const handlePromotionFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { id, value, type } = e.target;
+    setPromotionForm(prev => ({
+      ...prev,
+      [id]: type === 'number' ? parseFloat(value) || 0 : value
+    }));
+  };
+  
+  // Handle edit voucher
+  const handleEditVoucher = (voucher: any) => {
+    console.log('Editing voucher:', voucher);
+    setSelectedVoucher(voucher);
+    setVoucherForm({
+      code: voucher.code || '',
+      discount: voucher.discountValue || 0, // Menggunakan discountValue sebagai discount di form
+      discountType: voucher.discountType || 'percentage',
+      minPurchase: voucher.minPurchase || 0,
+      maxDiscount: voucher.maxDiscount || 0,
+      validUntil: voucher.validUntil || '',
+      status: voucher.status || 'active'
+    });
+    setIsEditVoucherOpen(true);
+  };
+  
+  // Handle save voucher
+  const handleSaveVoucher = async () => {
     try {
-      await deletePromotion(promotionId);
+      const voucherData = selectedVoucher ? 
+        { 
+          ...voucherForm, 
+          id: selectedVoucher.id,
+          discountValue: voucherForm.discount, // Konversi discount ke discountValue
+          validFrom: voucherForm.validUntil ? new Date().toISOString() : ''
+        } : 
+        { 
+          ...voucherForm,
+          discountValue: voucherForm.discount, // Konversi discount ke discountValue
+          validFrom: voucherForm.validUntil ? new Date().toISOString() : ''
+        };
+      
+      console.log('Saving voucher data:', voucherData);
+      await saveVoucher(voucherData);
+      
+      // Reset form dan tutup dialog
+      setVoucherForm({
+        code: '',
+        discount: 0,
+        discountType: 'percentage',
+        minPurchase: 0,
+        maxDiscount: 0,
+        validUntil: '',
+        status: 'active'
+      });
+      setSelectedVoucher(null);
+      setIsAddVoucherOpen(false);
+      setIsEditVoucherOpen(false);
+      
+      // Refresh data
+      getAvailableVouchers();
+      getPromoStatistics();
+      
       toast({
-        title: "Promosi dihapus",
-        description: "Promosi berhasil dihapus"
+        title: selectedVoucher ? "Voucher diperbarui" : "Voucher ditambahkan",
+        description: `Voucher ${voucherForm.code} berhasil ${selectedVoucher ? 'diperbarui' : 'ditambahkan'}`
       });
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Gagal menghapus promosi",
+        description: error.message || "Gagal menyimpan voucher",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  // Handle edit promosi
+  const handleEditPromotion = (promotion: Promotion) => {
+    console.log('Editing promotion:', promotion);
+    setSelectedPromotion(promotion);
+    setPromotionForm({
+      name: promotion.name || '',
+      description: promotion.description || '',
+      discountType: promotion.discountType || 'percentage',
+      discountValue: promotion.discountValue || 0,
+      productCategories: promotion.productCategories || [],
+      minPurchase: promotion.minPurchase || 0,
+      maxDiscount: promotion.maxDiscount || 0,
+      // Map appropriate date fields
+      startDate: promotion.startDate || promotion.validFrom || '',
+      endDate: promotion.endDate || promotion.validUntil || '',
+      status: promotion.status || 'active',
+      // Support for buy-x-get-y promotion type
+      buyQuantity: promotion.buyQuantity || 0,
+      getQuantity: promotion.getQuantity || 0,
+      // Additional fields
+      applyTo: promotion.applyTo || 'all',
+      selectedItem: promotion.selectedItem || ''
+    });
+    setIsEditPromotionOpen(true);
+  };
+  
+  // Handle save promotion
+  const handleSavePromotion = async () => {
+    try {
+      // Persiapkan data lengkap untuk dikirim ke backend
+      const currentDate = new Date().toISOString();
+      const promotionData = {
+        ...promotionForm,
+        // Jika edit mode, gunakan ID yang ada
+        ...(selectedPromotion && { id: selectedPromotion.id }),
+        // Map startDate/endDate ke validFrom/validUntil untuk kompatibilitas
+        validFrom: promotionForm.startDate || currentDate,
+        validUntil: promotionForm.endDate || '',
+        // Gunakan code yang sudah ada atau buat baru jika tidak ada
+        code: selectedPromotion?.code || `PROMO-${Date.now().toString(36).substring(2, 8).toUpperCase()}`,
+        // Pastikan data tipe promosi buy-x-get-y dikirim dengan benar
+        ...(promotionForm.discountType === 'buy-x-get-y' && {
+          buyQuantity: promotionForm.buyQuantity,
+          getQuantity: promotionForm.getQuantity
+        }),
+        // Tambahkan field tenantId jika diperlukan oleh backend
+        ...(selectedPromotion?.tenantId && { tenantId: selectedPromotion.tenantId })
+      };
+      
+      console.log('Saving promotion data:', promotionData);
+      await savePromotion(promotionData);
+      
+      // Reset form dan tutup dialog
+      setPromotionForm({
+        name: '',
+        description: '',
+        discountType: 'percentage',
+        discountValue: 0,
+        productCategories: [],
+        minPurchase: 0,
+        maxDiscount: 0,
+        startDate: '',
+        endDate: '',
+        status: 'active',
+        buyQuantity: 0,
+        getQuantity: 0,
+        applyTo: 'all',
+        selectedItem: ''
+      });
+      setSelectedPromotion(null);
+      setIsAddPromotionOpen(false);
+      setIsEditPromotionOpen(false);
+      
+      // Refresh data
+      getAvailablePromotions();
+      getPromoStatistics();
+      
+      toast({
+        title: selectedPromotion ? "Promosi diperbarui" : "Promosi ditambahkan",
+        description: `Promosi ${promotionForm.name} berhasil ${selectedPromotion ? 'diperbarui' : 'ditambahkan'}`
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Gagal menyimpan promosi",
         variant: "destructive"
       });
     }
@@ -360,11 +572,27 @@ const PromoPage = () => {
             </TabsList>
             
             <div>
-              <Dialog>
+              {/* Dialog tambah/edit voucher */}
+              <Dialog open={isAddVoucherOpen || isEditVoucherOpen} onOpenChange={(open) => {
+                if (!open) {
+                  setIsAddVoucherOpen(false);
+                  setIsEditVoucherOpen(false);
+                  setSelectedVoucher(null);
+                  setVoucherForm({
+                    code: '',
+                    discount: 0,
+                    discountType: 'percentage',
+                    minPurchase: 0,
+                    maxDiscount: 0,
+                    validUntil: '',
+                    status: 'active'
+                  });
+                }
+              }}>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="text-xs flex items-center gap-1 bg-gradient-to-r from-red-500 to-orange-400 text-white">
+                  <Button size="sm" className="text-xs flex items-center gap-1 bg-gradient-to-r from-red-500 to-orange-400 text-white" onClick={() => setIsAddVoucherOpen(true)} style={{display: 'none'}}>
                     <FaPlus className="w-3 h-3" />
-                    <span>Tambah {activeTab === 'vouchers' ? 'Voucher' : 'Promosi'}</span>
+                    <span>Tambah Voucher</span>
                   </Button>
                 </DialogTrigger>
                 
@@ -397,6 +625,8 @@ const PromoPage = () => {
                               id="code"
                               placeholder="WELCOME20" 
                               className="text-xs h-8"
+                              value={voucherForm.code}
+                              onChange={handleVoucherFormChange}
                             />
                           </div>
                           <div className="space-y-1">
@@ -415,6 +645,8 @@ const PromoPage = () => {
                             <select 
                               id="discountType"
                               className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                              value={voucherForm.discountType}
+                              onChange={handleVoucherFormChange}
                             >
                               <option value="percentage">Persentase (%)</option>
                               <option value="fixed">Nominal Tetap (Rp)</option>
@@ -427,6 +659,8 @@ const PromoPage = () => {
                               type="number" 
                               placeholder="20" 
                               className="text-xs h-8"
+                              value={voucherForm.discount}
+                              onChange={handleVoucherFormChange}
                             />
                           </div>
                         </div>
@@ -439,6 +673,8 @@ const PromoPage = () => {
                               type="number" 
                               placeholder="100000" 
                               className="text-xs h-8"
+                              value={voucherForm.minPurchase}
+                              onChange={handleVoucherFormChange}
                             />
                           </div>
                           <div className="space-y-1">
@@ -448,6 +684,8 @@ const PromoPage = () => {
                               type="number" 
                               placeholder="50000" 
                               className="text-xs h-8"
+                              value={voucherForm.maxDiscount}
+                              onChange={handleVoucherFormChange}
                             />
                           </div>
                         </div>
@@ -460,6 +698,8 @@ const PromoPage = () => {
                             id="name"
                             placeholder="Diskon Obat Generik" 
                             className="text-xs h-8"
+                            value={promotionForm.name}
+                            onChange={handlePromotionFormChange}
                           />
                         </div>
                         
@@ -467,8 +707,10 @@ const PromoPage = () => {
                           <div className="space-y-1">
                             <label htmlFor="promoDiscountType" className="text-xs font-medium text-gray-700">Jenis Diskon</label>
                             <select 
-                              id="promoDiscountType"
+                              id="discountType"
                               className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                              value={promotionForm.discountType}
+                              onChange={handlePromotionFormChange}
                             >
                               <option value="percentage">Persentase (%)</option>
                               <option value="fixed">Nominal Tetap (Rp)</option>
@@ -478,10 +720,12 @@ const PromoPage = () => {
                           <div className="space-y-1">
                             <label htmlFor="promoDiscountValue" className="text-xs font-medium text-gray-700">Nilai Diskon</label>
                             <Input 
-                              id="promoDiscountValue"
+                              id="discountValue"
                               type="number" 
                               placeholder="15" 
                               className="text-xs h-8"
+                              value={promotionForm.discountValue}
+                              onChange={handlePromotionFormChange}
                             />
                           </div>
                         </div>
@@ -491,6 +735,8 @@ const PromoPage = () => {
                           <select 
                             id="applyTo"
                             className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                            value={promotionForm.applyTo}
+                            onChange={handlePromotionFormChange}
                           >
                             <option value="all">Semua Produk</option>
                             <option value="category">Kategori Tertentu</option>
@@ -503,19 +749,13 @@ const PromoPage = () => {
                     
                     <div className="grid grid-cols-2 gap-3 mt-3">
                       <div className="space-y-1">
-                        <label htmlFor="validFrom" className="text-xs font-medium text-gray-700">Berlaku Dari</label>
-                        <Input 
-                          id="validFrom"
-                          type="date" 
-                          className="text-xs h-8"
-                        />
-                      </div>
-                      <div className="space-y-1">
                         <label htmlFor="validUntil" className="text-xs font-medium text-gray-700">Berlaku Sampai</label>
                         <Input 
                           id="validUntil"
                           type="date" 
                           className="text-xs h-8"
+                          value={activeTab === 'vouchers' ? voucherForm.validUntil : promotionForm.endDate}
+                          onChange={activeTab === 'vouchers' ? handleVoucherFormChange : handlePromotionFormChange}
                         />
                       </div>
                     </div>
@@ -527,10 +767,18 @@ const PromoPage = () => {
                         size="sm" 
                         className="text-xs h-8 border-gray-300"
                         onClick={() => {
-                          const closeButton = document.querySelector("button[aria-label='Close']");
-                          if (closeButton instanceof HTMLElement) {
-                            closeButton.click();
-                          }
+                          setVoucherForm({
+                            code: '',
+                            discount: 0,
+                            discountType: 'percentage',
+                            minPurchase: 0,
+                            maxDiscount: 0,
+                            validUntil: '',
+                            status: 'active'
+                          });
+                          setSelectedVoucher(null);
+                          setIsAddVoucherOpen(false);
+                          setIsEditVoucherOpen(false);
                         }}
                       >
                         Batal
@@ -539,6 +787,231 @@ const PromoPage = () => {
                         type="button"
                         size="sm" 
                         className="text-xs h-8 bg-gradient-to-r from-red-500 to-orange-400"
+                        onClick={activeTab === 'vouchers' ? handleSaveVoucher : handleSavePromotion}
+                      >
+                        Simpan
+                      </Button>
+                    </DialogFooter>
+                  </div>
+                </DialogContent>
+              </Dialog>
+              
+              {/* Dialog tambah/edit promosi */}
+              <Dialog open={isAddPromotionOpen || isEditPromotionOpen} onOpenChange={(open) => {
+                if (!open) {
+                  setIsAddPromotionOpen(false);
+                  setIsEditPromotionOpen(false);
+                  setSelectedPromotion(null);
+                  setPromotionForm({
+                    name: '',
+                    description: '',
+                    discountType: 'percentage',
+                    discountValue: 0,
+                    productCategories: [],
+                    minPurchase: 0,
+                    maxDiscount: 0,
+                    startDate: '',
+                    endDate: '',
+                    status: 'active'
+                  });
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button size="sm" className="text-xs flex items-center gap-1 bg-gradient-to-r from-red-500 to-orange-400 text-white" onClick={() => setIsAddPromotionOpen(true)} style={{display: 'none'}}>
+                    <FaPlus className="w-3 h-3" />
+                    <span>Tambah Promosi</span>
+                  </Button>
+                </DialogTrigger>
+                
+                <DialogContent className="max-w-md overflow-hidden rounded-lg border-0">
+                  {/* Decorative top header with gradient */}
+                  <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-r from-red-500 to-orange-400 z-0">
+                    <div className="absolute -bottom-6 -right-6 w-12 h-12 rounded-full bg-white/20"></div>
+                    <div className="absolute -bottom-3 -left-3 w-8 h-8 rounded-full bg-white/10"></div>
+                  </div>
+                  
+                  <DialogHeader className="relative z-10 pt-4 pb-2 px-4">
+                    <DialogTitle className="text-lg font-semibold text-white">
+                      {isEditPromotionOpen ? 'Edit Promosi' : 'Tambah Promosi Baru'}
+                    </DialogTitle>
+                    <DialogDescription className="text-sm text-white/90">
+                      Isi data berikut untuk {isEditPromotionOpen ? 'memperbarui' : 'membuat'} promosi diskon
+                    </DialogDescription>
+                  </DialogHeader>
+                  
+                  <div className="bg-white relative z-10 rounded-t-2xl -mt-2 px-4 pt-4 pb-3">
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <label htmlFor="name" className="text-xs font-medium text-gray-700">Nama Promosi</label>
+                        <Input 
+                          id="name"
+                          placeholder="Diskon Obat Generik" 
+                          className="text-xs h-8"
+                          value={promotionForm.name}
+                          onChange={handlePromotionFormChange}
+                        />
+                      </div>
+                      
+                      <div className="space-y-1">
+                        <label htmlFor="description" className="text-xs font-medium text-gray-700">Deskripsi</label>
+                        <Input 
+                          id="description"
+                          placeholder="Deskripsi promosi" 
+                          className="text-xs h-8"
+                          value={promotionForm.description}
+                          onChange={handlePromotionFormChange}
+                        />
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label htmlFor="discountType" className="text-xs font-medium text-gray-700">Jenis Diskon</label>
+                          <select 
+                            id="discountType"
+                            className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                            value={promotionForm.discountType}
+                            onChange={handlePromotionFormChange}
+                          >
+                            <option value="percentage">Persentase (%)</option>
+                            <option value="fixed">Nominal Tetap (Rp)</option>
+                            <option value="buy-x-get-y">Beli X Gratis Y</option>
+                          </select>
+                        </div>
+                        
+                        {/* Buy X Get Y fields */}
+                        {promotionForm.discountType === 'buy-x-get-y' && (
+                          <div className="space-y-3 mt-3 bg-orange-50 p-3 rounded-md border border-orange-100">
+                            <h4 className="text-xs font-medium text-orange-700">Pengaturan Beli X Gratis Y</h4>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label htmlFor="buyQuantity" className="text-xs font-medium text-gray-700">Beli (X) Jumlah</label>
+                                <Input 
+                                  id="buyQuantity"
+                                  type="number" 
+                                  value={promotionForm.buyQuantity} 
+                                  onChange={handlePromotionFormChange}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label htmlFor="getQuantity" className="text-xs font-medium text-gray-700">Gratis (Y) Jumlah</label>
+                                <Input 
+                                  id="getQuantity"
+                                  type="number" 
+                                  value={promotionForm.getQuantity} 
+                                  onChange={handlePromotionFormChange}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        <div className="space-y-1">
+                          <label htmlFor="discountValue" className="text-xs font-medium text-gray-700">Nilai Diskon</label>
+                          <Input 
+                            id="discountValue"
+                            type="number" 
+                            placeholder="15" 
+                            className="text-xs h-8"
+                            value={promotionForm.discountValue}
+                            onChange={handlePromotionFormChange}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label htmlFor="minPurchase" className="text-xs font-medium text-gray-700">Min. Pembelian (Rp)</label>
+                          <Input 
+                            id="minPurchase"
+                            type="number" 
+                            placeholder="100000" 
+                            className="text-xs h-8"
+                            value={promotionForm.minPurchase}
+                            onChange={handlePromotionFormChange}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label htmlFor="maxDiscount" className="text-xs font-medium text-gray-700">Maks. Diskon (Rp)</label>
+                          <Input 
+                            id="maxDiscount"
+                            type="number" 
+                            placeholder="50000" 
+                            className="text-xs h-8"
+                            value={promotionForm.maxDiscount}
+                            onChange={handlePromotionFormChange}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label htmlFor="startDate" className="text-xs font-medium text-gray-700">Berlaku Dari</label>
+                          <Input 
+                            id="startDate"
+                            type="date" 
+                            className="text-xs h-8"
+                            value={promotionForm.startDate}
+                            onChange={handlePromotionFormChange}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label htmlFor="endDate" className="text-xs font-medium text-gray-700">Berlaku Sampai</label>
+                          <Input 
+                            id="endDate"
+                            type="date" 
+                            className="text-xs h-8"
+                            value={promotionForm.endDate}
+                            onChange={handlePromotionFormChange}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-1">
+                        <label htmlFor="status" className="text-xs font-medium text-gray-700">Status</label>
+                        <select 
+                          id="status"
+                          className="w-full text-xs h-8 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent px-2"
+                          value={promotionForm.status}
+                          onChange={handlePromotionFormChange}
+                        >
+                          <option value="active">Aktif</option>
+                          <option value="inactive">Tidak Aktif</option>
+                        </select>
+                      </div>
+                    </div>
+                    
+                    <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm" 
+                        className="text-xs h-8 border-gray-300"
+                        onClick={() => {
+                          setPromotionForm({
+                            name: '',
+                            description: '',
+                            discountType: 'percentage',
+                            discountValue: 0,
+                            productCategories: [],
+                            minPurchase: 0,
+                            maxDiscount: 0,
+                            startDate: '',
+                            endDate: '',
+                            status: 'active'
+                          });
+                          setSelectedPromotion(null);
+                          setIsAddPromotionOpen(false);
+                          setIsEditPromotionOpen(false);
+                        }}
+                      >
+                        Batal
+                      </Button>
+                      <Button 
+                        type="button"
+                        size="sm" 
+                        className="text-xs h-8 bg-gradient-to-r from-red-500 to-orange-400"
+                        onClick={handleSavePromotion}
                       >
                         Simpan
                       </Button>
@@ -612,10 +1085,7 @@ const PromoPage = () => {
                             size="sm" 
                             variant="ghost" 
                             className="h-8 w-8 p-0"
-                            onClick={() => {
-                              setSelectedVoucher(voucher);
-                              setIsEditVoucherOpen(true);
-                            }}
+                            onClick={() => handleEditVoucher(voucher)}
                           >
                             <FaEdit className="h-4 w-4 text-gray-500" />
                           </Button>
@@ -679,8 +1149,9 @@ const PromoPage = () => {
                       <TableCell>
                         {promo.discountType === 'percentage' 
                           ? `${promo.discountValue}%` 
-                          : promo.discountType === 'fixed' ? formatIDR(promo.discountValue)
-                          : `Beli 2 Gratis 1`
+                          : promo.discountType === 'fixed' 
+                            ? formatIDR(promo.discountValue)
+                            : `Beli ${promo.buyQuantity || 'X'} Gratis ${promo.getQuantity || 'Y'}`
                         }
                       </TableCell>
                       <TableCell>
@@ -706,10 +1177,7 @@ const PromoPage = () => {
                             size="sm" 
                             variant="ghost" 
                             className="h-8 w-8 p-0"
-                            onClick={() => {
-                              setSelectedVoucher(voucher);
-                              setIsEditVoucherOpen(true);
-                            }}
+                            onClick={() => handleEditPromotion(promo)}
                           >
                             <FaEdit className="h-4 w-4 text-gray-500" />
                           </Button>

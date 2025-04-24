@@ -5,7 +5,7 @@ export interface Promotion {
   id: string;
   name: string;
   description: string;
-  discountType: 'percentage' | 'fixed';
+  discountType: 'percentage' | 'fixed' | 'buy-x-get-y';
   discountValue: number;
   productCategories: string[];
   minPurchase: number;
@@ -14,6 +14,14 @@ export interface Promotion {
   endDate: string;
   status: 'active' | 'inactive' | 'expired';
   tenantId: string;
+  code?: string;
+  validFrom?: string;
+  validUntil?: string;
+  applyTo?: 'all' | 'category' | 'product';
+  selectedItem?: string;
+  usageCount?: number;
+  buyQuantity?: number;
+  getQuantity?: number;
 }
 
 // Statistics interface for promo/voucher dashboard
@@ -44,12 +52,22 @@ class PosApiService {
       const response = await fetch(`${this.baseUrl}/promotion/vouchers`);
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to fetch vouchers');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to fetch vouchers');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
       
-      const result = await response.json();
-      return result.data || [];
+      try {
+        const result = await response.json();
+        return result.data || [];
+      } catch (parseError) {
+        console.error("Error parsing response as JSON:", parseError);
+        throw new Error('Invalid response format from server');
+      }
     } catch (error) {
       console.error("Error fetching vouchers:", error);
       // Return mock data for now, will be replaced with actual API call
@@ -65,12 +83,22 @@ class PosApiService {
       const response = await fetch(`${this.baseUrl}/promotion/promotions`);
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to fetch promotions');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to fetch promotions');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
       
-      const result = await response.json();
-      return result.data || [];
+      try {
+        const result = await response.json();
+        return result.data || [];
+      } catch (parseError) {
+        console.error("Error parsing response as JSON:", parseError);
+        throw new Error('Invalid response format from server');
+      }
     } catch (error) {
       console.error("Error fetching promotions:", error);
       // Return mock data for now, will be replaced with actual API call
@@ -86,12 +114,22 @@ class PosApiService {
       const response = await fetch(`${this.baseUrl}/promotion/statistics`);
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to fetch promo statistics');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to fetch promo statistics');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
       
-      const result = await response.json();
-      return result.data || this.getMockStatistics();
+      try {
+        const result = await response.json();
+        return result.data || {};
+      } catch (parseError) {
+        console.error("Error parsing response as JSON:", parseError);
+        throw new Error('Invalid response format from server');
+      }
     } catch (error) {
       console.error("Error fetching promo statistics:", error);
       // Return mock data for now, will be replaced with actual API call
@@ -118,12 +156,22 @@ class PosApiService {
       });
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `Failed to ${voucher.id ? 'update' : 'create'} voucher`);
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || `Failed to ${voucher.id ? 'update' : 'create'} voucher`);
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
       
-      const result = await response.json();
-      return result.data;
+      try {
+        const result = await response.json();
+        return result.data;
+      } catch (parseError) {
+        console.error("Error parsing response as JSON:", parseError);
+        throw new Error('Invalid response format from server');
+      }
     } catch (error) {
       console.error(`Error ${voucher.id ? 'updating' : 'creating'} voucher:`, error);
       throw error;
@@ -149,12 +197,22 @@ class PosApiService {
       });
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `Failed to ${promotion.id ? 'update' : 'create'} promotion`);
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || `Failed to ${promotion.id ? 'update' : 'create'} promotion`);
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
       
-      const result = await response.json();
-      return result.data;
+      try {
+        const result = await response.json();
+        return result.data;
+      } catch (parseError) {
+        console.error("Error parsing response as JSON:", parseError);
+        throw new Error('Invalid response format from server');
+      }
     } catch (error) {
       console.error(`Error ${promotion.id ? 'updating' : 'creating'} promotion:`, error);
       throw error;
@@ -171,8 +229,13 @@ class PosApiService {
       });
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to delete voucher');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to delete voucher');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
     } catch (error) {
       console.error("Error deleting voucher:", error);
@@ -190,8 +253,13 @@ class PosApiService {
       });
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to delete promotion');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to delete promotion');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
     } catch (error) {
       console.error("Error deleting promotion:", error);
@@ -214,12 +282,22 @@ class PosApiService {
       });
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to apply voucher');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to apply voucher');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
       
-      const result = await response.json();
-      return result.data;
+      try {
+        const result = await response.json();
+        return result.data;
+      } catch (parseError) {
+        console.error("Error parsing response as JSON:", parseError);
+        throw new Error('Invalid response format from server');
+      }
     } catch (error) {
       console.error("Error applying voucher:", error);
       throw error;
@@ -245,8 +323,13 @@ class PosApiService {
       });
       
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to track voucher usage');
+        try {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to track voucher usage');
+        } catch (parseError) {
+          // Handle case where response is not valid JSON (e.g. HTML error page)
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
       }
     } catch (error) {
       console.error("Error tracking voucher usage:", error);
