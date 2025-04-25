@@ -37,6 +37,7 @@ import {
   FaCheckCircle,
   FaTimesCircle,
   FaBalanceScale,
+  FaTruck,
 } from 'react-icons/fa';
 
 // Componentes del módulo inventory
@@ -225,6 +226,13 @@ const menuCards = [
     description: 'Lihat laporan inventori',
     link: '/inventory/reports',
     icon: FaChartBar
+  },
+  {
+    id: '5',
+    title: 'Penerimaan Barang',
+    description: 'Kelola penerimaan barang',
+    link: '/inventory/receive',
+    icon: FaTruck
   }
 ];
 
@@ -722,7 +730,7 @@ const InventoryPage = () => {
 
           {/* Menu Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {menuCards.map((card) => (
+            {menuCards.filter(card => card.title !== 'Penerimaan Barang').map((card) => (
               <Link href={card.link} key={card.id}>
                 <div className="h-full">
                   <Card className="overflow-hidden border-0 shadow-md hover:shadow-lg transition-shadow h-full group">
