@@ -2,6 +2,7 @@
 import { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { motion } from "framer-motion";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { TbEyeFilled, TbEyeOff } from "@/components/common/Icons";
+import LoginBanner from "@/components/login/LoginBanner";
 
 export const metadata: Metadata = {
   title: "Authentication",
@@ -29,21 +31,56 @@ export default function AuthenticationPage() {
   const [password, setPassword] = useState('')
   return (
     <>
-      <div className="md:hidden">
-        <Image
-          src="/examples/authentication-light.png"
-          width={1280}
-          height={843}
-          alt="Authentication"
-          className="block dark:hidden"
-        />
-        <Image
-          src="/examples/authentication-dark.png"
-          width={1280}
-          height={843}
-          alt="Authentication"
-          className="hidden dark:block"
-        />
+      <div className="md:hidden bg-gradient-to-br from-red-600 to-orange-500 h-screen flex items-center justify-center p-6">
+        <Card className="w-full">
+          <CardHeader className="space-y-1">
+            <div className="flex justify-center mb-3">
+              <div className="relative w-12 h-12">
+                <Image 
+                  src="/images/farmanesia.png" 
+                  alt="Farmanesia Logo" 
+                  fill 
+                  className="object-contain filter drop-shadow-lg"
+                />
+              </div>
+            </div>
+            <CardTitle className="text-2xl text-center">
+              Sign in
+            </CardTitle>
+            <CardDescription className="text-center">
+              Enter your email and password to login
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="email-mobile">Email</Label>
+              <Input id="email-mobile" type="email" placeholder="" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="password-mobile">Password</Label>
+              <div className="relative">
+                <Input id="password-mobile" type={showPassword ? "text" : "password"} className="pr-12" />
+                <Button variant='ghost' className="absolute right-0 top-0 hover:bg-transparent" onClick={() => {
+                  setShowPassword(!showPassword);
+                }}>
+                  {showPassword ? <TbEyeOff /> : <TbEyeFilled />}
+                </Button>
+              </div>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox id="terms-mobile" />
+              <label
+                htmlFor="terms-mobile"
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
+                Remember me
+              </label>
+            </div>
+          </CardContent>
+          <CardFooter className="flex flex-col">
+            <Button className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">Login</Button>
+          </CardFooter>
+        </Card>
       </div>
       <div className="container relative hidden h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
         <Link
@@ -55,36 +92,39 @@ export default function AuthenticationPage() {
         >
           Login
         </Link>
-        <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex">
-          <div className="absolute inset-0 bg-zinc-900" />
-          <div className="relative z-20 flex items-center text-lg font-medium">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="mr-2 h-6 w-6"
-            >
-              <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" />
-            </svg>
-            Beevermed
-          </div>
-          <div className="relative z-20 mt-auto">
-            <blockquote className="space-y-2">
-              <p className="text-lg">
-                &ldquo;Lalalalaal.&rdquo;
-              </p>
-              <footer className="text-sm">Beever</footer>
-            </blockquote>
-          </div>
-        </div>
+        <LoginBanner />
         <div className="lg:p-8">
           <div className="mx-auto flex w-full flex-col justify-center space-y-6 lg:max-w-lg">
             <Card>
               <CardHeader className="space-y-1">
+                <motion.div 
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="flex justify-center mb-4"
+                >
+                  <div className="relative w-16 h-16 flex items-center justify-center">
+                    <motion.div 
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-red-500/30 to-orange-400/30 blur-sm"
+                      animate={{
+                        scale: [1, 1.2, 1],
+                        opacity: [0.5, 0.8, 0.5]
+                      }}
+                      transition={{
+                        duration: 3,
+                        repeat: Infinity,
+                        ease: "easeInOut"
+                      }}
+                    />
+                    <Image 
+                      src="/images/farmanesia.png" 
+                      alt="Farmanesia Logo" 
+                      width={60}
+                      height={60}
+                      className="relative z-10"
+                    />
+                  </div>
+                </motion.div>
                 <CardTitle className="text-2xl text-center">
                   Sign in
                 </CardTitle>
@@ -119,7 +159,7 @@ export default function AuthenticationPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col">
-                <Button className="w-full">Login</Button>
+                <Button className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 transition-all duration-300">Login</Button>
                 <p className="mt-2 text-xs text-center text-gray-700">
                   {" "}
                   Do not have an account?{" "}
@@ -131,23 +171,28 @@ export default function AuthenticationPage() {
             </Card>
 
 
-            <p className="px-8 text-center text-sm text-muted-foreground">
+            <motion.p 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.5 }}
+              className="px-8 text-center text-sm text-muted-foreground"
+            >
               By clicking continue, you agree to our{" "}
               <Link
                 href="/terms"
-                className="underline underline-offset-4 hover:text-primary"
+                className="text-red-600 hover:text-orange-500 underline underline-offset-4 transition-colors duration-300"
               >
                 Terms of Service
               </Link>{" "}
               and{" "}
               <Link
                 href="/privacy"
-                className="underline underline-offset-4 hover:text-primary"
+                className="text-red-600 hover:text-orange-500 underline underline-offset-4 transition-colors duration-300"
               >
                 Privacy Policy
               </Link>
               .
-            </p>
+            </motion.p>
           </div>
         </div>
       </div>

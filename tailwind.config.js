@@ -62,6 +62,10 @@ module.exports = {
           from: { height: 0 },
           to: { height: "var(--radix-accordion-content-height)" },
         },
+        "shine": {
+          "0%": { left: "-100%" },
+          "100%": { left: "100%" }
+        },
         "tilt": {
           "0%, 50%, 100%": { transform: "rotate(0deg)" },
           "25%": { transform: "rotate(0.5deg)" },
@@ -193,6 +197,7 @@ module.exports = {
         "accordion-up": "accordion-up 0.2s ease-out",
         "tilt": "tilt 10s infinite linear",
         "ping-slow": "ping-slow 3s ease-in-out infinite",
+        "shine": "shine 1.5s ease-in-out infinite",
         'spin-slow': 'spin-slow 8s linear infinite',
         'gradient-x': 'gradient-x 3s ease infinite',
         'gradient-y': 'gradient-y 3s ease infinite',

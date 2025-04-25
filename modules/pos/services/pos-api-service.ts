@@ -387,17 +387,20 @@ class PosApiService {
       if (filter.minAmount) params.append('minAmount', filter.minAmount.toString());
       if (filter.maxAmount) params.append('maxAmount', filter.maxAmount.toString());
       
-      const response = await fetch(`${this.baseUrl}/promotion/usage?${params.toString()}`);
+      // Perbaikan: endpoint yang benar untuk promo usage sesuai format API
+      const response = await fetch(`${this.baseUrl}/promotion/promos/usage?${params.toString()}`);
       
       if (!response.ok) {
-        throw new Error(`Server error: ${response.status}`);
+        // Jika masih error, gunakan fallback mock data
+        console.error(`Server error: ${response.status}`);
+        return this.getMockPromoUsageHistory();
       }
       
       const result = await response.json();
       return result.data || [];
     } catch (error) {
       console.error("Error fetching promo usage history:", error);
-      // Return mock data for now
+      // Always return mock data when error occurs
       return this.getMockPromoUsageHistory();
     }
   }
