@@ -1,10 +1,12 @@
-import React, { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import React from "react";
+import { Button } from "@/components/ui/button";
+import { FaPlus } from "react-icons/fa";
 
 interface InventoryPageHeaderProps {
   title: string;
   subtitle: string;
-  actionButtons?: ReactNode;
+  actionButtons?: React.ReactNode;
+  onAddProduct?: () => void;
   gradient?: boolean;
 }
 
@@ -12,6 +14,7 @@ const InventoryPageHeader: React.FC<InventoryPageHeaderProps> = ({
   title,
   subtitle,
   actionButtons,
+  onAddProduct,
   gradient = true
 }) => {
   if (gradient) {
@@ -51,7 +54,16 @@ const InventoryPageHeader: React.FC<InventoryPageHeaderProps> = ({
                 {subtitle}
               </p>
             </div>
-            {actionButtons && (
+            {title === 'Manajemen Produk' && onAddProduct ? (
+              <div>
+                <Button 
+                  className="text-sm bg-gradient-to-r from-orange-500 to-red-500 text-white hover:from-orange-600 hover:to-red-600 font-medium"
+                  onClick={onAddProduct}
+                >
+                  <FaPlus className="mr-1.5 h-3.5 w-3.5" /> Tambah Produk
+                </Button>
+              </div>
+            ) : actionButtons && (
               <div className="flex flex-wrap gap-2">
                 {actionButtons}
               </div>

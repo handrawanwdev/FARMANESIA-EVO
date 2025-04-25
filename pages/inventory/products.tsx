@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { NextPage } from "next";
 import { useRouter } from 'next/router';
 import InventoryPageLayout from "@/modules/inventory/components/InventoryPageLayout";
@@ -76,6 +76,11 @@ const ProductsPage: NextPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [principalFilter, setPrincipalFilter] = useState<string>("all");
+  const [showFilterDialog, setShowFilterDialog] = useState(false);
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string[]>([]);
+  const [priceRangeFilter, setPriceRangeFilter] = useState<{min: number | "", max: number | ""}>({min: "", max: ""});
+  const [stockStatusFilter, setStockStatusFilter] = useState<string>("all");
+
 
   const handleAddProduct = (product: Product) => {
     setProducts([...products, { ...product, id: (products.length + 1).toString() }]);
@@ -577,7 +582,25 @@ const ProductsPage: NextPage = () => {
   const supplierAndPrincipalFilteredProducts = searchFilteredProducts.filter(product => {
     const matchesSupplier = supplierFilter === "all" || product.supplierId === supplierFilter;
     const matchesPrincipal = principalFilter === "all" || product.manufacturerId === principalFilter;
-    return matchesSupplier && matchesPrincipal;
+    const matchesCategory = activeCategoryFilter.length === 0 || (product.categoryId && activeCategoryFilter.includes(product.categoryId));
+    
+    // Filter berdasarkan harga jual
+    const matchesPriceRange = 
+      (priceRangeFilter.min === "" || (product.sellingPrice && product.sellingPrice >= priceRangeFilter.min)) &&
+      (priceRangeFilter.max === "" || (product.sellingPrice && product.sellingPrice <= priceRangeFilter.max));
+    
+    // Filter berdasarkan status stok
+    // Menggunakan properti yang ada di database
+    let inStock = true;
+    if (product.sellingPrice && product.sellingPrice > 0) {
+      inStock = true; // Anggap produk dengan harga jual tersedia stoknya
+    }
+    
+    const matchesStockStatus = stockStatusFilter === "all" || 
+      (stockStatusFilter === "inStock" && inStock) ||
+      (stockStatusFilter === "outOfStock" && !inStock);
+      
+    return matchesSupplier && matchesPrincipal && matchesCategory && matchesPriceRange && matchesStockStatus;
   });
 
   const filterProductsByStock = () => {
@@ -600,18 +623,7 @@ const ProductsPage: NextPage = () => {
   const stockFilteredProducts = filterProductsByStock();
 
   // Header action buttons
-  const headerActionButtons = (
-    <>
-      <Button className="bg-white/20 hover:bg-white/30 text-white border-white/30 text-sm font-medium">
-        <FaClipboardList className="mr-1.5 h-4 w-4" />
-        Modul Stok
-      </Button>
-      <Button className="bg-white text-orange-600 hover:bg-orange-50 hover:text-orange-700 border-orange-100 text-sm font-medium">
-        <FaPlus className="mr-1.5 h-4 w-4" />
-        Tambah Produk
-      </Button>
-    </>
-  );
+  const headerActionButtons = null;
 
   return (
     <InventoryPageLayout title="Manajemen Produk" description="Kelola produk, kategori, dan supplier untuk apotek Anda">
@@ -620,6 +632,7 @@ const ProductsPage: NextPage = () => {
         title="Manajemen Produk" 
         subtitle="Kelola produk farmasi, informasi, dan stok untuk apotek Anda"
         actionButtons={headerActionButtons}
+        onAddProduct={() => setIsAddModalOpen(true)}
       />
 
       {/* Stat Cards */}
@@ -658,15 +671,6 @@ const ProductsPage: NextPage = () => {
       <Card className="border-0 shadow-sm mb-6">
         <CardContent className="p-5">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="w-full md:w-1/3 relative">
-              <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-              <Input 
-                placeholder="Cari produk..." 
-                className="pl-10 h-10 text-base"
-                value={searchTerm}
-                onChange={handleSearch}
-              />
-            </div>
 
             <div className="flex flex-wrap gap-3 w-full md:w-2/3">
               <div className="w-full md:w-auto">
@@ -708,20 +712,12 @@ const ProductsPage: NextPage = () => {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            
-            <div className="flex flex-wrap gap-3 w-full md:w-auto">
-              <Button 
-                variant="outline" 
-                className="text-sm border-orange-200 text-orange-700 hover:bg-orange-50 font-medium"
-              >
-                <FaFilter className="mr-1.5 h-3.5 w-3.5" /> Filter
-              </Button>
+              
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button 
                     variant="outline" 
-                    className="text-sm border-orange-200 text-orange-700 hover:bg-orange-50 font-medium"
+                    className="text-sm border-orange-200 text-orange-700 hover:bg-orange-50 font-medium h-9 px-3 py-0 flex items-center"
                   >
                     <FaDownload className="mr-1.5 h-3.5 w-3.5" /> Ekspor
                   </Button>
@@ -742,7 +738,7 @@ const ProductsPage: NextPage = () => {
                 <DropdownMenuTrigger asChild>
                   <Button 
                     variant="outline" 
-                    className="text-sm border-orange-200 text-orange-700 hover:bg-orange-50 font-medium"
+                    className="text-sm border-orange-200 text-orange-700 hover:bg-orange-50 font-medium h-9 px-3 py-0 flex items-center"
                   >
                     <FaUpload className="mr-1.5 h-3.5 w-3.5" /> Impor
                   </Button>
@@ -756,18 +752,117 @@ const ProductsPage: NextPage = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button 
-                className="text-sm bg-gradient-to-r from-orange-500 to-red-500 text-white hover:from-orange-600 hover:to-red-600 font-medium"
-                onClick={() => setIsAddModalOpen(true)}
-              >
-                <FaPlus className="mr-1.5 h-3.5 w-3.5" /> Tambah Produk
-              </Button>
             </div>
+
+
           </div>
         </CardContent>
       </Card>
 
+
       {/* Product Management Tabs */}
+      {/* Filter Dialog */}
+      <Dialog open={showFilterDialog} onOpenChange={setShowFilterDialog}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-gray-800">Filter Produk</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+            {/* Categories */}
+            <div>
+              <h4 className="font-medium text-gray-700 mb-2">Kategori Produk</h4>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
+                {mockCategories.map((category) => (
+                  <div key={category.id} className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id={`cat-${category.id}`}
+                      className="rounded border-gray-300 text-orange-500 focus:ring-orange-500"
+                      checked={activeCategoryFilter.includes(category.id)}
+                      onChange={() => {
+                        if (activeCategoryFilter.includes(category.id)) {
+                          setActiveCategoryFilter(activeCategoryFilter.filter(id => id !== category.id));
+                        } else {
+                          setActiveCategoryFilter([...activeCategoryFilter, category.id]);
+                        }
+                      }}
+                    />
+                    <label htmlFor={`cat-${category.id}`} className="ml-2 text-sm text-gray-700">
+                      {category.name}
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
+            {/* Price Range */}
+            <div>
+              <h4 className="font-medium text-gray-700 mb-2">Rentang Harga</h4>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="min-price" className="text-xs text-gray-500">Min</label>
+                  <Input
+                    id="min-price"
+                    type="number"
+                    placeholder="Rp 0"
+                    value={priceRangeFilter.min}
+                    onChange={(e) => setPriceRangeFilter({...priceRangeFilter, min: e.target.value ? Number(e.target.value) : ""})}
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="max-price" className="text-xs text-gray-500">Max</label>
+                  <Input
+                    id="max-price"
+                    type="number"
+                    placeholder="Rp 9.999.999"
+                    value={priceRangeFilter.max}
+                    onChange={(e) => setPriceRangeFilter({...priceRangeFilter, max: e.target.value ? Number(e.target.value) : ""})}
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+            </div>
+            {/* Stock Status */}
+            <div>
+              <h4 className="font-medium text-gray-700 mb-2">Status Stok</h4>
+              <Select
+                value={stockStatusFilter}
+                onValueChange={setStockStatusFilter}
+              >
+                <SelectTrigger className="w-full border-gray-300 text-gray-700">
+                  <SelectValue placeholder="Status Stok" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Status</SelectItem>
+                  <SelectItem value="inStock">Tersedia</SelectItem>
+                  <SelectItem value="outOfStock">Habis</SelectItem>
+                  <SelectItem value="lowStock">Stok Menipis</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setActiveCategoryFilter([]);
+                setPriceRangeFilter({min: "", max: ""});
+                setStockStatusFilter("all");
+              }}
+              className="text-gray-600"
+            >
+              Reset Filter
+            </Button>
+            <Button
+              className="bg-gradient-to-r from-orange-500 to-red-500 text-white hover:from-orange-600 hover:to-red-600"
+              onClick={() => setShowFilterDialog(false)}
+            >
+              Terapkan Filter
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Card className="border-0 shadow-sm overflow-hidden">
         <Tabs value={productTab} onValueChange={setProductTab}>
           <TabsList className="grid w-full grid-cols-5 bg-orange-50 rounded-none border-b border-orange-100 p-0">

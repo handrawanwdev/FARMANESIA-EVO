@@ -70,14 +70,28 @@ const ProductTable: React.FC<ProductTableProps> = ({
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  
+  // Pindahkan fungsi getCategoryName ke sini agar dapat diakses sebelum digunakan
+  const getCategoryName = (categoryId?: string) => {
+    if (!categoryId) return "Tidak Dikategorikan";
+    const category = mockCategories.find(cat => cat.id === categoryId);
+    return category ? category.name : "Tidak Dikategorikan";
+  };
+  
+  // Fungsi getDrugClassificationName juga dipindahkan ke sini
+  const getDrugClassificationName = (classId?: string) => {
+    if (!classId) return "Tidak Diklasifikasikan";
+    const classInfo = getDrugClassInfo(classId as DrugClassification);
+    return classInfo ? classInfo.name : "Tidak Diklasifikasikan";
+  };
 
   // Filtered products based on search query
   const filteredProducts = products.filter(product => {
     const query = searchQuery.toLowerCase();
     return (
-      product.name.toLowerCase().includes(query) ||
-      (product.sku && product.sku.toLowerCase().includes(query)) ||
-      getCategoryName(product.categoryId).toLowerCase().includes(query)
+      product.name?.toLowerCase().includes(query) ||
+      (product.sku?.toLowerCase() || "").includes(query) ||
+      (getCategoryName(product.categoryId)?.toLowerCase() || "").includes(query)
     );
   });
 
@@ -107,8 +121,8 @@ const ProductTable: React.FC<ProductTableProps> = ({
   
   // Menentukan tipe produk berdasarkan kategori atau data produk lainnya
   const determineProductType = (product: Product): 'default' | 'capsule' | 'tablet' | 'syrup' | 'injection' | 'cream' => {
-    const categoryName = getCategoryName(product.categoryId).toLowerCase();
-    const productName = product.name.toLowerCase();
+    const categoryName = getCategoryName(product.categoryId)?.toLowerCase() || "";
+    const productName = product.name?.toLowerCase() || "";
     
     // Cek berdasarkan kategori
     if (categoryName.includes('kapsul') || categoryName.includes('capsule')) {
@@ -153,17 +167,6 @@ const ProductTable: React.FC<ProductTableProps> = ({
     }
   };
 
-  const getCategoryName = (categoryId: string) => {
-    const category = mockCategories.find(cat => cat.id === categoryId);
-    return category ? category.name : "Tidak Dikategorikan";
-  };
-  
-  const getDrugClassificationName = (classId?: string) => {
-    if (!classId) return "Tidak Diklasifikasi";
-    const classInfo = getDrugClassInfo(classId);
-    return classInfo ? classInfo.name : "Tidak Diklasifikasi";
-  };
-  
   const getDrugClassBadgeStyle = (classId?: string) => {
     if (!classId || classId === "") {
       return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
