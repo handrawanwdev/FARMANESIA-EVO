@@ -43,7 +43,7 @@ import {
 } from "react-icons/fa";
 
 // Import services and utilities
-import { returnService } from "@/modules/inventory/services/return-service";
+import { inventoryReturnService } from "@/modules/inventory/services/return-service";
 import { formatRupiah } from "@/lib/utils";
 import { InventoryReturn } from "@/modules/inventory/types/return-types";
 
@@ -51,6 +51,7 @@ interface ReturnHistoryPageProps {}
 
 const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
   const { toast } = useToast();
+  const returnService = inventoryReturnService;
   
   // State for return history
   const [returns, setReturns] = useState<InventoryReturn[]>([]);
@@ -92,27 +93,23 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
       // Call service to get return history
       const response = await returnService.getReturns();
       
-      if (response.success) {
-        setReturns(response.data);
-        setFilteredReturns(response.data);
-        
-        // Extract unique suppliers for filter
-        const uniqueSuppliers = Array.from(
-          new Set(response.data.map(returnItem => returnItem.supplierName))
-        ).map(name => {
-          const returnItem = response.data.find(r => r.supplierName === name);
-          return { id: returnItem?.supplierId || '', name: name || 'Unknown' };
-        });
-        
-        setSuppliers(uniqueSuppliers);
-      } else {
-        setLoadError(response.message || "Terjadi kesalahan saat memuat data riwayat retur");
-        toast({
-          title: "Error",
-          description: response.message || "Terjadi kesalahan saat memuat data riwayat retur",
-          variant: "destructive",
-        });
-      }
+      // Set the return items directly from the response
+      setReturns(response.data);
+      setFilteredReturns(response.data);
+      
+      // Extract unique suppliers for filter
+      const uniqueSuppliers = Array.from(
+        new Set(response.data.map(returnItem => returnItem.supplierName))
+      ).map(name => {
+        const supplier = response.data.find(r => r.supplierName === name);
+        return {
+          id: supplier?.supplierId || 'unknown',
+          name: name || 'Unknown Supplier'
+        };
+      });
+      
+      setSuppliers(uniqueSuppliers);
+      
     } catch (error) {
       console.error("Error loading return history:", error);
       setLoadError(
@@ -129,10 +126,12 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
       setIsLoading(false);
     }
   };
-  
-  // Apply filters
+
+  // Effect to apply filters
   useEffect(() => {
     let result = [...returns];
+    let compareDate: Date;
+    const today = new Date();
     
     // Apply search filter
     if (searchQuery) {
@@ -140,35 +139,31 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
       result = result.filter(returnItem => 
         returnItem.returnNumber.toLowerCase().includes(query) ||
         returnItem.supplierName?.toLowerCase().includes(query) ||
-        returnItem.invoiceNumber?.toLowerCase().includes(query) ||
-        returnItem.reason?.toLowerCase().includes(query)
+        returnItem.referenceNumber?.toLowerCase().includes(query) ||
+        returnItem.notes?.toLowerCase().includes(query)
       );
     }
     
-    // Apply date filter
+    // Apply date range filter
     if (dateRange !== "all") {
-      const today = new Date();
-      let compareDate: Date;
-      
       switch (dateRange) {
         case "today":
-          compareDate = today;
           result = result.filter(returnItem => {
-            const returnDate = new Date(returnItem.returnDate);
-            return returnDate.toDateString() === today.toDateString();
+            const returnDate = new Date(returnItem.date);
+            return format(returnDate, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd');
           });
           break;
         case "week":
           compareDate = subDays(today, 7);
           result = result.filter(returnItem => {
-            const returnDate = new Date(returnItem.returnDate);
+            const returnDate = new Date(returnItem.date);
             return returnDate >= compareDate;
           });
           break;
         case "month":
           compareDate = subDays(today, 30);
           result = result.filter(returnItem => {
-            const returnDate = new Date(returnItem.returnDate);
+            const returnDate = new Date(returnItem.date);
             return returnDate >= compareDate;
           });
           break;
@@ -238,16 +233,22 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
   
   // Integration with finance
   const hasFinanceIntegration = (returnItem: InventoryReturn): boolean => {
-    return returnItem.financeStatus === 'integrated';
+    // For return type 'supplier', let's assume we have finance integration to track credit
+    return returnItem.returnType === 'supplier' && returnItem.status === 'complete';
   };
   
   // Get finance status badge
   const getFinanceStatusBadge = (returnItem: InventoryReturn) => {
-    if (hasFinanceIntegration(returnItem)) {
-      return <Badge className="bg-green-100 text-green-800 border border-green-200">Terintegrasi</Badge>;
-    } else {
-      return <Badge className="bg-red-100 text-red-800 border border-red-200">Belum Terintegrasi</Badge>;
-    }
+    if (!hasFinanceIntegration(returnItem)) return null;
+    
+    // Simulate finance status based on return status
+    const status = returnItem.status === 'complete' ? 'processed' : 'pending';
+    
+    return (
+      <Badge variant={status === 'processed' ? 'outline' : 'secondary'} className="ml-2">
+        {status === 'processed' ? 'Terproses' : 'Pending'}
+      </Badge>
+    );
   };
   
   // Load data on component mount
@@ -456,8 +457,8 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                   currentItems.map((returnItem) => (
                     <TableRow key={returnItem.id} className="hover:bg-red-50">
                       <TableCell className="font-medium">{returnItem.returnNumber}</TableCell>
-                      <TableCell>{format(new Date(returnItem.returnDate), 'dd MMM yyyy', { locale: id })}</TableCell>
-                      <TableCell>{returnItem.invoiceNumber || '-'}</TableCell>
+                      <TableCell>{format(new Date(returnItem.date), 'dd MMM yyyy', { locale: id })}</TableCell>
+                      <TableCell>{returnItem.referenceNumber || '-'}</TableCell>
                       <TableCell>{returnItem.supplierName || '-'}</TableCell>
                       <TableCell>{formatRupiah(returnItem.total || 0)}</TableCell>
                       <TableCell>{getStatusBadge(returnItem.status || 'pending')}</TableCell>
