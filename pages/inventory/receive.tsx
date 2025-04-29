@@ -144,24 +144,41 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
   }, [receiptItems, receiptForm.taxIncluded, receiptForm.taxRate, receiptForm.discountAmount]);
   
   // Load pending orders on mount
-  useEffect(() => {
-    const loadPendingOrders = async () => {
-      try {
-        const orders = await receiptService.getPendingPurchaseOrders();
-        console.log('Pending orders loaded:', orders);
-        setPendingOrders(orders);
-      } catch (error) {
-        console.error('Error loading pending orders:', error);
-        toast({
-          title: "Error",
-          description: "Tidak dapat memuat daftar pesanan tertunda.",
-          variant: "destructive",
-        });
+  const loadPendingOrders = async () => {
+    try {
+      setIsLoadingPOs(true);
+      setPoLoadError(null);
+      
+      const orders = await receiptService.getPendingPurchaseOrders();
+      console.log('Pending orders loaded:', orders);
+      
+      if (!orders || orders.length === 0) {
+        setPoLoadError("Tidak ada pesanan pembelian yang tertunda ditemukan.");
       }
-    };
-    
-    loadPendingOrders();
-  }, []);
+      
+      setPendingOrders(orders);
+    } catch (error) {
+      console.error('Error loading pending orders:', error);
+      setPoLoadError(
+        error instanceof Error 
+          ? `Gagal memuat pesanan: ${error.message}` 
+          : "Terjadi kesalahan saat memuat daftar pesanan tertunda."
+      );
+      
+      toast({
+        title: "Error",
+        description: "Tidak dapat memuat daftar pesanan tertunda.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingPOs(false);
+    }
+  };
+  
+  // Add loading state for POs
+  const [isLoadingPOs, setIsLoadingPOs] = useState(false);
+  const [poLoadError, setPoLoadError] = useState<string | null>(null);
+  const [poValidationErrors, setPoValidationErrors] = useState<{[key: string]: string}>({});
   
   // Product search effect
   useEffect(() => {
@@ -193,8 +210,50 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     }
   }, [searchQuery]);
   
+  // Add validatePurchaseOrder function
+  const validatePurchaseOrder = (order: PurchaseOrder | null): boolean => {
+    const errors: {[key: string]: string} = {};
+    
+    if (!order) {
+      errors["order"] = "Pilih pesanan pembelian terlebih dahulu.";
+      setPoValidationErrors(errors);
+      return false;
+    }
+    
+    // Validate order items
+    if (!order.items || order.items.length === 0) {
+      errors["items"] = "Pesanan tidak memiliki item.";
+    }
+    
+    // Check for supplier information
+    if (!order.supplierId || !order.supplierName) {
+      errors["supplier"] = "Informasi supplier tidak lengkap.";
+    }
+    
+    // Validate order number
+    if (!order.orderNumber) {
+      errors["orderNumber"] = "Nomor pesanan tidak valid.";
+    }
+    
+    setPoValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+  
   // Handle selecting an order
   const handleSelectOrder = async (order: PurchaseOrder) => {
+    // Reset any previous validation errors
+    setPoValidationErrors({});
+    
+    // Validate the order before processing
+    if (!validatePurchaseOrder(order)) {
+      toast({
+        title: "Validasi Gagal",
+        description: "Pesanan pembelian tidak valid atau tidak lengkap.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     setSelectedOrder(order);
     
     // Set supplier info
@@ -227,6 +286,11 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     }));
     
     setReceiptItems(items);
+    
+    toast({
+      title: "Pesanan Dipilih",
+      description: `Pesanan ${order.orderNumber} berhasil dimuat.`,
+    });
   };
   
   // Handle updating a receipt item
@@ -286,6 +350,26 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
   
   // Save receipt
   const handleSaveReceipt = async () => {
+    // Check if PO is selected and valid
+    if (!selectedOrder) {
+      toast({
+        title: "Validasi Gagal",
+        description: "Pilih pesanan pembelian terlebih dahulu.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Revalidate PO before submission
+    if (!validatePurchaseOrder(selectedOrder)) {
+      toast({
+        title: "Validasi Gagal",
+        description: "Pesanan pembelian tidak valid. Silakan pilih pesanan lain.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (receiptItems.length === 0) {
       toast({
         title: "Validasi Gagal",
@@ -419,6 +503,10 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     { name: 'Grafik Stok', path: '/inventory/stock-graph', icon: <FaChartBar className="w-4 h-4" /> },
   ];
 
+  useEffect(() => {
+    loadPendingOrders();
+  }, []);
+
   return (
     <DashboardLayout>
       <div className="h-full">
@@ -449,7 +537,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                   <span>Produk</span>
                 </a>
                 <a className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600" href="/inventory/stocktake">
-                  <span className="mr-1.5"><svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 384 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M336 64h-80c0-35.3-28.7-64-64-64s-64 28.7-64 64H48C21.5 64 0 85.5 0 112v352c0 26.5 21.5 48 48 48h288c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48zM96 424c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm0-96c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm0-96c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm96-192H416V144h44.1l99.9 99.9V256z"></path></svg></span>
+                  <span className="mr-1.5"><svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 384 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M336 64h-80c0-35.3-28.7-64-64-64s-64 28.7-64 64H48C21.5 64 0 85.5 0 112v352c0 26.5 21.5 48 48 48h288c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path></svg></span>
                   <span>Stock Opname</span>
                 </a>
                 <a className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600" href="/inventory/expiry">
@@ -457,7 +545,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                   <span>Kadaluarsa</span>
                 </a>
                 <a className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600" href="/inventory/reports">
-                  <span className="mr-1.5"><svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8v-70.4c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v70.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V108.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v198.4c0 6.4 6.4 12.8 12.8 12.8zm0-96c0-6.4 5.4-12 12-12h40c6.4 0 12 5.4 12 12v40c0 6.4-5.4 12-12 12h-40c-6.4 0-12-5.4-12-12v-40zm0-96c0-6.4 5.4-12 12-12h40c6.4 0 12 5.4 12 12v40c0 6.4-5.4 12-12 12h-40c-6.4 0-12-5.4-12-12v-40zM400 64h-48V16c0-8.84-7.16-16-16-16h-32c-8.84 0-16 7.16-16 16v48H160V16c0-8.84-7.16-16-16-16h-32c-8.84 0-16 7.16-16 16v48H48C21.5 64 0 85.5 0 112v48h448v-48c0-26.5-21.5-48-48-48z"></path></svg></span>
+                  <span className="mr-1.5"><svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8v-70.4c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v70.4c0 6.4 6.4 12.8 12.8 12.8h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path></svg></span>
                   <span>Laporan</span>
                 </a>
                 <a className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600" href="/inventory/receive">
@@ -557,22 +645,52 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                           <div className="space-y-2">
                             <Label htmlFor="poNumber">No. Purchase Order</Label>
                             <div className="flex gap-2">
-                              <Input 
-                                id="poNumber"
+                              <Select 
                                 value={receiptForm.poNumber}
-                                onChange={(e) => setReceiptForm({...receiptForm, poNumber: e.target.value})}
-                                placeholder="Masukkan No. PO"
-                                className="flex-1 border-red-200 focus-visible:ring-red-500"
-                              />
-                              <Button 
-                                variant="outline" 
-                                size="icon"
-                                onClick={() => document.getElementById('po-select-modal')?.classList.remove('hidden')}
-                                className="border-red-200 hover:bg-red-50 hover:text-red-600"
+                                onValueChange={(value) => {
+                                  const order = pendingOrders.find(o => o.orderNumber === value);
+                                  if (order) {
+                                    handleSelectOrder(order);
+                                  }
+                                }}
                               >
-                                <FaSearch className="h-4 w-4" />
+                                <SelectTrigger className="border-red-200 focus:ring-red-500">
+                                  <SelectValue placeholder="Pilih Pesanan..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {pendingOrders.length === 0 && (
+                                    <div className="py-2 px-2 text-sm text-gray-500 italic">
+                                      {isLoadingPOs ? "Memuat pesanan..." : 
+                                       poLoadError ? poLoadError : "Tidak ada pesanan tersedia"}
+                                    </div>
+                                  )}
+                                  {pendingOrders.map((order) => (
+                                    <SelectItem key={order.orderNumber} value={order.orderNumber}>
+                                      {order.orderNumber} - {order.supplierName}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              
+                              <Button
+                                variant="outline"
+                                className="border-red-200 text-red-600 hover:bg-red-50"
+                                onClick={() => loadPendingOrders()}
+                                disabled={isLoadingPOs}
+                              >
+                                {isLoadingPOs ? (
+                                  <FaSync className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <FaSync className="h-4 w-4" />
+                                )}
                               </Button>
                             </div>
+                            {poValidationErrors["order"] && (
+                              <p className="text-sm text-red-500">{poValidationErrors["order"]}</p>
+                            )}
+                            {poLoadError && (
+                              <p className="text-sm text-red-500">{poLoadError}</p>
+                            )}
                           </div>
                           
                           {/* Invoice Number */}
@@ -733,7 +851,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                                       <div className="flex items-center">
                                         <Button 
                                           variant="outline" 
-                                          size="icon" 
+                                          size="icon"
                                           className="h-8 w-8 rounded-r-none border-red-200"
                                           onClick={() => {
                                             if (item.quantity > 1) 
@@ -805,7 +923,10 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                         <div className="flex justify-center">
                           <Button 
                             className="mt-4 border-dashed border-2 border-red-300 bg-white text-red-600 hover:bg-red-50 w-full max-w-md mx-auto"
-                            onClick={() => document.getElementById('product-search').focus()}
+                            onClick={() => {
+                              const searchInput = document.getElementById('product-search');
+                              if (searchInput) searchInput.focus();
+                            }}
                           >
                             <FaPlus className="mr-2 h-4 w-4" /> Tambah Item
                           </Button>
