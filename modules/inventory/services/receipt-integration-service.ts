@@ -458,7 +458,7 @@ export class ReceiptIntegrationService {
             paymentMethod: integratedReceipt.paymentMethod,
             paymentReference: integratedReceipt.paymentReference,
             paymentDate: integratedReceipt.paymentDate ? new Date(integratedReceipt.paymentDate) : undefined
-          });
+          };
           
           return {
             success: true,
