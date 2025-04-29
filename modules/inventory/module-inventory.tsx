@@ -66,7 +66,7 @@ const InventoryModule: React.FC<InventoryModuleProps> = ({ onNavigate }) => {
       color: "bg-gradient-to-br from-orange-50 to-amber-100 border-orange-200"
     },
     {
-      title: "Penerimaan Barang",
+      title: "Penerimaan dan Retur",
       description: "Kelola penerimaan barang dari supplier",
       icon: <FaWarehouse className="h-8 w-8 text-orange-500" />,
       path: "/inventory/receptions",

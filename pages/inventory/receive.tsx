@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import VerticalSidebar from "@/components/layouts/vertical-sidebar";
 import { 
   FaWarehouse, 
   FaPlus, 
@@ -232,8 +233,8 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     }
     
     // Validate order number
-    if (!order.orderNumber) {
-      errors["orderNumber"] = "Nomor pesanan tidak valid.";
+    if (!order.poNumber) {
+      errors["poNumber"] = "Nomor pesanan tidak valid.";
     }
     
     setPoValidationErrors(errors);
@@ -261,7 +262,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     setSupplierName(order.supplierName);
     setReceiptForm(prev => ({
       ...prev,
-      poNumber: order.orderNumber,
+      poNumber: order.poNumber,
       supplierId: order.supplierId,
       // Populate other fields as needed
     }));
@@ -290,7 +291,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     
     toast({
       title: "Pesanan Dipilih",
-      description: `Pesanan ${order.orderNumber} berhasil dimuat.`,
+      description: `Pesanan ${order.poNumber} berhasil dimuat.`,
     });
   };
   
@@ -370,116 +371,187 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
       });
       return;
     }
-
+    
+    // Check if receipt items are available
     if (receiptItems.length === 0) {
       toast({
         title: "Validasi Gagal",
-        description: "Setidaknya tambahkan satu item untuk disimpan.",
+        description: "Tambahkan minimal satu item untuk penerimaan barang.",
         variant: "destructive",
       });
       return;
     }
     
+    // Validate receipt form data
+    if (!receiptForm.invoiceNumber || !receiptForm.receiptDate) {
+      toast({
+        title: "Validasi Gagal",
+        description: "Mohon lengkapi nomor faktur dan tanggal penerimaan.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Start processing
+    setIsProcessing(true);
+    setCurrentView("integration-status");
+    
     try {
-      setIsProcessing(true);
+      // Reset integration status to pending
+      setIntegrationStatus([
+        { module: "inventory", status: "pending", message: "⏳ Memproses penerimaan barang..." },
+        { module: "finance", status: "pending", message: "⏳ Menunggu proses..." },
+        { module: "purchaseorder", status: "pending", message: "⏳ Menunggu proses..." },
+      ]);
       
-      // Create receipt data
-      const receiptData: GoodsReceipt = {
-        id: nanoid(),
-        receiptNumber: `GR-${new Date().getTime()}`,
-        purchaseOrderId: receiptForm.poNumber, // Changed from poNumber to purchaseOrderId to match GoodsReceipt interface
+      // Calculate totals
+      const subtotal = receiptItems.reduce((sum, item) => sum + item.subtotal, 0);
+      const taxAmount = subtotal * (receiptForm.taxRate / 100);
+      const discountAmount = receiptForm.discountAmount || 0;
+      const totalAmount = subtotal + taxAmount - discountAmount;
+      
+      // Prepare receipt object
+      const receipt: GoodsReceipt = {
+        id: nanoid(), // temporary ID for new receipt
+        receiptNumber: `GR-${new Date().getFullYear()}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
+        purchaseOrderId: selectedOrder.id,
+        supplierId: selectedOrder.supplierId,
+        supplierName: selectedOrder.supplierName,
         invoiceNumber: receiptForm.invoiceNumber,
-        date: receiptForm.receiptDate, // Changed from receiptDate to date to match GoodsReceipt interface
+        date: receiptForm.receiptDate,
         dueDate: receiptForm.dueDate,
-        supplierId: receiptForm.supplierId,
-        supplierName: supplierName,
-        // Removed warehouseId as it doesn't exist in GoodsReceipt interface
-        // Adding as notes instead
-        notes: `Warehouse ID: ${warehouseId}${receiptForm.notes ? `, ${receiptForm.notes}` : ''}`,
-        status: "complete",
-        financeStatus: "paid", // Changed from receiptForm.paymentStatus to match FinanceStatus type
-        items: receiptItems,
-        subtotal: receiptForm.subtotal,
-        // Adding required properties for GoodsReceipt interface
-        total: receiptForm.total,
-        taxAmount: receiptForm.taxAmount, 
-        discountAmount: receiptForm.discountAmount,
-        tax: receiptForm.taxRate || 11, // Adding tax property required by GoodsReceipt
-        createdBy: "user-001",
+        notes: receiptNote,
+        status: 'approved' as const,
+        items: receiptItems.map(item => ({
+          id: item.id,
+          productId: item.productId,
+          productName: item.productName,
+          productSku: item.productSku,
+          batch: item.batchNumber || `B${new Date().getTime().toString().slice(-8)}`,
+          expiryDate: item.expiryDate || addMonths(new Date(), 12).toISOString(),
+          quantity: item.receivedQuantity,
+          unitPrice: item.price || 0,
+          subtotal: item.subtotal,
+          taxPercentage: receiptForm.taxRate,
+          taxAmount: (item.subtotal * receiptForm.taxRate) / 100,
+          discountPercentage: 0,
+          discountAmount: 0,
+          total: item.total
+        })),
+        subtotal: subtotal,
+        tax: taxAmount,
+        discount: discountAmount,
+        total: totalAmount,
+        createdBy: "current-user", // This would come from auth context in a real implementation
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-        // notes already set above with warehouse information
+        updatedAt: new Date().toISOString(),
+        financeStatus: 'pending' as const,
+        paymentMethod: receiptForm.paymentMethod || 'transfer'
       };
       
-      // Show integration status view
-      setCurrentView("integration-status");
-      
-      // Step 1: Save the receipt
-      const result = await receiptService.createGoodsReceipt(receiptData);
-      
-      if (result && result.id) {
-        // Update integration status
-        setIntegrationStatus(prev => prev.map(item => 
-          item.module === "purchaseorder" 
-            ? { ...item, status: "success", message: "✅ PO diperbarui ke status 'received'" }
-            : item
-        ));
-        
-        try {
-          // Step 2: Update inventory stock
-          const adjustments = await receiptService.updateInventoryStock(receiptItems);
-          
-          if (adjustments.length > 0) {
-            setIntegrationStatus(prev => prev.map(item => 
-              item.module === "inventory" 
-                ? { ...item, status: "success", message: `✅ ${adjustments.length} item diperbarui di inventaris` }
-                : item
-            ));
-          }
-        } catch (error) {
-          console.error('Error processing inventory:', error);
-          setIntegrationStatus(prev => prev.map(item => 
-            item.module === "inventory" 
-              ? { ...item, status: "error", message: `❌ Gagal: ${error}` }
-              : item
-          ));
-        }
-
-        // POS integration
-        await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate delay
-        setIntegrationStatus(prev => {
-          return prev.map(item => 
-            item.module === 'pos' ? 
-            { module: item.module, status: 'success' as const, message: 'Stok POS diperbarui' } : 
-            item
-          );
-        });
-        
-        setIsProcessing(false);
-        setCurrentView('integration-status');
-        toast({
-          title: "Berhasil",
-          description: "Penerimaan berhasil disimpan!",
-          variant: "default"
-        });
-      }
-    } catch (error: any) {
-      console.error('Error saving receipt:', error);
+      // Update inventory status
       setIntegrationStatus(prev => {
         return prev.map(item => 
-          item.module === 'inventory' ? 
-          { module: item.module, status: 'error' as const, message: 'Gagal update stok inventori' } : 
-          item
+          item.module === "inventory" 
+            ? { ...item, status: "success" as const, message: "✅ Penerimaan barang berhasil diproses" }
+            : item
         );
       });
       
-      // Show error in other modules too
+      // Process complete goods receipt with all integrations
+      const result = await receiptService.processCompleteGoodsReceipt(receipt);
+      
+      if (result.success) {
+        // Update integration status for each module
+        setTimeout(() => {
+          setIntegrationStatus(prev => {
+            return prev.map(item => 
+              item.module === "finance" 
+                ? { ...item, status: "success" as const, message: "✅ Faktur pembelian dibuat" }
+                : item
+            );
+          });
+        }, 800);
+        
+        setTimeout(() => {
+          setIntegrationStatus(prev => {
+            return prev.map(item => 
+              item.module === "purchaseorder" 
+                ? { ...item, status: "success" as const, message: "✅ Status PO diperbarui" }
+                : item
+            );
+          });
+        }, 1500);
+        
+        // Reset form after successful submission
+        setTimeout(() => {
+          // Show success message
+          toast({
+            title: "Sukses",
+            description: "Penerimaan barang berhasil disimpan dan terintegrasi dengan semua modul.",
+          });
+          
+          // Reset form
+          setReceiptItems([]);
+          setSelectedOrder(null);
+          setReceiptNote("");
+          setReceiptForm({
+            poNumber: "",
+            invoiceNumber: "",
+            receiptDate: new Date().toISOString().split('T')[0],
+            dueDate: (() => {
+              const date = new Date();
+              date.setDate(date.getDate() + 30);
+              return date.toISOString().split('T')[0];
+            })(),
+            supplierId: "",
+            paymentStatus: "unpaid",
+            financeStatus: "paid",
+            paymentMethod: "transfer",
+            taxIncluded: false,
+            taxRate: 11,
+            discountPercentage: 0,
+            discountAmount: 0,
+            notes: ""
+          });
+          
+          // Load fresh pending orders
+          loadPendingOrders();
+          
+          // Reset processing state
+          setIsProcessing(false);
+          setCurrentView("main");
+        }, 2500);
+      } else {
+        // Handle error
+        setTimeout(() => {
+          setIntegrationStatus(prev => {
+            return prev.map(item => ({
+              module: item.module,
+              status: item.status === 'success' ? 'success' : 'error' as const,
+              message: item.status === 'success' 
+                ? item.message 
+                : `❌ Gagal: ${item.module} tidak dapat diperbarui`
+            }));
+          });
+          
+          setIsProcessing(false);
+          toast({
+            title: "Error",
+            description: "Terjadi kesalahan saat menyimpan penerimaan: " + (result.messages.join(", ")),
+            variant: "destructive"
+          });
+        }, 1500);
+      }
+    } catch (error) {
+      console.error("Error processing receipt:", error);
+      
       setTimeout(() => {
         setIntegrationStatus(prev => {
           return prev.map(item => ({
             module: item.module,
             status: 'error' as const,
-            message: `Gagal: ${item.module} tidak dapat diperbarui`
+            message: `❌ Gagal: ${item.module} tidak dapat diperbarui`
           }));
         });
       }, 1000);
@@ -499,7 +571,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
   // Define navigation items
   const navigationItems = [
     { name: 'Laporan', path: '/inventory/reports', icon: <FaChartBar className="w-4 h-4" /> },
-    { name: 'Penerimaan Barang', path: '/inventory/receive', icon: <FaTruck className="w-4 h-4" /> },
+    { name: 'Penerimaan dan Retur', path: '/inventory/receive', icon: <FaTruck className="w-4 h-4" /> },
     { name: 'Penyesuaian', path: '/inventory/adjustment', icon: <FaExchangeAlt className="w-4 h-4" /> },
     { name: 'Grafik Stok', path: '/inventory/stock-graph', icon: <FaChartBar className="w-4 h-4" /> },
   ];
@@ -510,6 +582,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
 
   return (
     <DashboardLayout>
+      <VerticalSidebar />
       <div className="h-full">
         {/* Main Content */}
         <div className="flex-1 overflow-auto">
@@ -521,7 +594,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
               items={[
                 { title: "Dashboard", href: "/dashboard" },
                 { title: "Inventori", href: "/inventory" },
-                { title: "Penerimaan Barang", href: "/inventory/receive" },
+                { title: "Penerimaan dan Retur", href: "/inventory/receive" },
               ]}
               className="p-6 pb-0"
             />
@@ -542,7 +615,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                       hover:bg-red-50 text-gray-700 hover:text-red-600">
                   <span className="mr-1.5">
                     <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 640 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M425.7 256c-16.9 0-32.8-9-41.4-23.4L320 126l-64.2 106.6c-8.7 14.5-24.6 23.5-41.5 23.5-4.5 0-9-.6-13.3-1.9L64 215v178c0 14.7 10 27.5 24.2 31l216.2 54.1c10.2 2.5 20.9 2.5 31 0L551.8 424c14.2-3.6 24.2-16.4 24.2-31V215l-137 39.1c-4.3 1.3-8.8 1.9-13.3 1.9zm212.6-112.2L586.8 41c-3.1-6.2-9.8-9.8-16.7-8.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16z"></path>
+                      <path d="M425.7 256c-16.9 0-32.8-9-41.4-23.4L320 126l-64.2 106.6c-8.7 14.5-24.6 23.5-41.5 23.5-4.5 0-9-.6-13.3-1.9L64 215v178c0 14.7 10 27.5 24.2 31l216.2 54.1c10.2 2.5 20.9 2.5 31 0L551.8 424c14.2-3.6 24.2-16.4 24.2-31V215l-137 39.1c-4.3 1.3-8.8 1.9-13.3 1.9zm212.6-112.2L586.8 41c-3.1-6.2-9.8-9.8-16.7-8.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
                     </svg>
                   </span>
                   <span>Produk</span>
@@ -560,7 +633,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                       hover:bg-red-50 text-gray-700 hover:text-red-600">
                   <span className="mr-1.5">
                     <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 448 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M0 464c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V192H0v272zm320-196c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12h-40c-6.6 0-12-5.4-12-12v-40zm0 128c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12h-40c-6.6 0-12-5.4-12-12v-40zM192 268c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12h-40c-6.6 0-12-5.4-12-12v-40zm0 128c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12h-40c-6.6 0-12-5.4-12-12v-40zM64 268c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H76c-6.6 0-12-5.4-12-12v-40zm0 128c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H76c-6.6 0-12-5.4-12-12v-40zM400 64h-48V16c0-8.8-7.2-16-16-16H16C7.16 64 0 71.16 0 80v336c0 17.67 14.33 32 32 32h464c8.84 0 16-7.16 16-16v-32c0-8.84-7.16-16-16-16z"></path>
+                      <path d="M440.65 12.57l4 82.77A247.16 247.16 0 0 0 255.83 8C134.73 8 33.91 94.92 12.29 209.82A12 12 0 0 0 24.09 224h49.05a12 12 0 0 0 11.67-9.26 175.91 175.91 0 0 1 317-56.94l-101.46-4.86a12 12 0 0 0-12.57 12v47.41a12 12 0 0 0 12 12H500a12 12 0 0 0 12-12V12a12 12 0 0 0-12-12h-47.37a12 12 0 0 0-11.98 12.57zM255.83 432a175.61 175.61 0 0 1-146-77.8l101.8 4.87a12 12 0 0 0 12.57-12v-47.4a12 12 0 0 0-12-12H12a12 12 0 0 0-12 12V500a12 12 0 0 0 12 12h47.35a12 12 0 0 0 12-12.6l-4.15-82.57A247.17 247.17 0 0 0 255.83 504c121.11 0 221.93-86.92 243.55-201.82a12 12 0 0 0-11.8-14.18h-49.05a12 12 0 0 0-11.67 9.26A175.86 175.86 0 0 1 255.83 432z"></path>
                     </svg>
                   </span>
                   <span>Kadaluarsa</span>
@@ -569,7 +642,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                       hover:bg-red-50 text-gray-700 hover:text-red-600">
                   <span className="mr-1.5">
                     <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8v-70.4c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v70.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V108.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v198.4c0 6.4 6.4 12.8 12.8 12.8zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zM464 96H345.94c-21.38 0-32.09 25.85-16.97 40.97l32.4 32.4L288 242.75l-73.37-73.37c-12.5-12.5-32.76-12.5-45.25 0l-68.69 68.69c-6.25 6.25-6.25 16.38 0 22.63l22.62 22.62c6.25 6.25 16.38 6.25 22.63 0L192 237.25l73.37 73.37c12.5 12.5 32.76 12.5 45.25 0l96-96 32.4 32.4c15.12 15.12 40.97 4.41 40.97-16.97V112c.01-8.84-7.15-16-15.99-16z"></path>
+                      <path d="M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8v-70.4c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v70.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V108.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v198.4c0 6.4 6.4 12.8 12.8 12.8zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
                     </svg>
                   </span>
                   <span>Laporan</span>
@@ -581,13 +654,13 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                       <path d="M624 352h-16V243.9c0-12.7-5.1-24.9-14.1-33.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
                     </svg>
                   </span>
-                  <span>Penerimaan Barang</span>
+                  <span>Penerimaan dan Retur</span>
                 </a>
                 <a href="/inventory/adjustment" className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm
                       hover:bg-red-50 text-gray-700 hover:text-red-600">
                   <span className="mr-1.5">
                     <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M440.65 12.57l4 82.77A247.16 247.16 0 0 0 255.83 8C134.73 8 33.91 94.92 12.29 209.82A12 12 0 0 0 24.09 224h49.05a12 12 0 0 0 11.67-9.26 175.91 175.91 0 0 1 317-56.94l-101.46-4.86a12 12 0 0 0-12.57 12v47.41a12 12 0 0 0 12 12H500a12 12 0 0 0 12-12V12a12 12 0 0 0-12-12h-47.37a12 12 0 0 0-11.98 12.57zM255.83 432a175.61 175.61 0 0 1-146-77.8l101.8 4.87a12 12 0 0 0 12.57-12v-47.4a12 12 0 0 0-12-12H12a12 12 0 0 0-12 12V500a12 12 0 0 0 12 12h47.35a12 12 0 0 0 12-12.6l-4.15-82.57A247.17 247.17 0 0 0 255.83 504c121.11 0 221.93-86.92 243.55-201.82a12 12 0 0 0-11.8-14.18h-49.05a12 12 0 0 0-11.67 9.26A175.86 175.86 0 0 1 255.83 432z"></path>
+                      <path d="M496 384H64V80c0-8.84-7.16-16-16-16H16C7.16 64 0 71.16 0 80v336c0 17.67 14.33 32 32 32h464c8.84 0 16-7.16 16-16v-32c0-8.84-7.16-16-16-16z"></path>
                     </svg>
                   </span>
                   <span>Penyesuaian</span>
@@ -731,8 +804,8 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                                     </div>
                                   )}
                                   {pendingOrders.map((order) => (
-                                    <SelectItem key={order.orderNumber} value={order.orderNumber}>
-                                      {order.orderNumber} - {order.supplierName}
+                                    <SelectItem key={order.poNumber} value={order.poNumber}>
+                                      {order.poNumber} - {order.supplierName}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>

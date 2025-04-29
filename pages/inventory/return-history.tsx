@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, subDays } from "date-fns";
 import { id } from "date-fns/locale";
+import VerticalSidebar from "@/components/layouts/vertical-sidebar";
 import { 
   FaSearch, 
   FaFilter, 
@@ -77,7 +78,7 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
     { name: 'Stock Opname', path: '/inventory/stocktake', icon: <FaClipboardCheck className="w-4 h-4" /> },
     { name: 'Kadaluarsa', path: '/inventory/expiry', icon: <FaCalendarAlt className="w-4 h-4" /> },
     { name: 'Laporan', path: '/inventory/reports', icon: <FaChartBar className="w-4 h-4" /> },
-    { name: 'Penerimaan Barang', path: '/inventory/receive', icon: <FaTruck className="w-4 h-4" /> },
+    { name: 'Penerimaan dan Retur', path: '/inventory/receive', icon: <FaTruck className="w-4 h-4" /> },
     { name: 'Penyesuaian', path: '/inventory/adjustment', icon: <FaSync className="w-4 h-4" /> },
     { name: 'Grafik Stok', path: '/inventory/stock-graph', icon: <FaChartLine className="w-4 h-4" /> },
   ];
@@ -245,73 +246,8 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
   
   return (
     <DashboardLayout>
-      <div className="h-full flex">
-        {/* Side Menu */}
-        <div className="hidden md:block w-14 lg:w-16 bg-white border-r border-gray-100 shadow-sm flex-shrink-0">
-          <div className="py-4 overflow-y-auto">
-            <ul className="space-y-2 px-2">
-              <li className="relative group">
-                <a href="/dashboard">
-                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
-                    <div className="flex items-center justify-center">
-                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 576 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M280.37 148.26L96 300.11V464a16 16 0 0 0 16 16l112.06-.29a16 16 0 0 0 15.92-16V368a16 16 0 0 1 16-16h64a16 16 0 0 1 16 16v95.64a16 16 0 0 0 16 16.05L464 480a16 16 0 0 0 16-16V300L295.67 148.26a12.19 12.19 0 0 0-15.3 0zM571.6 251.47L488 182.56V44.05a12 12 0 0 0-12-12h-56a12 12 0 0 0-12 12v72.61L318.47 43a48 48 0 0 0-61 0L4.34 251.47a12 12 0 0 0-1.6 16.9l25.5 31A12 12 0 0 0 45.15 301l235.22-193.74a12.19 12.19 0 0 1 15.3 0L530.9 301a12 12 0 0 0 16.9-1.6l25.5-31a12 12 0 0 0-1.7-16.93z"></path>
-                      </svg>
-                    </div>
-                    <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                      <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Dashboard</div>
-                      <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
-                    </div>
-                  </div>
-                </a>
-              </li>
-              <li className="relative group">
-                <a href="/inventory">
-                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
-                    <div className="flex items-center justify-center">
-                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 576 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M0 168v-16c0-13.255 10.745-24 24-24h360V80c0-21.367 25.899-32.042 40.971-16.971l80 80c9.372 9.373 9.372 24.569 0 33.941l-80 80C409.956 271.982 384 261.456 384 240v-48H24c-13.255 0-24-10.745-24-24zm488 152H128v-48c0-21.314-25.862-32.08-40.971-16.971l-80 80c-9.372 9.373-9.372 24.569 0 33.941l80 80C102.057 463.997 128 453.437 128 432v-48h360c13.255 0 24-10.745 24-24v-16c0-13.255-10.745-24-24-24z"></path>
-                    </svg>
-                  </div>
-                  <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                    <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Inventory</div>
-                    <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
-                  </div>
-                </a>
-              </li>
-              <li className="relative group">
-                <a href="/inventory/receipt-history">
-                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
-                    <div className="flex items-center justify-center">
-                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 384 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M336 64h-80c0-35.3-28.7-64-64-64s-64 28.7-64 64H48C21.5 64 0 85.5 0 112v352c0 26.5 21.5 48 48 48h288c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48zM96 424c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm0-96c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm0-96c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm96-192c13.3 0 24 10.7 24 24s-10.7 24-24 24-24-10.7-24-24 10.7-24 24-24zm128 368c0 4.4-3.6 8-8 8H168c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16zm0-96c0 4.4-3.6 8-8 8H168c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16zm0-96c0 4.4-3.6 8-8 8H168c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16z"></path>
-                      </svg>
-                    </div>
-                    <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                      <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Riwayat Penerimaan</div>
-                      <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
-                    </div>
-                  </div>
-                </a>
-              </li>
-              <li className="relative group">
-                <a href="/inventory/return-history">
-                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 bg-gradient-to-r from-red-500 to-orange-400 text-white">
-                    <div className="flex items-center justify-center">
-                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M0 168v-16c0-13.255 10.745-24 24-24h360V80c0-21.367 25.899-32.042 40.971-16.971l80 80c9.372 9.373 9.372 24.569 0 33.941l-80 80C409.956 271.982 384 261.456 384 240v-48H24c-13.255 0-24-10.745-24-24zm488 152H128v-48c0-21.314-25.862-32.08-40.971-16.971l-80 80c-9.372 9.373-9.372 24.569 0 33.941l80 80C102.057 463.997 128 453.437 128 432v-48h360c13.255 0 24-10.745 24-24v-16c0-13.255-10.745-24-24-24z"></path>
-                    </svg>
-                  </div>
-                  <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                    <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Riwayat Retur</div>
-                    <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
-                  </div>
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-        
+      <VerticalSidebar />
+      <div className="flex flex-col">
         {/* Main Content */}
         <div className="flex-1 overflow-auto">
           {/* Red-Orange Gradient Border */}
@@ -346,7 +282,7 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                 ))}
               </div>
             </div>
-
+            
             {/* Page Header */}
             <div className="mb-6">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
@@ -477,24 +413,6 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                   <FaSync className="mr-2 h-4 w-4" /> Reset
                 </Button>
               </div>
-            </div>
-            
-            {/* Export Buttons */}
-            <div className="flex justify-end space-x-2 mb-4">
-              <Button
-                variant="outline"
-                className="text-red-600 border-red-200 hover:bg-red-50"
-                onClick={() => handleExport("excel")}
-              >
-                <FaFileExcel className="mr-2 h-4 w-4" /> Export Excel
-              </Button>
-              <Button
-                variant="outline"
-                className="text-red-600 border-red-200 hover:bg-red-50"
-                onClick={() => handleExport("pdf")}
-              >
-                <FaFilePdf className="mr-2 h-4 w-4" /> Export PDF
-              </Button>
             </div>
             
             {/* Results Card */}

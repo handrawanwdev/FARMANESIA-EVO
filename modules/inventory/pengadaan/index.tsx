@@ -150,7 +150,7 @@ const ModulPengadaan: React.FC = () => {
           </TabsTrigger>
           <TabsTrigger value="goods-receipt" className="flex items-center gap-2">
             <FaTruck size={14} />
-            <span>Penerimaan Barang</span>
+            <span>Penerimaan dan Retur</span>
           </TabsTrigger>
           <TabsTrigger value="suppliers" className="flex items-center gap-2">
             <FaFileInvoice size={14} />

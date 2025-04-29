@@ -457,7 +457,7 @@ const AlertDialog = ({ open, onClose, title, message }: { open: boolean; onClose
         <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-red-400/40 to-orange-400/40 blur-xl"></div>
         
         <DialogHeader className="relative">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-amber-500">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-orange-400">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
@@ -1101,10 +1101,29 @@ const StocktakePage: NextPage = () => {
       </Dialog>
       
       <div className="max-w-7xl mx-auto">
-        {/* Decorative header dengan gradien orange-amber sesuai tema */}
-        <div className="relative rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 p-4 mb-4 shadow-md overflow-hidden">
+        {/* Decorative header dengan gradien red-orange sesuai tema */}
+        <div className="relative rounded-xl bg-gradient-to-r from-red-500 to-orange-400 p-4 mb-4 shadow-md overflow-hidden">
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full bg-white/10 blur-2xl"></div>
           <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 rounded-full bg-white/10 blur-xl"></div>
+          
+          {/* Pharmacy ornaments */}
+          <div className="absolute top-3 right-12 w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+          </div>
+          
+          <div className="absolute bottom-2 right-28 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          
+          <div className="absolute top-10 right-32 w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+          </div>
           
           <div className="relative flex items-center">
             <div className="flex items-center justify-center w-12 h-12 rounded-full bg-white/20 mr-4 backdrop-blur-sm">
@@ -1125,11 +1144,11 @@ const StocktakePage: NextPage = () => {
           className="mb-6"
         >
           <TabsList className="grid grid-cols-2 w-full max-w-md mx-auto">
-            <TabsTrigger value="new" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white">
+            <TabsTrigger value="new" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white">
               <FaClipboardCheck className="mr-2 h-4 w-4" />
               Stock Opname Baru
             </TabsTrigger>
-            <TabsTrigger value="history" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white">
+            <TabsTrigger value="history" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white">
               <FaHistory className="mr-2 h-4 w-4" />
               Riwayat Stock Opname
             </TabsTrigger>
@@ -1139,7 +1158,7 @@ const StocktakePage: NextPage = () => {
             {/* Form pemilihan lokasi dan rak */}
             <Card className="mb-6">
               <CardHeader className="relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-amber-500/10"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 to-orange-400/10"></div>
                 <div className="relative">
                   <CardTitle>Pilih Lokasi Produk</CardTitle>
                   <CardDescription>Pilih lokasi dan rak untuk melakukan stock opname</CardDescription>
@@ -1193,7 +1212,7 @@ const StocktakePage: NextPage = () => {
                     <Button 
                       onClick={handleAddProductsToStocktake}
                       disabled={!selectedShelf || productsInShelf.length === 0}
-                      className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+                      className="w-full bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500"
                     >
                       <FaArrowRight className="mr-2 h-4 w-4" />
                       Tambahkan ke Form
@@ -1217,7 +1236,7 @@ const StocktakePage: NextPage = () => {
             {/* Form stocktake */}
             <Card>
               <CardHeader className="relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-amber-500/10"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 to-orange-400/10"></div>
                 <div className="relative">
                   <CardTitle>Form Stock Opname</CardTitle>
                   <CardDescription>Masukkan data stok fisik dan verifikasi dengan stok di sistem</CardDescription>
@@ -1473,7 +1492,7 @@ const StocktakePage: NextPage = () => {
                       <Button
                         onClick={handleAddNewProduct}
                         variant="outline"
-                        className="border-dashed border-orange-200 hover:bg-gradient-to-r hover:from-orange-500/10 hover:to-amber-500/10 hover:border-orange-400 transition-all"
+                        className="border-dashed border-orange-200 hover:bg-gradient-to-r hover:from-red-500/10 hover:to-orange-400/10 hover:border-orange-400 transition-all"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-orange-500" viewBox="0 0 20 20" fill="currentColor">
                           <path fillRule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clipRule="evenodd" />
@@ -1497,7 +1516,7 @@ const StocktakePage: NextPage = () => {
                 <Button 
                   onClick={handleSaveStocktake}
                   disabled={stocktakeItems.length === 0}
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
+                  className="bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500"
                 >
                   Simpan Stock Opname
                 </Button>
@@ -1506,11 +1525,11 @@ const StocktakePage: NextPage = () => {
               {/* Dialog Konfirmasi Simpan */}
               <Dialog open={showSaveConfirmation} onOpenChange={setShowSaveConfirmation}>
                 <DialogContent className="sm:max-w-[500px]">
-                  <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
-                  <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-orange-400/40 to-amber-400/40 blur-xl"></div>
+                  <div className="absolute -right-3 -top-3 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-red-400/40 to-orange-400/40 blur-xl"></div>
+                  <div className="absolute -left-5 -bottom-5 z-10 h-24 w-24 rounded-full bg-gradient-to-br from-red-400/40 to-orange-400/40 blur-xl"></div>
                   
                   <DialogHeader className="relative">
-                    <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-orange-500 to-amber-500">
+                    <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-orange-400">
                       <FaClipboardCheck className="h-6 w-6 text-white" />
                     </div>
                     <DialogTitle className="text-center text-xl">Konfirmasi Stock Opname</DialogTitle>
@@ -1522,7 +1541,7 @@ const StocktakePage: NextPage = () => {
                   <div className="grid gap-4 py-4">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="text-md font-medium">Nomor Stock Opname:</div>
-                      <div className="flex h-10 w-fit items-center gap-2 rounded-md bg-gradient-to-r from-orange-500/20 to-amber-500/20 px-4 font-mono text-lg font-bold">
+                      <div className="flex h-10 w-fit items-center gap-2 rounded-md bg-gradient-to-r from-red-500/20 to-orange-400/20 px-4 font-mono text-lg font-bold">
                         {savedStocktakeId}
                       </div>
                     </div>
@@ -1564,7 +1583,7 @@ const StocktakePage: NextPage = () => {
                     <Button
                       type="button"
                       onClick={confirmSaveStocktake}
-                      className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 sm:w-auto"
+                      className="w-full bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500 sm:w-auto"
                     >
                       Ya, Proses Stock Opname
                     </Button>
@@ -1650,7 +1669,7 @@ const StocktakePage: NextPage = () => {
 
                         <Button
                           type="button"
-                          className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 sm:w-auto"
+                          className="w-full bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500 sm:w-auto"
                           onClick={() => {
                             setShowSaveSuccess(false);
                           }}
@@ -1671,8 +1690,8 @@ const StocktakePage: NextPage = () => {
           <TabsContent value="history">
             <Card>
               <CardHeader className="relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-amber-500/10"></div>
-                <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-gradient-to-br from-orange-400/30 to-amber-400/30 blur-xl"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 to-orange-400/10"></div>
+                <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-gradient-to-br from-red-400/30 to-orange-400/30 blur-xl"></div>
                 <div className="relative">
                   <CardTitle>Riwayat Stock Opname</CardTitle>
                   <CardDescription>Daftar stock opname yang telah dilakukan sebelumnya</CardDescription>
@@ -1718,7 +1737,7 @@ const StocktakePage: NextPage = () => {
 
                 <div className="border rounded-md overflow-x-auto">
                   <Table>
-                    <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
+                    <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
                       <TableRow>
                         <TableHead>ID</TableHead>
                         <TableHead>Tanggal</TableHead>
