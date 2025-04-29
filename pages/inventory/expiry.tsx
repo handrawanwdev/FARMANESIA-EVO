@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { NextPage } from "next";
 import Head from 'next/head';
 import InventoryLayout from "@/components/layouts/inventory-layout";
@@ -37,17 +37,18 @@ import { Badge } from "@/components/ui/badge";
 // Import the export functions
 import { exportToExcel, exportToPDF, exportToWord } from "@/lib/export";
 import { 
-  FaCalendarTimes, 
-  FaSearch, 
-  FaFileExport, 
   FaFilter,
+  FaArrowDown,
+  FaArrowUp,
+  FaSearch,
+  FaCalendarTimes,
+  FaTags,
   FaBell,
-  FaFileAlt,
-  FaTag,
-  FaPrint,
   FaEye,
-  FaArrowRight,
-  FaTrash,
+  FaPrint,
+  FaTag,
+  FaFileExport,
+  FaCheck,
   FaExclamationTriangle,
   FaExclamationCircle,
   FaDownload,
@@ -60,7 +61,13 @@ import {
   FaHistory,
   FaThList,
   FaInfoCircle,
-  FaClipboardList
+  FaClipboardList,
+  FaHome,
+  FaTruck,
+  FaExchangeAlt,
+  FaChartBar,
+  FaArrowRight,
+  FaFileAlt
 } from "react-icons/fa";
 import {
   Dialog,
@@ -84,6 +91,15 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Toaster } from "@/components/ui/toaster"; 
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 
 // Helper function to format currency
 const formatRupiah = (amount: number) => {
@@ -271,7 +287,7 @@ const generateOrderHistory = (productId: string): OrderHistory[] => {
 
 const ExpiryPage: NextPage = () => {
   // Filter states
-  const [filter, setFilter] = useState<string>("all"); // all, expired, critical, warning, good
+  const [filterStatus, setFilterStatus] = useState<string>("all"); // all, expired, critical, warning, good
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("expiry-asc"); // expiry-asc, expiry-desc, name, value-desc
   const [filteredItems, setFilteredItems] = useState<ExpiryItem[]>(mockExpiryData)
@@ -284,6 +300,57 @@ const ExpiryPage: NextPage = () => {
   
   // Toast hooks
   const { toast } = useToast();
+
+  // Pagination state
+  const [itemsPerPage, setItemsPerPage] = useState<number>(10);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
+  // Filter function
+  const filteredData = useMemo(() => {
+    let filtered = [...mockExpiryData];
+
+    // Filter by status
+    if (filterStatus !== "all") {
+      filtered = filtered.filter(item => item.status === filterStatus);
+    }
+
+    // Filter by search query
+    if (searchQuery.trim() !== "") {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(item => 
+        item.productName.toLowerCase().includes(query) || 
+        item.sku.toLowerCase().includes(query) ||
+        item.batchNumber.toLowerCase().includes(query)
+      );
+    }
+
+    // Set data for export
+    setFilteredItems(filtered);
+
+    return filtered;
+  }, [mockExpiryData, filterStatus, searchQuery]);
+
+  // Calculate pagination
+  const totalItems = filteredData.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  
+  // Get current page data
+  const currentPageData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredData.slice(startIndex, endIndex);
+  }, [filteredData, currentPage, itemsPerPage]);
+
+  // Handle page change
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  // Handle items per page change
+  const handleItemsPerPageChange = (value: string) => {
+    setItemsPerPage(Number(value));
+    setCurrentPage(1); // Reset to first page when changing items per page
+  };
 
   // Function to handle showing product detail
   const handleShowProductDetail = (product: ExpiryItem) => {
@@ -312,54 +379,6 @@ const ExpiryPage: NextPage = () => {
       });
     }
   };
-  
-  // Function to filter and sort data based on filters and search query
-  const getFilteredData = () => {
-    let filtered = [...mockExpiryData];
-    
-    // Apply status filter
-    if (filter !== "all") {
-      filtered = filtered.filter(item => item.status === filter);
-    }
-    
-    // Apply search query filter
-    if (searchQuery.trim() !== "") {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(item => 
-        item.productName.toLowerCase().includes(query) ||
-        item.sku.toLowerCase().includes(query) ||
-        item.batchNumber.toLowerCase().includes(query) ||
-        item.category.toLowerCase().includes(query)
-      );
-    }
-    
-    // Apply sorting
-    switch (sortBy) {
-      case "expiry-asc":
-        filtered.sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
-        break;
-      case "expiry-desc":
-        filtered.sort((a, b) => new Date(b.expiryDate).getTime() - new Date(a.expiryDate).getTime());
-        break;
-      case "name":
-        filtered.sort((a, b) => a.productName.localeCompare(b.productName));
-        break;
-      case "value-desc":
-        filtered.sort((a, b) => b.value - a.value);
-        break;
-      default:
-        break;
-    }
-    
-    return filtered;
-  };
-  
-  // Update filtered items whenever filters change
-  useEffect(() => {
-    setFilteredItems(getFilteredData());
-  }, [filter, searchQuery, sortBy]);
-  
-  const filteredData = getFilteredData();
   
   // Calculate summary statistics
   const getSummaryStats = () => {
@@ -425,7 +444,110 @@ const ExpiryPage: NextPage = () => {
         <title>Pelacakan Kadaluarsa</title>
       </Head>
       <div className="flex flex-col min-h-screen">
+        {/* Decorative header dengan gradien red-orange sesuai tema */}
+        <div className="relative rounded-xl bg-gradient-to-r from-red-500 to-orange-400 p-4 mx-6 mt-6 mb-4 shadow-md overflow-hidden">
+          <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full bg-white/10 blur-2xl"></div>
+          <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 rounded-full bg-white/10 blur-xl"></div>
+          
+          {/* Pharmacy ornaments */}
+          <div className="absolute top-3 right-12 w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+          </div>
+          
+          <div className="absolute bottom-2 right-28 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          
+          <div className="absolute top-10 right-32 w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+          </div>
+          
+          <div className="relative flex items-center">
+            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-white/20 mr-4 backdrop-blur-sm">
+              <FaCalendarTimes className="text-white text-xl" />
+            </div>
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-white">Pelacakan Kadaluarsa</h1>
+              <p className="text-sm text-white/80">Pantau produk yang akan kadaluarsa dan atur notifikasi pengingat</p>
+            </div>
+          </div>
+        </div>
+
         <div className="flex justify-between items-center p-6 pb-0">
+          {/* Navigation horizontal yang konsisten */}
+          <div className="w-full max-w-5xl mx-auto mb-6">
+            <Card className="border-red-100 bg-white shadow-sm">
+              <CardContent className="p-1">
+                <div className="flex space-x-1 overflow-x-auto">
+                  <a 
+                    href="/inventory" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaHome className="mr-1.5 w-4 h-4" />
+                    <span>Beranda</span>
+                  </a>
+                  <a 
+                    href="/inventory/products" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaBoxOpen className="mr-1.5 w-4 h-4" />
+                    <span>Produk</span>
+                  </a>
+                  <a 
+                    href="/inventory/stocktake" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaClipboardList className="mr-1.5 w-4 h-4" />
+                    <span>Stock Opname</span>
+                  </a>
+                  <a 
+                    href="/inventory/expiry" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-sm"
+                  >
+                    <FaCalendarTimes className="mr-1.5 w-4 h-4" />
+                    <span>Kadaluarsa</span>
+                  </a>
+                  <a 
+                    href="/inventory/reports" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaFileAlt className="mr-1.5 w-4 h-4" />
+                    <span>Laporan</span>
+                  </a>
+                  <a 
+                    href="/inventory/receive" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaTruck className="mr-1.5 w-4 h-4" />
+                    <span>Penerimaan dan Retur</span>
+                  </a>
+                  <a 
+                    href="/inventory/adjustment" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaExchangeAlt className="mr-1.5 w-4 h-4" />
+                    <span>Penyesuaian</span>
+                  </a>
+                  <a 
+                    href="/inventory/stock-graph" 
+                    className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600"
+                  >
+                    <FaChartBar className="mr-1.5 w-4 h-4" />
+                    <span>Grafik Stok</span>
+                  </a>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        <div className="flex justify-between items-center px-6 mb-4">
           <h1 className="text-3xl font-bold text-gray-800 flex items-center">
             <FaCalendarTimes className="mr-3 text-red-500" /> Pelacakan Kadaluarsa
           </h1>
@@ -441,14 +563,14 @@ const ExpiryPage: NextPage = () => {
                 <TabsList className="grid w-full grid-cols-1">
                   <TabsTrigger
                     value="dropdown"
-                    className="flex items-center justify-center rounded-full bg-gradient-to-r from-red-50 to-orange-50 text-red-700 border-red-300 hover:bg-gradient-to-r hover:from-red-100 hover:text-red-700 hover:text-red-700"
+                    className="flex items-center justify-center rounded-full bg-gradient-to-r from-red-50 to-orange-50 text-red-700 border-red-200 hover:bg-gradient-to-r hover:from-red-100 hover:to-orange-100 hover:text-red-700"
                   >
                     <FaFileExport className="h-4 w-4" />
                     <span>Export</span>
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="dropdown" className="absolute top-full left-0 mt-1 w-full z-10">
-                  <Card className="border border-orange-200 shadow-lg">
+                  <Card className="border border-red-200 shadow-lg">
                     <CardContent className="p-0">
                       <div className="flex flex-col">
                         <Button 
@@ -528,7 +650,7 @@ const ExpiryPage: NextPage = () => {
         
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-6">
-          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+          <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
@@ -545,7 +667,7 @@ const ExpiryPage: NextPage = () => {
             </CardHeader>
           </Card>
           
-          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+          <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
@@ -562,7 +684,7 @@ const ExpiryPage: NextPage = () => {
             </CardHeader>
           </Card>
           
-          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+          <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
@@ -579,7 +701,7 @@ const ExpiryPage: NextPage = () => {
             </CardHeader>
           </Card>
           
-          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+          <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
@@ -599,7 +721,7 @@ const ExpiryPage: NextPage = () => {
         
         {/* Filter Section */}
         <Card className="border-red-200 shadow-md p-6">
-          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-50 to-orange-50">
+          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-100 to-orange-50">
             <CardTitle className="text-lg flex items-center">
               <FaFilter className="mr-2 text-red-700" /> Filter & Pencarian
             </CardTitle>
@@ -608,7 +730,7 @@ const ExpiryPage: NextPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <p className="text-sm font-medium text-red-700">Status Kadaluarsa</p>
-                <Select value={filter} onValueChange={setFilter}>
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
                   <SelectTrigger>
                     <SelectValue placeholder="Filter status" />
                   </SelectTrigger>
@@ -655,7 +777,7 @@ const ExpiryPage: NextPage = () => {
         
         {/* Data Table */}
         <Card className="border-red-200 shadow-md p-6">
-          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-50 to-orange-50">
+          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-100 to-orange-50">
             <div className="flex justify-between items-center">
               <CardTitle className="text-red-700">Daftar Produk</CardTitle>
               <div className="flex space-x-2">
@@ -674,14 +796,14 @@ const ExpiryPage: NextPage = () => {
               </div>
             </div>
             <CardDescription>
-              Menampilkan {filteredData.length} dari {mockExpiryData.length} produk
+              Menampilkan {currentPageData.length} dari {totalItems} produk
             </CardDescription>
           </CardHeader>
           <CardContent className="p-6">
             <div className="border rounded-lg overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-gradient-to-r from-red-100 to-orange-100">
+                  <TableRow className="bg-gradient-to-r from-red-200 to-orange-100">
                     <TableHead>Produk</TableHead>
                     <TableHead>Batch</TableHead>
                     <TableHead>Tanggal Kadaluarsa</TableHead>
@@ -692,14 +814,14 @@ const ExpiryPage: NextPage = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredData.length === 0 ? (
+                  {currentPageData.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-6 text-gray-500">
                         Tidak ada data yang sesuai dengan filter
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredData.map((item) => (
+                    currentPageData.map((item) => (
                       <TableRow 
                         key={item.id} 
                         className={
@@ -728,7 +850,7 @@ const ExpiryPage: NextPage = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-red-700 hover:text-red-700 hover:bg-red-50 transition-all duration-200 hover:scale-110"
+                              className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white transition-all duration-200 hover:scale-110"
                               onClick={() => handleShowProductDetail(item)}
                             >
                               <FaEye className="h-4 w-4" />
@@ -736,7 +858,7 @@ const ExpiryPage: NextPage = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-red-700 hover:text-red-700 hover:bg-red-50 transition-all duration-200 hover:scale-110"
+                              className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white transition-all duration-200 hover:scale-110"
                               onClick={() => handleDefectaConfirm(item)}
                             >
                               <FaTag className="h-4 w-4" />
@@ -744,7 +866,7 @@ const ExpiryPage: NextPage = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-red-700 hover:text-red-700 hover:bg-red-50 transition-all duration-200 hover:scale-110"
+                              className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white transition-all duration-200 hover:scale-110"
                             >
                               <FaPrint className="h-4 w-4" />
                             </Button>
@@ -755,6 +877,124 @@ const ExpiryPage: NextPage = () => {
                   )}
                 </TableBody>
               </Table>
+            </div>
+            
+            {/* Pagination */}
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <span>Tampilkan</span>
+                <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
+                  <SelectTrigger className="h-8 w-[70px]">
+                    <SelectValue placeholder={itemsPerPage} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span>data per halaman</span>
+              </div>
+
+              <div className="flex items-center justify-center">
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <Button 
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
+                        onClick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 1}
+                      >
+                        <FaArrowRight className="h-4 w-4 rotate-180" />
+                      </Button>
+                    </PaginationItem>
+                    
+                    {/* First page */}
+                    {currentPage > 3 && (
+                      <>
+                        <PaginationItem>
+                          <Button 
+                            variant={currentPage === 1 ? "default" : "outline"}
+                            size="icon"
+                            className={`h-8 w-8 ${currentPage === 1 ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
+                            onClick={() => handlePageChange(1)}
+                          >
+                            1
+                          </Button>
+                        </PaginationItem>
+                        
+                        <PaginationItem>
+                          <span className="text-gray-500">...</span>
+                        </PaginationItem>
+                      </>
+                    )}
+                    
+                    {/* Page numbers */}
+                    {Array.from(
+                      { length: Math.min(5, totalPages) },
+                      (_, i) => {
+                        const pageNumber = currentPage <= 3
+                          ? i + 1
+                          : currentPage >= totalPages - 2
+                            ? totalPages - 4 + i
+                            : currentPage - 2 + i;
+                        
+                        return pageNumber > 0 && pageNumber <= totalPages ? (
+                          <PaginationItem key={pageNumber}>
+                            <Button 
+                              variant={currentPage === pageNumber ? "default" : "outline"}
+                              size="icon"
+                              className={`h-8 w-8 ${currentPage === pageNumber ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
+                              onClick={() => handlePageChange(pageNumber)}
+                            >
+                              {pageNumber}
+                            </Button>
+                          </PaginationItem>
+                        ) : null;
+                      }
+                    )}
+                    
+                    {/* Last page */}
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <>
+                        <PaginationItem>
+                          <span className="text-gray-500">...</span>
+                        </PaginationItem>
+                        
+                        <PaginationItem>
+                          <Button 
+                            variant={currentPage === totalPages ? "default" : "outline"}
+                            size="icon"
+                            className={`h-8 w-8 ${currentPage === totalPages ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
+                            onClick={() => handlePageChange(totalPages)}
+                          >
+                            {totalPages}
+                          </Button>
+                        </PaginationItem>
+                      </>
+                    )}
+                    
+                    <PaginationItem>
+                      <Button 
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
+                        onClick={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                      >
+                        <FaArrowRight className="h-4 w-4" />
+                      </Button>
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+              
+              <div className="text-sm text-gray-600">
+                Menampilkan {(currentPage - 1) * itemsPerPage + 1} sampai {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} item
+              </div>
             </div>
             
             <div className="mt-6 text-sm text-red-700">
@@ -773,6 +1013,82 @@ const ExpiryPage: NextPage = () => {
                 <li><span className="text-red-700 font-medium">Perhatian</span>: Prioritaskan produk ini dalam penjualan, pertimbangkan promo</li>
               </ul>
             </div>
+            
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <Button 
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
+                    onClick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    <FaArrowRight className="h-4 w-4 rotate-180" />
+                  </Button>
+                </PaginationItem>
+                
+                {/* First page */}
+                <PaginationItem>
+                  <Button 
+                    variant={currentPage === 1 ? "default" : "outline"}
+                    size="icon"
+                    className={`h-8 w-8 ${currentPage === 1 ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
+                    onClick={() => handlePageChange(1)}
+                  >
+                    1
+                  </Button>
+                </PaginationItem>
+                
+                {currentPage > 3 && <PaginationItem><span className="text-gray-500">...</span></PaginationItem>}
+                
+                {/* Middle pages */}
+                {totalPages > 1 && Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter(page => page !== 1 && page !== totalPages)
+                  .filter(page => Math.abs(page - currentPage) < 2)
+                  .map((page) => (
+                    <PaginationItem key={page}>
+                      <Button 
+                        variant={currentPage === page ? "default" : "outline"}
+                        size="icon"
+                        className={`h-8 w-8 ${currentPage === page ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
+                        onClick={() => handlePageChange(page)}
+                      >
+                        {page}
+                      </Button>
+                    </PaginationItem>
+                  ))
+                }
+                
+                {currentPage < totalPages - 2 && <PaginationItem><span className="text-gray-500">...</span></PaginationItem>}
+                
+                {/* Last page */}
+                {totalPages > 1 && (
+                  <PaginationItem>
+                    <Button 
+                      variant={currentPage === totalPages ? "default" : "outline"}
+                      size="icon"
+                      className={`h-8 w-8 ${currentPage === totalPages ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
+                      onClick={() => handlePageChange(totalPages)}
+                    >
+                      {totalPages}
+                    </Button>
+                  </PaginationItem>
+                )}
+                
+                <PaginationItem>
+                  <Button 
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
+                    onClick={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    <FaArrowRight className="h-4 w-4" />
+                  </Button>
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
           </CardContent>
         </Card>
         
@@ -792,7 +1108,7 @@ const ExpiryPage: NextPage = () => {
               <div className="space-y-6">
                 {/* Product Information */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <Card className="bg-gradient-to-br from-orange-50 to-red-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+                  <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-lg text-red-700 flex items-center">
                         <FaInfoCircle className="mr-2" /> Informasi Produk
@@ -835,7 +1151,7 @@ const ExpiryPage: NextPage = () => {
                     </CardContent>
                   </Card>
                   
-                  <Card className="bg-gradient-to-br from-orange-50 to-red-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+                  <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-lg text-red-700 flex items-center">
                         <FaClipboardList className="mr-2" /> Data Tambahan
@@ -871,7 +1187,7 @@ const ExpiryPage: NextPage = () => {
                 </div>
                 
                 {/* Order History */}
-                <Card className="bg-gradient-to-br from-orange-50 to-red-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+                <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-lg text-red-700 flex items-center">
                       <FaHistory className="mr-2" /> Riwayat Pemesanan
