@@ -14,9 +14,11 @@ export interface ReceiptItem {
   productId: string;
   productName: string;
   productSku?: string;
-  batch: string;
+  batchNumber?: string;
   expiryDate: string;
   quantity: number;
+  receivedQuantity?: number;
+  unit?: string;
   unitPrice: number;
   subtotal: number;
   taxPercentage?: number;
@@ -24,6 +26,8 @@ export interface ReceiptItem {
   discountPercentage?: number;
   discountAmount?: number;
   total: number;
+  notes?: string;
+  poItemId?: string;
 }
 
 // Penerimaan barang
@@ -68,6 +72,7 @@ export interface PurchaseOrderItem {
   tax?: number;
   discount?: number;
   total: number;
+  unit?: string;
 }
 
 export interface PurchaseOrder {
@@ -171,4 +176,64 @@ export interface ApiResponse<T> {
   data: T;
   message?: string;
   errors?: any;
+}
+
+// Integration Status Interface
+export interface IntegrationStatus {
+  inventory: boolean;
+  stockMovement: boolean;
+  finance: boolean;
+  purchaseOrder: boolean;
+  pos: boolean;
+  invoiceId?: string;
+  invoiceNumber?: string;
+  errors?: {
+    inventory?: string;
+    stockMovement?: string;
+    finance?: string;
+    purchaseOrder?: string;
+    pos?: string;
+  };
+}
+
+// API Pagination Response
+export interface PaginatedResponse<T> {
+  success: boolean;
+  data: T[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  message?: string;
+}
+
+// Process Receipt Response
+export interface ProcessReceiptResponse {
+  success: boolean;
+  receiptId?: string;
+  invoiceId?: string;
+  messages: string[];
+  integration?: IntegrationStatus;
+}
+
+// Batch Stock Information
+export interface BatchStock {
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitPrice: number;
+  location?: string;
+  lastUpdated: string;
+}
+
+// Product Stock Information
+export interface ProductStock {
+  productId: string;
+  productName: string;
+  productSku: string;
+  totalStock: number;
+  avgUnitPrice: number;
+  batches: BatchStock[];
 }

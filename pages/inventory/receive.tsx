@@ -256,6 +256,38 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
       return;
     }
     
+    console.log("Selected PO:", order.poNumber);
+    console.log("PO items count:", order.items.length);
+    
+    // Jika order belum memiliki items lengkap, coba ambil data PO lengkap
+    if (!order.items || order.items.length === 0) {
+      try {
+        console.log("Fetching complete PO data for:", order.id);
+        const completePO = await receiptService.getPurchaseOrderById(order.id);
+        
+        if (completePO && completePO.items && completePO.items.length > 0) {
+          console.log("Successfully fetched complete PO with items:", completePO.items.length);
+          order = completePO;
+        } else {
+          console.warn("Failed to fetch complete PO or PO has no items");
+          toast({
+            title: "Data Tidak Lengkap",
+            description: "Tidak dapat mengambil data lengkap pesanan pembelian.",
+            variant: "destructive",
+          });
+          return;
+        }
+      } catch (error) {
+        console.error("Error fetching complete PO:", error);
+        toast({
+          title: "Error",
+          description: "Gagal mengambil data lengkap pesanan pembelian.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    
     setSelectedOrder(order);
     
     // Set supplier info
@@ -268,56 +300,66 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
     }));
     
     // Convert order items to receipt items
-    const items: ReceiptItem[] = order.items.map(item => ({
-      id: nanoid(),
-      productId: item.productId,
-      productName: item.productName,
-      sku: item.sku || 'N/A',
-      batch: '', // To be filled manually
-      quantity: item.quantity,
-      receivedQuantity: item.quantity, // Default to ordered quantity
-      unit: item.unit,
-      unitPrice: item.price,
-      discount: 0,
-      taxes: 0,
-      subtotal: item.price * item.quantity,
-      total: item.price * item.quantity,
-      expiryDate: "", // To be filled manually
-      notes: '',
-      poItemId: item.id
-    }));
+    const items: ReceiptItem[] = order.items.map(item => {
+      console.log("Processing PO item:", item);
+      return {
+        id: nanoid(),
+        productId: item.productId,
+        productName: item.productName,
+        productSku: item.productSku || '',
+        batchNumber: `B-${new Date().getTime().toString().slice(-6)}`,
+        expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 12)).toISOString().split('T')[0],
+        quantity: item.quantity,
+        receivedQuantity: item.quantity,
+        unit: item.unit || 'pcs',
+        unitPrice: item.unitPrice,
+        taxPercentage: 11,
+        discountPercentage: 0,
+        taxAmount: item.unitPrice * item.quantity * 0.11,
+        discountAmount: 0,
+        subtotal: item.unitPrice * item.quantity,
+        total: item.unitPrice * item.quantity * 1.11,
+        notes: '',
+        poItemId: item.id
+      };
+    });
+    
+    console.log("Generated receipt items:", items);
     
     setReceiptItems(items);
     
     toast({
       title: "Pesanan Dipilih",
-      description: `Pesanan ${order.poNumber} berhasil dimuat.`,
+      description: `Pesanan ${order.poNumber} berhasil dimuat dengan ${items.length} item.`,
     });
   };
   
   // Handle updating a receipt item
-  const handleUpdateItem = (index: number, key: keyof ReceiptItem, value: any) => {
-    setReceiptItems(prev => {
-      const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        [key]: value
+  const handleUpdateItem = (index: number, field: string, value: any) => {
+    const updatedItems = [...receiptItems];
+    // Update specific field
+    updatedItems[index] = {
+      ...updatedItems[index],
+      [field]: value
+    };
+    
+    // Jika field yang diupdate mempengaruhi perhitungan, recalculate subtotal, tax, total
+    if (field === 'quantity' || field === 'unitPrice' || field === 'taxPercentage' || field === 'discountPercentage') {
+      const item = updatedItems[index];
+      const subtotal = item.quantity * item.unitPrice;
+      const taxAmount = subtotal * (item.taxPercentage / 100);
+      const discountAmount = subtotal * (item.discountPercentage / 100);
+      
+      updatedItems[index] = {
+        ...item,
+        subtotal,
+        taxAmount,
+        discountAmount,
+        total: subtotal + taxAmount - discountAmount
       };
-      
-      // Recalculate totals if needed
-      if (key === 'quantity' || key === 'unitPrice' || key === 'discountPercentage') {
-        const item = updated[index];
-        const subTotal = item.quantity * item.unitPrice;
-        item.subtotal = subTotal;
-        
-        // Calculate taxes and total using taxPercentage and discountPercentage
-        item.taxAmount = (item.taxPercentage ? item.subtotal * (item.taxPercentage / 100) : 0);
-        item.discountAmount = (item.discountPercentage ? item.subtotal * (item.discountPercentage / 100) : 0);
-        item.total = subTotal + (item.taxAmount || 0) - (item.discountAmount || 0);
-      }
-      
-      return updated;
-    });
+    }
+    
+    setReceiptItems(updatedItems);
   };
   
   // Handle adding a product from search
@@ -327,15 +369,20 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
       productId: product.id,
       productName: product.name,
       productSku: product.sku,
-      batch: `B-${new Date().getTime()}`,
+      batchNumber: `B-${new Date().getTime().toString().slice(-6)}`,
       expiryDate: addMonths(new Date(), 12).toISOString().split('T')[0],
       quantity: 1,
+      receivedQuantity: 1,
+      unit: product.unit || 'pcs',
       unitPrice: product.purchasePrice || 0,
       // Add only properties that exist in ReceiptItem interface
       discountPercentage: 0,
       taxPercentage: 11,
+      taxAmount: (product.purchasePrice || 0) * 0.11,
+      discountAmount: 0,
       subtotal: product.purchasePrice || 0,
-      total: product.purchasePrice || 0,
+      total: (product.purchasePrice || 0) * 1.11,
+      notes: '',
       poItemId: null
     };
     
@@ -427,7 +474,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
           productId: item.productId,
           productName: item.productName,
           productSku: item.productSku,
-          batch: item.batchNumber || `B${new Date().getTime().toString().slice(-8)}`,
+          batchNumber: item.batchNumber || `B${new Date().getTime().toString().slice(-8)}`,
           expiryDate: item.expiryDate || addMonths(new Date(), 12).toISOString(),
           quantity: item.receivedQuantity,
           unitPrice: item.price || 0,
@@ -624,7 +671,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                       hover:bg-red-50 text-gray-700 hover:text-red-600">
                   <span className="mr-1.5">
                     <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 384 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M336 64h-16V243.9c0-12.7-5.1-24.9-14.1-33.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
+                      <path d="M336 64h-16V243.9c0-12.7-5.1-24.9-14.1-33.9L320 126l-64.2 106.6c-8.7 14.5-24.6 23.5-41.5 23.5-4.5 0-9-.6-13.3-1.9L64 215v178c0 14.7 10 27.5 24.2 31l216.2 54.1c10.2 2.5 20.9 2.5 31 0L551.8 424c14.2-3.6 24.2-16.4 24.2-31V215l-137 39.1c-4.3 1.3-8.8 1.9-13.3 1.9zm212.6-112.2L586.8 41c-3.1-6.2-9.8-9.8-16.7-8.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
                     </svg>
                   </span>
                   <span>Stock Opname</span>
@@ -965,6 +1012,7 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                             <Table>
                               <TableHeader>
                                 <TableRow>
+                                  <TableHead>No</TableHead>
                                   <TableHead>Produk</TableHead>
                                   <TableHead>Batch</TableHead>
                                   <TableHead>Jumlah</TableHead>
@@ -977,7 +1025,18 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                               <TableBody>
                                 {receiptItems.map((item, index) => (
                                   <TableRow key={item.id || index}>
-                                    <TableCell className="font-medium">{item.productName}</TableCell>
+                                    <TableCell>{index + 1}</TableCell>
+                                    <TableCell className="font-medium">
+                                      <div className="flex flex-col">
+                                        <span>{item.productName}</span>
+                                        <span className="text-xs text-gray-500">{item.productSku}</span>
+                                        {item.poItemId && (
+                                          <span className="text-xs text-orange-500">
+                                            Dari PO: {selectedOrder?.poNumber}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </TableCell>
                                     <TableCell>
                                       <Input 
                                         type="text"
@@ -1019,19 +1078,19 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                                     <TableCell>
                                       <Input 
                                         type="text"
-                                        value={formatRupiah(item.price)}
+                                        value={formatRupiah(item.unitPrice)}
                                         onChange={(e) => {
                                           const value = e.target.value.replace(/[^\d]/g, '');
-                                          handleUpdateItem(index, 'price', parseFloat(value) || 0);
+                                          handleUpdateItem(index, 'unitPrice', parseFloat(value) || 0);
                                         }}
                                         className="w-24 h-8 border-red-200 focus-visible:ring-red-500"
                                       />
                                     </TableCell>
-                                    <TableCell>{formatRupiah(item.price * item.quantity)}</TableCell>
+                                    <TableCell>{formatRupiah(item.unitPrice * item.quantity)}</TableCell>
                                     <TableCell>
                                       <Input 
                                         type="date"
-                                        value={item.expiryDate || ''}
+                                        value={item.expiryDate}
                                         onChange={(e) => handleUpdateItem(index, 'expiryDate', e.target.value)}
                                         className="w-32 h-8 border-red-200 focus-visible:ring-red-500"
                                       />
@@ -1139,12 +1198,13 @@ const ReceivePage: NextPage<ReceivePageProps> = (): JSX.Element => {
                                 })(),
                                 supplierId: "",
                                 paymentStatus: "unpaid",
-                                notes: "",
-                                subtotal: 0,
+                                financeStatus: "paid",
+                                paymentMethod: "transfer",
+                                taxIncluded: false,
                                 taxRate: 11,
-                                taxAmount: 0,
+                                discountPercentage: 0,
                                 discountAmount: 0,
-                                total: 0
+                                notes: ""
                               });
                             }}
                           >
