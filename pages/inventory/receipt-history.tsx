@@ -34,7 +34,8 @@ import {
   FaChartBar,
   FaClipboardList,
   FaClipboardCheck,
-  FaSync
+  FaSync,
+  FaFilePdf
 } from "react-icons/fa";
 
 // Import the necessary services
@@ -287,7 +288,7 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                 className="border-red-200 text-red-600 hover:bg-red-50"
                 onClick={() => handleExport("pdf")}
               >
-                <FaFilePrint className="mr-2 h-4 w-4" />
+                <FaFilePdf className="mr-2 h-4 w-4" />
                 Export PDF
               </Button>
               <Button
