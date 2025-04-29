@@ -77,8 +77,6 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
     { name: 'Kadaluarsa', path: '/inventory/expiry', icon: <FaCalendarAlt className="w-4 h-4" /> },
     { name: 'Laporan', path: '/inventory/reports', icon: <FaChartBar className="w-4 h-4" /> },
     { name: 'Penerimaan Barang', path: '/inventory/receive', icon: <FaTruck className="w-4 h-4" /> },
-    { name: 'Riwayat Penerimaan', path: '/inventory/receipt-history', icon: <FaClipboardList className="w-4 h-4" /> },
-    { name: 'Riwayat Retur', path: '/inventory/return-history', icon: <FaExchangeAlt className="w-4 h-4" /> },
     { name: 'Penyesuaian', path: '/inventory/adjustment', icon: <FaSync className="w-4 h-4" /> },
     { name: 'Grafik Stok', path: '/inventory/stock-graph', icon: <FaChartLine className="w-4 h-4" /> },
   ];
