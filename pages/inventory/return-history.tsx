@@ -95,31 +95,20 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
       setReturns(response.data);
       setFilteredReturns(response.data);
       
-      // Extract unique suppliers for filter
+      // Extract unique suppliers for filter - with proper type safety
       const uniqueSuppliers = Array.from(
-        new Set(response.data.map(returnItem => returnItem.supplierName))
-      ).map(name => {
-        const supplier = response.data.find(r => r.supplierName === name);
-        return {
-          id: supplier?.supplierId || 'unknown',
-          name: name || 'Unknown Supplier'
-        };
-      });
+        new Set(response.data
+          .filter(returnItem => returnItem.supplierName && returnItem.supplierId)
+          .map(returnItem => returnItem.supplierName as string))
+      ).map(name => ({
+        id: name,
+        name: name
+      }));
       
       setSuppliers(uniqueSuppliers);
-      
     } catch (error) {
-      console.error("Error loading return history:", error);
-      setLoadError(
-        error instanceof Error 
-          ? `Gagal memuat riwayat: ${error.message}`
-          : "Terjadi kesalahan saat memuat data riwayat retur"
-      );
-      toast({
-        title: "Error",
-        description: "Terjadi kesalahan saat memuat data riwayat retur",
-        variant: "destructive",
-      });
+      console.error('Error loading return history:', error);
+      setLoadError('Gagal memuat data retur. Silahkan coba lagi.');
     } finally {
       setIsLoading(false);
     }
@@ -256,104 +245,175 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
   
   return (
     <DashboardLayout>
-      <div className="h-full">
-        <Breadcrumbs
-          items={[
-            { href: "/", label: "Home" },
-            { href: "/inventory", label: "Inventory" },
-            { href: "/inventory/return-history", label: "Riwayat Retur" },
-          ]}
-          className="mb-6"
-        />
-        
-        {/* Horizontal Navigation Bar */}
-        <div className="mb-6 bg-white rounded-lg shadow-sm border border-red-100 overflow-hidden">
-          <div className="flex space-x-1 overflow-x-auto py-2 px-2 scrollbar-hide">
-            {navigationItems.map((item) => (
-              <a
-                key={item.path}
-                href={item.path}
-                className={`flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm
-                  ${item.path === '/inventory/return-history' 
-                    ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' 
-                    : 'hover:bg-red-50 text-gray-700 hover:text-red-600'
-                  }`}
-              >
-                <span className="mr-1.5">{item.icon}</span>
-                <span>{item.name}</span>
-              </a>
-            ))}
+      <div className="h-full flex">
+        {/* Side Menu */}
+        <div className="hidden md:block w-14 lg:w-16 bg-white border-r border-gray-100 shadow-sm flex-shrink-0">
+          <div className="py-4 overflow-y-auto">
+            <ul className="space-y-2 px-2">
+              <li className="relative group">
+                <a href="/dashboard">
+                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
+                    <div className="flex items-center justify-center">
+                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 576 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M280.37 148.26L96 300.11V464a16 16 0 0 0 16 16l112.06-.29a16 16 0 0 0 15.92-16V368a16 16 0 0 1 16-16h64a16 16 0 0 1 16 16v95.64a16 16 0 0 0 16 16.05L464 480a16 16 0 0 0 16-16V300L295.67 148.26a12.19 12.19 0 0 0-15.3 0zM571.6 251.47L488 182.56V44.05a12 12 0 0 0-12-12h-56a12 12 0 0 0-12 12v72.61L318.47 43a48 48 0 0 0-61 0L4.34 251.47a12 12 0 0 0-1.6 16.9l25.5 31A12 12 0 0 0 45.15 301l235.22-193.74a12.19 12.19 0 0 1 15.3 0L530.9 301a12 12 0 0 0 16.9-1.6l25.5-31a12 12 0 0 0-1.7-16.93z"></path>
+                      </svg>
+                    </div>
+                    <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                      <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Dashboard</div>
+                      <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
+                    </div>
+                  </div>
+                </a>
+              </li>
+              <li className="relative group">
+                <a href="/inventory">
+                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
+                    <div className="flex items-center justify-center">
+                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 576 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M0 168v-16c0-13.255 10.745-24 24-24h360V80c0-21.367 25.899-32.042 40.971-16.971l80 80c9.372 9.373 9.372 24.569 0 33.941l-80 80C409.956 271.982 384 261.456 384 240v-48H24c-13.255 0-24-10.745-24-24zm488 152H128v-48c0-21.314-25.862-32.08-40.971-16.971l-80 80c-9.372 9.373-9.372 24.569 0 33.941l80 80C102.057 463.997 128 453.437 128 432v-48h360c13.255 0 24-10.745 24-24v-16c0-13.255-10.745-24-24-24z"></path>
+                    </svg>
+                  </div>
+                  <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                    <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Inventory</div>
+                    <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
+                  </div>
+                </a>
+              </li>
+              <li className="relative group">
+                <a href="/inventory/receipt-history">
+                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
+                    <div className="flex items-center justify-center">
+                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 384 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M336 64h-80c0-35.3-28.7-64-64-64s-64 28.7-64 64H48C21.5 64 0 85.5 0 112v352c0 26.5 21.5 48 48 48h288c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48zM96 424c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm0-96c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm0-96c-13.3 0-24-10.7-24-24s10.7-24 24-24 24 10.7 24 24-10.7 24-24 24zm96-192c13.3 0 24 10.7 24 24s-10.7 24-24 24-24-10.7-24-24 10.7-24 24-24zm128 368c0 4.4-3.6 8-8 8H168c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16zm0-96c0 4.4-3.6 8-8 8H168c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16zm0-96c0 4.4-3.6 8-8 8H168c-4.4 0-8-3.6-8-8v-16c0-4.4 3.6-8 8-8h144c4.4 0 8 3.6 8 8v16z"></path>
+                      </svg>
+                    </div>
+                    <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                      <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Riwayat Penerimaan</div>
+                      <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
+                    </div>
+                  </div>
+                </a>
+              </li>
+              <li className="relative group">
+                <a href="/inventory/return-history">
+                  <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 bg-gradient-to-r from-red-500 to-orange-400 text-white">
+                    <div className="flex items-center justify-center">
+                      <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="text-xl" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M0 168v-16c0-13.255 10.745-24 24-24h360V80c0-21.367 25.899-32.042 40.971-16.971l80 80c9.372 9.373 9.372 24.569 0 33.941l-80 80C409.956 271.982 384 261.456 384 240v-48H24c-13.255 0-24-10.745-24-24zm488 152H128v-48c0-21.314-25.862-32.08-40.971-16.971l-80 80c-9.372 9.373-9.372 24.569 0 33.941l80 80C102.057 463.997 128 453.437 128 432v-48h360c13.255 0 24-10.745 24-24v-16c0-13.255-10.745-24-24-24z"></path>
+                    </svg>
+                  </div>
+                  <div className="absolute left-14 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                    <div className="bg-gray-800 text-white px-3 py-2 rounded shadow-lg whitespace-nowrap">Riwayat Retur</div>
+                    <div className="absolute top-3 -left-1 w-2 h-2 bg-gray-800 rotate-45"></div>
+                  </div>
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
-
-        {/* Page Header */}
-        <div className="mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h1 className="text-2xl font-semibold text-gray-900 flex items-center">
-              <FaExchangeAlt className="mr-2 h-6 w-6 text-red-500" />
-              Riwayat Retur Barang
-            </h1>
-            <div className="mt-3 sm:mt-0 flex space-x-2">
-              <Button 
-                variant="outline" 
-                className="border-red-200 text-red-600 hover:bg-red-50"
-                onClick={() => handleExport("excel")}
-              >
-                <FaFileExcel className="mr-2 h-4 w-4" />
-                Export Excel
-              </Button>
-              <Button 
-                variant="outline"
-                className="border-red-200 text-red-600 hover:bg-red-50"
-                onClick={() => handleExport("pdf")}
-              >
-                <FaFilePdf className="mr-2 h-4 w-4" />
-                Export PDF
-              </Button>
-              <Button
-                className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white"
-                onClick={() => loadReturnHistory()}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <FaSync className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FaSync className="h-4 w-4" />
-                )}
-                <span className="ml-2">Refresh</span>
-              </Button>
+        
+        {/* Main Content */}
+        <div className="flex-1 overflow-auto">
+          {/* Red-Orange Gradient Border */}
+          <div className="w-full h-1 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+            <Breadcrumbs
+              items={[
+                { href: "/", label: "Home" },
+                { href: "/inventory", label: "Inventory" },
+                { href: "/inventory/return-history", label: "Riwayat Retur" },
+              ]}
+              className="mb-6"
+            />
+            
+            {/* Horizontal Navigation Bar */}
+            <div className="mb-6 bg-white rounded-lg shadow-sm border border-red-100 overflow-hidden">
+              <div className="flex space-x-1 overflow-x-auto py-2 px-2 scrollbar-hide">
+                {navigationItems.map((item) => (
+                  <a
+                    key={item.path}
+                    href={item.path}
+                    className={`flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm
+                      ${item.path === '/inventory/return-history' 
+                        ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' 
+                        : 'hover:bg-red-50 text-gray-700 hover:text-red-600'
+                      }`}
+                  >
+                    <span className="mr-1.5">{item.icon}</span>
+                    <span>{item.name}</span>
+                  </a>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-        
-        {/* Filters */}
-        <Card className="mb-6 border-red-200">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg text-red-700">Filter &amp; Pencarian</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-4">
-              {/* Search */}
-              <div>
-                <Label htmlFor="search" className="text-sm text-gray-600">Pencarian</Label>
-                <div className="relative">
+
+            {/* Page Header */}
+            <div className="mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                <h1 className="text-2xl font-semibold text-gray-900 flex items-center">
+                  <FaExchangeAlt className="mr-2 h-6 w-6 text-red-500" />
+                  Riwayat Retur Barang
+                </h1>
+                <div className="mt-3 sm:mt-0 flex space-x-2">
+                  <Button 
+                    variant="outline" 
+                    className="border-red-200 text-red-600 hover:bg-red-50"
+                    onClick={() => handleExport("excel")}
+                  >
+                    <FaFileExcel className="mr-2 h-4 w-4" />
+                    Export Excel
+                  </Button>
+                  <Button 
+                    variant="outline"
+                    className="border-red-200 text-red-600 hover:bg-red-50"
+                    onClick={() => handleExport("pdf")}
+                  >
+                    <FaFilePdf className="mr-2 h-4 w-4" />
+                    Export PDF
+                  </Button>
+                  <Button
+                    className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white"
+                    onClick={() => loadReturnHistory()}
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <FaSync className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FaSync className="h-4 w-4" />
+                    )}
+                    <span className="ml-2">Refresh</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+            
+            {/* Filter Section */}
+            <div className="flex flex-col lg:flex-row gap-4 mb-4 bg-gradient-to-r from-red-50 to-orange-50 p-4 rounded-lg border border-red-100">
+              <div className="flex-1">
+                <Label htmlFor="search" className="text-red-700 text-sm font-medium">Pencarian</Label>
+                <div className="relative mt-1">
                   <Input
                     id="search"
-                    placeholder="No. Retur, Supplier, dll."
+                    type="text"
+                    placeholder="Cari berdasarkan no. retur, supplier, atau produk..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 border-red-200 focus-visible:ring-red-500"
+                    className="pl-9 border-red-200 focus:ring-red-500 focus:border-red-500"
                   />
-                  <FaSearch className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                  <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                    <FaSearch className="h-4 w-4" />
+                  </div>
                 </div>
               </div>
               
-              {/* Date Range */}
-              <div>
-                <Label htmlFor="dateRange" className="text-sm text-gray-600">Rentang Waktu</Label>
-                <Select value={dateRange} onValueChange={(value: any) => setDateRange(value)}>
-                  <SelectTrigger id="dateRange" className="border-red-200 focus:ring-red-500">
-                    <SelectValue placeholder="Pilih Rentang Waktu" />
+              <div className="flex-1 lg:flex-initial lg:w-48">
+                <Label htmlFor="date-filter" className="text-red-700 text-sm font-medium">Rentang Tanggal</Label>
+                <Select 
+                  value={dateRange} 
+                  onValueChange={(value: any) => setDateRange(value)}
+                >
+                  <SelectTrigger id="date-filter" className="mt-1 border-red-200 focus:ring-red-500 focus:border-red-500">
+                    <SelectValue placeholder="Pilih Rentang" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Semua Waktu</SelectItem>
@@ -364,16 +424,18 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                 </Select>
               </div>
               
-              {/* Status */}
-              <div>
-                <Label htmlFor="status" className="text-sm text-gray-600">Status</Label>
-                <Select value={statusFilter} onValueChange={(value: any) => setStatusFilter(value)}>
-                  <SelectTrigger id="status" className="border-red-200 focus:ring-red-500">
+              <div className="flex-1 lg:flex-initial lg:w-48">
+                <Label htmlFor="status-filter" className="text-red-700 text-sm font-medium">Status</Label>
+                <Select 
+                  value={statusFilter} 
+                  onValueChange={(value: any) => setStatusFilter(value)}
+                >
+                  <SelectTrigger id="status-filter" className="mt-1 border-red-200 focus:ring-red-500 focus:border-red-500">
                     <SelectValue placeholder="Pilih Status" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Semua Status</SelectItem>
-                    <SelectItem value="pending">Menunggu</SelectItem>
+                    <SelectItem value="pending">Menunggu Persetujuan</SelectItem>
                     <SelectItem value="approved">Disetujui</SelectItem>
                     <SelectItem value="rejected">Ditolak</SelectItem>
                     <SelectItem value="complete">Selesai</SelectItem>
@@ -381,11 +443,13 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                 </Select>
               </div>
               
-              {/* Supplier */}
-              <div>
-                <Label htmlFor="supplier" className="text-sm text-gray-600">Supplier</Label>
-                <Select value={supplierFilter} onValueChange={(value) => setSupplierFilter(value)}>
-                  <SelectTrigger id="supplier" className="border-red-200 focus:ring-red-500">
+              <div className="flex-1 lg:flex-initial lg:w-48">
+                <Label htmlFor="supplier-filter" className="text-red-700 text-sm font-medium">Supplier</Label>
+                <Select 
+                  value={supplierFilter} 
+                  onValueChange={(value) => setSupplierFilter(value)}
+                >
+                  <SelectTrigger id="supplier-filter" className="mt-1 border-red-200 focus:ring-red-500 focus:border-red-500">
                     <SelectValue placeholder="Pilih Supplier" />
                   </SelectTrigger>
                   <SelectContent>
@@ -398,162 +462,203 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                   </SelectContent>
                 </Select>
               </div>
+              
+              <div className="flex items-end">
+                <Button 
+                  variant="outline" 
+                  className="border-red-200 text-red-600 hover:bg-red-50 w-full lg:w-auto"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDateRange("all");
+                    setStatusFilter("all");
+                    setSupplierFilter("all");
+                  }}
+                >
+                  <FaSync className="mr-2 h-4 w-4" /> Reset
+                </Button>
+              </div>
             </div>
-          </CardContent>
-        </Card>
-        
-        {/* Return History Table */}
-        <Card className="border-red-200">
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader className="bg-red-50">
-                <TableRow>
-                  <TableHead className="text-red-700">No. Retur</TableHead>
-                  <TableHead className="text-red-700">Tanggal</TableHead>
-                  <TableHead className="text-red-700">No. Invoice</TableHead>
-                  <TableHead className="text-red-700">Supplier</TableHead>
-                  <TableHead className="text-red-700">Total</TableHead>
-                  <TableHead className="text-red-700">Status</TableHead>
-                  <TableHead className="text-red-700">Finance</TableHead>
-                  <TableHead className="text-red-700 text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8">
-                      <div className="flex justify-center">
-                        <FaSync className="h-8 w-8 animate-spin text-red-500" />
-                      </div>
-                      <p className="mt-2 text-gray-500">Memuat data riwayat retur...</p>
-                    </TableCell>
-                  </TableRow>
-                ) : loadError ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8">
-                      <div className="flex justify-center">
-                        <FaInfoCircle className="h-8 w-8 text-red-500" />
-                      </div>
-                      <p className="mt-2 text-red-500">{loadError}</p>
-                      <Button 
-                        variant="outline" 
-                        className="mt-4 border-red-200 text-red-600 hover:bg-red-50"
-                        onClick={() => loadReturnHistory()}
-                      >
-                        <FaSync className="mr-2 h-4 w-4" />
-                        Coba Lagi
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ) : currentItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8">
-                      <p className="text-gray-500">Tidak ada data yang sesuai dengan filter saat ini.</p>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  currentItems.map((returnItem) => (
-                    <TableRow key={returnItem.id} className="hover:bg-red-50">
-                      <TableCell className="font-medium">{returnItem.returnNumber}</TableCell>
-                      <TableCell>{format(new Date(returnItem.date), 'dd MMM yyyy', { locale: id })}</TableCell>
-                      <TableCell>{returnItem.referenceNumber || '-'}</TableCell>
-                      <TableCell>{returnItem.supplierName || '-'}</TableCell>
-                      <TableCell>{formatRupiah(returnItem.total || 0)}</TableCell>
-                      <TableCell>{getStatusBadge(returnItem.status || 'pending')}</TableCell>
-                      <TableCell>{getFinanceStatusBadge(returnItem)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end space-x-2">
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            className="h-8 w-8 p-0 text-gray-500 hover:text-red-600 hover:bg-red-50"
-                            onClick={() => handleViewReturn(returnItem)}
-                          >
-                            <FaEye className="h-4 w-4" />
-                            <span className="sr-only">View</span>
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            className="h-8 w-8 p-0 text-gray-500 hover:text-red-600 hover:bg-red-50"
-                            onClick={() => handlePrintReturn(returnItem)}
-                          >
-                            <FaPrint className="h-4 w-4" />
-                            <span className="sr-only">Print</span>
-                          </Button>
-                        </div>
-                      </TableCell>
+            
+            {/* Export Buttons */}
+            <div className="flex justify-end space-x-2 mb-4">
+              <Button
+                variant="outline"
+                className="text-red-600 border-red-200 hover:bg-red-50"
+                onClick={() => handleExport("excel")}
+              >
+                <FaFileExcel className="mr-2 h-4 w-4" /> Export Excel
+              </Button>
+              <Button
+                variant="outline"
+                className="text-red-600 border-red-200 hover:bg-red-50"
+                onClick={() => handleExport("pdf")}
+              >
+                <FaFilePdf className="mr-2 h-4 w-4" /> Export PDF
+              </Button>
+            </div>
+            
+            {/* Results Card */}
+            <Card className="border-red-200 shadow-sm">
+              <CardHeader className="bg-gradient-to-r from-red-500 to-orange-400 text-white border-b">
+                <CardTitle className="text-lg font-medium">
+                  Riwayat Retur Barang
+                </CardTitle>
+                <CardDescription className="text-white/90">
+                  Daftar retur barang yang telah dibuat
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader className="bg-red-50">
+                    <TableRow>
+                      <TableHead className="text-red-700">No. Retur</TableHead>
+                      <TableHead className="text-red-700">Tanggal</TableHead>
+                      <TableHead className="text-red-700">No. Invoice</TableHead>
+                      <TableHead className="text-red-700">Supplier</TableHead>
+                      <TableHead className="text-red-700">Total</TableHead>
+                      <TableHead className="text-red-700">Status</TableHead>
+                      <TableHead className="text-red-700">Finance</TableHead>
+                      <TableHead className="text-red-700 text-right">Aksi</TableHead>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-          
-          {/* Pagination */}
-          {!isLoading && !loadError && filteredReturns.length > 0 && (
-            <CardFooter className="flex justify-between items-center py-4 border-t border-gray-100">
-              <div className="text-sm text-gray-600">
-                Menampilkan {indexOfFirstItem + 1} - {Math.min(indexOfLastItem, filteredReturns.length)} dari {filteredReturns.length} data
-              </div>
-              <div className="flex space-x-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0 border-red-200"
-                  onClick={() => paginate(currentPage - 1)}
-                  disabled={currentPage === 1}
-                >
-                  <span className="sr-only">Previous</span>
-                  <FaChevronLeft className="h-4 w-4" />
-                </Button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter(page => 
-                    page === 1 || 
-                    page === totalPages || 
-                    (page >= currentPage - 1 && page <= currentPage + 1)
-                  )
-                  .map((page, i, array) => (
-                    <React.Fragment key={page}>
-                      {i > 0 && array[i - 1] !== page - 1 && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 w-8 p-0 border-red-200"
-                          disabled
-                        >
-                          ...
-                        </Button>
-                      )}
-                      <Button
-                        variant={currentPage === page ? "default" : "outline"}
-                        size="sm"
-                        className={`h-8 w-8 p-0 ${
-                          currentPage === page 
-                            ? "bg-gradient-to-r from-red-500 to-orange-400" 
-                            : "border-red-200 hover:bg-red-50 hover:text-red-600"
-                        }`}
-                        onClick={() => paginate(page)}
-                      >
-                        {page}
-                      </Button>
-                    </React.Fragment>
-                  ))
-                }
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0 border-red-200"
-                  onClick={() => paginate(currentPage + 1)}
-                  disabled={currentPage === totalPages}
-                >
-                  <span className="sr-only">Next</span>
-                  <FaChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </CardFooter>
-          )}
-        </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {isLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8">
+                          <div className="flex justify-center">
+                            <FaSync className="h-8 w-8 animate-spin text-red-500" />
+                          </div>
+                          <p className="mt-2 text-gray-500">Memuat data riwayat retur...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : loadError ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8">
+                          <div className="flex justify-center">
+                            <FaInfoCircle className="h-8 w-8 text-red-500" />
+                          </div>
+                          <p className="mt-2 text-red-500">{loadError}</p>
+                          <Button 
+                            variant="outline" 
+                            className="mt-4 border-red-200 text-red-600 hover:bg-red-50"
+                            onClick={() => loadReturnHistory()}
+                          >
+                            <FaSync className="mr-2 h-4 w-4" />
+                            Coba Lagi
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ) : currentItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8">
+                          <p className="text-gray-500">Tidak ada data yang sesuai dengan filter saat ini.</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      currentItems.map((returnItem) => (
+                        <TableRow key={returnItem.id} className="hover:bg-red-50 transition-colors">
+                          <TableCell className="font-medium">{returnItem.returnNumber}</TableCell>
+                          <TableCell>{format(new Date(returnItem.date), 'dd MMM yyyy', { locale: id })}</TableCell>
+                          <TableCell>{returnItem.referenceNumber || '-'}</TableCell>
+                          <TableCell>{returnItem.supplierName || '-'}</TableCell>
+                          <TableCell>{formatRupiah(returnItem.total || 0)}</TableCell>
+                          <TableCell>{getStatusBadge(returnItem.status || 'pending')}</TableCell>
+                          <TableCell>{getFinanceStatusBadge(returnItem)}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end space-x-2">
+                              <Button 
+                                variant="ghost" 
+                                size="sm"
+                                className="h-8 w-8 p-0 text-gray-500 hover:text-red-600 hover:bg-red-50"
+                                onClick={() => handleViewReturn(returnItem)}
+                              >
+                                <FaEye className="h-4 w-4" />
+                                <span className="sr-only">View</span>
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm"
+                                className="h-8 w-8 p-0 text-gray-500 hover:text-red-600 hover:bg-red-50"
+                                onClick={() => handlePrintReturn(returnItem)}
+                              >
+                                <FaPrint className="h-4 w-4" />
+                                <span className="sr-only">Print</span>
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+              
+              {/* Pagination */}
+              {!isLoading && !loadError && filteredReturns.length > 0 && (
+                <CardFooter className="flex justify-between items-center py-4 border-t border-red-100">
+                  <div className="text-sm text-gray-600">
+                    Menampilkan {indexOfFirstItem + 1} - {Math.min(indexOfLastItem, filteredReturns.length)} dari {filteredReturns.length} data
+                  </div>
+                  <div className="flex space-x-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-8 p-0 border-red-200"
+                      onClick={() => paginate(currentPage - 1)}
+                      disabled={currentPage === 1}
+                    >
+                      <span className="sr-only">Previous</span>
+                      <FaChevronLeft className="h-4 w-4" />
+                    </Button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter(page => 
+                        page === 1 || 
+                        page === totalPages || 
+                        (page >= currentPage - 1 && page <= currentPage + 1)
+                      )
+                      .map((page, i, array) => (
+                        <React.Fragment key={page}>
+                          {i > 0 && array[i - 1] !== page - 1 && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8 w-8 p-0 border-red-200"
+                              disabled
+                            >
+                              ...
+                            </Button>
+                          )}
+                          <Button
+                            variant={currentPage === page ? "default" : "outline"}
+                            size="sm"
+                            className={`h-8 w-8 p-0 ${
+                              currentPage === page 
+                                ? "bg-gradient-to-r from-red-500 to-orange-400" 
+                                : "border-red-200 hover:bg-red-50 hover:text-red-600"
+                            }`}
+                            onClick={() => paginate(page)}
+                          >
+                            {page}
+                          </Button>
+                        </React.Fragment>
+                      ))
+                    }
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-8 p-0 border-red-200"
+                      onClick={() => paginate(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                    >
+                      <span className="sr-only">Next</span>
+                      <FaChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardFooter>
+              )}
+            </Card>
+          </div>
+        </div>
       </div>
     </DashboardLayout>
   );
