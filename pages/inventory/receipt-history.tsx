@@ -17,41 +17,44 @@ import { id } from "date-fns/locale";
 import { 
   FaSearch, 
   FaFilter, 
-  FaFileExport, 
+  FaCalendarAlt, 
+  FaBuilding, 
+  FaFileExcel, 
+  FaFilePdf, 
+  FaSort, 
+  FaSortUp, 
+  FaSortDown, 
   FaEye, 
   FaPrint, 
-  FaBoxOpen, 
-  FaWarehouse,
-  FaCalendarAlt,
-  FaFileInvoice,
-  FaUserTie,
-  FaTruck,
-  FaMoneyBillWave,
-  FaExchangeAlt,
-  FaInfoCircle,
-  FaHome,
-  FaChartLine,
+  FaTrashAlt, 
   FaChartBar,
   FaClipboardList,
   FaClipboardCheck,
   FaSync,
-  FaFilePdf
+  FaChevronLeft,
+  FaChevronRight,
+  FaHome,
+  FaChartLine,
+  FaBoxOpen,
+  FaTruck,
+  FaMoneyBillWave,
+  FaExchangeAlt,
+  FaInfoCircle
 } from "react-icons/fa";
 
 // Import the necessary services
-import { integratedReceiptService } from "@/modules/inventory/services/integrated-receipt-service";
+import { receiptIntegrationService, Receipt } from "@/modules/inventory/services/receipt-integration-service";
 import { formatRupiah } from "@/lib/utils";
-import { GoodsReceipt } from "@/modules/inventory/types/receipt-types";
 
 interface ReceiptHistoryPageProps {}
 
 const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
   const { toast } = useToast();
-  const receiptService = integratedReceiptService;
+  const receiptService = receiptIntegrationService;
   
   // State for receipt history
-  const [receipts, setReceipts] = useState<GoodsReceipt[]>([]);
-  const [filteredReceipts, setFilteredReceipts] = useState<GoodsReceipt[]>([]);
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [filteredReceipts, setFilteredReceipts] = useState<Receipt[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   
@@ -130,46 +133,41 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
   // Apply filters
   useEffect(() => {
     let result = [...receipts];
+    let compareDate: Date;
+    const today = new Date();
     
     // Apply search filter
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       result = result.filter(receipt => 
         receipt.receiptNumber.toLowerCase().includes(query) ||
-        receipt.supplierName?.toLowerCase().includes(query) ||
-        receipt.poNumber?.toLowerCase().includes(query) ||
-        receipt.invoiceNumber?.toLowerCase().includes(query)
+        receipt.supplierName.toLowerCase().includes(query) ||
+        (receipt.notes && receipt.notes.toLowerCase().includes(query))
       );
     }
     
-    // Apply date filter
-    if (dateRange !== "all") {
-      const today = new Date();
-      let compareDate: Date;
-      
-      switch (dateRange) {
-        case "today":
-          compareDate = today;
-          result = result.filter(receipt => {
-            const receiptDate = new Date(receipt.receiptDate);
-            return receiptDate.toDateString() === today.toDateString();
-          });
-          break;
-        case "week":
-          compareDate = subDays(today, 7);
-          result = result.filter(receipt => {
-            const receiptDate = new Date(receipt.receiptDate);
-            return receiptDate >= compareDate;
-          });
-          break;
-        case "month":
-          compareDate = subDays(today, 30);
-          result = result.filter(receipt => {
-            const receiptDate = new Date(receipt.receiptDate);
-            return receiptDate >= compareDate;
-          });
-          break;
-      }
+    // Apply date range filter
+    switch (dateRange) {
+      case "today":
+        result = result.filter(receipt => {
+          const receiptDate = new Date(receipt.date);
+          return format(receiptDate, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd');
+        });
+        break;
+      case "week":
+        compareDate = subDays(today, 7);
+        result = result.filter(receipt => {
+          const receiptDate = new Date(receipt.date);
+          return receiptDate >= compareDate;
+        });
+        break;
+      case "month":
+        compareDate = subDays(today, 30);
+        result = result.filter(receipt => {
+          const receiptDate = new Date(receipt.date);
+          return receiptDate >= compareDate;
+        });
+        break;
     }
     
     // Apply status filter
@@ -205,13 +203,13 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
   };
   
   // View receipt details
-  const handleViewReceipt = (receipt: GoodsReceipt) => {
+  const handleViewReceipt = (receipt: Receipt) => {
     // Navigate to receipt detail page or open modal
     console.log("View receipt:", receipt);
   };
   
   // Print receipt
-  const handlePrintReceipt = (receipt: GoodsReceipt) => {
+  const handlePrintReceipt = (receipt: Receipt) => {
     // Open print dialog
     console.log("Print receipt:", receipt);
   };
@@ -280,7 +278,7 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                 className="border-red-200 text-red-600 hover:bg-red-50"
                 onClick={() => handleExport("excel")}
               >
-                <FaFileExport className="mr-2 h-4 w-4" />
+                <FaFileExcel className="mr-2 h-4 w-4" />
                 Export Excel
               </Button>
               <Button 
@@ -388,10 +386,10 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
             <Table>
               <TableHeader className="bg-red-50">
                 <TableRow>
-                  <TableHead className="text-red-700">No. Penerimaan</TableHead>
+                  <TableHead className="text-red-700">No.</TableHead>
                   <TableHead className="text-red-700">Tanggal</TableHead>
-                  <TableHead className="text-red-700">No. PO</TableHead>
-                  <TableHead className="text-red-700">No. Invoice</TableHead>
+                  <TableHead className="text-red-700">No. Penerimaan</TableHead>
+                  <TableHead className="text-red-700">Keterangan</TableHead>
                   <TableHead className="text-red-700">Supplier</TableHead>
                   <TableHead className="text-red-700">Total</TableHead>
                   <TableHead className="text-red-700">Status</TableHead>
@@ -432,14 +430,14 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  currentItems.map((receipt) => (
-                    <TableRow key={receipt.id} className="hover:bg-red-50">
-                      <TableCell className="font-medium">{receipt.receiptNumber}</TableCell>
-                      <TableCell>{format(new Date(receipt.receiptDate), 'dd MMM yyyy', { locale: id })}</TableCell>
-                      <TableCell>{receipt.poNumber || '-'}</TableCell>
-                      <TableCell>{receipt.invoiceNumber || '-'}</TableCell>
-                      <TableCell>{receipt.supplierName || '-'}</TableCell>
-                      <TableCell>{formatRupiah(receipt.total || 0)}</TableCell>
+                  currentItems.map((receipt, index) => (
+                    <TableRow key={receipt.id} className={index % 2 === 0 ? '' : 'bg-red-50/30'}>
+                      <TableCell className="py-2 text-center">{indexOfFirstItem + index + 1}</TableCell>
+                      <TableCell className="py-2">{format(new Date(receipt.date), 'dd/MM/yyyy')}</TableCell>
+                      <TableCell className="py-2">{receipt.receiptNumber}</TableCell>
+                      <TableCell className="py-2">{receipt.notes || '-'}</TableCell>
+                      <TableCell className="py-2">{receipt.supplierName}</TableCell>
+                      <TableCell className="py-2">{formatRupiah(receipt.total || 0)}</TableCell>
                       <TableCell>{getStatusBadge(receipt.status || 'pending')}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end space-x-2">
