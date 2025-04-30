@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow 
@@ -9,6 +9,7 @@ import {
   FaExclamationTriangle, FaPlus, FaInfoCircle, FaSearch
 } from 'react-icons/fa';
 import { Product } from '@/modules/inventory/types';
+import axios from 'axios';
 
 // Interface for defect items
 export interface DefectItem extends Product {
@@ -126,18 +127,65 @@ interface DefectaListProps {
 export default function DefectaList({ onDragStart, onAddItemToPO }: DefectaListProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [timeoutId, setTimeoutId] = useState<NodeJS.Timeout | null>(null);
+  const [defectaItems, setDefectaItems] = useState<DefectItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  useEffect(() => {
+    // Fetch defecta items from API
+    const fetchDefectaItems = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        
+        // Make API call to get defecta items
+        const response = await axios.get('/api/purchasing/defecta');
+        
+        // Transform API data to match component's expected format
+        const apiData = response.data;
+        const formattedData = apiData.map((item: any) => ({
+          id: item.id,
+          name: item.productName,
+          sku: item.productId, // Using productId as SKU if not available
+          categoryId: '1', // Default category if not available
+          unit: item.unit || 'Unit',
+          minStock: item.minimumStock,
+          description: '',
+          purchasePrice: 0,
+          sellingPrice: 0,
+          dateAdded: new Date(),
+          reason: item.notes || `Stock below minimum (${item.currentStock}/${item.minimumStock})`,
+          requestDate: new Date(item.createdAt),
+          priority: item.priority || 'medium',
+          requestedBy: 'System',
+          status: item.status || 'pending'
+        }));
+        
+        setDefectaItems(formattedData);
+      } catch (error) {
+        console.error('Error fetching defecta items:', error);
+        setError('Failed to load defecta items. Please try again later.');
+        // Fallback to mock data if API fails
+        setDefectaItems(mockDefectItems);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchDefectaItems();
+  }, []);
   
   // Filtered items based on search term
   const filteredItems = useMemo(() => {
-    if (!searchTerm) return mockDefectItems;
+    if (!searchTerm) return defectaItems;
     
     const lowerCaseSearchTerm = searchTerm.toLowerCase();
-    return mockDefectItems.filter(item => 
+    return defectaItems.filter(item => 
       item.name.toLowerCase().includes(lowerCaseSearchTerm) || 
       (item.sku?.toLowerCase() || '').includes(lowerCaseSearchTerm) ||
       item.reason.toLowerCase().includes(lowerCaseSearchTerm)
     );
-  }, [searchTerm]);
+  }, [searchTerm, defectaItems]);
   
   const priorityColors = {
     high: { bg: 'bg-red-100', text: 'text-red-600', border: 'border-red-200' },
@@ -154,7 +202,7 @@ export default function DefectaList({ onDragStart, onAddItemToPO }: DefectaListP
             <CardTitle className="text-lg font-semibold text-orange-800">Daftar Defecta</CardTitle>
           </div>
           <Badge variant="outline" className="bg-orange-50 text-orange-700">
-            {mockDefectItems.length} Item
+            {defectaItems.length} Item
           </Badge>
         </div>
       </CardHeader>
@@ -189,7 +237,29 @@ export default function DefectaList({ onDragStart, onAddItemToPO }: DefectaListP
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredItems.length > 0 ? (
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    <div className="flex flex-col items-center justify-center text-gray-500">
+                      <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-2">
+                        <FaExclamationTriangle className="h-4 w-4 text-red-500" />
+                      </div>
+                      <p>Mengambil data...</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : error ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    <div className="flex flex-col items-center justify-center text-gray-500">
+                      <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-2">
+                        <FaExclamationTriangle className="h-4 w-4 text-red-500" />
+                      </div>
+                      <p>{error}</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : filteredItems.length > 0 ? (
                 filteredItems.map((item) => (
                   <TableRow 
                     key={item.id} 

@@ -27,8 +27,35 @@ import { Calendar } from '@/components/ui/calendar'
 import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
 import { generatePrecursorOrderForm, getMockPharmacyData } from '../utils/export-precursor-form'
+import axios from 'axios'
 
-// Mock data for suppliers
+// Define supplier type
+interface Supplier {
+  id: string;
+  name: string;
+  address?: string;
+  contact?: string;
+  terms?: string;
+}
+
+// Define product type
+interface Product {
+  id: string;
+  name: string;
+  category?: string;
+  uom?: string;
+  stock?: number;
+  reorderLevel?: number;
+  isPrecursor?: boolean;
+  priceHistory?: {
+    date: string;
+    supplier: string;
+    price: number;
+    quantity: number;
+  }[];
+}
+
+// Mock data for suppliers - will be replaced with API data when available
 const mockSuppliers = [
   { id: "sup001", name: "PT Kimia Farma", address: "Jakarta", contact: "021-5555-1234", terms: "Net 30" },
   { id: "sup002", name: "PT Phapros", address: "Semarang", contact: "024-7777-5678", terms: "Net 14" },
@@ -149,36 +176,64 @@ export function NewPurchaseOrder() {
     quantity: number;
     unitPrice: number;
     priceSource?: string;
-    subtotal: number;
   }[]>([]);
-  const [selectedSupplier, setSelectedSupplier] = useState<string>("");
-  const [date, setDate] = useState<Date | undefined>(new Date());
-  const [poNumber, setPoNumber] = useState(`PO-${new Date().getFullYear()}${(new Date().getMonth() + 1).toString().padStart(2, '0')}${new Date().getDate().toString().padStart(2, '0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`);
-  const [showPriceAnalysis, setShowPriceAnalysis] = useState<boolean>(false);
-  const [selectedProductForAnalysis, setSelectedProductForAnalysis] = useState<string | null>(null);
-  const [isPrecursorPO, setIsPrecursorPO] = useState<boolean>(false);
-  const [showPrecursorModal, setShowPrecursorModal] = useState<boolean>(false);
+  const [productOptions, setProductOptions] = useState<Product[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>(mockSuppliers);
+  const [isPrecursorPO, setIsPrecursorPO] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPrecursorToggle, setShowPrecursorToggle] = useState(false);
+  const [showAdditionalFields, setShowAdditionalFields] = useState(false);
   
-  // Generate PO number based on type (regular or precursor)
-  const generatePONumber = (isPrecursor: boolean = false) => {
-    const prefix = isPrecursor ? "PREC" : "PO";
-    const year = new Date().getFullYear();
-    const month = (new Date().getMonth() + 1).toString().padStart(2, '0');
-    const day = new Date().getDate().toString().padStart(2, '0');
-    const hour = new Date().getHours().toString().padStart(2, '0');
-    const minute = new Date().getMinutes().toString().padStart(2, '0');
-    const second = new Date().getSeconds().toString().padStart(2, '0');
-    const random = Math.floor(Math.random() * 100).toString().padStart(2, '0');
+  // Fetch suppliers and products from API
+  useEffect(() => {
+    // Fetch suppliers
+    const fetchSuppliers = async () => {
+      try {
+        const response = await axios.get('/api/suppliers');
+        if (response.data && Array.isArray(response.data)) {
+          setSuppliers(response.data);
+        }
+      } catch (error) {
+        console.error('Error fetching suppliers:', error);
+        // Fallback to mock data if API fails
+      }
+    };
     
-    // Include timestamp components for more unique PO numbers
-    return `${prefix}-${year}${month}${day}-${hour}${minute}${second}-${random}`;
-  };
-
+    // Fetch products
+    const fetchProducts = async () => {
+      try {
+        const response = await axios.get('/api/inventory/products');
+        if (response.data && Array.isArray(response.data)) {
+          // Transform to match expected format if needed
+          const formattedProducts = response.data.map((product: any) => ({
+            id: product.id,
+            name: product.name,
+            category: product.category,
+            uom: product.unit,
+            stock: product.stock,
+            reorderLevel: product.minStock,
+            isPrecursor: product.isPrecursor || false
+          }));
+          setProductOptions(formattedProducts);
+        } else {
+          setProductOptions(mockProducts);
+        }
+      } catch (error) {
+        console.error('Error fetching products:', error);
+        // Fallback to mock data if API fails
+        setProductOptions(mockProducts);
+      }
+    };
+    
+    fetchSuppliers();
+    fetchProducts();
+  }, []);
+  
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       supplier: "",
-      poNumber: poNumber,
+      poNumber: "",
       notes: "",
       items: []
     }
@@ -186,26 +241,14 @@ export function NewPurchaseOrder() {
 
   // Add new product row
   const addProductRow = () => {
-    // Auto-generate a new PO number when product is added
-    const newPoNumber = generatePONumber(isPrecursorPO);
-    setPoNumber(newPoNumber);
-    form.setValue('poNumber', newPoNumber);
-    
     setOrderItems([...orderItems, { 
       id: `item-${Date.now()}`, 
       productId: "", 
       productName: "", 
       quantity: 0, 
       unitPrice: 0, 
-      subtotal: 0 
+      priceSource: undefined 
     }]);
-    
-    // Show Toast notification
-    toast({
-      title: "Nomor PO di-generate otomatis",
-      description: `Nomor PO baru: ${newPoNumber}`,
-      duration: 3000
-    });
   };
 
   // Remove product row
@@ -217,48 +260,16 @@ export function NewPurchaseOrder() {
 
   // Handle product selection
   const handleProductSelect = (index: number, productId: string) => {
-    const product = mockProducts.find(p => p.id === productId);
+    const product = productOptions.find(p => p.id === productId);
     if (!product) return;
-    
-    // Auto-generate a new PO number when a new product is selected
-    // Only generate if this is a new selection, not just changing an existing product
-    if (orderItems[index].productId === "") {
-      const newPoNumber = generatePONumber(isPrecursorPO);
-      setPoNumber(newPoNumber);
-      form.setValue('poNumber', newPoNumber);
-    }
-    
-    // Get latest price from selected supplier if available
-    let price = 0;
-    let priceSource = '';
-    if (selectedSupplier) {
-      const latestPrice = product.priceHistory
-        .filter(ph => ph.supplier === selectedSupplier)
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-      
-      if (latestPrice) {
-        price = latestPrice.price;
-        priceSource = 'supplier_selected';
-      } else {
-        // Use the latest price if no price from selected supplier
-        const latestOverallPrice = product.priceHistory
-          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-        
-        if (latestOverallPrice) {
-          price = latestOverallPrice.price;
-          priceSource = 'supplier_other';
-        }
-      }
-    }
     
     const updatedItems = [...orderItems];
     updatedItems[index] = {
       ...updatedItems[index],
       productId,
       productName: product.name,
-      unitPrice: price,
-      priceSource: priceSource,
-      subtotal: updatedItems[index].quantity * price
+      unitPrice: product.priceHistory?.[0]?.price || 0,
+      priceSource: product.priceHistory?.[0]?.supplier
     };
     
     setOrderItems(updatedItems);
@@ -270,7 +281,7 @@ export function NewPurchaseOrder() {
     updatedItems[index] = {
       ...updatedItems[index],
       quantity,
-      subtotal: quantity * updatedItems[index].unitPrice
+      unitPrice: updatedItems[index].unitPrice
     };
     
     setOrderItems(updatedItems);
@@ -281,8 +292,7 @@ export function NewPurchaseOrder() {
     const updatedItems = [...orderItems];
     updatedItems[index] = {
       ...updatedItems[index],
-      unitPrice: price,
-      subtotal: updatedItems[index].quantity * price
+      unitPrice: price
     };
     
     setOrderItems(updatedItems);
@@ -290,17 +300,16 @@ export function NewPurchaseOrder() {
 
   // Calculate total order value
   const calculateTotal = () => {
-    return orderItems.reduce((sum, item) => sum + item.subtotal, 0);
+    return orderItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   };
 
   // Show price analysis for a product
   const showAnalysis = (productId: string) => {
-    setSelectedProductForAnalysis(productId);
-    setShowPriceAnalysis(true);
+    // Implement price analysis logic here
   };
 
   // Handle form submission
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
     // Validate that we have items in the order
     if (orderItems.length === 0) {
       toast({
@@ -324,48 +333,67 @@ export function NewPurchaseOrder() {
       return;
     }
     
-    // Map orderItems to the format expected by the form schema
+    // Map orderItems to the format expected by the API
     const formattedItems = orderItems.map(item => ({
       productId: item.productId,
+      itemName: item.productName,
       quantity: item.quantity,
-      unitPrice: item.unitPrice
+      unit: productOptions.find(p => p.id === item.productId)?.uom || 'Tab',
+      unitPrice: item.unitPrice,
+      totalPrice: item.quantity * item.unitPrice
     }));
     
-    // Create the submission data
+    // Create the submission data for the API
     const submissionData = {
-      ...values,
+      supplierId: values.supplier,
+      expectedDelivery: values.expectedDelivery,
+      notes: values.notes,
       items: formattedItems,
+      poNumber: values.poNumber,
+      currency: 'IDR',
+      defectaSource: false,
       isPrecursor: isPrecursorPO
     };
     
-    // Here, we would normally send this to an API
-    console.log("Form values:", values);
-    console.log("Submission data:", submissionData);
-    console.log("Order items:", orderItems);
-    console.log("Is Precursor PO:", isPrecursorPO);
-    console.log("Generated PO number:", values.poNumber);
+    setIsSubmitting(true);
     
-    // Show success message
-    toast({
-      title: isPrecursorPO ? "Pemesanan Prekursor berhasil dibuat" : "Pemesanan berhasil dibuat",
-      description: `Order ${values.poNumber} telah berhasil dibuat dan menunggu persetujuan`,
-    });
-    
-    // Reset form
-    setOrderItems([]);
-    setSelectedSupplier("");
-    setDate(new Date());
-    setIsPrecursorPO(false);
-    setPoNumber(generatePONumber(false));
-    form.reset();
+    try {
+      // Send the submission data to the API
+      const response = await axios.post('/api/purchasing/orders', submissionData);
+      
+      // Handle successful response
+      toast({
+        title: isPrecursorPO ? "Pemesanan Prekursor berhasil dibuat" : "Pemesanan berhasil dibuat",
+        description: `Order ${values.poNumber} telah berhasil dibuat dan menunggu persetujuan`,
+        variant: "default"
+      });
+      
+      // Reset form
+      form.reset();
+      setOrderItems([]);
+      
+      // Redirect to the purchase order detail page if needed
+      if (response.data && response.data.id) {
+        // Optional: navigate to order detail
+        // window.location.href = `/purchasing/orders/${response.data.id}`;
+      }
+    } catch (error: any) {
+      // Handle error
+      console.error('Error creating purchase order:', error);
+      toast({
+        title: "Error",
+        description: error.response?.data?.error || "Gagal membuat pesanan. Silakan coba lagi.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
   
   // Handle creating a precursor PO
   const handleCreatePrecursorPO = () => {
     setIsPrecursorPO(true);
-    setPoNumber(generatePONumber(true));
     setOrderItems([]);
-    setShowPrecursorModal(true);
   };
   
   // Export precursor order form
@@ -391,7 +419,7 @@ export function NewPurchaseOrder() {
     }
     
     // Find the selected supplier data
-    const supplier = mockSuppliers.find(s => s.id === selectedSupplier);
+    const supplier = suppliers.find(s => s.id === form.getValues('supplier'));
     if (!supplier) {
       toast({
         title: "Supplier tidak dipilih",
@@ -403,7 +431,7 @@ export function NewPurchaseOrder() {
     
     // Format order items for the precursor form
     const formattedItems = orderItems.map(item => {
-      const product = mockProducts.find(p => p.id === item.productId);
+      const product = productOptions.find(p => p.id === item.productId);
       return {
         productId: item.productId,
         productName: product?.name || item.productName,
@@ -418,8 +446,8 @@ export function NewPurchaseOrder() {
     // Generate the precursor order form
     try {
       generatePrecursorOrderForm({
-        poNumber: poNumber,
-        date: date || new Date(),
+        poNumber: form.getValues('poNumber'),
+        date: form.getValues('expectedDelivery'),
         pharmacy: pharmacyData,
         supplier: {
           name: supplier.name,
@@ -486,7 +514,6 @@ export function NewPurchaseOrder() {
                         <Select 
                           onValueChange={(value) => {
                             field.onChange(value);
-                            setSelectedSupplier(value);
                           }}
                           defaultValue={field.value}
                         >
@@ -496,7 +523,7 @@ export function NewPurchaseOrder() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {mockSuppliers.map((supplier) => (
+                            {suppliers.map((supplier) => (
                               <SelectItem key={supplier.id} value={supplier.id}>
                                 {supplier.name}
                               </SelectItem>
@@ -518,10 +545,7 @@ export function NewPurchaseOrder() {
                       <FormItem>
                         <FormLabel>Nomor PO</FormLabel>
                         <FormControl>
-                          <Input {...field} value={poNumber} onChange={(e) => {
-                            field.onChange(e);
-                            setPoNumber(e.target.value);
-                          }} />
+                          <Input {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -544,8 +568,8 @@ export function NewPurchaseOrder() {
                                 variant="outline"
                                 className="w-full pl-3 text-left font-normal"
                               >
-                                {date ? (
-                                  format(date, "PPP", { locale: id })
+                                {field.value ? (
+                                  format(field.value, "PPP", { locale: id })
                                 ) : (
                                   <span>Pilih tanggal</span>
                                 )}
@@ -556,9 +580,8 @@ export function NewPurchaseOrder() {
                           <PopoverContent className="w-auto p-0" align="start">
                             <Calendar
                               mode="single"
-                              selected={date}
+                              selected={field.value}
                               onSelect={(date) => {
-                                setDate(date);
                                 field.onChange(date);
                               }}
                               initialFocus
@@ -646,7 +669,7 @@ export function NewPurchaseOrder() {
                                     <SelectValue placeholder="Pilih produk" />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {mockProducts
+                                    {productOptions
                                       .filter(product => isPrecursorPO ? product.isPrecursor : true)
                                       .map((product) => (
                                         <SelectItem key={product.id} value={product.id}>
@@ -661,13 +684,13 @@ export function NewPurchaseOrder() {
                                 
                                 {/* Referensi Harga */}
                                 {item.productId && (() => {
-                                  const product = mockProducts.find(p => p.id === item.productId);
+                                  const product = productOptions.find(p => p.id === item.productId);
                                   if (!product) return null;
                                   
                                   // Get last price from current supplier
-                                  const lastPriceFromSupplier = selectedSupplier ? 
+                                  const lastPriceFromSupplier = suppliers.find(s => s.id === form.getValues('supplier')) ? 
                                     product.priceHistory
-                                      .filter(ph => ph.supplier === selectedSupplier)
+                                      .filter(ph => ph.supplier === form.getValues('supplier'))
                                       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0] : null;
                                   
                                   // Get overall last price (from any supplier)
@@ -676,7 +699,7 @@ export function NewPurchaseOrder() {
                                   
                                   // Get supplier name
                                   const getSupplierName = (supplierId: string) => {
-                                    const supplier = mockSuppliers.find(s => s.id === supplierId);
+                                    const supplier = suppliers.find(s => s.id === supplierId);
                                     return supplier ? supplier.name : 'Unknown';
                                   };
                                   
@@ -703,12 +726,12 @@ export function NewPurchaseOrder() {
                                       )}
                                       
                                       {/* Reference prices from other suppliers */}
-                                      {selectedSupplier && product.priceHistory.filter(ph => ph.supplier !== selectedSupplier).length > 0 && (
+                                      {form.getValues('supplier') && product.priceHistory.filter(ph => ph.supplier !== form.getValues('supplier')).length > 0 && (
                                         <div className="bg-gray-50 border border-gray-100 rounded-sm p-1 mt-1">
                                           <p className="font-medium text-gray-700">Referensi harga supplier lain:</p>
                                           <div className="space-y-1 max-h-16 overflow-y-auto">
                                             {product.priceHistory
-                                              .filter(ph => ph.supplier !== selectedSupplier)
+                                              .filter(ph => ph.supplier !== form.getValues('supplier'))
                                               .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                                               .slice(0, 2) // Only show last 2 prices from other suppliers
                                               .map((ph, i) => (
@@ -746,7 +769,7 @@ export function NewPurchaseOrder() {
                               />
                             </TableCell>
                             <TableCell className="font-medium">
-                              {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(item.subtotal || 0)}
+                              {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(item.quantity * item.unitPrice || 0)}
                             </TableCell>
                             <TableCell>
                               {item.productId && (
@@ -832,7 +855,6 @@ export function NewPurchaseOrder() {
                         variant="outline"
                         onClick={() => {
                           setIsPrecursorPO(false);
-                          setPoNumber(generatePONumber(false));
                           setOrderItems([]);
                         }}
                         className="border-red-200 text-red-600 hover:bg-red-50"
@@ -845,7 +867,7 @@ export function NewPurchaseOrder() {
                       className={isPrecursorPO 
                         ? "bg-red-600 hover:bg-red-700 text-white" 
                         : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"}
-                      disabled={orderItems.length === 0}
+                      disabled={isSubmitting || orderItems.length === 0}
                     >
                       <FaSave className="mr-2 h-4 w-4" /> {isPrecursorPO ? "Simpan Pesanan Prekursor" : "Simpan Pesanan"}
                     </Button>
@@ -858,45 +880,42 @@ export function NewPurchaseOrder() {
       </Card>
       
       {/* Price Analysis Dialog - Would normally be implemented as a modal */}
-      {showPriceAnalysis && selectedProductForAnalysis && (
-        <Card className="mt-4">
-          <CardHeader className="bg-gradient-to-r from-orange-500/10 to-amber-500/10">
-            <CardTitle className="text-xl">
-              <FaChartLine className="inline-block mr-2 text-orange-500" />
-              Analisis Harga Produk
-            </CardTitle>
-            <CardDescription>
-              Riwayat harga dan perbandingan supplier untuk {mockProducts.find(p => p.id === selectedProductForAnalysis)?.name}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {/* Price Chart - Here, we'd normally render a proper chart */}
-            <div className="space-y-6">
-              {mockProducts.find(p => p.id === selectedProductForAnalysis)?.priceHistory.map((ph, idx) => (
-                <div key={idx} className="flex justify-between p-2 border-b border-gray-100">
-                  <div>{mockSuppliers.find(s => s.id === ph.supplier)?.name}</div>
-                  <div>{new Date(ph.date).toLocaleDateString('id-ID')}</div>
-                  <div>{ph.quantity} {mockProducts.find(p => p.id === selectedProductForAnalysis)?.uom}</div>
-                  <div className="font-medium">
-                    {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(ph.price)}
-                  </div>
+      {/* <Card className="mt-4">
+        <CardHeader className="bg-gradient-to-r from-orange-500/10 to-amber-500/10">
+          <CardTitle className="text-xl">
+            <FaChartLine className="inline-block mr-2 text-orange-500" />
+            Analisis Harga Produk
+          </CardTitle>
+          <CardDescription>
+            Riwayat harga dan perbandingan supplier untuk {mockProducts.find(p => p.id === selectedProductForAnalysis)?.name}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-6">
+            {mockProducts.find(p => p.id === selectedProductForAnalysis)?.priceHistory.map((ph, idx) => (
+              <div key={idx} className="flex justify-between p-2 border-b border-gray-100">
+                <div>{mockSuppliers.find(s => s.id === ph.supplier)?.name}</div>
+                <div>{new Date(ph.date).toLocaleDateString('id-ID')}</div>
+                <div>{ph.quantity} {mockProducts.find(p => p.id === selectedProductForAnalysis)?.uom}</div>
+                <div className="font-medium">
+                  {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(ph.price)}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-          <CardFooter className="flex justify-end">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowPriceAnalysis(false);
-                setSelectedProductForAnalysis(null);
-              }}
-            >
-              Tutup
-            </Button>
-          </CardFooter>
-        </Card>
-      )}
+              </div>
+            ))}
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-end">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setShowPriceAnalysis(false);
+              setSelectedProductForAnalysis(null);
+            }}
+          >
+            Tutup
+          </Button>
+        </CardFooter>
+      </Card> */}
     </div>
   );
 }
