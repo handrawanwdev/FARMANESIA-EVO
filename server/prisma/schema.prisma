@@ -43,6 +43,13 @@ model Tenant {
   taxPayments          TaxPayment[]
   integrations         Integration[]
   integrationSyncLogs  IntegrationSyncLog[]
+  
+  // Purchasing Module Relations
+  purchaseOrders      PurchaseOrder[]
+  purchaseItems       PurchaseItem[]
+  defectaItems        DefectaItem[]
+  purchaseStatuses    PurchaseStatus[]
+  supplierAnalyses    SupplierAnalysis[]
 }
 
 model User {
@@ -447,4 +454,138 @@ model IntegrationSyncLog {
   tenant          Tenant?     @relation(fields: [tenantId], references: [id])
   tenantId        String?
   createdAt       DateTime    @default(now())
+}
+
+// Purchasing Module Models
+
+// Purchase Order - Main purchasing document
+model PurchaseOrder {
+  id                String          @id @default(uuid())
+  orderNumber       String          @unique // PO-YYYYMMDD-XXXX
+  supplierId        String
+  orderDate         DateTime
+  expectedDelivery  DateTime?
+  totalAmount       Float
+  status            String          // 'draft', 'sent', 'partial', 'completed', 'cancelled'
+  approvalStatus    String          @default("pending") // 'pending', 'approved', 'rejected'
+  approvedBy        String?
+  approvedAt        DateTime?
+  notes             String?
+  paymentTerms      String?
+  paymentStatus     String          @default("unpaid") // 'unpaid', 'partial', 'paid'
+  currency          String          @default("IDR")
+  discountType      String?         // 'percentage', 'fixed'
+  discountValue     Float           @default(0)
+  taxIncluded       Boolean         @default(false)
+  taxRate           Float           @default(0)
+  shippingCost      Float           @default(0)
+  attachments       String?         // JSON array of file paths or URLs
+  receivedBy        String?
+  receivedAt        DateTime?
+  
+  // Relations
+  items             PurchaseItem[]
+  statuses          PurchaseStatus[]
+  defectaSource     Boolean         @default(false) // Whether this PO was created from defecta
+  
+  // Foreign keys
+  tenant            Tenant?         @relation(fields: [tenantId], references: [id])
+  tenantId          String?
+  
+  // Timestamps
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+// Purchase Item - Individual items in a purchase order
+model PurchaseItem {
+  id               String          @id @default(uuid())
+  purchaseOrder    PurchaseOrder   @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrderId  String
+  productId        String?         // Optional link to inventory product
+  itemName         String
+  description      String?
+  quantity         Float
+  unit             String
+  unitPrice        Float
+  totalPrice       Float
+  receivedQuantity Float           @default(0)
+  tax              Float?
+  discount         Float?
+  status           String          @default("pending") // 'pending', 'partial', 'received', 'rejected'
+  batchNumber      String?
+  expiryDate       DateTime?
+  notes            String?
+  
+  // Foreign keys
+  tenant           Tenant?         @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  
+  // Timestamps
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+// Defecta Item - Items needed to be purchased based on inventory levels
+model DefectaItem {
+  id               String          @id @default(uuid())
+  productId        String
+  productName      String
+  currentStock     Int
+  minimumStock     Int
+  suggestedOrder   Int
+  priority         String          @default("medium") // 'low', 'medium', 'high'
+  status           String          @default("pending") // 'pending', 'ordered', 'received'
+  lastOrderDate    DateTime?
+  notes            String?
+  addedToPO        Boolean         @default(false)
+  purchaseOrderRef String?
+  
+  // Foreign keys
+  tenant           Tenant?         @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  
+  // Timestamps
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+// Purchase Status - Status history for purchase orders
+model PurchaseStatus {
+  id               String         @id @default(uuid())
+  purchaseOrder    PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrderId  String
+  status           String
+  notes            String?
+  changedBy        String?
+  
+  // Foreign keys
+  tenant           Tenant?        @relation(fields: [tenantId], references: [id])
+  tenantId         String?
+  
+  // Timestamps
+  createdAt        DateTime       @default(now())
+}
+
+// Supplier Analysis - For supplier performance metrics
+model SupplierAnalysis {
+  id                 String         @id @default(uuid())
+  supplierId         String
+  supplierName       String
+  totalOrders        Int            @default(0)
+  totalAmount        Float          @default(0)
+  onTimeDelivery     Int            @default(0)
+  lateDelivery       Int            @default(0)
+  qualityIssues      Int            @default(0)
+  averageResponseTime Float?
+  lastOrder          DateTime?
+  performanceScore   Float?
+  
+  // Foreign keys
+  tenant             Tenant?        @relation(fields: [tenantId], references: [id])
+  tenantId           String?
+  
+  // Timestamps
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 }

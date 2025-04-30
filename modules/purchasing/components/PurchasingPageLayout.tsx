@@ -54,7 +54,7 @@ const PurchasingPageLayout: React.FC<PurchasingPageLayoutProps> = ({
       <FarmaxHeader />
       
       {/* Navigation */}
-      <div className="bg-white border-b border-orange-100 shadow-sm">
+      <div className="bg-white border border-red-100 shadow-sm mb-4 rounded-lg mx-4 mt-4">
         <div className="max-w-7xl mx-auto px-4 py-1">
           <div className="flex space-x-1 overflow-x-auto pb-1.5 scrollbar-hide">
             {navItems.map((item) => {
@@ -70,8 +70,8 @@ const PurchasingPageLayout: React.FC<PurchasingPageLayoutProps> = ({
                   className={`
                     px-3 py-1.5 rounded-md flex items-center whitespace-nowrap text-sm font-medium
                     ${isActive 
-                      ? 'bg-gradient-to-r from-red-500 to-orange-500 text-white shadow-md' 
-                      : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'}
+                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-md' 
+                      : 'text-gray-600 hover:bg-red-50 hover:text-red-600'}
                     transition-all duration-200 hover:scale-105
                   `}
                 >
@@ -97,7 +97,7 @@ const PurchasingPageLayout: React.FC<PurchasingPageLayoutProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="py-4 px-6 bg-gradient-to-r from-red-500/5 to-orange-500/5 border-t border-orange-100 text-center text-sm text-gray-500 relative z-10">
+      <footer className="py-4 px-6 bg-gradient-to-r from-red-600/5 to-orange-500/5 border-t border-red-100 text-center text-sm text-gray-500 relative z-10">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row justify-between items-center space-y-2 md:space-y-0">
             <p>FARMAX Apotek {new Date().getFullYear()} - Manajemen Pembelian</p>
