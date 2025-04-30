@@ -34,6 +34,15 @@ model Tenant {
   financeInvoices      FinanceInvoice[]
   financeTransfersFrom FinanceTransferFrom[]
   financeTransfersTo   FinanceTransferTo[]
+  
+  // New Finance & Integration Relations
+  currencies           Currency[]
+  paymentMethods       PaymentMethod[]
+  taxTransactions      TaxTransaction[]
+  taxEmployees         TaxEmployee[]
+  taxPayments          TaxPayment[]
+  integrations         Integration[]
+  integrationSyncLogs  IntegrationSyncLog[]
 }
 
 model User {
@@ -295,4 +304,147 @@ model FinanceTransferTo {
   tenantId         String?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
+}
+
+// Currency Module
+model Currency {
+  id            String    @id @default(uuid())
+  code          String    // Currency code (e.g., IDR, USD)
+  name          String    // Full name (e.g., Indonesian Rupiah)
+  symbol        String    // Currency symbol (e.g., Rp, $)
+  exchangeRate  Float     // Exchange rate relative to base currency
+  isDefault     Boolean   @default(false)
+  lastUpdated   DateTime  @default(now())
+  tenant        Tenant?   @relation(fields: [tenantId], references: [id])
+  tenantId      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  paymentMethods      PaymentMethod[]
+  taxTransactions     TaxTransaction[]
+
+  @@unique([code, tenantId])
+}
+
+// Payment Methods Module
+model PaymentMethod {
+  id                  String    @id @default(uuid())
+  name                String    // Payment method name (e.g., Cash, Credit Card)
+  type                String    // Type category (Cash, Card, Bank Transfer, E-Wallet)
+  description         String?
+  fee                 Float     @default(0) // Fee percentage
+  requiresVerification Boolean  @default(false)
+  isActive            Boolean   @default(true)
+  integrationKey      String?   // For third-party payment services
+  currency            Currency? @relation(fields: [currencyId], references: [id])
+  currencyId          String?
+  tenant              Tenant?   @relation(fields: [tenantId], references: [id])
+  tenantId            String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  taxPayments         TaxPayment[]
+
+  @@unique([name, tenantId])
+}
+
+// Tax Module
+model TaxTransaction {
+  id              String    @id @default(uuid())
+  transactionId   String    // ID of the related transaction
+  date            DateTime
+  type            String    // Sale, Purchase, Income, Expense, Other
+  description     String?
+  taxableAmount   Float
+  taxAmount       Float
+  taxRate         Float
+  status          String    // Pending, Processed, Reported, Paid
+  reportedIn      String?   // The tax report this was included in
+  currency        Currency? @relation(fields: [currencyId], references: [id])
+  currencyId      String?
+  tenant          Tenant?   @relation(fields: [tenantId], references: [id])
+  tenantId        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model TaxEmployee {
+  id              String    @id @default(uuid())
+  employeeId      String    // External employee ID
+  name            String
+  taxId           String    // NPWP
+  position        String?
+  department      String?
+  salary          Float
+  allowances      Float     @default(0)
+  deductions      Float     @default(0)
+  taxableIncome   Float
+  annualTax       Float
+  monthlyTax      Float
+  tenant          Tenant?   @relation(fields: [tenantId], references: [id])
+  tenantId        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  payments        TaxPayment[]
+}
+
+model TaxPayment {
+  id              String        @id @default(uuid())
+  paymentId       String        // External payment reference
+  type            String        // PPN, PPh21, PPh23, PPh Badan
+  description     String?
+  amount          Float
+  date            DateTime
+  period          String        // e.g., "Apr 2025" or "Q1 2025"
+  paymentMethod   PaymentMethod? @relation(fields: [paymentMethodId], references: [id])
+  paymentMethodId String?
+  referenceNumber String?
+  status          String        // Pending, Completed, Failed
+  employee        TaxEmployee?  @relation(fields: [employeeId], references: [id])
+  employeeId      String?
+  tenant          Tenant?       @relation(fields: [tenantId], references: [id])
+  tenantId        String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+// Integration Settings Module
+model Integration {
+  id              String    @id @default(uuid())
+  name            String
+  type            String    // Payment Gateway, Tax Authority, Inventory, Shipping, ERP, Accounting, Other
+  description     String?
+  apiEndpoint     String
+  apiKey          String
+  isActive        Boolean   @default(true)
+  lastUpdated     DateTime  @default(now())
+  lastSync        DateTime?
+  syncFrequency   String    @default("Daily") // Realtime, Hourly, Daily, Weekly, Monthly, Manual
+  tenant          Tenant?   @relation(fields: [tenantId], references: [id])
+  tenantId        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  syncLogs        IntegrationSyncLog[]
+
+  @@unique([name, tenantId])
+}
+
+model IntegrationSyncLog {
+  id              String      @id @default(uuid())
+  integration     Integration @relation(fields: [integrationId], references: [id])
+  integrationId   String
+  syncTime        DateTime    @default(now())
+  status          String      // Success, Failed, Partial
+  message         String?
+  recordsProcessed Int        @default(0)
+  detailedLog     String?     // Can be truncated if too long
+  tenant          Tenant?     @relation(fields: [tenantId], references: [id])
+  tenantId        String?
+  createdAt       DateTime    @default(now())
 }
