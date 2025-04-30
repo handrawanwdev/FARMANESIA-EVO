@@ -44,31 +44,33 @@ import {
 } from "react-icons/fa";
 
 // Import the necessary services
-import { receiptIntegrationService, Receipt } from "@/modules/inventory/services/receipt-integration-service";
+import { receiptHistoryService, ReceiptHistoryFilter } from "@/modules/inventory/services/receipt-history-service";
 import { formatRupiah } from "@/lib/utils";
+import { GoodsReceipt } from "@/modules/inventory/types/receipt-types";
 
 interface ReceiptHistoryPageProps {}
 
 const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
   const { toast } = useToast();
-  const receiptService = receiptIntegrationService;
   
   // State for receipt history
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [filteredReceipts, setFilteredReceipts] = useState<Receipt[]>([]);
+  const [receipts, setReceipts] = useState<GoodsReceipt[]>([]);
+  const [filteredReceipts, setFilteredReceipts] = useState<GoodsReceipt[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   
   // Filter states
   const [searchQuery, setSearchQuery] = useState("");
   const [dateRange, setDateRange] = useState<"all" | "today" | "week" | "month">("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "processed" | "pending" | "error">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "complete" | "pending" | "draft" | "cancelled">("all");
   const [supplierFilter, setSupplierFilter] = useState("all");
   const [suppliers, setSuppliers] = useState<{id: string, name: string}[]>([]);
   
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   
   // Navigation items for inventory module
   const navigationItems = [
@@ -88,257 +90,282 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
       setIsLoading(true);
       setLoadError(null);
       
+      // Prepare filter
+      const filter: ReceiptHistoryFilter = {
+        page: currentPage,
+        limit: itemsPerPage,
+        searchQuery: searchQuery || undefined
+      };
+      
+      // Add status filter if not "all"
+      if (statusFilter !== "all") {
+        filter.status = statusFilter;
+      }
+      
+      // Add supplier filter if not "all"
+      if (supplierFilter !== "all") {
+        filter.supplierId = supplierFilter;
+      }
+      
+      // Add date range filter
+      if (dateRange !== "all") {
+        const today = new Date();
+        let fromDate = today;
+        
+        if (dateRange === "today") {
+          fromDate = today;
+        } else if (dateRange === "week") {
+          fromDate = subDays(today, 7);
+        } else if (dateRange === "month") {
+          fromDate = subDays(today, 30);
+        }
+        
+        filter.fromDate = format(fromDate, "yyyy-MM-dd");
+        filter.toDate = format(today, "yyyy-MM-dd");
+      }
+      
       // Call service to get receipt history
-      const response = await receiptService.getReceiptHistory();
+      const response = await receiptHistoryService.getReceiptHistory(filter);
       
       if (response.success) {
         setReceipts(response.data);
         setFilteredReceipts(response.data);
+        setTotalItems(response.pagination?.total || response.data.length);
+        setTotalPages(response.pagination?.totalPages || Math.ceil(response.data.length / itemsPerPage));
         
-        // Extract unique suppliers for filter
-        const uniqueSuppliers = Array.from(
-          new Set(response.data.map(receipt => receipt.supplierName))
-        ).map(name => {
-          const receipt = response.data.find(r => r.supplierName === name);
-          return { id: receipt?.supplierId || '', name: name || 'Unknown' };
-        });
-        
-        setSuppliers(uniqueSuppliers);
+        // Extract unique suppliers for filter if we don't have them yet
+        if (suppliers.length === 0) {
+          const uniqueSuppliers = Array.from(
+            new Set(response.data.map(receipt => receipt.supplierName))
+          ).map(name => {
+            const receipt = response.data.find(r => r.supplierName === name);
+            return {
+              id: receipt?.supplierId || "",
+              name: name || "Unknown Supplier"
+            };
+          });
+          
+          setSuppliers([{ id: "all", name: "Semua Supplier" }, ...uniqueSuppliers]);
+        }
       } else {
-        setLoadError(response.message || "Terjadi kesalahan saat memuat data riwayat penerimaan");
+        setLoadError("Gagal memuat data riwayat penerimaan");
         toast({
-          title: "Error",
-          description: response.message || "Terjadi kesalahan saat memuat data riwayat penerimaan",
           variant: "destructive",
+          title: "Error",
+          description: "Gagal memuat data riwayat penerimaan"
         });
       }
     } catch (error) {
       console.error("Error loading receipt history:", error);
-      setLoadError(
-        error instanceof Error 
-          ? `Gagal memuat riwayat: ${error.message}`
-          : "Terjadi kesalahan saat memuat data riwayat penerimaan"
-      );
+      setLoadError("Terjadi kesalahan saat memuat data");
       toast({
-        title: "Error",
-        description: "Terjadi kesalahan saat memuat data riwayat penerimaan",
         variant: "destructive",
+        title: "Error",
+        description: "Terjadi kesalahan saat memuat data riwayat penerimaan"
       });
     } finally {
       setIsLoading(false);
     }
   };
   
-  // Apply filters
+  // Effect to load data on component mount
   useEffect(() => {
-    let result = [...receipts];
-    let compareDate: Date;
-    const today = new Date();
-    
-    // Apply search filter
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(receipt => 
-        receipt.receiptNumber.toLowerCase().includes(query) ||
-        receipt.supplierName.toLowerCase().includes(query) ||
-        (receipt.notes && receipt.notes.toLowerCase().includes(query))
-      );
-    }
-    
-    // Apply date range filter
-    switch (dateRange) {
-      case "today":
-        result = result.filter(receipt => {
-          const receiptDate = new Date(receipt.date);
-          return format(receiptDate, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd');
-        });
-        break;
-      case "week":
-        compareDate = subDays(today, 7);
-        result = result.filter(receipt => {
-          const receiptDate = new Date(receipt.date);
-          return receiptDate >= compareDate;
-        });
-        break;
-      case "month":
-        compareDate = subDays(today, 30);
-        result = result.filter(receipt => {
-          const receiptDate = new Date(receipt.date);
-          return receiptDate >= compareDate;
-        });
-        break;
-    }
-    
-    // Apply status filter
-    if (statusFilter !== "all") {
-      result = result.filter(receipt => receipt.status === statusFilter);
-    }
-    
-    // Apply supplier filter
-    if (supplierFilter !== "all") {
-      result = result.filter(receipt => receipt.supplierId === supplierFilter);
-    }
-    
-    setFilteredReceipts(result);
-    setCurrentPage(1); // Reset to first page when filters change
-  }, [searchQuery, dateRange, statusFilter, supplierFilter, receipts]);
+    loadReceiptHistory();
+  }, [currentPage, statusFilter, dateRange, supplierFilter]);
   
-  // Calculate pagination
+  // Effect for search (with debounce)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadReceiptHistory();
+    }, 500);
+    
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+  
+  // Handle filter change
+  const handleFilterChange = (filterType: string, value: string) => {
+    setCurrentPage(1); // Reset to first page when filter changes
+    
+    switch (filterType) {
+      case "status":
+        setStatusFilter(value as any);
+        break;
+      case "supplier":
+        setSupplierFilter(value);
+        break;
+      case "date":
+        setDateRange(value as any);
+        break;
+      default:
+        break;
+    }
+  };
+  
+  // Handle search
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+    setCurrentPage(1); // Reset to first page when search changes
+  };
+  
+  // Calculate pagination indices
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredReceipts.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredReceipts.length / itemsPerPage);
   
   // Handle pagination
-  const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+  };
   
   // Export to Excel or PDF
   const handleExport = (format: "excel" | "pdf") => {
     toast({
-      title: "Export",
-      description: `Mengekspor data ke ${format.toUpperCase()}...`,
+      title: `Export to ${format.toUpperCase()}`,
+      description: `Data will be exported to ${format.toUpperCase()} format`
     });
-    // Call export service here
+    
+    // Implement actual export logic
   };
   
   // View receipt details
-  const handleViewReceipt = (receipt: Receipt) => {
+  const handleViewReceipt = (receipt: GoodsReceipt) => {
     // Navigate to receipt detail page or open modal
-    console.log("View receipt:", receipt);
+    window.location.href = `/inventory/receipt-detail/${receipt.id}`;
   };
   
   // Print receipt
-  const handlePrintReceipt = (receipt: Receipt) => {
-    // Open print dialog
-    console.log("Print receipt:", receipt);
+  const handlePrintReceipt = (receipt: GoodsReceipt) => {
+    // Implement print logic or navigate to print page
+    window.open(`/inventory/receipt-print/${receipt.id}`, '_blank');
   };
   
   // Get status badge
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "processed":
-        return <Badge className="bg-green-100 text-green-800 border border-green-200">Diproses</Badge>;
+      case "complete":
+        return <Badge className="bg-green-100 text-green-800 hover:bg-green-200">Selesai</Badge>;
       case "pending":
-        return <Badge className="bg-yellow-100 text-yellow-800 border border-yellow-200">Tertunda</Badge>;
-      case "error":
-        return <Badge className="bg-red-100 text-red-800 border border-red-200">Error</Badge>;
+        return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200">Menunggu</Badge>;
+      case "draft":
+        return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-200">Draft</Badge>;
+      case "cancelled":
+        return <Badge className="bg-red-100 text-red-800 hover:bg-red-200">Dibatalkan</Badge>;
       default:
-        return <Badge className="bg-gray-100 text-gray-800 border border-gray-200">{status}</Badge>;
+        return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>;
     }
   };
-  
-  // Load data on component mount
-  useEffect(() => {
-    loadReceiptHistory();
-  }, []);
-  
+
   return (
     <DashboardLayout>
-      <VerticalSidebar />
-      <div className="flex flex-col">
+      <div className="flex flex-col md:flex-row h-full">
+        {/* Sidebar */}
+        <VerticalSidebar />
+        
         {/* Main Content */}
-        <div className="flex-1 overflow-auto">
-          {/* Red-Orange Gradient Border */}
-          <div className="w-full h-1 bg-gradient-to-r from-red-500 to-orange-400"></div>
+        <div className="flex-1 flex flex-col">
+          <Breadcrumbs 
+            items={[
+              { label: "Inventory", href: "/inventory" },
+              { label: "Riwayat Penerimaan", href: "/inventory/receipt-history" }
+            ]}
+          />
           
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-            <Breadcrumbs
-              items={[
-                { href: "/", label: "Home" },
-                { href: "/inventory", label: "Inventory" },
-                { href: "/inventory/receipt-history", label: "Riwayat Penerimaan" },
-              ]}
-              className="mb-6"
-            />
-            
-            {/* Horizontal Navigation Bar */}
-            <div className="mb-6 bg-white rounded-lg shadow-sm border border-red-100 overflow-hidden">
-              <div className="flex space-x-1 overflow-x-auto py-2 px-2 scrollbar-hide">
-                {navigationItems.map((item) => (
-                  <a
-                    key={item.path}
-                    href={item.path}
-                    className={`flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm
-                      ${item.path === '/inventory/receipt-history' 
-                        ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' 
-                        : 'hover:bg-red-50 text-gray-700 hover:text-red-600'
-                      }`}
-                  >
-                    <span className="mr-1.5">{item.icon}</span>
-                    <span>{item.name}</span>
-                  </a>
-                ))}
-              </div>
+          {/* Horizontal Navigation Bar */}
+          <div className="bg-white border-b border-red-100 overflow-hidden m-4 rounded-lg shadow-sm">
+            <div className="flex space-x-1 overflow-x-auto py-2 px-2 scrollbar-hide">
+              {navigationItems.map((item) => (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  className={`flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm
+                    ${item.path === '/inventory/receipt-history' 
+                      ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' 
+                      : 'hover:bg-red-50 text-gray-700 hover:text-red-600'
+                    }`}
+                >
+                  <span className="mr-1.5">{item.icon}</span>
+                  <span>{item.name}</span>
+                </Link>
+              ))}
             </div>
-
-            {/* Page Header */}
-            <div className="mb-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-                <h1 className="text-2xl font-semibold text-gray-900 flex items-center">
-                  <FaClipboardList className="mr-2 h-6 w-6 text-red-500" />
-                  Riwayat Penerimaan Barang
-                </h1>
-                <div className="mt-3 sm:mt-0 flex space-x-2">
+          </div>
+          
+          <div className="p-6 space-y-6">
+            <h1 className="text-2xl font-bold">Riwayat Penerimaan Barang</h1>
+            
+            <Card>
+              {/* Card Header with Filter & Export */}
+              <CardHeader className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0 bg-gradient-to-r from-red-500 to-orange-400 text-white">
+                <div>
+                  <CardTitle className="text-xl">Daftar Penerimaan Barang</CardTitle>
+                  <CardDescription className="text-gray-100">
+                    Lihat dan kelola riwayat penerimaan barang
+                  </CardDescription>
+                </div>
+                <div className="flex space-x-2">
                   <Button 
-                    variant="outline" 
-                    className="border-red-200 text-red-600 hover:bg-red-50"
+                    variant="secondary"
+                    size="sm"
+                    className="bg-white text-red-500 hover:bg-gray-100"
                     onClick={() => handleExport("excel")}
                   >
                     <FaFileExcel className="mr-2 h-4 w-4" />
                     Export Excel
                   </Button>
                   <Button 
-                    variant="outline"
-                    className="border-red-200 text-red-600 hover:bg-red-50"
+                    variant="secondary"
+                    size="sm"
+                    className="bg-white text-red-500 hover:bg-gray-100"
                     onClick={() => handleExport("pdf")}
                   >
                     <FaFilePdf className="mr-2 h-4 w-4" />
                     Export PDF
                   </Button>
-                  <Button
-                    className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white"
-                    onClick={() => loadReceiptHistory()}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? (
-                      <FaSync className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <FaSync className="h-4 w-4" />
-                    )}
-                    <span className="ml-2">Refresh</span>
-                  </Button>
                 </div>
-              </div>
-            </div>
-            
-            {/* Filters */}
-            <Card className="mb-6 border-red-200">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg text-red-700">Filter &amp; Pencarian</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="grid gap-4 md:grid-cols-4">
+              
+              {/* Filter Section */}
+              <div className="p-4 border-b border-gray-200">
+                <div className="flex flex-col space-y-4 md:flex-row md:items-center md:space-y-0 md:space-x-4">
                   {/* Search */}
-                  <div>
-                    <Label htmlFor="search" className="text-sm text-gray-600">Pencarian</Label>
+                  <div className="flex-1">
                     <div className="relative">
+                      <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                       <Input
-                        id="search"
-                        placeholder="No. Penerimaan, Supplier, dll."
+                        placeholder="Cari nomor penerimaan, supplier, atau produk..."
+                        className="pl-10"
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 border-red-200 focus-visible:ring-red-500"
+                        onChange={handleSearch}
                       />
-                      <FaSearch className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                     </div>
                   </div>
                   
-                  {/* Date Range */}
-                  <div>
-                    <Label htmlFor="dateRange" className="text-sm text-gray-600">Rentang Waktu</Label>
-                    <Select value={dateRange} onValueChange={(value: any) => setDateRange(value)}>
-                      <SelectTrigger id="dateRange" className="border-red-200 focus:ring-red-500">
-                        <SelectValue placeholder="Pilih Rentang Waktu" />
+                  {/* Status Filter */}
+                  <div className="w-full md:w-48">
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => handleFilterChange("status", value)}
+                    >
+                      <SelectTrigger className="h-10">
+                        <SelectValue placeholder="Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Semua Status</SelectItem>
+                        <SelectItem value="complete">Selesai</SelectItem>
+                        <SelectItem value="pending">Menunggu</SelectItem>
+                        <SelectItem value="draft">Draft</SelectItem>
+                        <SelectItem value="cancelled">Dibatalkan</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  {/* Date Range Filter */}
+                  <div className="w-full md:w-48">
+                    <Select
+                      value={dateRange}
+                      onValueChange={(value) => handleFilterChange("date", value)}
+                    >
+                      <SelectTrigger className="h-10">
+                        <SelectValue placeholder="Rentang Waktu" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Semua Waktu</SelectItem>
@@ -349,31 +376,16 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                     </Select>
                   </div>
                   
-                  {/* Status */}
-                  <div>
-                    <Label htmlFor="status" className="text-sm text-gray-600">Status</Label>
-                    <Select value={statusFilter} onValueChange={(value: any) => setStatusFilter(value)}>
-                      <SelectTrigger id="status" className="border-red-200 focus:ring-red-500">
-                        <SelectValue placeholder="Pilih Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Semua Status</SelectItem>
-                        <SelectItem value="processed">Diproses</SelectItem>
-                        <SelectItem value="pending">Tertunda</SelectItem>
-                        <SelectItem value="error">Error</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  {/* Supplier */}
-                  <div>
-                    <Label htmlFor="supplier" className="text-sm text-gray-600">Supplier</Label>
-                    <Select value={supplierFilter} onValueChange={(value) => setSupplierFilter(value)}>
-                      <SelectTrigger id="supplier" className="border-red-200 focus:ring-red-500">
+                  {/* Supplier Filter */}
+                  <div className="w-full md:w-60">
+                    <Select
+                      value={supplierFilter}
+                      onValueChange={(value) => handleFilterChange("supplier", value)}
+                    >
+                      <SelectTrigger className="h-10">
                         <SelectValue placeholder="Pilih Supplier" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">Semua Supplier</SelectItem>
                         {suppliers.map((supplier) => (
                           <SelectItem key={supplier.id} value={supplier.id}>
                             {supplier.name}
@@ -382,71 +394,103 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                       </SelectContent>
                     </Select>
                   </div>
+                  
+                  {/* Refresh Button */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-10 px-4 border-red-200 text-red-600 hover:bg-red-50"
+                    onClick={() => loadReceiptHistory()}
+                  >
+                    <FaSync className="mr-2 h-4 w-4" />
+                    Refresh
+                  </Button>
                 </div>
-              </CardContent>
-            </Card>
-            
-            {/* Receipt History Table */}
-            <Card className="border-red-200">
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader className="bg-red-50">
-                    <TableRow>
-                      <TableHead className="text-red-700">No.</TableHead>
-                      <TableHead className="text-red-700">Tanggal</TableHead>
-                      <TableHead className="text-red-700">No. Penerimaan</TableHead>
-                      <TableHead className="text-red-700">Keterangan</TableHead>
-                      <TableHead className="text-red-700">Supplier</TableHead>
-                      <TableHead className="text-red-700">Total</TableHead>
-                      <TableHead className="text-red-700">Status</TableHead>
-                      <TableHead className="text-red-700 text-right">Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {isLoading ? (
+              </div>
+              
+              {/* Loading State */}
+              {isLoading && (
+                <CardContent className="flex items-center justify-center py-8">
+                  <div className="flex flex-col items-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+                    <p className="mt-4 text-sm text-gray-500">Memuat data...</p>
+                  </div>
+                </CardContent>
+              )}
+              
+              {/* Error State */}
+              {!isLoading && loadError && (
+                <CardContent className="flex items-center justify-center py-8">
+                  <div className="flex flex-col items-center">
+                    <FaInfoCircle className="h-12 w-12 text-red-500" />
+                    <p className="mt-4 text-gray-700">{loadError}</p>
+                    <Button
+                      variant="outline"
+                      className="mt-4 border-red-200 text-red-600 hover:bg-red-50"
+                      onClick={() => loadReceiptHistory()}
+                    >
+                      Coba Lagi
+                    </Button>
+                  </div>
+                </CardContent>
+              )}
+              
+              {/* Empty State */}
+              {!isLoading && !loadError && filteredReceipts.length === 0 && (
+                <CardContent className="flex items-center justify-center py-8">
+                  <div className="flex flex-col items-center">
+                    <FaClipboardList className="h-12 w-12 text-gray-300" />
+                    <p className="mt-4 text-gray-700">Tidak ada data penerimaan yang ditemukan</p>
+                    <p className="text-sm text-gray-500">Coba ubah filter atau buat penerimaan baru</p>
+                    <div className="mt-4 flex space-x-4">
+                      <Button
+                        variant="outline"
+                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        onClick={() => loadReceiptHistory()}
+                      >
+                        Refresh Data
+                      </Button>
+                      <Button
+                        className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
+                      >
+                        <Link href="/inventory/receive">Buat Penerimaan</Link>
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              )}
+              
+              {/* Table */}
+              {!isLoading && !loadError && filteredReceipts.length > 0 && (
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader className="bg-gray-50">
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
-                          <div className="flex justify-center">
-                            <FaSync className="h-8 w-8 animate-spin text-red-500" />
-                          </div>
-                          <p className="mt-2 text-gray-500">Memuat data riwayat penerimaan...</p>
-                        </TableCell>
+                        <TableHead className="font-medium">No. Penerimaan</TableHead>
+                        <TableHead className="font-medium">Tanggal</TableHead>
+                        <TableHead className="font-medium">Supplier</TableHead>
+                        <TableHead className="font-medium">No. Faktur</TableHead>
+                        <TableHead className="font-medium">Total</TableHead>
+                        <TableHead className="font-medium">Status</TableHead>
+                        <TableHead className="font-medium text-right">Aksi</TableHead>
                       </TableRow>
-                    ) : loadError ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
-                          <div className="flex justify-center">
-                            <FaInfoCircle className="h-8 w-8 text-red-500" />
-                          </div>
-                          <p className="mt-2 text-red-500">{loadError}</p>
-                          <Button 
-                            variant="outline" 
-                            className="mt-4 border-red-200 text-red-600 hover:bg-red-50"
-                            onClick={() => loadReceiptHistory()}
-                          >
-                            <FaSync className="mr-2 h-4 w-4" />
-                            Coba Lagi
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ) : currentItems.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
-                          <p className="text-gray-500">Tidak ada data yang sesuai dengan filter saat ini.</p>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      currentItems.map((receipt, index) => (
-                        <TableRow key={receipt.id} className={index % 2 === 0 ? '' : 'bg-red-50/30'}>
-                          <TableCell className="py-2 text-center">{indexOfFirstItem + index + 1}</TableCell>
-                          <TableCell className="py-2">{format(new Date(receipt.date), 'dd/MM/yyyy')}</TableCell>
-                          <TableCell className="py-2">{receipt.receiptNumber}</TableCell>
-                          <TableCell className="py-2">{receipt.notes || '-'}</TableCell>
-                          <TableCell className="py-2">{receipt.supplierName}</TableCell>
-                          <TableCell className="py-2">{formatRupiah(receipt.total || 0)}</TableCell>
-                          <TableCell>{getStatusBadge(receipt.status || 'pending')}</TableCell>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredReceipts.map((receipt) => (
+                        <TableRow key={receipt.id} className="border-b">
+                          <TableCell className="font-medium">{receipt.receiptNumber}</TableCell>
+                          <TableCell>
+                            {typeof receipt.date === 'string' 
+                              ? format(new Date(receipt.date), "dd MMM yyyy", { locale: id })
+                              : format(receipt.date, "dd MMM yyyy", { locale: id })
+                            }
+                          </TableCell>
+                          <TableCell>{receipt.supplierName}</TableCell>
+                          <TableCell>{receipt.invoiceNumber || "-"}</TableCell>
+                          <TableCell>{formatRupiah(receipt.total)}</TableCell>
+                          <TableCell>{getStatusBadge(receipt.status)}</TableCell>
                           <TableCell className="text-right">
-                            <div className="flex justify-end space-x-2">
+                            <div className="flex items-center justify-end space-x-2">
                               <Button 
                                 variant="ghost" 
                                 size="sm"
@@ -469,16 +513,17 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                           </TableCell>
                         </TableRow>
                       ))
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
+                    }
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              )}
               
               {/* Pagination */}
               {!isLoading && !loadError && filteredReceipts.length > 0 && (
                 <CardFooter className="flex justify-between items-center py-4 border-t border-gray-100">
                   <div className="text-sm text-gray-600">
-                    Menampilkan {indexOfFirstItem + 1} - {Math.min(indexOfLastItem, filteredReceipts.length)} dari {filteredReceipts.length} data
+                    Menampilkan {indexOfFirstItem + 1} - {Math.min(indexOfLastItem, totalItems)} dari {totalItems} data
                   </div>
                   <div className="flex space-x-1">
                     <Button

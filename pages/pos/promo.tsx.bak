@@ -1,0 +1,347 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import PosLayout from "@/components/layouts/pos-layout";
+import { 
+  FaTags, FaPercent, FaTicketAlt, FaCreditCard, FaChartLine, 
+  FaCalendarAlt, FaUsers, FaPlus, FaEdit, FaTrash, FaCheck, FaTimes, FaFileExport,
+  FaBoxes, FaBox, FaShoppingBasket, FaSearch, FaFilter, FaStore, FaUserAlt, FaMoneyBillWave,
+  FaPrint, FaDownload, FaShippingFast, FaClock, FaExclamationTriangle
+} from 'react-icons/fa';
+// Mengimpor service dari berbagai modul untuk integrasi
+import { posApiService, Promotion, PromoUsageHistory, PromoUsageFilter, PromoStatistics } from "@/modules/pos/services/pos-api-service";
+import { InventoryApiService } from "@/modules/inventory/services/inventory-api-service";
+import { CustomerApiService } from "@/modules/customers/services/customer-api-service";
+import { Product, Category } from "@/modules/inventory/types";
+// Integrasi dengan shift/employee services
+import { ShiftIntegrationService } from "@/modules/pos/services/shift-integration-service";
+// Integrasi dengan finance module
+import { FinanceApiService } from "@/modules/finance/services/finance-api-service";
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/components/ui/use-toast';
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
+import usePosVoucher from '@/hooks/use-pos-voucher';
+// Implementasi edit handler langsung di dalam file ini, bukan dari hook eksternal
+
+// Sample data for vouchers
+const sampleVouchers = [
+  {
+    id: 'v1',
+    code: 'WELCOME20',
+    discountType: 'percentage',
+    discountValue: 20,
+    minPurchase: 100000,
+    maxDiscount: 50000,
+    validFrom: '2025-03-01',
+    validUntil: '2025-04-30',
+    usageCount: 45,
+    status: 'active',
+    category: 'new-user'
+  },
+  {
+    id: 'v2',
+    code: 'FARMASI50',
+    discountType: 'fixed',
+    discountValue: 50000,
+    minPurchase: 200000,
+    maxDiscount: 50000,
+    validFrom: '2025-03-15',
+    validUntil: '2025-05-15',
+    usageCount: 32,
+    status: 'active',
+    category: 'product-specific'
+  },
+  {
+    id: 'v3',
+    code: 'MEMBER10',
+    discountType: 'percentage',
+    discountValue: 10,
+    minPurchase: 50000,
+    maxDiscount: 25000,
+    validFrom: '2025-02-01',
+    validUntil: '2025-12-31',
+    usageCount: 128,
+    status: 'active',
+    category: 'member'
+  },
+  {
+    id: 'v4',
+    code: 'SEASONAL25',
+    discountType: 'percentage',
+    discountValue: 25,
+    minPurchase: 150000,
+    maxDiscount: 100000,
+    validFrom: '2025-03-01',
+    validUntil: '2025-03-15',
+    usageCount: 89,
+    status: 'expired',
+    category: 'seasonal'
+  },
+  {
+    id: 'v5',
+    code: 'BUNDLE15',
+    discountType: 'percentage',
+    discountValue: 15,
+    minPurchase: 75000,
+    maxDiscount: 30000,
+    validFrom: '2025-03-20',
+    validUntil: '2025-06-30',
+    usageCount: 56,
+    status: 'active',
+    category: 'bundle'
+  }
+];
+
+// Sample data for promotions
+const samplePromotions = [
+  {
+    id: 'p1',
+    name: 'Diskon Obat Generik',
+    discountType: 'percentage',
+    discountValue: 15,
+    applyTo: 'category',
+    categoryId: 'generik',
+    validFrom: '2025-03-01',
+    validUntil: '2025-04-30',
+    usageCount: 312,
+    status: 'active'
+  },
+  {
+    id: 'p2',
+    name: 'Beli 2 Gratis 1',
+    discountType: 'buy-x-get-y',
+    buyQuantity: 2,
+    getQuantity: 1,
+    applyTo: 'product',
+    productId: 'vitamin-c',
+    validFrom: '2025-03-15',
+    validUntil: '2025-05-15',
+    usageCount: 89,
+    status: 'active'
+  },
+  {
+    id: 'p3',
+    name: 'Diskon Akhir Pekan',
+    discountType: 'percentage',
+    discountValue: 10,
+    applyTo: 'all',
+    validDays: ['Friday', 'Saturday', 'Sunday'],
+    validFrom: '2025-03-01',
+    validUntil: '2025-12-31',
+    usageCount: 498,
+    status: 'active'
+  },
+  {
+    id: 'p4',
+    name: 'Diskon Ulang Tahun',
+    discountType: 'percentage',
+    discountValue: 20,
+    applyTo: 'customer',
+    customerType: 'birthday',
+    validFrom: '2025-01-01',
+    validUntil: '2025-12-31',
+    usageCount: 76,
+    status: 'active'
+  }
+];
+
+// Sample statistics data
+const statistics = {
+  totalDiscountAmount: 12500000,
+  totalDiscountCount: 1567,
+  averageDiscountValue: 7978,
+  topVoucherCode: 'WELCOME20',
+  topVoucherUsage: 245,
+  topPromotionName: 'Diskon Akhir Pekan',
+  topPromotionUsage: 498,
+  discountValueByType: {
+    percentage: 9870000,
+    fixed: 2630000
+  }
+};
+
+// Utility function untuk format mata uang
+const formatIDR = (value: number | undefined) => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+  }).format(value || 0);
+};
+
+const PromoPage = () => {
+  const [activeTab, setActiveTab] = useState<string>('vouchers');
+  const [searchQuery, setSearchQuery] = useState('');
+  const { toast } = useToast();
+  
+    // Instansiasi services untuk integrasi dengan modul lain
+  const inventoryService = useMemo(() => new InventoryApiService(), []);
+  const customerService = useMemo(() => new CustomerApiService(), []);
+  const financeService = useMemo(() => new FinanceApiService(), []);
+  // ShiftIntegrationService adalah singleton object, bukan class constructor
+  const shiftService = useMemo(() => ShiftIntegrationService, []);
+  
+  // State untuk riwayat penggunaan promo dengan integrasi backend
+  const [promoUsageHistory, setPromoUsageHistory] = useState<PromoUsageHistory[]>([]);
+  const [isLoadingUsageHistory, setIsLoadingUsageHistory] = useState(false);
+  
+  // State untuk filter riwayat penggunaan yang lebih lengkap
+  const [usageFilter, setUsageFilter] = useState<PromoUsageFilter>({
+    startDate: '',
+    endDate: '',
+    promoType: 'all', // 'all', 'voucher', 'promotion'
+    customerId: '',
+    storeId: '',
+    employeeId: '',
+    minAmount: undefined,
+    maxAmount: undefined
+  });
+  
+  // State untuk data integrated
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [stores, setStores] = useState<any[]>([]);
+  const [isExporting, setIsExporting] = useState(false);
+  
+  // State untuk dialog
+  const [isAddVoucherOpen, setIsAddVoucherOpen] = useState(false);
+  const [isEditVoucherOpen, setIsEditVoucherOpen] = useState(false);
+  const [isAddPromotionOpen, setIsAddPromotionOpen] = useState(false);
+  const [isEditPromotionOpen, setIsEditPromotionOpen] = useState(false);
+  
+  // State untuk item yang dipilih
+  const [selectedVoucher, setSelectedVoucher] = useState<any>(null);
+  const [selectedPromotion, setSelectedPromotion] = useState<Promotion | null>(null);
+  
+  // Form state untuk voucher
+  const [voucherForm, setVoucherForm] = useState({
+    code: '',
+    discount: 0,
+    discountType: 'percentage' as 'percentage' | 'fixed',
+    minPurchase: 0,
+    maxDiscount: 0,
+    validUntil: '',
+    });
+    const data = await response.json();
+    setPromoUsageHistory(data);
+  } catch (error) {
+    console.error('Error fetching usage history:', error);
+  } finally {
+    setIsLoadingUsageHistory(false);
+  }
+};
+
+// ...
+
+// Product selection modal
+const ProductSelectorModal = ({ isOpen, onClose, products, categories, onProductSelect, selectedProducts }: ProductSelectorModalProps) => {
+  // ...
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="w-[450px] max-w-[90vw] h-[95vh] max-h-[800px] overflow-hidden rounded-xl border border-gray-200 shadow-xl flex flex-col p-0 mx-auto my-auto">
+        {/* ... */}
+        <div className="flex-1 overflow-auto border rounded-lg">
+          <Table>
+            <TableHeader className="sticky top-0 bg-white z-10">
+              <TableRow className="bg-gray-50 border-b">
+                <TableHead className="w-16 text-center">Pilih</TableHead>
+                <TableHead>Nama Produk</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Kategori</TableHead>
+                <TableHead className="text-right">Stok</TableHead>
+                <TableHead className="text-right">Harga</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredProducts.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-4 text-sm text-gray-500">
+                    Tidak ada produk yang sesuai dengan pencarian
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredProducts.map((product: any) => {
+                  const isSelected = selectedProducts.some((p: any) => p.id === product.id);
+                  const category = categories.find((c: any) => c.id === product.categoryId);
+
+                  return (
+                    <TableRow key={product.id} className={isSelected ? 'bg-orange-50 hover:bg-orange-100' : 'hover:bg-gray-50'} 
+                      onClick={() => !isSelected && handleCheckboxChange(product)}>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleCheckboxChange(product)}
+                            disabled={isSelected}
+                            className="h-5 w-5 rounded border-gray-300 text-orange-500 focus:ring-orange-500"
+                          />
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium text-sm">{product.name}</TableCell>
+                      <TableCell className="text-sm">{product.sku}</TableCell>
+                      <TableCell className="text-sm">{category?.name || '-'}</TableCell>
+                      <TableCell className="text-right text-sm">{product.stock}</TableCell>
+                      <TableCell className="text-right text-sm">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(product.prices[0].value)}</TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+            </Table>
+          </div>
+        </div>
+        
+        <DialogFooter className="sticky bottom-0 bg-white border-t border-gray-100 px-4 py-3 mt-0">
+          <div className="flex w-full justify-between items-center">
+            <div className="text-sm font-medium text-gray-700">
+              {selectedProducts.length} produk dipilih
+            </div>
+            <Button
+              type="button"
+              className="bg-gradient-to-r from-red-500 to-orange-400 px-6 h-9"
+              onClick={() => onClose(false)}
+            >
+              Selesai
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default PromoPage;

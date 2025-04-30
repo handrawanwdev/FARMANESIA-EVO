@@ -122,15 +122,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         <div className="flex">
           {/* Main content area without sidebar margin */}
           <main className="w-full">
-            {/* Inventory sub-navigation if on inventory page */}
-            {isInventoryPage && (
-              <div 
-                className="sticky bg-white border-b border-orange-100 shadow-sm"
-                style={{ top: '4rem', zIndex: 20 }}
-              >
-                <InventoryNavbar />
-              </div>
-            )}
+            {/* Inventory sub-navigation removed as requested */}
             
             {/* Page content */}
             <div className="px-4 py-6 mx-auto max-w-[1280px]">

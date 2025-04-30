@@ -44,15 +44,17 @@ import {
 } from "react-icons/fa";
 
 // Import services and utilities
-import { inventoryReturnService } from "@/modules/inventory/services/return-service";
+import { ReturnHistoryService } from "@/modules/inventory/services/return-history-service";
 import { formatRupiah } from "@/lib/utils";
-import { InventoryReturn } from "@/modules/inventory/types/return-types";
+import { GoodsReturn, ReturnFilter, InventoryReturn } from "@/modules/inventory/types/return-types";
 
-interface ReturnHistoryPageProps {}
+// Interface for component props
+interface ReturnHistoryPageProps {
+  service: ReturnHistoryService | any; // Accept any service with compatible interface
+}
 
-const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
+const ReturnHistoryPage: React.FC<ReturnHistoryPageProps> = ({ service }) => {
   const { toast } = useToast();
-  const returnService = inventoryReturnService;
   
   // State for return history
   const [returns, setReturns] = useState<InventoryReturn[]>([]);
@@ -63,13 +65,14 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
   // Filter states
   const [searchQuery, setSearchQuery] = useState("");
   const [dateRange, setDateRange] = useState<"all" | "today" | "week" | "month">("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "complete">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "complete" | "cancelled">("all");
   const [supplierFilter, setSupplierFilter] = useState("all");
   const [suppliers, setSuppliers] = useState<{id: string, name: string}[]>([]);
   
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalItems, setTotalItems] = useState(0);
   
   // Navigation items for inventory module
   const navigationItems = [
@@ -89,97 +92,122 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
       setIsLoading(true);
       setLoadError(null);
       
+      // Prepare filter
+      const filter: ReturnFilter = {
+        status: statusFilter !== "all" ? statusFilter : undefined,
+        supplierId: supplierFilter !== "all" ? supplierFilter : undefined
+      };
+      
+      // Add date filter if needed
+      if (dateRange !== "all") {
+        const now = new Date();
+        let dateFrom;
+        
+        switch (dateRange) {
+          case "today":
+            dateFrom = format(now, "yyyy-MM-dd");
+            break;
+          case "week":
+            dateFrom = format(subDays(now, 7), "yyyy-MM-dd");
+            break;
+          case "month":
+            dateFrom = format(subDays(now, 30), "yyyy-MM-dd");
+            break;
+        }
+        
+        if (dateFrom) {
+          filter.dateFrom = dateFrom;
+          filter.dateTo = format(now, "yyyy-MM-dd");
+        }
+      }
+      
+      // Add search query to filter
+      if (searchQuery) {
+        filter.returnNumber = searchQuery;
+      }
+      
       // Call service to get return history
-      const response = await returnService.getReturns();
+      const response = await service.getReturnHistory(currentPage, itemsPerPage, filter);
       
-      // Set the return items directly from the response
-      setReturns(response.data);
-      setFilteredReturns(response.data);
+      // Handle the response based on the structure
+      if (response.data) {
+        // MicroserviceReturnService returns ApiResponse structure
+        setReturns(response.data);
+        setFilteredReturns(response.data);
+        setTotalItems(response.totalItems || response.data.length);
+      } else {
+        // Legacy service returns array directly
+        setReturns(response);
+        setFilteredReturns(response);
+        setTotalItems(response.length);
+      }
       
-      // Extract unique suppliers for filter - with proper type safety
+      // Extract unique suppliers
       const uniqueSuppliers = Array.from(
-        new Set(response.data
-          .filter(returnItem => returnItem.supplierName && returnItem.supplierId)
-          .map(returnItem => returnItem.supplierName as string))
-      ).map(name => ({
-        id: name,
-        name: name
-      }));
+        new Set(
+          (response.data || response).map((item: any) => item.supplierId)
+        )
+      ).map((supplierId: any) => {
+        const item = (response.data || response).find((r: any) => r.supplierId === supplierId);
+        return {
+          id: supplierId,
+          name: item.supplierName || 'Unknown Supplier'
+        };
+      });
       
       setSuppliers(uniqueSuppliers);
+      
     } catch (error) {
-      console.error('Error loading return history:', error);
-      setLoadError('Gagal memuat data retur. Silahkan coba lagi.');
+      console.error("Error loading return history:", error);
+      setLoadError("Gagal memuat data retur. Silakan coba lagi.");
+      toast({
+        title: "Error",
+        description: "Gagal memuat data retur. Silakan coba lagi.",
+        variant: "destructive"
+      });
     } finally {
       setIsLoading(false);
     }
   };
-
-  // Effect to apply filters
+  
+  // Effect to load data on component mount and when filter or pagination changes
   useEffect(() => {
-    let result = [...returns];
-    let compareDate: Date;
-    const today = new Date();
-    
-    // Apply search filter
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(returnItem => 
-        returnItem.returnNumber.toLowerCase().includes(query) ||
-        returnItem.supplierName?.toLowerCase().includes(query) ||
-        returnItem.referenceNumber?.toLowerCase().includes(query) ||
-        returnItem.notes?.toLowerCase().includes(query)
-      );
-    }
-    
-    // Apply date range filter
-    if (dateRange !== "all") {
-      switch (dateRange) {
-        case "today":
-          result = result.filter(returnItem => {
-            const returnDate = new Date(returnItem.date);
-            return format(returnDate, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd');
-          });
-          break;
-        case "week":
-          compareDate = subDays(today, 7);
-          result = result.filter(returnItem => {
-            const returnDate = new Date(returnItem.date);
-            return returnDate >= compareDate;
-          });
-          break;
-        case "month":
-          compareDate = subDays(today, 30);
-          result = result.filter(returnItem => {
-            const returnDate = new Date(returnItem.date);
-            return returnDate >= compareDate;
-          });
-          break;
-      }
-    }
-    
-    // Apply status filter
-    if (statusFilter !== "all") {
-      result = result.filter(returnItem => returnItem.status === statusFilter);
-    }
-    
-    // Apply supplier filter
-    if (supplierFilter !== "all") {
-      result = result.filter(returnItem => returnItem.supplierId === supplierFilter);
-    }
-    
-    setFilteredReturns(result);
-    setCurrentPage(1); // Reset to first page when filters change
-  }, [searchQuery, dateRange, statusFilter, supplierFilter, returns]);
+    loadReturnHistory();
+  }, [currentPage, statusFilter, dateRange, supplierFilter]);
   
-  // Calculate pagination
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredReturns.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredReturns.length / itemsPerPage);
+  // Effect for search (with debounce)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadReturnHistory();
+    }, 500);
+    
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
   
-  // Handle pagination
-  const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
+  // Handle filter change
+  const handleFilterChange = (filterType: string, value: string) => {
+    setCurrentPage(1); // Reset to first page when filter changes
+    
+    switch (filterType) {
+      case "status":
+        setStatusFilter(value as any);
+        break;
+      case "supplier":
+        setSupplierFilter(value);
+        break;
+      case "date":
+        setDateRange(value as any);
+        break;
+      default:
+        break;
+    }
+  };
+  
+  // Handle search
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+    setCurrentPage(1); // Reset to first page when search changes
+  };
   
   // Export to Excel or PDF
   const handleExport = (format: "excel" | "pdf") => {
@@ -191,16 +219,15 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
   };
   
   // View return details
-  const handleViewReturn = (returnItem: InventoryReturn) => {
+  const handleViewReturn = (returnItem: GoodsReturn) => {
     // Navigate to return detail page or open modal
-    console.log("View return:", returnItem);
-    window.location.href = `/inventory/return?id=${returnItem.id}`;
+    window.location.href = `/inventory/return-detail/${returnItem.id}`;
   };
   
   // Print return
-  const handlePrintReturn = (returnItem: InventoryReturn) => {
-    // Open print dialog
-    console.log("Print return:", returnItem);
+  const handlePrintReturn = (returnItem: GoodsReturn) => {
+    // Open print dialog or navigate to print page
+    window.open(`/inventory/return-print/${returnItem.id}`, '_blank');
   };
   
   // Get status badge
@@ -214,29 +241,11 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
         return <Badge className="bg-yellow-100 text-yellow-800 border border-yellow-200">Menunggu</Badge>;
       case "complete":
         return <Badge className="bg-blue-100 text-blue-800 border border-blue-200">Selesai</Badge>;
+      case "cancelled":
+        return <Badge className="bg-gray-100 text-gray-800 border border-gray-200">Dibatalkan</Badge>;
       default:
         return <Badge className="bg-gray-100 text-gray-800 border border-gray-200">{status}</Badge>;
     }
-  };
-  
-  // Integration with finance
-  const hasFinanceIntegration = (returnItem: InventoryReturn): boolean => {
-    // For return type 'supplier', let's assume we have finance integration to track credit
-    return returnItem.returnType === 'supplier' && returnItem.status === 'complete';
-  };
-  
-  // Get finance status badge
-  const getFinanceStatusBadge = (returnItem: InventoryReturn) => {
-    if (!hasFinanceIntegration(returnItem)) return null;
-    
-    // Simulate finance status based on return status
-    const status = returnItem.status === 'complete' ? 'processed' : 'pending';
-    
-    return (
-      <Badge variant={status === 'processed' ? 'outline' : 'secondary'} className="ml-2">
-        {status === 'processed' ? 'Terproses' : 'Pending'}
-      </Badge>
-    );
   };
   
   // Load data on component mount
@@ -328,28 +337,46 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
               <div className="flex-1">
                 <Label htmlFor="search" className="text-red-700 text-sm font-medium">Pencarian</Label>
                 <div className="relative mt-1">
-                  <Input
-                    id="search"
-                    type="text"
-                    placeholder="Cari berdasarkan no. retur, supplier, atau produk..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 border-red-200 focus:ring-red-500 focus:border-red-500"
-                  />
-                  <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-                    <FaSearch className="h-4 w-4" />
+                  <div className="relative">
+                    <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                    <Input
+                      placeholder="Cari nomor pengembalian, supplier, atau produk..."
+                      className="pl-10 border-red-200 focus-visible:ring-red-500"
+                      value={searchQuery}
+                      onChange={handleSearch}
+                    />
                   </div>
                 </div>
               </div>
               
               <div className="flex-1 lg:flex-initial lg:w-48">
-                <Label htmlFor="date-filter" className="text-red-700 text-sm font-medium">Rentang Tanggal</Label>
+                <Label htmlFor="status" className="text-red-700 text-sm font-medium">Status</Label>
+                <Select 
+                  value={statusFilter} 
+                  onValueChange={(value) => handleFilterChange("status", value)}
+                >
+                  <SelectTrigger id="status" className="border-red-200 focus:ring-red-500">
+                    <SelectValue placeholder="Pilih Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Status</SelectItem>
+                    <SelectItem value="pending">Menunggu</SelectItem>
+                    <SelectItem value="approved">Disetujui</SelectItem>
+                    <SelectItem value="complete">Selesai</SelectItem>
+                    <SelectItem value="rejected">Ditolak</SelectItem>
+                    <SelectItem value="cancelled">Dibatalkan</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="flex-1 lg:flex-initial lg:w-48">
+                <Label htmlFor="dateRange" className="text-red-700 text-sm font-medium">Rentang Waktu</Label>
                 <Select 
                   value={dateRange} 
-                  onValueChange={(value: any) => setDateRange(value)}
+                  onValueChange={(value) => handleFilterChange("date", value as any)}
                 >
-                  <SelectTrigger id="date-filter" className="mt-1 border-red-200 focus:ring-red-500 focus:border-red-500">
-                    <SelectValue placeholder="Pilih Rentang" />
+                  <SelectTrigger id="dateRange" className="border-red-200 focus:ring-red-500">
+                    <SelectValue placeholder="Pilih Rentang Waktu" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Semua Waktu</SelectItem>
@@ -361,35 +388,15 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
               </div>
               
               <div className="flex-1 lg:flex-initial lg:w-48">
-                <Label htmlFor="status-filter" className="text-red-700 text-sm font-medium">Status</Label>
-                <Select 
-                  value={statusFilter} 
-                  onValueChange={(value: any) => setStatusFilter(value)}
-                >
-                  <SelectTrigger id="status-filter" className="mt-1 border-red-200 focus:ring-red-500 focus:border-red-500">
-                    <SelectValue placeholder="Pilih Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Semua Status</SelectItem>
-                    <SelectItem value="pending">Menunggu Persetujuan</SelectItem>
-                    <SelectItem value="approved">Disetujui</SelectItem>
-                    <SelectItem value="rejected">Ditolak</SelectItem>
-                    <SelectItem value="complete">Selesai</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="flex-1 lg:flex-initial lg:w-48">
-                <Label htmlFor="supplier-filter" className="text-red-700 text-sm font-medium">Supplier</Label>
+                <Label htmlFor="supplier" className="text-red-700 text-sm font-medium">Supplier</Label>
                 <Select 
                   value={supplierFilter} 
-                  onValueChange={(value) => setSupplierFilter(value)}
+                  onValueChange={(value) => handleFilterChange("supplier", value)}
                 >
-                  <SelectTrigger id="supplier-filter" className="mt-1 border-red-200 focus:ring-red-500 focus:border-red-500">
+                  <SelectTrigger id="supplier" className="border-red-200 focus:ring-red-500">
                     <SelectValue placeholder="Pilih Supplier" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Semua Supplier</SelectItem>
                     {suppliers.map((supplier) => (
                       <SelectItem key={supplier.id} value={supplier.id}>
                         {supplier.name}
@@ -431,18 +438,17 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                     <TableRow>
                       <TableHead className="text-red-700">No. Retur</TableHead>
                       <TableHead className="text-red-700">Tanggal</TableHead>
-                      <TableHead className="text-red-700">No. Invoice</TableHead>
                       <TableHead className="text-red-700">Supplier</TableHead>
+                      <TableHead className="text-red-700">Alasan</TableHead>
                       <TableHead className="text-red-700">Total</TableHead>
                       <TableHead className="text-red-700">Status</TableHead>
-                      <TableHead className="text-red-700">Finance</TableHead>
                       <TableHead className="text-red-700 text-right">Aksi</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {isLoading ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
+                        <TableCell colSpan={7} className="text-center py-8">
                           <div className="flex justify-center">
                             <FaSync className="h-8 w-8 animate-spin text-red-500" />
                           </div>
@@ -451,7 +457,7 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                       </TableRow>
                     ) : loadError ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
+                        <TableCell colSpan={7} className="text-center py-8">
                           <div className="flex justify-center">
                             <FaInfoCircle className="h-8 w-8 text-red-500" />
                           </div>
@@ -466,22 +472,26 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                           </Button>
                         </TableCell>
                       </TableRow>
-                    ) : currentItems.length === 0 ? (
+                    ) : filteredReturns.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
+                        <TableCell colSpan={7} className="text-center py-8">
                           <p className="text-gray-500">Tidak ada data yang sesuai dengan filter saat ini.</p>
                         </TableCell>
                       </TableRow>
                     ) : (
-                      currentItems.map((returnItem) => (
+                      filteredReturns.map((returnItem) => (
                         <TableRow key={returnItem.id} className="hover:bg-red-50 transition-colors">
-                          <TableCell className="font-medium">{returnItem.returnNumber}</TableCell>
-                          <TableCell>{format(new Date(returnItem.date), 'dd MMM yyyy', { locale: id })}</TableCell>
-                          <TableCell>{returnItem.referenceNumber || '-'}</TableCell>
-                          <TableCell>{returnItem.supplierName || '-'}</TableCell>
-                          <TableCell>{formatRupiah(returnItem.total || 0)}</TableCell>
-                          <TableCell>{getStatusBadge(returnItem.status || 'pending')}</TableCell>
-                          <TableCell>{getFinanceStatusBadge(returnItem)}</TableCell>
+                          <TableCell className="text-nowrap">{returnItem.returnNumber}</TableCell>
+                          <TableCell className="text-nowrap">
+                            {typeof returnItem.returnDate === 'string' 
+                              ? format(new Date(returnItem.returnDate), "dd MMM yyyy", { locale: id })
+                              : format(returnItem.returnDate, "dd MMM yyyy", { locale: id })
+                            }
+                          </TableCell>
+                          <TableCell>{returnItem.supplierName}</TableCell>
+                          <TableCell>{returnItem.reason || "-"}</TableCell>
+                          <TableCell>{formatRupiah(returnItem.total)}</TableCell>
+                          <TableCell>{getStatusBadge(returnItem.status)}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end space-x-2">
                               <Button 
@@ -515,23 +525,23 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
               {!isLoading && !loadError && filteredReturns.length > 0 && (
                 <CardFooter className="flex justify-between items-center py-4 border-t border-red-100">
                   <div className="text-sm text-gray-600">
-                    Menampilkan {indexOfFirstItem + 1} - {Math.min(indexOfLastItem, filteredReturns.length)} dari {filteredReturns.length} data
+                    Menampilkan {currentPage * itemsPerPage - itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} data
                   </div>
                   <div className="flex space-x-1">
                     <Button
                       variant="outline"
                       size="sm"
                       className="h-8 w-8 p-0 border-red-200"
-                      onClick={() => paginate(currentPage - 1)}
+                      onClick={() => setCurrentPage(currentPage - 1)}
                       disabled={currentPage === 1}
                     >
                       <span className="sr-only">Previous</span>
                       <FaChevronLeft className="h-4 w-4" />
                     </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    {Array.from({ length: Math.ceil(totalItems / itemsPerPage) }, (_, i) => i + 1)
                       .filter(page => 
                         page === 1 || 
-                        page === totalPages || 
+                        page === Math.ceil(totalItems / itemsPerPage) || 
                         (page >= currentPage - 1 && page <= currentPage + 1)
                       )
                       .map((page, i, array) => (
@@ -554,7 +564,7 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                                 ? "bg-gradient-to-r from-red-500 to-orange-400" 
                                 : "border-red-200 hover:bg-red-50 hover:text-red-600"
                             }`}
-                            onClick={() => paginate(page)}
+                            onClick={() => setCurrentPage(page)}
                           >
                             {page}
                           </Button>
@@ -565,8 +575,8 @@ const ReturnHistoryPage: NextPage<ReturnHistoryPageProps> = () => {
                       variant="outline"
                       size="sm"
                       className="h-8 w-8 p-0 border-red-200"
-                      onClick={() => paginate(currentPage + 1)}
-                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage(currentPage + 1)}
+                      disabled={currentPage === Math.ceil(totalItems / itemsPerPage)}
                     >
                       <span className="sr-only">Next</span>
                       <FaChevronRight className="h-4 w-4" />

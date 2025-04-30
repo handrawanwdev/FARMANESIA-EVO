@@ -5,7 +5,7 @@ export default function BillingPage() {
   return (
     <>
       <Head>
-        <title>Billing Management | FARMAX</title>
+        <title>Billing Management | FARMANESIA </title>
         <meta name="description" content="Kelola subscription dan pembayaran untuk FARMAX POS system" />
       </Head>
       <ModuleBilling />
