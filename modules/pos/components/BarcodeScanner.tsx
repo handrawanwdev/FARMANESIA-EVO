@@ -20,188 +20,152 @@ interface BarcodeScannerProps {
 const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   onScan
 }) => {
-  const { toast } = useToast();
-  const [barcode, setBarcode] = useState<string>('');
-  const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<string>('manual');
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('manual');
+  const [barcode, setBarcode] = useState('');
   const [isScanning, setIsScanning] = useState(false);
-  const [hasCamera, setHasCamera] = useState(true);
-  const [permissionError, setPermissionError] = useState(false);
-  
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [scanResult, setScanResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  // Focus the input when dialog opens and tab is on manual mode
-  useEffect(() => {
-    if (isDialogOpen && inputRef.current && activeTab === 'manual') {
-      inputRef.current.focus();
-    }
-  }, [isDialogOpen, activeTab]);
+  const { toast } = useToast();
   
-  // Initialize camera when dialog opens and tab is on camera mode
   useEffect(() => {
-    if (isDialogOpen && activeTab === 'camera' && !cameraStream && !permissionError) {
-      startCamera();
+    if (isDialogOpen) {
+      // Reset state when dialog opens
+      setBarcode('');
+      setError(null);
+      setScanResult(null);
+      setIsScanning(false);
+    } else {
+      // Clean up camera when dialog closes
+      stopCamera();
     }
-    
-    // Cleanup camera resources when dialog closes
-    return () => {
-      if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop());
-        setCameraStream(null);
-        setIsCameraActive(false);
-      }
-    };
-  }, [isDialogOpen, activeTab, cameraStream, permissionError]);
+  }, [isDialogOpen]);
   
-  // Start camera scanning process when camera is active
-  useEffect(() => {
-    let intervalId: NodeJS.Timeout | null = null;
-    
-    if (isCameraActive && videoRef.current && canvasRef.current) {
-      intervalId = setInterval(() => {
-        scanBarcode();
-      }, 500); // Scan every 500ms
-    }
-    
-    return () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-      }
-    };
-  }, [isCameraActive]);
-
-  // Initialize camera
+  const handleOpenScanner = () => {
+    setIsDialogOpen(true);
+  };
+  
+  // Start camera for barcode scanning
   const startCamera = async () => {
     try {
+      if (!videoRef.current) return;
+      
       setIsScanning(true);
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: 'environment' } // Use back camera on mobile if available
-      });
+      setError(null);
       
-      setCameraStream(stream);
+      const constraints = {
+        video: {
+          facingMode: 'environment', // Use back camera on mobile
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
       
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.onloadedmetadata = () => {
-          if (videoRef.current) {
-            videoRef.current.play()
-              .then(() => {
-                setIsCameraActive(true);
-                setIsScanning(false);
-              })
-              .catch(err => {
-                console.error('Error playing video:', err);
-                setIsScanning(false);
-              });
-          }
-        };
-      }
-    } catch (error) {
-      console.error('Error accessing camera:', error);
-      setPermissionError(true);
-      setHasCamera(false);
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      videoRef.current.srcObject = stream;
+      videoRef.current.play();
+      
+      // Start scanning frames
+      requestAnimationFrame(scanFrame);
+    } catch (err) {
+      console.error('Error accessing camera:', err);
+      setError('Could not access camera. Please check permissions.');
       setIsScanning(false);
-      toast({
-        title: "Akses Kamera Ditolak",
-        description: "Mohon berikan izin untuk mengakses kamera atau gunakan input manual.",
-        variant: "destructive"
-      });
     }
   };
   
-  // Function to scan barcode from video stream
-  const scanBarcode = () => {
-    if (!isCameraActive || !videoRef.current || !canvasRef.current) return;
-    
-    const canvas = canvasRef.current;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    
-    const video = videoRef.current;
-    
-    // Make sure video dimensions are set
-    if (video.videoWidth === 0 || video.videoHeight === 0) return;
-    
-    // Set canvas size to match video
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    
-    // Draw current video frame to canvas
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    
-    // Extract image data for processing
-    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-    
-    // Here you'd integrate a barcode detection library
-    // For demo purposes, we'll use a mock detection
-    // In a real implementation, you'd use a library like zxing-js, quagga.js, or jsQR
-    
-    // Mock barcode detection for demo purposes
-    // In a real implementation, you'd call the library's detect function here
-    mockDetectBarcode();
+  // Stop camera and release resources
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      const tracks = stream.getTracks();
+      tracks.forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsScanning(false);
   };
   
-  // Mock barcode detection (simulate finding a barcode randomly)
+  // Toggle camera on/off
+  const toggleCamera = () => {
+    if (isScanning) {
+      stopCamera();
+    } else {
+      startCamera();
+    }
+  };
+  
+  // Mock barcode detection (in a real app, would use a barcode library)
   const mockDetectBarcode = () => {
-    // In a real implementation, this would be replaced with actual barcode detection
-    // This is just to demonstrate the UI flow
-    if (Math.random() < 0.01) { // 1% chance of detecting a barcode in each scan
-      const mockBarcodes = [
-        '8992696425514', // Paracetamol
-        '8992858881004', // Vitamin C
-        '8992858663807', // Amoxicillin
-        '8992003618308', // Simvastatin
-        '8992003578016'  // Antasida
-      ];
-      
-      const randomBarcode = mockBarcodes[Math.floor(Math.random() * mockBarcodes.length)];
-      handleBarcodeDetected(randomBarcode);
-    }
+    // Simulate processing time
+    setTimeout(() => {
+      // Generate mock barcode for demo
+      const mockCode = 'PROD' + Math.floor(Math.random() * 1000000).toString().padStart(6, '0');
+      handleBarcodeDetected(mockCode);
+    }, 1500);
   };
   
   // Process detected barcode
-  const handleBarcodeDetected = (detectedBarcode: string) => {
-    setBarcode(detectedBarcode);
+  const handleBarcodeDetected = (detectedCode: string) => {
+    setScanResult(detectedCode);
+    setBarcode(detectedCode);
+    stopCamera();
     
-    // Stop camera and close dialog
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(track => track.stop());
-      setCameraStream(null);
-      setIsCameraActive(false);
+    toast({
+      title: "Barcode Detected",
+      description: `Found barcode: ${detectedCode}`,
+      variant: "default",
+    });
+  };
+  
+  // Scan video frame for barcodes
+  const scanFrame = () => {
+    if (!isScanning || !videoRef.current || !canvasRef.current) return;
+    
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
+    
+    if (context && video.readyState === video.HAVE_ENOUGH_DATA) {
+      // Set canvas dimensions to match video
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      
+      // Draw video frame to canvas
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      
+      // Get image data for processing
+      const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+      
+      // Process image data to detect barcodes
+      detectBarcodeFromImageData(imageData);
     }
     
-    // Send the barcode to parent component
-    onScan(detectedBarcode);
-    setIsDialogOpen(false);
-  };
-
-  const handleOpenScanner = () => {
-    setIsDialogOpen(true);
-    setPermissionError(false);
-  };
-
-  const handleCloseScanner = () => {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(track => track.stop());
-      setCameraStream(null);
-      setIsCameraActive(false);
+    // Continue scanning
+    if (isScanning) {
+      requestAnimationFrame(scanFrame);
     }
-    setIsDialogOpen(false);
-    setBarcode('');
   };
-
+  
+  // Detect barcode from image data
+  const detectBarcodeFromImageData = (imageData: ImageData) => {
+    // In a real implementation, you'd use a library like zxing-js, quagga.js, or jsQR
+    
+    // Mock barcode detection for demo purposes
+    // In a real implementation, this would be replaced with actual barcode detection
+    // This is just to demonstrate the UI flow
+    mockDetectBarcode();
+  };
+  
+  // Handle manual barcode submission
   const handleScan = () => {
-    if (barcode.trim()) {
-      onScan(barcode.trim());
-      setBarcode('');
-      setIsDialogOpen(false);
-    }
+    if (!barcode.trim()) return;
+    
+    onScan(barcode.trim());
+    setIsDialogOpen(false);
   };
-
+  
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleScan();
@@ -209,7 +173,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   };
 
   return (
-    <>
+    <div className="inline-block">
       <Button 
         variant="outline" 
         onClick={handleOpenScanner}
@@ -229,141 +193,115 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
           </div>
           
           <Tabs defaultValue="manual" value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <div className="flex justify-center pt-4">
-              <TabsList className="grid w-[80%] grid-cols-2">
-                <TabsTrigger value="manual" className="flex items-center gap-2">
-                  <FaKeyboard className="h-4 w-4" />
-                  <span>Manual</span>
-                </TabsTrigger>
-                <TabsTrigger value="camera" className="flex items-center gap-2">
-                  <FaCamera className="h-4 w-4" />
-                  <span>Kamera</span>
-                </TabsTrigger>
-              </TabsList>
-            </div>
+            <TabsList className="grid w-full grid-cols-2 rounded-none border-b">
+              <TabsTrigger value="manual" className="rounded-none data-[state=active]:bg-white">
+                <FaKeyboard className="mr-2" />
+                Manual Input
+              </TabsTrigger>
+              <TabsTrigger value="camera" className="rounded-none data-[state=active]:bg-white">
+                <FaCamera className="mr-2" />
+                Camera Scan
+              </TabsTrigger>
+            </TabsList>
             
-            <TabsContent value="manual" className="p-6">
-              <div className="border-2 border-dashed border-gray-200 rounded-lg p-8 mb-4 flex flex-col items-center justify-center">
-                <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center mb-4">
-                  <FaBarcode className="text-red-500" size={32} />
+            <TabsContent value="manual" className="p-4 space-y-4">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-700 block mb-1">
+                    Enter Barcode Manually
+                  </label>
+                  <Input
+                    value={barcode}
+                    onChange={(e) => setBarcode(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Scan or type barcode number"
+                    className="border-gray-300"
+                    autoFocus
+                  />
                 </div>
                 
-                <p className="text-sm text-gray-600 mb-2 text-center">
-                  Masukkan kode barcode secara manual atau gunakan alat pemindai barcode
-                </p>
+                <div className="flex justify-between">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsDialogOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    onClick={handleScan}
+                    disabled={!barcode.trim()}
+                    className="bg-gradient-to-r from-red-600 to-orange-500 text-white"
+                  >
+                    <FaSearch className="mr-1" /> Search Product
+                  </Button>
+                </div>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="camera" className="space-y-4">
+              <div className="relative">
+                {error && (
+                  <div className="p-4 bg-red-50 text-red-600 text-sm rounded mb-2">
+                    {error}
+                  </div>
+                )}
                 
-                <div className="mt-2 w-full">
-                  <div className="flex gap-2">
-                    <Input
-                      type="text"
-                      ref={inputRef}
-                      value={barcode}
-                      onChange={(e) => setBarcode(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder="Masukkan atau pindai barcode"
-                      className="border-red-200 focus:border-red-400 focus:ring-red-400"
-                      autoComplete="off"
+                <div className="flex justify-center relative">
+                  <div className="w-full h-64 bg-black relative rounded overflow-hidden">
+                    <video
+                      ref={videoRef}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      playsInline
+                      muted
                     />
+                    <canvas
+                      ref={canvasRef}
+                      className="absolute inset-0 w-full h-full object-cover opacity-0"
+                    />
+                    
+                    {!isScanning && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/80 text-white">
+                        <FaCamera size={40} className="mb-2 opacity-60" />
+                        <p className="text-sm opacity-80 mb-4">Camera is turned off</p>
+                        <Button
+                          onClick={toggleCamera}
+                          className="bg-gradient-to-r from-red-600 to-orange-500 text-white"
+                        >
+                          <FaCamera className="mr-1" size={12} /> Use Camera
+                        </Button>
+                      </div>
+                    )}
+                    
+                    {isScanning && (
+                      <div className="absolute inset-0 pointer-events-none">
+                        <div className="relative w-full h-full">
+                          <div className="absolute inset-0 border-2 border-white/30 rounded-sm"></div>
+                          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3/4 h-1/3 border-2 border-red-500 rounded-sm"></div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {isScanning && (
+                  <div className="mt-4 flex justify-between">
+                    <Button variant="outline" onClick={toggleCamera}>
+                      <FaTimes className="mr-1" size={12} /> Stop Camera
+                    </Button>
                     <Button 
                       onClick={handleScan}
-                      className="bg-red-600 hover:bg-red-700 text-white"
                       disabled={!barcode.trim()}
                     >
                       <FaSearch className="mr-1" size={12} /> Cari
                     </Button>
                   </div>
-                </div>
-              </div>
-            </TabsContent>
-            
-            <TabsContent value="camera" className="p-6">
-              <div className="border-2 border-dashed border-gray-200 rounded-lg p-4 mb-4 flex flex-col items-center justify-center">
-                {isScanning ? (
-                  <div className="py-8 flex flex-col items-center">
-                    <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                    <p className="text-sm text-gray-600">Memulai kamera...</p>
-                  </div>
-                ) : permissionError ? (
-                  <div className="py-8 flex flex-col items-center">
-                    <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center mb-4">
-                      <FaCamera className="text-red-500" size={32} />
-                    </div>
-                    <p className="text-sm text-red-500 font-medium mb-2 text-center">
-                      Akses kamera ditolak
-                    </p>
-                    <p className="text-xs text-gray-500 text-center max-w-xs mb-4">
-                      Mohon berikan izin untuk mengakses kamera atau gunakan input manual
-                    </p>
-                    <Button 
-                      variant="outline" 
-                      onClick={startCamera}
-                      className="border-red-200 text-red-600 hover:bg-red-50"
-                    >
-                      Coba Lagi
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center w-full">
-                    <div className="relative w-full max-w-sm mx-auto mb-4 overflow-hidden rounded-lg shadow-sm">
-                      <div className="aspect-video bg-black relative">
-                        <video 
-                          ref={videoRef} 
-                          className="w-full h-full object-cover"
-                          playsInline 
-                          muted
-                        ></video>
-                        
-                        {/* Overlay scanner animation */}
-                        {isCameraActive && (
-                          <div className="absolute inset-0 pointer-events-none">
-                            <div className="absolute left-0 right-0 h-0.5 bg-red-500 z-10 animate-scanner-line"></div>
-                            <div className="absolute inset-0 border-2 border-red-500 border-opacity-50"></div>
-                            <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-red-500"></div>
-                            <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-red-500"></div>
-                            <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-red-500"></div>
-                            <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-red-500"></div>
-                          </div>
-                        )}
-                      </div>
-                      
-                      {/* Scanner canvas (hidden) */}
-                      <canvas ref={canvasRef} className="hidden"></canvas>
-                    </div>
-                    
-                    <p className="text-sm text-gray-600 mb-4 text-center max-w-xs">
-                      Arahkan kamera ke barcode produk untuk memindai secara otomatis
-                    </p>
-                    
-                    <div className="flex items-center justify-center w-full gap-2">
-                      <Input
-                        type="text"
-                        value={barcode}
-                        onChange={(e) => setBarcode(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        placeholder="Atau masukkan kode barcode manual"
-                        className="border-red-200 focus:border-red-400 focus:ring-red-400 max-w-xs"
-                        autoComplete="off"
-                      />
-                      <Button 
-                        onClick={handleScan}
-                        className="bg-red-600 hover:bg-red-700 text-white"
-                        disabled={!barcode.trim()}
-                      >
-                        <FaSearch className="mr-1" size={12} /> Cari
-                      </Button>
-                    </div>
-                  </div>
                 )}
               </div>
             </TabsContent>
           </Tabs>
-                <FaCamera className="mr-1" size={12} /> Use Camera
-              </Button>
-            </div>
-          </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 };
 

@@ -195,7 +195,7 @@ model FinanceAccount {
   updatedAt        DateTime         @updatedAt
   transactions     FinanceTransaction[]
   transfers        FinanceTransferFrom[]
-  transfersTo      FinanceTransferTo[]
+  transfersTo      FinanceTransferTo[]  @relation("AccountToTransfer")
 }
 
 model FinanceCategory {
@@ -294,6 +294,7 @@ model FinanceTransferFrom {
   attachment       String?
   tenant           Tenant?          @relation(fields: [tenantId], references: [id])
   tenantId         String?
+  transfersTo      FinanceTransferTo[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 }
@@ -302,6 +303,8 @@ model FinanceTransferTo {
   id              String   @id @default(uuid())
   fromId          String
   transferFrom    FinanceTransferFrom @relation(fields: [fromId], references: [id], onDelete: Cascade)
+  account         FinanceAccount @relation("AccountToTransfer", fields: [accountId], references: [id])
+  accountId       String
   accountName     String
   amount          Float
   date            DateTime
@@ -374,7 +377,6 @@ model TaxTransaction {
   tenant          Tenant?   @relation(fields: [tenantId], references: [id])
   tenantId        String?
   createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
 }
 
 model TaxEmployee {

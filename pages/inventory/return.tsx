@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Tab, Tabs, TabList, TabPanel } from 'react-tabs';
-import 'react-tabs/style/react-tabs.css';
 import Link from 'next/link';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardLayout } from '@/components/layouts/dashboard-layout';
-import { HorizontalNavigation } from '@/components/navigations/horizontal-navigation';
 import { ReturnHistoryPage } from './return-history';
 import { CreateReturnPage } from './create-return';
 
@@ -14,78 +12,97 @@ import microserviceReturnService from '../../modules/inventory/services/microser
 // Toggle untuk menggunakan microservice
 const USE_MICROSERVICE = process.env.NEXT_PUBLIC_USE_MICROSERVICE === 'true';
 
+// Simple horizontal navigation component
+const HorizontalNavigation = ({ items }: { items: {href: string, label: string}[] }) => {
+  return (
+    <div className="flex space-x-4 border-b mb-4">
+      {items.map((item, index) => (
+        <Link 
+          key={index} 
+          href={item.href} 
+          className="px-4 py-2 hover:text-red-600 hover:border-b-2 hover:border-red-600"
+        >
+          {item.label}
+        </Link>
+      ))}
+    </div>
+  );
+};
+
 // Komponen utama untuk halaman retur
 const ReturnPage = () => {
   // State untuk menyimpan active tab
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState("history");
 
-  // Gunakan service berdasarkan konfigurasi
-  const activeService = USE_MICROSERVICE ? microserviceReturnService : returnHistoryService;
+  // State untuk data
+  const [returnData, setReturnData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Tentukan tab yang aktif berdasarkan URL
+  // Service yang digunakan (berdasarkan toggle)
+  const service = USE_MICROSERVICE ? microserviceReturnService : returnHistoryService;
+
+  // Load data saat komponen dimount
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash === '#history') {
-      setActiveTab(1);
-    } else {
-      setActiveTab(0);
-    }
+    loadReturnData();
   }, []);
 
-  // Handler saat tab berubah
-  const handleTabChange = (index) => {
-    setActiveTab(index);
-    if (index === 0) {
-      window.history.pushState(null, '', '#create');
-    } else {
-      window.history.pushState(null, '', '#history');
+  // Fungsi untuk mengambil data retur
+  const loadReturnData = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const data = await service.getReturns();
+      setReturnData(data);
+    } catch (err) {
+      console.error('Error loading return data:', err);
+      setError('Gagal memuat data retur');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
     <DashboardLayout title="Retur Barang" activePage="return">
-      <div className="bg-white shadow-md rounded-lg p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-800">Retur Barang</h1>
-          {activeTab === 1 && (
-            <Link href="/inventory/return" className="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded">
-              Buat Retur Baru
-            </Link>
-          )}
+      <div className="container mx-auto p-4">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-gray-800">Manajemen Retur</h1>
+          <p className="text-gray-600">Kelola proses pengembalian barang ke supplier</p>
         </div>
 
         <HorizontalNavigation
           items={[
-            { name: 'Dashboard', href: '/dashboard' },
-            { name: 'Inventori', href: '/inventory' },
-            { name: 'Penerimaan Barang', href: '/inventory/receive' },
-            { name: 'Retur Barang', href: '/inventory/return', active: true },
-            { name: 'Penyesuaian', href: '/inventory/adjustment' },
+            { href: '/dashboard', label: 'Dashboard' },
+            { href: '/inventory', label: 'Inventori' },
+            { href: '/inventory/receive', label: 'Penerimaan Barang' },
+            { href: '/inventory/return', label: 'Retur Barang' },
+            { href: '/inventory/adjustment', label: 'Penyesuaian' },
           ]}
         />
 
-        <div className="mt-6">
-          <Tabs selectedIndex={activeTab} onSelect={handleTabChange}>
-            <TabList className="flex border-b">
-              <Tab className="py-2 px-4 font-semibold cursor-pointer focus:outline-none">
-                Buat Retur Baru
-              </Tab>
-              <Tab className="py-2 px-4 font-semibold cursor-pointer focus:outline-none">
-                Riwayat Retur
-              </Tab>
-            </TabList>
+        <div className="bg-white rounded-lg shadow-sm p-6">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsTrigger value="history">Riwayat Retur</TabsTrigger>
+              <TabsTrigger value="create">Buat Retur Baru</TabsTrigger>
+            </TabsList>
 
-            <TabPanel>
-              <div className="mt-4">
-                <CreateReturnPage service={activeService} />
-              </div>
-            </TabPanel>
+            <TabsContent value="history">
+              <ReturnHistoryPage 
+                data={returnData} 
+                isLoading={isLoading} 
+                error={error} 
+                onRefresh={loadReturnData} 
+                service={service}
+              />
+            </TabsContent>
 
-            <TabPanel>
-              <div className="mt-4">
-                <ReturnHistoryPage service={activeService} />
-              </div>
-            </TabPanel>
+            <TabsContent value="create">
+              <CreateReturnPage 
+                onSuccess={loadReturnData} 
+                service={service}
+              />
+            </TabsContent>
           </Tabs>
         </div>
       </div>

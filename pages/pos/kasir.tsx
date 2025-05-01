@@ -31,8 +31,6 @@ const BarcodeScannerCamera = dynamic(() => import('@/modules/pos/components/Barc
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
-// Import the POS Wrapper for shift management integration
-const POSWrapper = dynamic(() => import('@/modules/pos/components/pos-wrapper'), { ssr: false });
 import ShiftStatus from '@/modules/pos/components/shift-status';
 
 // Icons
@@ -1060,7 +1058,6 @@ const KasirQuantum = () => {
         </div>
       </div>
       
-      </div>
       {/* Product Detail Modal */}
       <ProductDetail
         product={selectedProduct}

@@ -276,28 +276,34 @@ const Finance = () => {
     ],
   });
 
-  // Fetch finance summary data dengan error handling yang lebih robust
-  const fetchFinanceSummary = useCallback(async () => {
-    console.log("Fetching finance data...");
+  // Fetch data from API
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
     
     try {
-      // Set fallback data lebih dulu agar selalu ada data untuk ditampilkan
+      // Fallback data untuk jika ada kesalahan koneksi atau respons API
       const fallbackData = {
-        totalIncome: 875000000,
-        totalExpenses: 620000000,
-        netProfit: 255000000,
-        cashOnHand: 150000000,
-        accountsReceivable: 75000000,
-        accountsPayable: 45000000,
-        assetValue: 950000000,
-        inventoryValue: 450000000
+        totalIncome: 71500000,
+        totalExpenses: 54250000, 
+        netProfit: 17250000,
+        cashOnHand: 10350000,
+        accountsReceivable: 35000000,
+        accountsPayable: 24500000,
+        bankAccounts: 24500000,
+        inventoryValue: 125000000,
+        assetValue: 194850000,
+        profitMargin: 24.13
       };
       
-      // Fallback untuk invoice debt data
+      // Fallback invoice debt data
       const fallbackInvoiceDebt = {
-        totalUnpaid: 78250000,
+        labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
+        values: [60, 30, 10]
+      };
+      
+      // Fallback invoice summary
+      const fallbackInvoiceSummary = {
         overdueInvoices: 35000000,
         upcomingDue: 24500000,
         totalInvoices: 17,
@@ -325,253 +331,160 @@ const Finance = () => {
         { id: 'tx-3', date: '28 Apr 2025', description: 'Konsultasi Pasien', amount: 1750000, type: 'income', category: 'Jasa' }
       ];
       
-      // Set fallback data terlebih dahulu
-      setFinancialData(fallbackData);
-      setInvoiceDebtData(fallbackInvoiceDebt);
-      setPartialPayments(fallbackPartialPayments);
-      setUnpaidInvoices(fallbackUnpaidInvoices);
-      setRecentTransactions(fallbackTransactions);
+      // Attempt to fetch data dari API - gunakan endpoint API yang terintegrasi dengan database
+      const summaryResponse = await fetch(`/api/finance/summary-real?period=${period}&branch=${branch}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        // Add timeout to prevent long loading times
+        signal: AbortSignal.timeout(8000)
+      });
       
-      // Attempt to fetch data dari API - jika gagal, kita sudah punya fallback
-      try {
-        // Fetch financial summary data
-        const summaryResponse = await fetch(`/api/finance/summary?period=${period}&branch=${branch}`);
+      // Jika API merespons dengan sukses
+      if (summaryResponse.ok) {
+        const summaryData = await summaryResponse.json();
+        console.log('Finance data from API:', summaryData);
         
-        if (summaryResponse.ok) {
-          const summaryData = await summaryResponse.json();
+        if (summaryData.data) {
+          // Use data from API response
+          const apiData = summaryData.data;
           
-          // Set financial data dengan validasi
-          if (summaryData) {
-            setFinancialData({
-              totalIncome: summaryData.totalIncome || fallbackData.totalIncome,
-              totalExpenses: summaryData.totalExpenses || fallbackData.totalExpenses, 
-              netProfit: summaryData.netProfit || fallbackData.netProfit,
-              cashOnHand: summaryData.cashOnHand || fallbackData.cashOnHand,
-              accountsReceivable: summaryData.accountsReceivable || fallbackData.accountsReceivable,
-              accountsPayable: summaryData.accountsPayable || fallbackData.accountsPayable,
-              assetValue: summaryData.totalAssets || fallbackData.assetValue,
-              inventoryValue: summaryData.inventoryValue || fallbackData.inventoryValue
-            });
-            
-            // Set monthly summary data
-            if (summaryData.monthlySummary) {
-              setMonthlySummaryData({
-                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'],
-                datasets: [
-                  {
-                    label: 'Pendapatan',
-                    data: summaryData.monthlySummary.income || [40000000, 52000000, 60000000, 65000000, 70000000, 78000000],
-                    borderColor: chartColors.primary,
-                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                    tension: 0.3,
-                    fill: true,
-                  },
-                  {
-                    label: 'Pengeluaran',
-                    data: summaryData.monthlySummary.expense || [30000000, 40000000, 45000000, 50000000, 55000000, 60000000],
-                    borderColor: chartColors.secondary,
-                    backgroundColor: 'rgba(249, 115, 22, 0.1)',
-                    tension: 0.3,
-                    fill: true,
-                  },
-                ],
-              });
-            }
-            
-            // Set revenue by category data
-            if (summaryData.revenueByCategory) {
-              setRevenueByCategory({
-                labels: ['Obat Resep', 'OTC', 'Konsultasi', 'Alat Kesehatan', 'Lainnya'],
-                datasets: [
-                  {
-                    data: [
-                      summaryData.revenueByCategory.prescription || 525000000,
-                      summaryData.revenueByCategory.otc || 218750000,
-                      summaryData.revenueByCategory.consultation || 87500000,
-                      summaryData.revenueByCategory.other || 21875000,
-                      summaryData.revenueByCategory.other || 21875000
-                    ],
-                    backgroundColor: [
-                      'rgba(239, 68, 68, 0.7)',   // Red
-                      'rgba(249, 115, 22, 0.7)',  // Orange
-                      'rgba(251, 146, 60, 0.7)',  // Light Orange
-                      'rgba(252, 165, 165, 0.7)', // Light Red
-                      'rgba(254, 226, 226, 0.7)', // Lightest Red
-                    ],
-                    borderColor: [
-                      '#ef4444',
-                      '#f97316',
-                      '#fb923c',
-                      '#fca5a5',
-                      '#fee2e2',
-                    ],
-                    borderWidth: 1,
-                  },
-                ],
-              });
-            }
-            
-            // Set branches data
-            if (summaryData.branches && Array.isArray(summaryData.branches) && summaryData.branches.length > 0) {
-              setBranches(summaryData.branches);
-            }
-          }
-        }
-      } catch (summaryError) {
-        console.log("Error fetching summary data, using fallback:", summaryError);
-        // Fallback already set above
-      }
-      
-      // Fetch invoice data
-      try {
-        const invoicesResponse = await fetch('/api/finance/invoices');
-        
-        if (invoicesResponse.ok) {
-          const invoiceData = await invoicesResponse.json();
+          // Set financial data
+          setFinancialData({
+            totalIncome: apiData.totalIncome || fallbackData.totalIncome,
+            totalExpenses: apiData.totalExpenses || fallbackData.totalExpenses, 
+            netProfit: apiData.netProfit || fallbackData.netProfit,
+            cashOnHand: apiData.cashOnHand || fallbackData.cashOnHand,
+            accountsReceivable: apiData.accountsReceivable || fallbackData.accountsReceivable,
+            accountsPayable: apiData.accountsPayable || fallbackData.accountsPayable,
+            bankAccounts: apiData.bankAccounts || fallbackData.bankAccounts,
+            inventoryValue: apiData.inventoryValue || fallbackData.inventoryValue,
+            assetValue: apiData.assetValue || fallbackData.assetValue,
+            profitMargin: apiData.profitMargin || fallbackData.profitMargin
+          });
           
-          // Process invoice data
-          if (invoiceData?.invoices && invoiceData.invoices.length > 0) {
-            // Count total invoices and statuses
-            const totalInvoices = invoiceData.invoices.length;
-            const unpaidCount = invoiceData.invoices.filter(inv => inv.paymentStatus === 'pending' || inv.paymentStatus === 'partial').length;
-            const overdueCount = invoiceData.invoices.filter(inv => inv.status === 'overdue').length;
-            const criticalOverdue = invoiceData.invoices.filter(inv => inv.status === 'overdue' && new Date(inv.dueDate) < new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)).length;
-            
-            // Calculate total amount of unpaid invoices
-            const totalUnpaid = invoiceData.invoices
-              .filter(inv => inv.paymentStatus === 'pending' || inv.paymentStatus === 'partial')
-              .reduce((sum, inv) => sum + (inv.remainingAmount || 0), 0);
-            
-            // Calculate amount of overdue invoices
-            const overdueInvoices = invoiceData.invoices
-              .filter(inv => inv.status === 'overdue')
-              .reduce((sum, inv) => sum + (inv.remainingAmount || 0), 0);
-            
-            // Calculate upcoming due invoices
-            const upcomingDue = invoiceData.invoices
-              .filter(inv => 
-                (inv.paymentStatus === 'pending' || inv.paymentStatus === 'partial') && 
-                inv.status !== 'overdue' && 
-                new Date(inv.dueDate) <= new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
-              .reduce((sum, inv) => sum + (inv.remainingAmount || 0), 0);
-            
-            // Update invoice debt data
-            setInvoiceDebtData({
-              totalUnpaid,
-              overdueInvoices,
-              upcomingDue,
-              totalInvoices,
-              overdueCount,
-              criticalOverdue
-            });
-            
-            // Update invoice debt chart data
+          // Set chart data if available
+          if (apiData.invoiceDebtData) {
             setInvoiceDebtChartData({
-              labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
+              ...invoiceDebtChartData,
               datasets: [
                 {
-                  data: [
-                    totalInvoices - unpaidCount, 
-                    unpaidCount - overdueCount, 
-                    overdueCount
-                  ],
-                  backgroundColor: [
-                    'rgba(16, 185, 129, 0.7)',  // Green
-                    'rgba(249, 115, 22, 0.7)',  // Orange
-                    'rgba(239, 68, 68, 0.7)',   // Red
-                  ],
-                  borderColor: [
-                    '#10b981',  // Green
-                    '#f97316',  // Orange
-                    '#ef4444',  // Red
-                  ],
-                  borderWidth: 1,
-                },
-              ],
+                  ...invoiceDebtChartData.datasets[0],
+                  data: apiData.invoiceDebtData.values || fallbackInvoiceDebt.values
+                }
+              ]
             });
             
-            // Set partial payments data - invoices with partial payments
-            const partialInvoices = invoiceData.invoices
-              .filter(inv => inv.paymentStatus === 'partial')
-              .map(inv => ({
-                id: inv.id || `inv-${Math.random().toString(36).substr(2, 9)}`,
-                supplier: inv.supplier || 'Unknown Supplier',
-                total: inv.amount || 0,
-                paid: inv.totalPaid || 0,
-                percentage: Math.round(((inv.totalPaid || 0) / (inv.amount || 1)) * 100),
-                dueDate: inv.dueDate || new Date().toISOString()
-              }));
-            
-            if (partialInvoices.length > 0) {
-              setPartialPayments(partialInvoices);
-            }
-            
-            // Set unpaid invoices data - all pending and partial payment invoices
-            const allUnpaidInvoices = invoiceData.invoices
-              .filter(inv => inv.paymentStatus === 'pending' || inv.paymentStatus === 'partial')
-              .map(inv => ({
-                id: inv.id || `inv-${Math.random().toString(36).substr(2, 9)}`,
-                supplier: inv.supplier || 'Unknown Supplier',
-                total: inv.amount || 0,
-                paid: inv.totalPaid || 0,
-                percentage: Math.round(((inv.totalPaid || 0) / (inv.amount || 1)) * 100),
-                dueDate: inv.dueDate || new Date().toISOString()
-              }));
-            
-            if (allUnpaidInvoices.length > 0) {
-              setUnpaidInvoices(allUnpaidInvoices);
-            }
+            setInvoiceDebtData(apiData.invoiceDebtData);
+          } else {
+            setInvoiceDebtData(fallbackInvoiceDebt);
           }
-        }
-      } catch (invoiceError) {
-        console.log("Error fetching invoice data, using fallback:", invoiceError);
-        // Fallback already set above
-      }
-      
-      // Fetch transactions
-      try {
-        const transactionsResponse = await fetch('/api/finance/transactions?limit=5&sortBy=date&sortOrder=desc');
-        
-        if (transactionsResponse.ok) {
-          const transactionData = await transactionsResponse.json();
           
-          // Process transaction data
-          if (transactionData?.transactions && transactionData.transactions.length > 0) {
-            // Format the transaction data
-            const formattedTransactions = transactionData.transactions.map(tx => ({
-              id: tx.id || `tx-${Math.random().toString(36).substr(2, 9)}`,
-              date: tx.date || new Date().toISOString(),
-              description: tx.description || 'Transaction',
-              amount: tx.amount || 0,
-              type: tx.type || 'income',
-              category: tx.category || 'Other'
-            }));
-            
-            setRecentTransactions(formattedTransactions);
+          // Set transactions if available
+          if (apiData.recentTransactions && apiData.recentTransactions.length > 0) {
+            setRecentTransactions(apiData.recentTransactions);
+          } else {
+            setRecentTransactions(fallbackTransactions);
           }
+          
+          // Set unpaid invoices if available
+          if (apiData.unpaidInvoices && apiData.unpaidInvoices.length > 0) {
+            setUnpaidInvoices(apiData.unpaidInvoices);
+          } else {
+            setUnpaidInvoices(fallbackUnpaidInvoices);
+          }
+          
+          // Set cashflow data if available for monthly summary chart
+          if (apiData.cashflow && apiData.cashflow.length > 0) {
+            const months = apiData.cashflow.map((item: any) => {
+              const date = new Date(item.date);
+              return date.toLocaleString('id-ID', { month: 'short' });
+            });
+            
+            const incomeValues = apiData.cashflow.map((item: any) => item.income);
+            const expenseValues = apiData.cashflow.map((item: any) => item.expense);
+            
+            setMonthlySummaryData({
+              labels: months,
+              datasets: [
+                {
+                  ...monthlySummaryData.datasets[0],
+                  data: incomeValues
+                },
+                {
+                  ...monthlySummaryData.datasets[1],
+                  data: expenseValues
+                }
+              ]
+            });
+          }
+        } else {
+          // Fallback ke mock data jika struktur response tidak sesuai
+          setFinancialData(fallbackData);
+          setInvoiceDebtData(fallbackInvoiceDebt);
+          setPartialPayments(fallbackPartialPayments);
+          setUnpaidInvoices(fallbackUnpaidInvoices);
+          setRecentTransactions(fallbackTransactions);
         }
-      } catch (transactionError) {
-        console.log("Error fetching transaction data, using fallback:", transactionError);
-        // Fallback already set above
+      } else {
+        // Jika response tidak OK, gunakan fallback data
+        console.error("Error fetching finance data:", summaryResponse.statusText);
+        setFinancialData(fallbackData);
+        setInvoiceDebtData(fallbackInvoiceDebt);
+        setPartialPayments(fallbackPartialPayments);
+        setUnpaidInvoices(fallbackUnpaidInvoices);
+        setRecentTransactions(fallbackTransactions);
       }
-      
-      // Clear any errors since we have data (even if it's just fallback data)
-      setError(null);
-      console.log("Data fetched/fallback initialized successfully");
     } catch (err) {
-      console.error('Error in fetchFinanceSummary:', err);
-      // Keep silently using fallback data but show error for the user
-      setError('Gagal memuat data keuangan secara penuh. Beberapa data mungkin tidak akurat.');
+      console.error("Error in fetchData:", err);
+      setError("Terjadi kesalahan saat mengambil data keuangan. Silakan coba lagi nanti.");
+      
+      // Set fallback data jika terjadi error
+      setFinancialData({
+        totalIncome: 71500000,
+        totalExpenses: 54250000, 
+        netProfit: 17250000,
+        cashOnHand: 10350000,
+        accountsReceivable: 35000000,
+        accountsPayable: 24500000,
+        bankAccounts: 24500000,
+        inventoryValue: 125000000,
+        assetValue: 194850000,
+        profitMargin: 24.13
+      });
+      
+      setInvoiceDebtData({
+        labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
+        values: [60, 30, 10]
+      });
+      
+      setPartialPayments([
+        { id: 'default-1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
+        { id: 'default-2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' }
+      ]);
+      
+      setUnpaidInvoices([
+        { id: 'default-1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
+        { id: 'default-2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' },
+        { id: 'default-3', supplier: 'PT Alkes Indonesia', total: 18750000, paid: 9375000, percentage: 50, dueDate: '05 May 2025' }
+      ]);
+      
+      setRecentTransactions([
+        { id: 'tx-1', date: '30 Apr 2025', description: 'Penjualan Obat', amount: 5270000, type: 'income', category: 'Penjualan' },
+        { id: 'tx-2', date: '29 Apr 2025', description: 'Pembayaran Supplier', amount: 12350000, type: 'expense', category: 'Supplier' },
+        { id: 'tx-3', date: '28 Apr 2025', description: 'Konsultasi Pasien', amount: 1750000, type: 'income', category: 'Jasa' }
+      ]);
     } finally {
       setLoading(false);
     }
-  }, [period, branch, chartColors]);
+  }, [period, branch, invoiceDebtChartData, monthlySummaryData]);
 
   // Initial data fetch on component mount and when period/branch changes
   useEffect(() => {
     console.log("Finance component mounted or dependencies changed");
-    fetchFinanceSummary();
-  }, [fetchFinanceSummary]);
+    fetchData();
+  }, [fetchData]);
 
   // Handle filter changes  
   const handleBranchChange = (e) => {
@@ -583,7 +496,7 @@ const Finance = () => {
   };
   
   const handleApplyFilter = () => {
-    fetchFinanceSummary();
+    fetchData();
   };
 
   return (
@@ -641,7 +554,7 @@ const Finance = () => {
                 onClick={() => {
                   setLoading(true);
                   setError(null);
-                  fetchFinanceSummary();
+                  fetchData();
                 }}
                 className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-6 py-2 rounded-md font-medium hover:from-red-700 hover:to-orange-600 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-opacity-50"
               >
