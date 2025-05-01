@@ -43,6 +43,7 @@ model Tenant {
   taxPayments          TaxPayment[]
   integrations         Integration[]
   integrationSyncLogs  IntegrationSyncLog[]
+  financeLedgerEntries FinanceLedgerEntry[]
   
   // Purchasing Module Relations
   purchaseOrders      PurchaseOrder[]
@@ -298,19 +299,18 @@ model FinanceTransferFrom {
 }
 
 model FinanceTransferTo {
-  id               String           @id @default(uuid())
-  transferDate     DateTime
-  amount           Float
-  description      String?
-  sourceAccount    String
-  destAccount      FinanceAccount   @relation(fields: [destAccountId], references: [id])
-  destAccountId    String
-  reference        String?
-  attachment       String?
-  tenant           Tenant?          @relation(fields: [tenantId], references: [id])
-  tenantId         String?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id              String   @id @default(uuid())
+  fromId          String
+  transferFrom    FinanceTransferFrom @relation(fields: [fromId], references: [id], onDelete: Cascade)
+  accountName     String
+  amount          Float
+  date            DateTime
+  description     String?
+  reference       String?
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 // Currency Module
@@ -588,4 +588,28 @@ model SupplierAnalysis {
   // Timestamps
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
+}
+
+// Model untuk entri jurnal buku besar
+model FinanceLedgerEntry {
+  id              String    @id
+  entryDate       DateTime
+  referenceNumber String
+  description     String
+  account         String
+  accountCode     String?
+  debit           Float
+  credit          Float
+  branch          String?
+  status          String    @default("pending")  // verified, pending, rejected
+  transactionType String?
+  documentNumber  String?
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId])
+  @@index([entryDate])
+  @@index([referenceNumber])
 }

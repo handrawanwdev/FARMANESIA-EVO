@@ -139,47 +139,154 @@ const getCategoryIcon = (category: string) => {
 };
 
 const FinanceExpensesPage: NextPage = () => {
-  const [totalExpense, setTotalExpense] = useState<number>(0);
-  const [searchTerm, setSearchTerm] = useState<string>('');
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [itemsPerPage, setItemsPerPage] = useState<number>(5);
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>(null);
+  // State variables
+  const [expenseTransactions, setExpenseTransactions] = useState<any[]>(mockExpenseTransactions);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' }>({
+    key: 'date',
+    direction: 'descending'
+  });
   const [viewExpenseDialog, setViewExpenseDialog] = useState<boolean>(false);
   const [editExpenseDialog, setEditExpenseDialog] = useState<boolean>(false);
   const [addExpenseDialog, setAddExpenseDialog] = useState<boolean>(false);
   const [selectedExpense, setSelectedExpense] = useState<any>(null);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
   
-  // Form state for new expense
+  // Definisikan chart data state berdasarkan data mock
+  const [expenseTimeChartData, setExpenseTimeChartData] = useState(expenseChartData);
+  const [expenseCategoryChartData, setExpenseCategoryChartData] = useState(expenseCategoryData);
+  
+  // Form state for expense
   const [formData, setFormData] = useState<{
+    id?: string;
     description: string;
-    amount: number;
+    amount: string;
     category: string;
     paymentMethod: string;
     date: string;
     notes: string;
-    reference: string;
     receipt: File | null;
   }>({
     description: '',
-    amount: 0,
+    amount: '',
     category: '',
     paymentMethod: '',
     date: new Date().toISOString().split('T')[0],
     notes: '',
-    reference: '',
     receipt: null
   });
 
+  // State untuk total pengeluaran
+  const [totalExpense, setTotalExpense] = useState<number>(0);
+  const [summaryData, setSummaryData] = useState({
+    totalExpenses: 0,
+    previousPeriodExpenses: 0,
+    percentageChange: 0,
+    isIncrease: true,
+    largestCategory: '-',
+    largestExpense: '-'
+  });
+
+  // References for charts
+  const lineChartRef = useRef<any>(null);
+  const doughnutChartRef = useRef<any>(null);
+
+  // Fetch expenses data from API
   useEffect(() => {
-    // Calculate total expense from mock data
-    const total = mockExpenseTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-    setTotalExpense(total);
+    const fetchExpenseData = async () => {
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Set fallback data first
+        setExpenseTransactions(mockExpenseTransactions);
+        setTotalExpense(mockExpenseTransactions.reduce((sum, item) => sum + item.amount, 0));
+        
+        // Try to fetch from API
+        const response = await fetch('/api/finance/expenses');
+        
+        if (response.ok) {
+          const data = await response.json();
+          
+          // Update expense transactions
+          if (data.transactions && Array.isArray(data.transactions) && data.transactions.length > 0) {
+            setExpenseTransactions(data.transactions);
+            console.log('Fetched expense transactions:', data.transactions.length);
+          }
+          
+          // Update summary data
+          if (data.summary) {
+            setSummaryData({
+              totalExpenses: data.summary.totalExpenses || 0,
+              previousPeriodExpenses: data.summary.previousPeriodExpenses || 0,
+              percentageChange: data.summary.percentageChange || 0,
+              isIncrease: data.summary.isIncrease,
+              largestCategory: data.summary.largestCategory || '-',
+              largestExpense: data.summary.largestExpense || '-'
+            });
+            
+            setTotalExpense(data.summary.totalExpenses);
+          }
+          
+          // Update chart data
+          if (data.chartData) {
+            // Update time chart data
+            if (data.chartData.monthlyExpenses) {
+              setExpenseTimeChartData(prev => ({
+                ...prev,
+                datasets: [{
+                  ...prev.datasets[0],
+                  data: data.chartData.monthlyExpenses
+                }]
+              }));
+            }
+            
+            // Update category chart data
+            if (data.chartData.categoryDistribution) {
+              setExpenseCategoryChartData(prev => ({
+                ...prev,
+                datasets: [{
+                  ...prev.datasets[0],
+                  data: data.chartData.categoryDistribution
+                }]
+              }));
+            }
+          }
+        } else {
+          // Handle API error but keep using fallback data
+          console.error('Failed to fetch expense data:', response.statusText);
+          setError('Gagal memuat data pengeluaran dari server. Menggunakan data lokal.');
+        }
+      } catch (err) {
+        console.error('Error fetching expense data:', err);
+        setError('Terjadi kesalahan saat memuat data. Menggunakan data lokal.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchExpenseData();
+  }, []);
+  
+  // Cleanup charts on unmount
+  useEffect(() => {
+    return () => {
+      if (lineChartRef.current) {
+        lineChartRef.current.destroy();
+      }
+      if (doughnutChartRef.current) {
+        doughnutChartRef.current.destroy();
+      }
+    };
   }, []);
 
   // Function to handle sorting
   const requestSort = (key: string) => {
     let direction: 'ascending' | 'descending' = 'ascending';
-    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
       direction = 'descending';
     }
     setSortConfig({ key, direction });
@@ -200,27 +307,28 @@ const FinanceExpensesPage: NextPage = () => {
     });
   };
 
-  // Function to handle pagination
+  // Get current expenses for pagination
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
 
-  // Apply sorting and pagination
-  const sortedExpenses = getSortedItems(mockExpenseTransactions);
-  const filteredExpenses = sortedExpenses.filter(transaction => {
+  // Apply sorting and filtering
+  const filteredExpenses = expenseTransactions.filter(expense => {
     const searchLower = searchTerm.toLowerCase();
     return (
-      transaction.id.toLowerCase().includes(searchLower) ||
-      transaction.description.toLowerCase().includes(searchLower) ||
-      transaction.category.toLowerCase().includes(searchLower) ||
-      transaction.paymentMethod.toLowerCase().includes(searchLower) ||
-      transaction.date.toLowerCase().includes(searchLower)
+      expense.id.toLowerCase().includes(searchLower) ||
+      expense.description.toLowerCase().includes(searchLower) ||
+      expense.category.toLowerCase().includes(searchLower) ||
+      expense.paymentMethod.toLowerCase().includes(searchLower)
     );
   });
-  const currentExpenses = filteredExpenses.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredExpenses.length / itemsPerPage);
+  
+  const sortedExpenses = getSortedItems(filteredExpenses);
+  const currentExpenses = sortedExpenses.slice(indexOfFirstItem, indexOfLastItem);
 
   // Function to handle page change
-  const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+  };
 
   // Function to handle view expense
   const handleViewExpense = (expense: any) => {
@@ -232,51 +340,126 @@ const FinanceExpensesPage: NextPage = () => {
   const handleEditExpense = (expense: any) => {
     setSelectedExpense(expense);
     setFormData({
+      id: expense.id,
       description: expense.description,
       amount: expense.amount.toString(),
       category: expense.category,
       paymentMethod: expense.paymentMethod,
-      date: expense.date,
+      date: formatDateToISO(expense.date),
       notes: expense.notes || '',
-      reference: expense.reference || '',
       receipt: null
     });
     setEditExpenseDialog(true);
   };
 
-  // Function to handle update expense
-  const handleUpdateExpense = (e: React.FormEvent) => {
+  // Function to format date to ISO for form
+  const formatDateToISO = (dateString: string) => {
+    // Handle different date formats
+    try {
+      const parts = dateString.split(' ');
+      const day = parseInt(parts[0]);
+      const monthMap: {[key: string]: string} = {
+        'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'Mei': '05', 'Jun': '06',
+        'Jul': '07', 'Agu': '08', 'Sep': '09', 'Okt': '10', 'Nov': '11', 'Des': '12'
+      };
+      const month = monthMap[parts[1]];
+      const year = parts[2];
+      
+      if (day && month && year) {
+        return `${year}-${month}-${day.toString().padStart(2, '0')}`;
+      }
+    } catch {
+      return dateString; // Return as is if parsing fails
+    }
+  };
+
+  // Handle form submission
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simulasi update expense
-    // Pada implementasi sebenarnya, update ke API/database
-  
-    // Reset state
-    setEditExpenseDialog(false);
-    setSelectedExpense(null);
-  
-    // Reset form data
-    setFormData({
-      description: '',
-      amount: 0,
-      category: '',
-      paymentMethod: '',
-      date: new Date().toISOString().split('T')[0],
-      notes: '',
-      reference: '',
-      receipt: null
-    });
-  
-    // Show toast/notification
-    alert('Pengeluaran berhasil diperbarui!');
+    
+    try {
+      // Prepare expense data
+      const expenseData = {
+        id: formData.id, // Will be undefined for new expenses
+        description: formData.description,
+        amount: parseFloat(formData.amount),
+        category: formData.category,
+        paymentMethod: formData.paymentMethod,
+        date: formData.date,
+        notes: formData.notes
+      };
+      
+      // Determine if this is an update or new expense
+      const isUpdate = !!formData.id;
+      
+      // First update UI for immediate feedback
+      if (isUpdate) {
+        setExpenseTransactions(prev => 
+          prev.map(item => item.id === expenseData.id ? {
+            ...expenseData,
+            date: formatDate(new Date(expenseData.date))
+          } : item)
+        );
+      } else {
+        // Create a temporary ID for new expense
+        const newId = `EXP-${Date.now()}`;
+        setExpenseTransactions(prev => [
+          {
+            ...expenseData,
+            id: newId,
+            date: formatDate(new Date(expenseData.date))
+          },
+          ...prev
+        ]);
+      }
+      
+      // Then send to API
+      const response = await fetch('/api/finance/expenses', {
+        method: isUpdate ? 'PUT' : 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(expenseData)
+      });
+      
+      if (!response.ok) {
+        console.error('API error:', response.statusText);
+        // Already updated UI, so just show a toast/alert
+      } else {
+        console.log(`Expense ${isUpdate ? 'updated' : 'created'} successfully`);
+      }
+      
+      // Close dialog and reset form
+      setAddExpenseDialog(false);
+      setEditExpenseDialog(false);
+      setFormData({
+        description: '',
+        amount: '',
+        category: '',
+        paymentMethod: '',
+        date: new Date().toISOString().split('T')[0],
+        notes: '',
+        receipt: null
+      });
+      
+    } catch (err) {
+      console.error('Error submitting expense:', err);
+      // Show error message
+    }
   };
 
   // Function to format date
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
+    } catch {
+      return dateString; // Return as is if parsing fails
+    }
   };
 
   // Function to format currency
@@ -284,14 +467,13 @@ const FinanceExpensesPage: NextPage = () => {
     return new Intl.NumberFormat('id-ID', {
       style: 'currency',
       currency: 'IDR',
-      minimumFractionDigits: 0,
+      minimumFractionDigits: 0
     }).format(amount);
   };
 
   // Handle input changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   // Handle select changes
@@ -305,158 +487,6 @@ const FinanceExpensesPage: NextPage = () => {
       setFormData({ ...formData, receipt: e.target.files[0] });
     }
   };
-
-  // Handle form submission
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('Form submitted with data:', formData);
-    // Here you would typically make an API call to save the expense
-    setAddExpenseDialog(false);
-    // Reset form
-    setFormData({
-      description: '',
-      amount: 0,
-      category: '',
-      paymentMethod: '',
-      date: new Date().toISOString().split('T')[0],
-      notes: '',
-      reference: '',
-      receipt: null
-    });
-  };
-
-  // Chart configurations
-  const expenseChartOptions = {
-    scales: {
-      y: {
-        beginAtZero: true,
-        grid: {
-          color: 'rgba(249, 115, 22, 0.1)',
-        },
-        ticks: {
-          callback: function(value: any) {
-            return 'Rp' + value.toLocaleString('id-ID');
-          }
-        }
-      },
-      x: {
-        grid: {
-          display: false
-        }
-      }
-    },
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        labels: {
-          boxWidth: 10,
-          usePointStyle: true,
-        },
-      },
-    },
-    maintainAspectRatio: false,
-    responsive: true,
-  };
-
-  const pieChartOptions = {
-    plugins: {
-      legend: {
-        position: 'right' as const,
-        labels: {
-          boxWidth: 10,
-          usePointStyle: true,
-          padding: 20,
-        },
-      },
-    },
-    maintainAspectRatio: false,
-    cutout: '65%',
-  };
-
-  // Chart references
-  const lineChartRef = useRef<any>(null);
-  const doughnutChartRef = useRef<any>(null);
-
-  // Fungsi untuk menghasilkan template data pengeluaran
-  const generateExpenseTemplate = () => {
-    return [
-      {
-        id: "EXP-TEMPLATE-001",
-        date: "2025-03-27", // Format YYYY-MM-DD
-        description: "Contoh Deskripsi Pengeluaran",
-        amount: 1000000,
-        category: "Pembelian Produk", // Harus sesuai dengan kategori yang tersedia
-        paymentMethod: "Cash", // Cash, Transfer, atau Card
-        notes: "Catatan tambahan jika ada",
-        reference: "Nomor referensi jika ada"
-      },
-      {
-        id: "EXP-TEMPLATE-002",
-        date: "2025-03-26",
-        description: "Contoh Deskripsi Pengeluaran Lain",
-        amount: 500000,
-        category: "Operasional",
-        paymentMethod: "Transfer",
-        notes: "",
-        reference: ""
-      }
-    ];
-  };
-
-  // Fungsi untuk menangani import data pengeluaran
-  const handleImportExpenses = (importedData: any[]) => {
-    // Pada implementasi nyata, Anda akan menyimpan data ini ke database
-    // Untuk contoh, kita hanya menampilkan alert
-    console.log("Data yang diimpor:", importedData);
-    alert(`${importedData.length} data pengeluaran berhasil diimpor!`);
-  };
-
-  // Menyiapkan data untuk export
-  const prepareExportData = () => {
-    return mockExpenseTransactions.map(expense => ({
-      ID: expense.id,
-      Tanggal: new Date(expense.date).toLocaleDateString('id-ID'),
-      Deskripsi: expense.description,
-      Kategori: expense.category,
-      'Metode Pembayaran': expense.paymentMethod,
-      Jumlah: expense.amount,
-      Catatan: expense.notes || '',
-      Referensi: expense.reference || ''
-    }));
-  };
-
-  // Header untuk PDF export
-  const pdfHeaders = [
-    'ID', 'Tanggal', 'Deskripsi', 'Kategori', 'Metode Pembayaran', 'Jumlah', 'Catatan', 'Referensi'
-  ];
-
-  // Mapping untuk PDF row data
-  const pdfMappingExpense = (item: any) => [
-    item.ID,
-    item.Tanggal,
-    item.Deskripsi,
-    item.Kategori,
-    item['Metode Pembayaran'],
-    new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-    }).format(item.Jumlah),
-    item.Catatan,
-    item.Referensi
-  ];
-
-  // Cleanup charts on unmount to prevent duplicate chart error
-  useEffect(() => {
-    return () => {
-      if (lineChartRef.current) {
-        lineChartRef.current.destroy();
-      }
-      if (doughnutChartRef.current) {
-        doughnutChartRef.current.destroy();
-      }
-    };
-  }, []);
 
   return (
     <FinanceLayout>
@@ -520,8 +550,38 @@ const FinanceExpensesPage: NextPage = () => {
             <CardContent className="p-6">
               <div className="h-[250px]">
                 <Line 
-                  data={expenseChartData} 
-                  options={expenseChartOptions}
+                  data={expenseTimeChartData} 
+                  options={{
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        grid: {
+                          color: 'rgba(249, 115, 22, 0.1)',
+                        },
+                        ticks: {
+                          callback: function(value: any) {
+                            return 'Rp' + value.toLocaleString('id-ID');
+                          }
+                        }
+                      },
+                      x: {
+                        grid: {
+                          display: false
+                        }
+                      }
+                    },
+                    plugins: {
+                      legend: {
+                        position: 'top' as const,
+                        labels: {
+                          boxWidth: 10,
+                          usePointStyle: true,
+                        },
+                      },
+                    },
+                    maintainAspectRatio: false,
+                    responsive: true,
+                  }}
                   ref={lineChartRef}
                 />
               </div>
@@ -552,8 +612,21 @@ const FinanceExpensesPage: NextPage = () => {
             <CardContent className="p-6">
               <div className="h-[250px] relative">
                 <Doughnut 
-                  data={expenseCategoryData} 
-                  options={pieChartOptions}
+                  data={expenseCategoryChartData} 
+                  options={{
+                    plugins: {
+                      legend: {
+                        position: 'right' as const,
+                        labels: {
+                          boxWidth: 10,
+                          usePointStyle: true,
+                          padding: 20,
+                        },
+                      },
+                    },
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                  }}
                   ref={doughnutChartRef} 
                 />
                 
@@ -586,7 +659,9 @@ const FinanceExpensesPage: NextPage = () => {
                 </div>
                 <div>
                   <CardTitle className="text-lg font-bold text-orange-800">Transaksi Pengeluaran</CardTitle>
-                  <CardDescription className="text-orange-600/70">Daftar transaksi pengeluaran bulan ini</CardDescription>
+                  <CardDescription className="text-orange-600">
+                    Daftar transaksi pengeluaran bulan ini
+                  </CardDescription>
                 </div>
               </div>
               
@@ -608,21 +683,67 @@ const FinanceExpensesPage: NextPage = () => {
                   <FaPlus className="mr-2 h-4 w-4" /> Tambah Pengeluaran
                 </Button>
                 <ExportDataDropdown 
-                  data={prepareExportData()}
+                  data={expenseTransactions.map(expense => ({
+                    ID: expense.id,
+                    Tanggal: formatDate(expense.date),
+                    Deskripsi: expense.description,
+                    Kategori: expense.category,
+                    'Metode Pembayaran': expense.paymentMethod,
+                    Jumlah: expense.amount,
+                    Catatan: expense.notes || '',
+                    Referensi: expense.reference || ''
+                  }))}
                   filename="Laporan_Pengeluaran"
                   pdfTitle="Laporan Pengeluaran"
-                  pdfHeaders={pdfHeaders}
-                  pdfMapping={pdfMappingExpense}
+                  pdfHeaders={[
+                    'ID', 'Tanggal', 'Deskripsi', 'Kategori', 'Metode Pembayaran', 'Jumlah', 'Catatan', 'Referensi'
+                  ]}
+                  pdfMapping={(item: any) => [
+                    item.ID,
+                    item.Tanggal,
+                    item.Deskripsi,
+                    item.Kategori,
+                    item['Metode Pembayaran'],
+                    formatCurrency(item.Jumlah),
+                    item.Catatan,
+                    item.Referensi
+                  ]}
                   buttonVariant="gradient"
                   buttonSize="default"
                   buttonClassName="bg-gradient-to-r from-orange-500 to-amber-500"
                   align="end"
                 />
                 <ImportDataDialog 
-                  onImport={handleImportExpenses}
-                  generateTemplate={generateExpenseTemplate}
+                  onImport={(importedData: any[]) => {
+                    console.log("Data yang diimpor:", importedData);
+                    alert(`${importedData.length} data pengeluaran berhasil diimpor!`);
+                  }}
+                  generateTemplate={() => [
+                    {
+                      id: "EXP-TEMPLATE-001",
+                      date: "2025-03-27", // Format YYYY-MM-DD
+                      description: "Contoh Deskripsi Pengeluaran",
+                      amount: 1000000,
+                      category: "Pembelian Produk", // Harus sesuai dengan kategori yang tersedia
+                      paymentMethod: "Cash", // Cash, Transfer, atau Card
+                      notes: "Catatan tambahan jika ada",
+                      reference: "Nomor referensi jika ada"
+                    },
+                    {
+                      id: "EXP-TEMPLATE-002",
+                      date: "2025-03-26",
+                      description: "Contoh Deskripsi Pengeluaran Lain",
+                      amount: 500000,
+                      category: "Operasional",
+                      paymentMethod: "Transfer",
+                      notes: "",
+                      reference: ""
+                    }
+                  ]}
                   templateFilename="Template_Import_Pengeluaran"
-                  templateHeaders={["ID", "Tanggal", "Deskripsi", "Jumlah", "Kategori", "Metode Pembayaran", "Catatan", "Referensi"]}
+                  templateHeaders={[
+                    "ID", "Tanggal", "Deskripsi", "Jumlah", "Kategori", "Metode Pembayaran", "Catatan", "Referensi"
+                  ]}
                   title="Import Data Pengeluaran"
                   description="Upload file data pengeluaran sesuai format template"
                   trigger={
@@ -698,11 +819,7 @@ const FinanceExpensesPage: NextPage = () => {
                   {currentExpenses.map((transaction) => (
                     <TableRow key={transaction.id} className="hover:bg-orange-50 border-b border-orange-100">
                       <TableCell className="font-medium py-3">
-                        {new Date(transaction.date).toLocaleDateString('id-ID', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
+                        {formatDate(transaction.date)}
                       </TableCell>
                       <TableCell className="py-3">
                         <div className="flex flex-col">
@@ -711,11 +828,7 @@ const FinanceExpensesPage: NextPage = () => {
                         </div>
                       </TableCell>
                       <TableCell className="py-3 font-semibold text-orange-600">
-                        {new Intl.NumberFormat('id-ID', {
-                          style: 'currency',
-                          currency: 'IDR',
-                          minimumFractionDigits: 0,
-                        }).format(transaction.amount)}
+                        {formatCurrency(transaction.amount)}
                       </TableCell>
                       <TableCell className="py-3">
                         <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
@@ -799,14 +912,14 @@ const FinanceExpensesPage: NextPage = () => {
                   >
                     <FaArrowLeft className="h-3 w-3" />
                   </Button>
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  {Array.from({ length: Math.min(5, Math.ceil(filteredExpenses.length / itemsPerPage)) }, (_, i) => {
                     const pageToShow = currentPage <= 3
                       ? i + 1
-                      : currentPage >= totalPages - 2
-                        ? totalPages - 4 + i
+                      : currentPage >= Math.ceil(filteredExpenses.length / itemsPerPage) - 2
+                        ? Math.ceil(filteredExpenses.length / itemsPerPage) - 4 + i
                         : currentPage - 2 + i;
                     
-                    if (pageToShow <= totalPages && pageToShow > 0) {
+                    if (pageToShow <= Math.ceil(filteredExpenses.length / itemsPerPage) && pageToShow > 0) {
                       return (
                         <Button
                           key={pageToShow}
@@ -827,8 +940,8 @@ const FinanceExpensesPage: NextPage = () => {
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={() => paginate(Math.min(totalPages, currentPage + 1))}
-                    disabled={currentPage === totalPages}
+                    onClick={() => paginate(Math.min(Math.ceil(filteredExpenses.length / itemsPerPage), currentPage + 1))}
+                    disabled={currentPage === Math.ceil(filteredExpenses.length / itemsPerPage)}
                     className="h-8 w-8 rounded-l-none border-orange-200"
                   >
                     <FaArrowRight className="h-3 w-3" />
@@ -1013,7 +1126,7 @@ const FinanceExpensesPage: NextPage = () => {
               </div>
             </DialogHeader>
 
-            <form onSubmit={handleUpdateExpense} className="mt-6">
+            <form onSubmit={handleSubmit} className="mt-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Left Column */}
                 <div className="space-y-6">
@@ -1474,6 +1587,81 @@ const FinanceExpensesPage: NextPage = () => {
                 </div>
               </div>
             </form>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog untuk hapus pengeluaran */}
+      <Dialog open={!!selectedExpense && viewExpenseDialog === false && editExpenseDialog === false} onOpenChange={() => setSelectedExpense(null)}>
+        <DialogContent className="p-0 max-w-3xl">
+          {/* Top decorative gradient */}
+          <div className="h-2 w-full bg-gradient-to-r from-red-400 via-red-500 to-red-400"></div>
+          
+          {/* Decorative elements */}
+          <div className="absolute top-0 right-0 w-40 h-40 bg-red-200 rounded-full opacity-20 transform translate-x-16 -translate-y-16 z-0"></div>
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-red-100 rounded-full opacity-30"></div>
+          
+          <div className="p-6 relative z-10">
+            <DialogHeader className="flex flex-row items-center mb-6">
+              <div className="h-12 w-1.5 bg-gradient-to-b from-red-500 to-red-400 rounded-full mr-4"></div>
+              <div>
+                <DialogTitle className="text-2xl font-bold text-red-800">Hapus Pengeluaran</DialogTitle>
+                <DialogDescription className="text-red-600">
+                  Apakah Anda yakin ingin menghapus pengeluaran ini?
+                </DialogDescription>
+              </div>
+            </DialogHeader>
+
+            {selectedExpense && (
+              <div className="my-4 p-4 bg-red-50 border border-red-100 rounded-md">
+                <p className="font-semibold">{selectedExpense.description}</p>
+                <p className="text-sm text-gray-600">{selectedExpense.date}</p>
+                <p className="text-orange-600 font-medium mt-2">
+                  {formatCurrency(selectedExpense.amount)}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-8 flex justify-end gap-3">
+              <Button 
+                variant="outline" 
+                onClick={() => setSelectedExpense(null)}
+                className="border-gray-200"
+              >
+                Batal
+              </Button>
+              <Button 
+                onClick={async () => {
+                  if (selectedExpense) {
+                    try {
+                      // First update UI for immediate feedback
+                      setExpenseTransactions(prev => 
+                        prev.filter(item => item.id !== selectedExpense.id)
+                      );
+                      
+                      // Then send to API
+                      const response = await fetch(`/api/finance/expenses?id=${selectedExpense.id}`, {
+                        method: 'DELETE',
+                      });
+                      
+                      if (!response.ok) {
+                        console.error('API error:', response.statusText);
+                        // Show error message, but UI already updated
+                      } else {
+                        console.log('Expense deleted successfully');
+                      }
+                    } catch (err) {
+                      console.error('Error deleting expense:', err);
+                    } finally {
+                      setSelectedExpense(null);
+                    }
+                  }
+                }}
+                className="bg-red-600 text-white hover:bg-red-700"
+              >
+                <FaTrash className="mr-2 h-4 w-4" /> Hapus
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
