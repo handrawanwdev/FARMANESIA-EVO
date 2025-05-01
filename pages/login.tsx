@@ -1,4 +1,3 @@
-
 import { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -20,6 +19,9 @@ import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { TbEyeFilled, TbEyeOff } from "@/components/common/Icons";
 import LoginBanner from "@/components/login/LoginBanner";
+import { toast } from "react-hot-toast";
+import { useRouter } from "next/router";
+import { useEffect } from "react";
 
 export const metadata: Metadata = {
   title: "Authentication",
@@ -27,8 +29,43 @@ export const metadata: Metadata = {
 }
 
 export default function AuthenticationPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
-  const [password, setPassword] = useState('')
+  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    rememberMe: false
+  });
+
+  useEffect(() => {
+    // Automatically redirect to the new login selector
+    router.push('/auth/login');
+  }, [router]);
+
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData({
+      ...formData,
+      [name]: type === 'checkbox' ? checked : value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      // Redirect to new login page instead of processing the login here
+      router.push('/auth/login');
+    } catch (error) {
+      console.error('Login error:', error);
+      toast.error('Terjadi kesalahan, silakan coba lagi');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <>
       <div className="md:hidden bg-gradient-to-br from-red-600 to-orange-500 h-screen flex items-center justify-center p-6">
@@ -48,49 +85,37 @@ export default function AuthenticationPage() {
               Sign in
             </CardTitle>
             <CardDescription className="text-center">
-              Enter your email and password to login
+              Mengalihkan ke halaman login baru...
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email-mobile">Email</Label>
-              <Input id="email-mobile" type="email" placeholder="" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password-mobile">Password</Label>
-              <div className="relative">
-                <Input id="password-mobile" type={showPassword ? "text" : "password"} className="pr-12" />
-                <Button variant='ghost' className="absolute right-0 top-0 hover:bg-transparent" onClick={() => {
-                  setShowPassword(!showPassword);
-                }}>
-                  {showPassword ? <TbEyeOff /> : <TbEyeFilled />}
-                </Button>
-              </div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="terms-mobile" />
-              <label
-                htmlFor="terms-mobile"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                Remember me
-              </label>
+            <div className="flex items-center justify-center py-4">
+              <svg className="animate-spin h-5 w-5 mr-3 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <span>Mohon tunggu sebentar...</span>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col">
-            <Button className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">Login</Button>
+            <Button 
+              className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+              onClick={() => router.push('/auth/login')}
+            >
+              Lanjutkan ke Login
+            </Button>
           </CardFooter>
         </Card>
       </div>
       <div className="container relative hidden h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
         <Link
-          href="/examples/authentication"
+          href="/"
           className={cn(
             buttonVariants({ variant: "ghost" }),
             "absolute right-4 top-4 md:right-8 md:top-8"
           )}
         >
-          Login
+          Beranda
         </Link>
         <LoginBanner />
         <div className="lg:p-8">
@@ -126,50 +151,37 @@ export default function AuthenticationPage() {
                   </div>
                 </motion.div>
                 <CardTitle className="text-2xl text-center">
-                  Sign in
+                  Farmanesia
                 </CardTitle>
                 <CardDescription className="text-center">
-                  Enter your email and password to login
+                  Mengalihkan ke halaman login baru...
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" placeholder="" />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="password">Password</Label>
-                  <div className="relative">
-                    <Input id="password" type={showPassword ? "text" : "password"} className="pr-12" />
-                    <Button variant='ghost' className="absolute right-0 top-0 hover:bg-transparent" onClick={() => {
-                      setShowPassword(!showPassword);
-                    }}>
-                      {showPassword ? <TbEyeOff /> : <TbEyeFilled />}
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="terms" />
-                  <label
-                    htmlFor="terms"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    Remember me
-                  </label>
+                <div className="flex items-center justify-center py-4">
+                  <svg className="animate-spin h-5 w-5 mr-3 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  <span>Mohon tunggu sebentar...</span>
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col">
-                <Button className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 transition-all duration-300">Login</Button>
+                <Button 
+                  className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 transition-all duration-300"
+                  onClick={() => router.push('/auth/login')}
+                >
+                  Lanjutkan ke Login
+                </Button>
                 <p className="mt-2 text-xs text-center text-gray-700">
                   {" "}
-                  Do not have an account?{" "}
-                  <span className=" text-blue-600 hover:underline">
-                    Sign up
-                  </span>
+                  Belum memiliki akun?{" "}
+                  <Link href="/partner-apply" className="text-blue-600 hover:underline">
+                    Daftar sebagai partner
+                  </Link>
                 </p>
               </CardFooter>
             </Card>
-
 
             <motion.p 
               initial={{ opacity: 0 }}
@@ -177,19 +189,19 @@ export default function AuthenticationPage() {
               transition={{ duration: 0.5, delay: 0.5 }}
               className="px-8 text-center text-sm text-muted-foreground"
             >
-              By clicking continue, you agree to our{" "}
+              Dengan melanjutkan, Anda menyetujui{" "}
               <Link
                 href="/terms"
                 className="text-red-600 hover:text-orange-500 underline underline-offset-4 transition-colors duration-300"
               >
-                Terms of Service
+                Syarat dan Ketentuan
               </Link>{" "}
-              and{" "}
+              dan{" "}
               <Link
                 href="/privacy"
                 className="text-red-600 hover:text-orange-500 underline underline-offset-4 transition-colors duration-300"
               >
-                Privacy Policy
+                Kebijakan Privasi
               </Link>
               .
             </motion.p>
