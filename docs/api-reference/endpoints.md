@@ -1,0 +1,135 @@
+# Daftar Endpoint API FARMANESIA-EVO
+
+Berikut adalah daftar lengkap API endpoint yang tersedia di aplikasi FARMANESIA-EVO, dikelompokkan berdasarkan modul.
+
+## Modul Finance
+
+### Currency
+- `GET /api/finance/currency` - Mendapatkan daftar mata uang
+- `GET /api/finance/currency/[id]` - Mendapatkan detail mata uang berdasarkan ID
+- `POST /api/finance/currency/convert` - Melakukan konversi antar mata uang
+
+### Payment Methods
+- `GET /api/finance/payment-methods` - Mendapatkan daftar metode pembayaran
+- `GET /api/finance/payment-methods/[id]` - Mendapatkan detail metode pembayaran
+- `PUT /api/finance/payment-methods/toggle` - Mengaktifkan/menonaktifkan metode pembayaran
+
+### Summary & Dashboard
+- `GET /api/finance/summary` - Mendapatkan ringkasan keuangan
+- `GET /api/finance/summary-real` - Mendapatkan ringkasan keuangan real-time (dari database)
+- `GET /api/finance/summary-fallback` - Fallback untuk ringkasan keuangan
+- `GET /api/finance/summary-static` - Mendapatkan ringkasan keuangan statis
+- `GET /api/finance/summary-fix` - Mendapatkan ringkasan keuangan yang sudah diperbaiki
+- `GET /api/finance/summary-real-fixed` - Mendapatkan ringkasan keuangan real-time yang diperbaiki
+
+### Transaksi Keuangan
+- `GET /api/finance/expenses` - Mendapatkan daftar pengeluaran
+- `GET /api/finance/revenue` - Mendapatkan daftar pendapatan
+- `GET /api/finance/transfers` - Mendapatkan daftar transfer dana
+- `GET /api/finance/transactions` - Mendapatkan daftar transaksi keuangan
+- `GET /api/finance/ledger` - Mendapatkan catatan buku besar
+- `GET /api/finance/invoices` - Mendapatkan daftar invoice
+
+### Laporan
+- `GET /api/finance/reports` - Mendapatkan laporan keuangan
+- `GET /api/finance/reports/export` - Mengekspor laporan keuangan
+
+### Pajak
+- `GET /api/finance/tax/summary` - Mendapatkan ringkasan pajak
+- `GET /api/finance/tax/transactions` - Mendapatkan transaksi terkait pajak
+- `GET /api/finance/tax/payments` - Mendapatkan pembayaran pajak
+- `GET /api/finance/tax/employees` - Mendapatkan pajak karyawan
+
+## Modul Inventory
+
+- `GET /api/inventory/products` - Mendapatkan daftar produk
+- `GET /api/inventory/products-updated` - Mendapatkan daftar produk yang diperbarui
+- `GET /api/inventory/movements` - Mendapatkan pergerakan stok
+- `GET /api/inventory/stock-movements` - Mendapatkan riwayat pergerakan stok
+
+## Modul POS (Point of Sale)
+
+### Shifts
+- `POST /api/pos/shifts/start` - Memulai shift baru
+- `GET /api/pos/shifts/status` - Mendapatkan status shift saat ini
+
+### Stock
+- `GET /api/pos/stock` - Mendapatkan informasi stok untuk POS
+- `PUT /api/pos/stock/update` - Memperbarui stok dari POS
+
+### Transactions
+- `GET /api/pos/transactions` - Mendapatkan daftar transaksi POS
+
+## Modul Purchasing
+
+### Orders
+- `GET /api/purchasing/orders` - Mendapatkan daftar pesanan pembelian
+- `GET /api/purchasing/orders/[id]` - Mendapatkan detail pesanan pembelian
+- `POST /api/purchasing/orders/approve/[id]` - Menyetujui pesanan pembelian
+- `POST /api/purchasing/orders/reject/[id]` - Menolak pesanan pembelian
+- `POST /api/purchasing/orders/receive/[id]` - Menerima barang dari pesanan
+
+### Suppliers
+- `GET /api/purchasing/suppliers` - Mendapatkan daftar supplier
+- `GET /api/purchasing/analytics/suppliers` - Mendapatkan analitik supplier
+
+### Defecta
+- `GET /api/purchasing/defecta` - Mendapatkan daftar defecta
+
+### Reports
+- `GET /api/purchasing/reports` - Mendapatkan laporan pembelian
+
+## Modul Promotion
+
+- `GET /api/promotion/promotions` - Mendapatkan daftar promosi
+- `GET /api/promotion/statistics` - Mendapatkan statistik promosi
+- `GET /api/promotion/vouchers` - Mendapatkan daftar voucher
+
+## Modul Invoices
+
+- `GET /api/invoices` - Mendapatkan daftar invoice
+
+## Modul Customers
+
+- `GET /api/customers` - Mendapatkan daftar pelanggan
+
+## Modul Suppliers
+
+- `GET /api/suppliers` - Mendapatkan daftar supplier
+
+## Modul Approvals
+
+- `GET /api/approvals` - Mendapatkan daftar permintaan persetujuan
+
+## Modul Integration
+
+### Settings
+- `GET /api/integration/settings` - Mendapatkan pengaturan integrasi
+- `GET /api/integration/settings/[id]` - Mendapatkan detail pengaturan integrasi
+- `POST /api/integration/settings/sync` - Sinkronisasi dengan sistem eksternal
+- `PUT /api/integration/settings/toggle` - Mengaktifkan/menonaktifkan integrasi
+
+## Modul Partner Admin
+
+- `POST /api/partner-admin/applications/approve` - Menyetujui aplikasi mitra
+
+## Endpoint Lainnya
+
+- `GET /api/activities/recent` - Mendapatkan aktivitas terbaru
+- `GET /api/branch/info` - Mendapatkan informasi cabang
+- `GET /api/tenant-info` - Mendapatkan informasi tenant
+- `GET /api/transactions/chart-data` - Mendapatkan data grafik transaksi
+- `GET /api/transactions` - Mendapatkan daftar transaksi
+- `GET /api/scheduler/shifts` - Mendapatkan jadwal shift
+- `POST /api/dummy/generate` - Generate data dummy untuk pengujian
+
+## Serverless Functions Netlify
+
+- `GET /.netlify/functions/health-check` - Endpoint untuk memeriksa status deployment
+
+---
+
+**Catatan:**
+- Semua endpoint API memerlukan autentikasi melalui NextAuth
+- Semua endpoint memiliki fallback ke mock data jika database tidak tersedia
+- Semua modul menggunakan skema warna merah-oranye yang konsisten
