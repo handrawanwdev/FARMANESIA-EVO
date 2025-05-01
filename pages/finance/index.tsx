@@ -417,7 +417,92 @@ const Finance = () => {
           }
           
           // Additional updates for other data...
-{{ ... }}
+          // Set transactions if available
+          if (apiData.recentTransactions && apiData.recentTransactions.length > 0) {
+            setRecentTransactions(apiData.recentTransactions);
+          } else {
+            setRecentTransactions(fallbackTransactions);
+          }
+          
+          // Set unpaid invoices if available
+          if (apiData.unpaidInvoices && apiData.unpaidInvoices.length > 0) {
+            setUnpaidInvoices(apiData.unpaidInvoices);
+          } else {
+            setUnpaidInvoices(fallbackUnpaidInvoices);
+          }
+          
+          // Set partial payments if available
+          if (apiData.partialPayments && apiData.partialPayments.length > 0) {
+            setPartialPayments(apiData.partialPayments);
+          } else {
+            setPartialPayments(fallbackPartialPayments);
+          }
+          
+        } else {
+          // Fallback ke mock data jika struktur response tidak sesuai
+          setFinancialData(fallbackData);
+          setInvoiceDebtData(fallbackInvoiceDebt);
+          setPartialPayments(fallbackPartialPayments);
+          setUnpaidInvoices(fallbackUnpaidInvoices);
+          setRecentTransactions(fallbackTransactions);
+          setIncomeVsExpenseMonthly(fallbackIncomeVsExpenseMonthly);
+        }
+      } else {
+        // Jika response tidak OK, gunakan fallback data
+        console.error("Error fetching finance data:", summaryResponse.statusText);
+        setFinancialData(fallbackData);
+        setInvoiceDebtData(fallbackInvoiceDebt);
+        setPartialPayments(fallbackPartialPayments);
+        setUnpaidInvoices(fallbackUnpaidInvoices);
+        setRecentTransactions(fallbackTransactions);
+        setIncomeVsExpenseMonthly(fallbackIncomeVsExpenseMonthly);
+      }
+    } catch (err) {
+      console.error("Error in fetchData:", err);
+      setError("Terjadi kesalahan saat mengambil data keuangan. Silakan coba lagi nanti.");
+      
+      // Set fallback data jika terjadi error
+      setFinancialData({
+        totalIncome: 71500000,
+        totalExpenses: 54250000, 
+        netProfit: 17250000,
+        cashOnHand: 10350000,
+        accountsReceivable: 35000000,
+        accountsPayable: 24500000,
+        bankAccounts: 24500000,
+        inventoryValue: 125000000,
+        assetValue: 194850000,
+        profitMargin: 24.13
+      });
+      
+      setInvoiceDebtData({
+        labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
+        datasets: [
+          {
+            data: [60, 30, 10],
+            backgroundColor: [
+              'rgba(34, 197, 94, 0.7)',  // Green
+              'rgba(239, 68, 68, 0.7)',   // Red
+              'rgba(249, 115, 22, 0.7)',  // Orange
+            ],
+            borderColor: [
+              '#22c55e',
+              '#ef4444',
+              '#f97316',
+            ],
+            borderWidth: 1,
+          },
+        ],
+      });
+      
+      setIncomeVsExpenseMonthly(fallbackIncomeVsExpenseMonthly);
+      setPartialPayments(fallbackPartialPayments);
+      setUnpaidInvoices(fallbackUnpaidInvoices);
+      setRecentTransactions(fallbackTransactions);
+    } finally {
+      setLoading(false);
+    }
+  }, [period, branch]);
 
   // Initial data fetch on component mount and when period/branch changes
   useEffect(() => {
