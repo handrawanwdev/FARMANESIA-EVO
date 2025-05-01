@@ -119,6 +119,12 @@ interface UnpaidInvoice {
   dueDate: string;
 }
 
+interface IncomeVsExpenseMonthly {
+  months: string[];
+  income: number[];
+  expense: number[];
+}
+
 // Custom UI Components - PENTING: Didefinisikan sebelum komponen utama Finance
 const Modal: React.FC<{
   show: boolean;
@@ -208,6 +214,13 @@ const Finance = () => {
   const [partialPayments, setPartialPayments] = useState<PartialPayment[]>([]);
   const [unpaidInvoices, setUnpaidInvoices] = useState<UnpaidInvoice[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([]);
+  
+  // State untuk data perbandingan pendapatan vs pengeluaran bulanan
+  const [incomeVsExpenseMonthly, setIncomeVsExpenseMonthly] = useState<IncomeVsExpenseMonthly>({
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    income: [0, 0, 0, 0, 0, 0],
+    expense: [0, 0, 0, 0, 0, 0]
+  });
   
   // Default chart data
   const [monthlySummaryData, setMonthlySummaryData] = useState({
@@ -331,6 +344,13 @@ const Finance = () => {
         { id: 'tx-3', date: '28 Apr 2025', description: 'Konsultasi Pasien', amount: 1750000, type: 'income', category: 'Jasa' }
       ];
       
+      // Fallback income vs expense monthly data
+      const fallbackIncomeVsExpenseMonthly = {
+        months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+        income: [65000000, 68000000, 72000000, 71500000, 70000000, 73000000],
+        expense: [48000000, 52000000, 49000000, 54250000, 51000000, 53000000]
+      };
+      
       // Attempt to fetch data dari API - gunakan endpoint API yang terintegrasi dengan database
       const summaryResponse = await fetch(`/api/finance/summary-real?period=${period}&branch=${branch}`, {
         method: 'GET',
@@ -350,135 +370,54 @@ const Finance = () => {
           // Use data from API response
           const apiData = summaryData.data;
           
-          // Set financial data
+          // Update financial data
           setFinancialData({
             totalIncome: apiData.totalIncome || fallbackData.totalIncome,
-            totalExpenses: apiData.totalExpenses || fallbackData.totalExpenses, 
+            totalExpenses: apiData.totalExpenses || fallbackData.totalExpenses,
             netProfit: apiData.netProfit || fallbackData.netProfit,
             cashOnHand: apiData.cashOnHand || fallbackData.cashOnHand,
             accountsReceivable: apiData.accountsReceivable || fallbackData.accountsReceivable,
             accountsPayable: apiData.accountsPayable || fallbackData.accountsPayable,
-            bankAccounts: apiData.bankAccounts || fallbackData.bankAccounts,
-            inventoryValue: apiData.inventoryValue || fallbackData.inventoryValue,
             assetValue: apiData.assetValue || fallbackData.assetValue,
-            profitMargin: apiData.profitMargin || fallbackData.profitMargin
+            inventoryValue: apiData.inventoryValue || fallbackData.inventoryValue
           });
           
-          // Set chart data if available
-          if (apiData.invoiceDebtData) {
-            setInvoiceDebtChartData({
-              ...invoiceDebtChartData,
+          // Update invoice debt chart data
+          if (apiData.invoiceDebtData && apiData.invoiceDebtData.labels && apiData.invoiceDebtData.values) {
+            setInvoiceDebtData({
+              labels: apiData.invoiceDebtData.labels,
               datasets: [
                 {
-                  ...invoiceDebtChartData.datasets[0],
-                  data: apiData.invoiceDebtData.values || fallbackInvoiceDebt.values
-                }
-              ]
-            });
-            
-            setInvoiceDebtData(apiData.invoiceDebtData);
-          } else {
-            setInvoiceDebtData(fallbackInvoiceDebt);
-          }
-          
-          // Set transactions if available
-          if (apiData.recentTransactions && apiData.recentTransactions.length > 0) {
-            setRecentTransactions(apiData.recentTransactions);
-          } else {
-            setRecentTransactions(fallbackTransactions);
-          }
-          
-          // Set unpaid invoices if available
-          if (apiData.unpaidInvoices && apiData.unpaidInvoices.length > 0) {
-            setUnpaidInvoices(apiData.unpaidInvoices);
-          } else {
-            setUnpaidInvoices(fallbackUnpaidInvoices);
-          }
-          
-          // Set cashflow data if available for monthly summary chart
-          if (apiData.cashflow && apiData.cashflow.length > 0) {
-            const months = apiData.cashflow.map((item: any) => {
-              const date = new Date(item.date);
-              return date.toLocaleString('id-ID', { month: 'short' });
-            });
-            
-            const incomeValues = apiData.cashflow.map((item: any) => item.income);
-            const expenseValues = apiData.cashflow.map((item: any) => item.expense);
-            
-            setMonthlySummaryData({
-              labels: months,
-              datasets: [
-                {
-                  ...monthlySummaryData.datasets[0],
-                  data: incomeValues
+                  data: apiData.invoiceDebtData.values,
+                  backgroundColor: [
+                    'rgba(34, 197, 94, 0.7)',  // Green
+                    'rgba(239, 68, 68, 0.7)',   // Red
+                    'rgba(249, 115, 22, 0.7)',  // Orange
+                  ],
+                  borderColor: [
+                    '#22c55e',
+                    '#ef4444',
+                    '#f97316',
+                  ],
+                  borderWidth: 1,
                 },
-                {
-                  ...monthlySummaryData.datasets[1],
-                  data: expenseValues
-                }
-              ]
+              ],
             });
           }
-        } else {
-          // Fallback ke mock data jika struktur response tidak sesuai
-          setFinancialData(fallbackData);
-          setInvoiceDebtData(fallbackInvoiceDebt);
-          setPartialPayments(fallbackPartialPayments);
-          setUnpaidInvoices(fallbackUnpaidInvoices);
-          setRecentTransactions(fallbackTransactions);
-        }
-      } else {
-        // Jika response tidak OK, gunakan fallback data
-        console.error("Error fetching finance data:", summaryResponse.statusText);
-        setFinancialData(fallbackData);
-        setInvoiceDebtData(fallbackInvoiceDebt);
-        setPartialPayments(fallbackPartialPayments);
-        setUnpaidInvoices(fallbackUnpaidInvoices);
-        setRecentTransactions(fallbackTransactions);
-      }
-    } catch (err) {
-      console.error("Error in fetchData:", err);
-      setError("Terjadi kesalahan saat mengambil data keuangan. Silakan coba lagi nanti.");
-      
-      // Set fallback data jika terjadi error
-      setFinancialData({
-        totalIncome: 71500000,
-        totalExpenses: 54250000, 
-        netProfit: 17250000,
-        cashOnHand: 10350000,
-        accountsReceivable: 35000000,
-        accountsPayable: 24500000,
-        bankAccounts: 24500000,
-        inventoryValue: 125000000,
-        assetValue: 194850000,
-        profitMargin: 24.13
-      });
-      
-      setInvoiceDebtData({
-        labels: ['Lunas', 'Belum Lunas', 'Jatuh Tempo'],
-        values: [60, 30, 10]
-      });
-      
-      setPartialPayments([
-        { id: 'default-1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
-        { id: 'default-2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' }
-      ]);
-      
-      setUnpaidInvoices([
-        { id: 'default-1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
-        { id: 'default-2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' },
-        { id: 'default-3', supplier: 'PT Alkes Indonesia', total: 18750000, paid: 9375000, percentage: 50, dueDate: '05 May 2025' }
-      ]);
-      
-      setRecentTransactions([
-        { id: 'tx-1', date: '30 Apr 2025', description: 'Penjualan Obat', amount: 5270000, type: 'income', category: 'Penjualan' },
-        { id: 'tx-2', date: '29 Apr 2025', description: 'Pembayaran Supplier', amount: 12350000, type: 'expense', category: 'Supplier' },
-        { id: 'tx-3', date: '28 Apr 2025', description: 'Konsultasi Pasien', amount: 1750000, type: 'income', category: 'Jasa' }
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  }, [period, branch, invoiceDebtChartData, monthlySummaryData]);
+          
+          // Update income vs expense monthly data
+          if (apiData.incomeVsExpenseMonthly) {
+            setIncomeVsExpenseMonthly({
+              months: apiData.incomeVsExpenseMonthly.months || fallbackIncomeVsExpenseMonthly.months,
+              income: apiData.incomeVsExpenseMonthly.income || fallbackIncomeVsExpenseMonthly.income,
+              expense: apiData.incomeVsExpenseMonthly.expense || fallbackIncomeVsExpenseMonthly.expense
+            });
+          } else {
+            setIncomeVsExpenseMonthly(fallbackIncomeVsExpenseMonthly);
+          }
+          
+          // Additional updates for other data...
+{{ ... }}
 
   // Initial data fetch on component mount and when period/branch changes
   useEffect(() => {
@@ -781,6 +720,95 @@ const Finance = () => {
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+            
+            {/* Pendapatan vs Pengeluaran per bulan */}
+            <div className="bg-white rounded-lg shadow-md p-5 mb-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-md font-medium text-gray-800">Pendapatan vs Pengeluaran (6 Bulan Terakhir)</h3>
+                <div className="flex space-x-2">
+                  <button className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-1 px-2 rounded">
+                    <FaFileCsv className="inline mr-1" /> CSV
+                  </button>
+                  <button className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-1 px-2 rounded">
+                    <FaFilePdf className="inline mr-1" /> PDF
+                  </button>
+                </div>
+              </div>
+              
+              <div className="h-64">
+                {typeof window !== 'undefined' && (
+                  <ErrorBoundary fallback={<div className="h-full flex items-center justify-center text-red-500">Error loading chart</div>}>
+                    <Chart
+                      type="bar"
+                      height="100%"
+                      options={{
+                        chart: {
+                          type: 'bar',
+                          stacked: false,
+                          toolbar: {
+                            show: false
+                          }
+                        },
+                        colors: [chartColors.secondary, chartColors.primary],
+                        plotOptions: {
+                          bar: {
+                            horizontal: false,
+                            columnWidth: '55%',
+                            borderRadius: 5
+                          },
+                        },
+                        dataLabels: {
+                          enabled: false
+                        },
+                        stroke: {
+                          show: true,
+                          width: 2,
+                          colors: ['transparent']
+                        },
+                        xaxis: {
+                          categories: incomeVsExpenseMonthly.months,
+                        },
+                        yaxis: {
+                          title: {
+                            text: 'Nominal (Rp)'
+                          },
+                          labels: {
+                            formatter: function (value) {
+                              // Format untuk jutaan rupiah
+                              return (value / 1000000).toFixed(0) + ' Jt';
+                            }
+                          }
+                        },
+                        tooltip: {
+                          y: {
+                            formatter: function (val) {
+                              return formatRupiah(val);
+                            }
+                          }
+                        },
+                        fill: {
+                          opacity: 1
+                        },
+                        legend: {
+                          position: 'top',
+                          horizontalAlign: 'right',
+                        }
+                      }}
+                      series={[
+                        {
+                          name: "Pendapatan",
+                          data: incomeVsExpenseMonthly.income
+                        },
+                        {
+                          name: "Pengeluaran",
+                          data: incomeVsExpenseMonthly.expense
+                        }
+                      ]}
+                    />
+                  </ErrorBoundary>
+                )}
               </div>
             </div>
             

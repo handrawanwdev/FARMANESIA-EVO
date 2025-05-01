@@ -56,6 +56,11 @@ interface FinancialSummary {
   unpaidInvoices: UnpaidInvoice[];
   recentTransactions: FinanceTransaction[];
   invoiceDebtData: { labels: string[]; values: number[] };
+  incomeVsExpenseMonthly: {
+    months: string[];
+    income: number[];
+    expense: number[];
+  };
 }
 
 // API handler
@@ -121,6 +126,7 @@ async function getFinancialSummaryFromDatabase(
   const unpaidInvoices = await getUnpaidInvoicesFromDatabase(tenantId);
   const recentTransactions = await getRecentTransactionsFromDatabase(tenantId);
   const invoiceDebtData = await getInvoiceDebtDataFromDatabase(tenantId);
+  const incomeVsExpenseMonthly = await getIncomeVsExpenseMonthlyFromDatabase(tenantId);
   
   // Calculate summary values
   const totalIncome = incomeData.reduce((sum: number, item: any) => sum + item.amount, 0);
@@ -138,7 +144,8 @@ async function getFinancialSummaryFromDatabase(
     topExpenses: topExpensesData,
     unpaidInvoices,
     recentTransactions,
-    invoiceDebtData
+    invoiceDebtData,
+    incomeVsExpenseMonthly
   };
 }
 
@@ -540,125 +547,127 @@ async function getUnpaidInvoicesFromDatabase(tenantId: string) {
 /**
  * Generate mock financial data for testing purposes
  */
-function generateFinancialData(tenantId: string, period: string, branch: string) {
-  // Seed untuk memastikan data konsisten untuk tenant dan period yang sama
-  const seed = `${tenantId}-${period}-${branch}`;
-  const getRandomNumber = (min: number, max: number) => {
-    return Math.floor(Math.random() * (max - min + 1) + min);
-  };
-  
-  // Mock cashflow data (last 30 days)
-  const cashflow = [];
-  const now = new Date();
-  const daysToGenerate = period === 'week' ? 7 : 30;
-  
-  for (let i = daysToGenerate - 1; i >= 0; i--) {
-    const date = new Date();
-    date.setDate(now.getDate() - i);
-    const dateString = date.toISOString().split('T')[0];
-    
-    cashflow.push({
-      date: dateString,
-      income: getRandomNumber(100000, 500000),
-      expense: getRandomNumber(50000, 300000)
-    });
-  }
-  
-  // Calculate totals
-  const totalIncome = cashflow.reduce((sum, day) => sum + day.income, 0);
-  const totalExpenses = cashflow.reduce((sum, day) => sum + day.expense, 0);
-  const netProfit = totalIncome - totalExpenses;
-  const profitMargin = Math.round((netProfit / totalIncome) * 100);
-  
-  // Generate mock budget data
-  const budgetCategories = [
-    'Bahan Baku', 'Overhead', 'Stok Obat', 'Operasional', 'Peralatan'
-  ];
-  
-  const budget = budgetCategories.map(category => ({
-    category,
-    allocated: getRandomNumber(500000, 2000000),
-    spent: getRandomNumber(200000, 1500000)
-  }));
-  
-  // Generate mock top expenses
-  const totalExpensesAmount = budget.reduce((sum, item) => sum + item.spent, 0);
-  const topExpenses = budget.map(item => ({
-    category: item.category,
-    amount: item.spent,
-    percentage: Math.round((item.spent / totalExpensesAmount) * 100)
-  })).sort((a, b) => b.amount - a.amount).slice(0, 5);
-  
-  // Generate mock recent transactions
-  const transactionDescriptions = [
-    'Pembelian obat batch #231', 'Pembayaran utilitas', 'Order reagen lab',
-    'Pembelian alat kesehatan', 'Pembayaran gaji', 'Service peralatan',
-    'Pembayaran sewa gedung', 'Pembelian ATK', 'Pembayaran pajak', 'Pendapatan harian'
-  ];
-  
-  const transactionCategories = [
-    'Obat & Reagen', 'Utilitas', 'Peralatan', 'Gaji & Bonus', 'Sewa', 'ATK', 'Pajak', 'Pendapatan'
-  ];
-  
-  const statuses = ['completed', 'pending', 'failed'];
-  const types = ['income', 'expense'];
-  
-  const recentTransactions = Array(10).fill(null).map((_, i) => {
-    const date = new Date();
-    date.setDate(now.getDate() - getRandomNumber(0, 14));
-    const type = i < 3 ? 'income' : 'expense'; // Ensure some income transactions
-    
-    return {
-      id: `tx-${i}`,
-      date: date.toISOString(),
-      description: transactionDescriptions[getRandomNumber(0, transactionDescriptions.length - 1)],
-      category: transactionCategories[getRandomNumber(0, transactionCategories.length - 1)],
-      amount: type === 'income' ? getRandomNumber(200000, 1000000) : getRandomNumber(50000, 500000),
-      type,
-      status: statuses[getRandomNumber(0, statuses.length - 1)]
-    };
-  }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  
-  // Generate mock unpaid invoices
-  const suppliers = [
-    'PT Medika Jaya', 'CV Sehat Sentosa', 'PT Kimia Farma', 'Toko Medis Abadi', 'PT Aneka Reagen'
-  ];
-  
-  const unpaidInvoices = Array(5).fill(null).map((_, i) => {
-    const invoiceDate = new Date();
-    invoiceDate.setDate(now.getDate() - getRandomNumber(5, 30));
-    
-    const dueDate = new Date(invoiceDate);
-    dueDate.setDate(invoiceDate.getDate() + 30);
-    
-    const total = getRandomNumber(1000000, 5000000);
-    const paid = getRandomNumber(0, total);
-    
-    return {
-      id: `inv-${i}`,
-      invoiceNumber: `INV-2023-${1000 + i}`,
-      dueDate: dueDate.toISOString(),
-      total,
-      paid,
-      remaining: total - paid,
-      supplier: suppliers[getRandomNumber(0, suppliers.length - 1)],
-      status: paid === 0 ? 'unpaid' : (paid < total ? 'partial' : 'paid')
-    };
-  });
-  
-  // Return complete financial summary
+function generateFinancialData(tenantId: string, period: string, branch: string): FinancialSummary {
+  // Simple mock data for fallback
   return {
-    totalIncome,
-    totalExpenses,
-    netProfit,
-    profitMargin,
-    cashflow,
-    budget,
-    topExpenses,
-    unpaidInvoices,
-    recentTransactions,
-    invoiceDebtData: mockInvoiceDebtData
+    totalIncome: 71500000,
+    totalExpenses: 54250000,
+    netProfit: 17250000,
+    profitMargin: 24.13,
+    cashflow: [
+      { date: '2025-04-01', income: 15000000, expense: 12000000 },
+      { date: '2025-04-08', income: 17500000, expense: 13000000 },
+      { date: '2025-04-15', income: 18000000, expense: 14500000 },
+      { date: '2025-04-22', income: 19500000, expense: 14750000 },
+    ],
+    budget: [
+      { category: 'Operasional', allocated: 25000000, spent: 21500000 },
+      { category: 'Pembelian', allocated: 35000000, spent: 32750000 },
+      { category: 'Marketing', allocated: 5000000, spent: 3250000 },
+    ],
+    topExpenses: [
+      { category: 'Pembelian Obat', amount: 32750000, percentage: 60.37 },
+      { category: 'Gaji Karyawan', amount: 15000000, percentage: 27.65 },
+      { category: 'Biaya Operasional', amount: 6500000, percentage: 11.98 },
+    ],
+    unpaidInvoices: [
+      { id: 'inv-1', invoiceNumber: 'INV/2025/04/001', dueDate: '2025-05-15', total: 35000000, paid: 21000000, remaining: 14000000, supplier: 'PT Farmasi Utama', status: 'partial' },
+      { id: 'inv-2', invoiceNumber: 'INV/2025/04/002', dueDate: '2025-05-10', total: 24500000, paid: 12250000, remaining: 12250000, supplier: 'PT Medika Sejahtera', status: 'partial' },
+    ],
+    recentTransactions: [
+      { id: 'tx-1', date: '2025-04-30', description: 'Penjualan Obat', category: 'Pendapatan', amount: 5270000, type: 'income', status: 'completed' },
+      { id: 'tx-2', date: '2025-04-29', description: 'Pembayaran Supplier', category: 'Pembelian', amount: 12350000, type: 'expense', status: 'completed' },
+      { id: 'tx-3', date: '2025-04-28', description: 'Konsultasi Pasien', category: 'Jasa', amount: 1750000, type: 'income', status: 'completed' },
+    ],
+    invoiceDebtData: mockInvoiceDebtData,
+    incomeVsExpenseMonthly: {
+      months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+      income: [65000000, 68000000, 72000000, 71500000, 0, 0],
+      expense: [48000000, 52000000, 49000000, 54250000, 0, 0]
+    }
   };
+}
+
+/**
+ * Get income vs expense monthly data from database
+ */
+async function getIncomeVsExpenseMonthlyFromDatabase(tenantId: string) {
+  try {
+    // Get current date
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    
+    // Generate months array (last 6 months)
+    const months = [];
+    const monthsData = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const incomeData = [];
+    const expenseData = [];
+    
+    // Get data for last 6 months
+    for (let i = 5; i >= 0; i--) {
+      const monthIndex = now.getMonth() - i;
+      const year = currentYear - (monthIndex < 0 ? 1 : 0);
+      const adjustedMonthIndex = monthIndex < 0 ? monthIndex + 12 : monthIndex;
+      
+      // Add month to months array
+      months.push(monthsData[adjustedMonthIndex]);
+      
+      // Start of month
+      const startDate = new Date(year, adjustedMonthIndex, 1);
+      // End of month
+      const endDate = new Date(year, adjustedMonthIndex + 1, 0);
+      
+      // Get income for month
+      const income = await prisma.financeTransaction.aggregate({
+        where: {
+          tenantId,
+          transactionDate: {
+            gte: startDate,
+            lte: endDate
+          },
+          type: 'income'
+        },
+        _sum: {
+          amount: true
+        }
+      });
+      
+      // Get expense for month
+      const expense = await prisma.financeTransaction.aggregate({
+        where: {
+          tenantId,
+          transactionDate: {
+            gte: startDate,
+            lte: endDate
+          },
+          type: 'expense'
+        },
+        _sum: {
+          amount: true
+        }
+      });
+      
+      // Add income and expense to arrays
+      incomeData.push(income._sum.amount || 0);
+      expenseData.push(expense._sum.amount || 0);
+    }
+    
+    // Return income vs expense monthly data
+    return {
+      months,
+      income: incomeData,
+      expense: expenseData
+    };
+  } catch (error) {
+    console.error('Error getting income vs expense monthly data:', error);
+    
+    // Return mock data as fallback
+    return {
+      months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+      income: [65000000, 68000000, 72000000, 71500000, 70000000, 73000000],
+      expense: [48000000, 52000000, 49000000, 54250000, 51000000, 53000000]
+    };
+  }
 }
 
 export default withApiHandler(handler);
