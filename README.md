@@ -6,6 +6,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![CI/CD](https://img.shields.io/github/workflow/status/winsitoruser/FARMANESIA-EVO/Farmanesia%20CI/CD%20Pipeline?style=for-the-badge&label=CI/CD)](https://github.com/winsitoruser/FARMANESIA-EVO/actions)
+[![Deployment](https://img.shields.io/badge/Deployment-Vercel%20%7C%20Netlify-blue?style=for-the-badge)](https://farmanesia.id)
 
 **A comprehensive, modern ERP solution designed specifically for pharmacies and healthcare providers**
 
@@ -132,14 +134,41 @@ Farmanesia EVO implements a sophisticated multi-layered architecture designed fo
 
 5. Open [http://localhost:7071](http://localhost:7071) with your browser to see the result.
 
+## 📊 CI/CD Pipeline
+
+Farmanesia EVO uses a robust CI/CD pipeline for automated testing, building, and deployment:
+
+### GitHub Actions Workflow
+
+Our CI/CD pipeline performs the following steps:
+- **Lint & Test**: Runs code linting and automated tests
+- **Build**: Compiles the application for production
+- **Deploy**: Automatically deploys to staging or production environments
+
+### Deployment Options
+
+- **Vercel**: Primary deployment platform with preview environments for each PR
+- **Netlify**: Alternative deployment option with built-in CDN and Edge functions
+
+### Environment Variables
+
+For deployment, you'll need to configure the following secrets:
+- `VERCEL_TOKEN`: Your Vercel API token
+- `VERCEL_ORG_ID`: Your Vercel organization ID
+- `VERCEL_PROJECT_ID`: Your Vercel project ID
+- `DATABASE_URL`: Your database connection string
+- `NEXT_PUBLIC_API_URL`: Public API endpoint URL
+
 ## 📁 Project Structure
 
 ```
 FARMANESIA-EVO/
+├── .github/            # GitHub Actions workflows
 ├── components/         # Reusable UI components with atomic design
 │   ├── shared/        # Global shared components
 │   ├── inventory/     # Inventory-specific components
 │   └── finance/       # Finance module components
+├── contexts/          # React contexts for state management
 ├── hooks/             # Custom React hooks
 ├── lib/               # Core utilities and helper functions
 ├── modules/           # Business logic organized by domain
@@ -149,6 +178,7 @@ FARMANESIA-EVO/
 ├── pages/             # Next.js pages and API routes
 │   ├── api/           # Backend API endpoints
 │   ├── admin/         # Admin interfaces
+│   ├── auth/          # Authentication pages
 │   └── pos/           # POS interfaces
 ├── public/            # Static assets
 └── styles/            # Global styles and Tailwind config
@@ -170,7 +200,13 @@ FARMANESIA-EVO/
 
 ### DevOps
 - **GitHub Actions** - CI/CD automation
+- **Vercel/Netlify** - Cloud deployment platforms
 - **Docker** - Containerized development and deployment
+
+### Security
+- **JWT Authentication** - Secure token-based authentication
+- **Role-Based Access Control** - Fine-grained permission system
+- **Environment Segregation** - Isolated development, staging, and production environments
 
 ## 🔐 Role-Based Access
 
@@ -183,6 +219,7 @@ Farmanesia EVO implements sophisticated role-based access control:
 | Pharmacist | `/inventory` | Inventory and prescription management |
 | Cashier | `/pos/kasir` | Point of sale operations |
 | Staff | `/dashboard` | Role-specific limited access |
+| Partner | `/dashboard` | Pharmacy partner dashboard |
 
 ## 📄 License
 
