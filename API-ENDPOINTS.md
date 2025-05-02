@@ -33,6 +33,19 @@ Berikut adalah daftar lengkap API endpoint yang tersedia di aplikasi FARMANESIA-
 ### Laporan
 - `GET /api/finance/reports` - Mendapatkan laporan keuangan
 - `GET /api/finance/reports/export` - Mengekspor laporan keuangan
+- `GET /api/finance/reports/daily-income` - Mendapatkan laporan pendapatan harian
+- `GET /api/finance/reports/monthly-income` - Mendapatkan laporan pendapatan bulanan
+- `GET /api/finance/reports/profit-loss` - Mendapatkan laporan laba rugi
+
+### Ekspor Laporan
+- `GET /api/finance/export/daily-income` - Mengekspor laporan pendapatan harian ke Excel
+- `GET /api/finance/export/monthly-income` - Mengekspor laporan pendapatan bulanan ke Excel
+- `GET /api/finance/export/expenses` - Mengekspor laporan pengeluaran ke Excel
+- `GET /api/finance/export/profit-loss` - Mengekspor laporan laba rugi ke Excel
+
+### Pengeluaran
+- `GET /api/finance/expenses` - Mendapatkan daftar pengeluaran dengan filter
+- `POST /api/finance/expenses` - Menambahkan pengeluaran baru
 
 ### Pajak
 - `GET /api/finance/tax/summary` - Mendapatkan ringkasan pajak
@@ -123,6 +136,22 @@ Berikut adalah daftar lengkap API endpoint yang tersedia di aplikasi FARMANESIA-
   - GET: Mendapatkan notifikasi untuk pengguna saat ini
   - POST: Membuat notifikasi baru (Admin & Manager)
   - PUT: Menandai notifikasi sebagai telah dibaca
+
+## Modul Admin
+
+### Staff Management
+- `GET /api/admin/staff` - Mendapatkan daftar staff dengan filter lokasi kerja
+- `POST /api/admin/staff` - Menambahkan staff baru dengan lokasi kerja
+- `GET /api/admin/staff/[id]` - Mendapatkan detail staff berdasarkan ID
+- `PUT /api/admin/staff/[id]` - Memperbarui informasi staff termasuk lokasi kerja
+- `DELETE /api/admin/staff/[id]` - Menghapus staff berdasarkan ID
+
+### Services (Layanan)
+- `GET /api/admin/services` - Mendapatkan daftar layanan/jasa
+- `POST /api/admin/services` - Menambahkan layanan/jasa baru
+- `GET /api/admin/services/[id]` - Mendapatkan detail layanan/jasa berdasarkan ID
+- `PUT /api/admin/services/[id]` - Memperbarui informasi layanan/jasa
+- `DELETE /api/admin/services/[id]` - Menghapus layanan/jasa berdasarkan ID
 
 ## Endpoint Lainnya
 

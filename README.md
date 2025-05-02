@@ -28,6 +28,8 @@ Farmanesia EVO is a cutting-edge B2B ERP platform tailored for the pharmaceutica
 - **Multi-branch Support** - Seamless management of multiple locations from a single platform
 - **Regulatory Compliance** - Built-in tools to ensure adherence to pharmaceutical regulations
 - **Integrated POS System** - Direct connection between inventory and point-of-sale operations
+- **Staff Location Management** - Efficient staff allocation with specific work locations (pharmacy, clinic, cashier, etc.)
+- **Financial Report Export** - Comprehensive financial reports (daily, monthly, expenses, profit/loss) with Excel export
 
 ## 🏗️ System Architecture
 

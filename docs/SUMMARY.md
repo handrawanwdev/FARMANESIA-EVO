@@ -10,6 +10,14 @@
 * [Penerimaan & Integrasi PO](inventory/receive-po-integration.md)
 * [Pengembalian & Integrasi Finance](inventory/return-integration.md)
 
+## Modul Finance
+
+* [Laporan Keuangan](finance/financial-reports.md)
+
+## Modul Admin
+
+* [Manajemen Staff & Lokasi Kerja](admin/staff-management.md)
+
 ## API Reference
 
 * [Inventory API](api/inventory.md)
