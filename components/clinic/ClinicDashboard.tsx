@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import LoadingSpinner from '../../components/LoadingSpinner';
 
 // Mock data for dashboard
 const mockDashboardData = {

@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
-import Layout from '@/components/Layout';
-import AccessDenied from '@/components/AccessDenied';
-import LoadingSpinner from '@/components/LoadingSpinner';
-import DiagnosisSearch from '@/components/clinic/medical-records/DiagnosisSearch';
-import ProcedureSearch from '@/components/clinic/medical-records/ProcedureSearch';
-import VitalSignsInput from '@/components/clinic/medical-records/VitalSignsInput';
+import Layout from '../../../components/Layout';
+import AccessDenied from '../../../components/AccessDenied';
+import LoadingSpinner from '../../../components/LoadingSpinner';
+import DiagnosisSearch from '../../../components/clinic/medical-records/DiagnosisSearch';
+import ProcedureSearch from '../../../components/clinic/medical-records/ProcedureSearch';
+import VitalSignsInput from '../../../components/clinic/medical-records/VitalSignsInput';
 
 export default function NewMedicalRecord() {
   const { data: session, status } = useSession();
@@ -55,7 +55,7 @@ export default function NewMedicalRecord() {
   }
 
   // Cek akses - hanya dokter dan perawat yang diizinkan
-  if (!session || !['ADMIN', 'DOCTOR', 'NURSE'].includes(session.user.role)) {
+  if (!session || !['ADMIN', 'DOCTOR', 'NURSE'].includes(session.user?.role as string)) {
     return <AccessDenied />;
   }
 
@@ -88,13 +88,13 @@ export default function NewMedicalRecord() {
 
         try {
           // Get patient data
-          const patientResponse = await Promise.race([patientPromise, timeoutPromise]);
+          const patientResponse = await Promise.race([patientPromise, timeoutPromise]) as Response;
           const patientData = await patientResponse.json();
           setPatient(patientData);
           
           // Get appointment data if available
           if (appointmentId) {
-            const appointmentResponse = await Promise.race([appointmentPromise, timeoutPromise]);
+            const appointmentResponse = await Promise.race([appointmentPromise, timeoutPromise]) as Response;
             const appointmentData = await appointmentResponse.json();
             setAppointment(appointmentData);
           }
@@ -120,12 +120,14 @@ export default function NewMedicalRecord() {
             setAppointment({
               id: appointmentId,
               patientId: patientId,
-              doctorId: session.user.id,
-              doctorName: `dr. ${session.user.name}`,
-              appointmentDate: new Date().toISOString().split('T')[0],
-              appointmentTime: '09:00',
+              patientName: 'Ahmad Santoso', 
+              date: new Date().toISOString().split('T')[0],
+              time: '09:00',
               type: 'Konsultasi',
-              status: 'IN_PROGRESS'
+              status: 'SCHEDULED',
+              notes: 'Keluhan: Sakit kepala dan demam',
+              doctorId: session?.user?.id as string,
+              doctorName: `dr. ${session?.user?.name || 'Unknown'}`
             });
           }
         }
@@ -145,6 +147,22 @@ export default function NewMedicalRecord() {
           allergies: 'Penisilin, Seafood',
           chronicConditions: 'Diabetes, Hipertensi'
         });
+        
+        // Fallback untuk appointment jika dibutuhkan
+        if (appointmentId) {
+          setAppointment({
+            id: appointmentId,
+            patientId: patientId,
+            patientName: 'Ahmad Santoso', 
+            date: new Date().toISOString().split('T')[0],
+            time: '09:00',
+            type: 'Konsultasi',
+            status: 'SCHEDULED',
+            notes: 'Keluhan: Sakit kepala dan demam',
+            doctorId: session?.user?.id as string,
+            doctorName: `dr. ${session?.user?.name || 'Unknown'}`
+          });
+        }
       } finally {
         setLoading(false);
       }
@@ -221,12 +239,20 @@ export default function NewMedicalRecord() {
     setSuccess('');
     
     try {
+      // Tambahkan dokter yang membuat rekam medis
+      const recordData = {
+        ...formData,
+        doctorId: session?.user?.id as string,
+        doctorName: session?.user?.name || 'Unknown Doctor',
+        createdAt: new Date().toISOString()
+      };
+
       const response = await fetch('/api/clinic/medical-records', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(recordData),
       });
       
       if (response.ok) {

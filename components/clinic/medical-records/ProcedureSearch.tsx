@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import LoadingSpinner from '../../../components/LoadingSpinner';
 
 // Contoh data mock untuk ICD-9-CM
 const mockProcedures = [
