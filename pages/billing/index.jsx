@@ -3,15 +3,15 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 import { Tab } from '@headlessui/react';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import AdminLayout from '@/components/layouts/AdminLayout';
-import { Separator } from '@/components/ui/separator';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import billingService from '@/services/billingService';
-import SubscriptionTab from '@/modules/billing/SubscriptionTab';
-import PaymentHistoryTab from '@/modules/billing/PaymentHistoryTab';
-import BillingInfoTab from '@/modules/billing/BillingInfoTab';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import AdminLayout from '../../components/layouts/AdminLayout';
+import { Separator } from '../../components/ui/separator';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import billingService from '../../services/billingService';
+import SubscriptionTab from '../../modules/billing/SubscriptionTab';
+import PaymentHistoryTab from '../../modules/billing/PaymentHistoryTab';
+import BillingInfoTab from '../../modules/billing/BillingInfoTab';
 
 const BillingPage = () => {
   const router = useRouter();

@@ -83,6 +83,7 @@
     "react-datepicker": "^8.2.1",
     "react-day-picker": "^8.8.2",
     "react-dom": "^18.2.0",
+    "react-draggable": "^4.4.6",
     "react-dropzone": "^14.2.3",
     "react-hook-form": "^7.47.0",
     "react-hot-toast": "^2.5.2",

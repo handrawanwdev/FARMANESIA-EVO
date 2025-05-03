@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FaTimes, 
   FaMoneyBillWave, 
@@ -10,6 +10,8 @@ import {
   FaPrint,
   FaWhatsapp
 } from 'react-icons/fa';
+import ReceiptPreview from './ReceiptPreview';
+import { useReceiptSettings } from '../../../hooks/use-receipt-settings';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -28,6 +30,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   const [amountPaid, setAmountPaid] = useState<string>('');
   const [cashOptions, setCashOptions] = useState<number[]>([50000, 100000, 200000, 500000]);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [receiptNumber, setReceiptNumber] = useState('');
+  const { receiptSettings } = useReceiptSettings();
   
   // Format to Rupiah
   const formatRupiah = (amount: number) => {
@@ -71,14 +75,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     // Process completed
     setIsCompleted(true);
     
-    // In a real app, you would submit the payment to the backend here
-    setTimeout(() => {
-      onComplete();
-      // Reset the form for next transaction
-      setPaymentMethod(null);
-      setAmountPaid('');
-      setIsCompleted(false);
-    }, 3000);
+    // Generate receipt number
+    generateReceiptNumber();
   };
   
   // Generate receipt number
@@ -89,7 +87,145 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     const day = now.getDate().toString().padStart(2, '0');
     const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
     
-    return `INV-${year}${month}${day}-${random}`;
+    const newReceiptNumber = `INV-${year}${month}${day}-${random}`;
+    setReceiptNumber(newReceiptNumber);
+    return newReceiptNumber;
+  };
+  
+  useEffect(() => {
+    if (isCompleted && receiptNumber === '') {
+      generateReceiptNumber();
+    }
+  }, [isCompleted, receiptNumber]);
+  
+  // Handle print receipt
+  const handlePrintReceipt = () => {
+    // Check if receipt settings exist
+    const receiptSettingsStr = localStorage.getItem('pos-receipt-settings');
+    const printerSettings = localStorage.getItem('pos-printer-settings');
+    
+    // If settings exist, use them for printing
+    if (receiptSettingsStr && printerSettings) {
+      // Create a new window for printing
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        // Prepare transaction data for receipt
+        const transactionData = {
+          receiptNumber: receiptNumber || generateReceiptNumber(),
+          date: new Date().toLocaleString('id-ID'),
+          cashier: 'Admin',
+          items: [
+            { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
+            { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
+          ],
+          subtotal: total,
+          discount: 0,
+          tax: 0,
+          total: total,
+          paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                         paymentMethod === 'CARD' ? 'Kartu' : 
+                         paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+          amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+          change: calculateChange()
+        };
+        
+        // Create HTML for the print window
+        const receiptHTML = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Struk Pembayaran - ${transactionData.receiptNumber}</title>
+            <style>
+              body {
+                font-family: ${receiptSettings.fontFamily};
+                font-size: ${receiptSettings.fontSize}pt;
+                font-weight: ${receiptSettings.fontWeight};
+                text-align: ${receiptSettings.textAlign};
+                width: ${receiptSettings.paperWidth}mm;
+                margin: 0 auto;
+                padding: 5mm;
+              }
+              .header {
+                font-size: 16pt;
+                font-weight: bold;
+                text-align: center;
+                margin-bottom: 5mm;
+              }
+              .address {
+                text-align: center;
+                margin-bottom: 3mm;
+              }
+              .divider {
+                border-top: 1px dashed #000;
+                margin: 3mm 0;
+              }
+              .footer {
+                font-style: italic;
+                text-align: center;
+                margin-top: 5mm;
+              }
+              @media print {
+                body {
+                  width: ${receiptSettings.paperWidth}mm;
+                  padding: 0;
+                }
+              }
+            </style>
+          </head>
+          <body>
+            ${receiptSettings.showLogo ? `<div style="text-align:center;margin-bottom:5mm"><img src="${receiptSettings.logoUrl}" style="max-width:120px;max-height:80px"></div>` : ''}
+            <div class="header">${receiptSettings.headerText}</div>
+            <div class="address">${receiptSettings.storeAddress}</div>
+            <div class="divider"></div>
+            <div>
+              <p>No. Transaksi: ${transactionData.receiptNumber}</p>
+              <p>Tanggal: ${transactionData.date}</p>
+              <p>Kasir: ${transactionData.cashier}</p>
+            </div>
+            <div class="divider"></div>
+            <div style="font-weight:bold">
+              Qty  Item              Harga     Subtotal
+            </div>
+            <div>
+              ${transactionData.items.map(item => `
+                <p>${item.quantity}x ${item.name.padEnd(20).substring(0, 20)} ${item.price.toLocaleString('id-ID').padStart(8)} ${item.subtotal.toLocaleString('id-ID').padStart(10)}</p>
+              `).join('')}
+            </div>
+            <div class="divider"></div>
+            <div>
+              <p>Subtotal: ${transactionData.subtotal.toLocaleString('id-ID')}</p>
+              <p>Diskon: ${transactionData.discount.toLocaleString('id-ID')}</p>
+              <p>Pajak: ${transactionData.tax.toLocaleString('id-ID')}</p>
+              <p style="font-weight:bold">Total: ${transactionData.total.toLocaleString('id-ID')}</p>
+            </div>
+            <div class="divider"></div>
+            <div>
+              <p>Metode Pembayaran: ${transactionData.paymentMethod}</p>
+              <p>Diterima: Rp ${transactionData.amountPaid.toLocaleString('id-ID')}</p>
+              <p>Kembalian: Rp ${transactionData.change.toLocaleString('id-ID')}</p>
+            </div>
+            <div class="divider"></div>
+            <div class="footer">${receiptSettings.footerText}</div>
+          </body>
+          </html>
+        `;
+        
+        printWindow.document.open();
+        printWindow.document.write(receiptHTML);
+        printWindow.document.close();
+        
+        // Print the content
+        setTimeout(() => {
+          printWindow.print();
+          printWindow.close();
+        }, 500);
+      }
+      
+      alert(`Struk dicetak menggunakan konfigurasi yang tersimpan`);
+    } else {
+      // Use default settings
+      alert('Struk dicetak dengan pengaturan default');
+    }
   };
   
   if (!isOpen) return null;
@@ -97,7 +233,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center p-4">
       <div 
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col"
         style={{ maxHeight: 'calc(100vh - 40px)' }}
       >
         {/* Modal Header */}
@@ -114,6 +250,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           </p>
         </div>
         
+        {/* Modal Content */}
         {!isCompleted ? (
           <div className="p-6">
             {/* Payment Methods */}
@@ -302,66 +439,107 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
             )}
           </div>
         ) : (
-          <div className="p-6 text-center">
-            <div className="w-20 h-20 mx-auto rounded-full bg-green-100 flex items-center justify-center text-green-600 mb-4">
-              <FaCheckCircle size={40} />
+          <div className="flex flex-col lg:flex-row h-full overflow-hidden">
+            {/* Kolom Kiri - Struk Preview */}
+            <div className="lg:w-1/2 p-4 flex items-center justify-center bg-gray-50 border-r border-gray-200 overflow-auto">
+              <ReceiptPreview 
+                receiptSettings={receiptSettings}
+                transactionData={{
+                  receiptNumber: receiptNumber || generateReceiptNumber(),
+                  date: new Date().toLocaleDateString('id-ID') + ' ' + new Date().toLocaleTimeString('id-ID'),
+                  cashier: 'Admin',
+                  items: [
+                    { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
+                    { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
+                  ],
+                  subtotal: total,
+                  discount: 0,
+                  tax: 0,
+                  total: total,
+                  paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                               paymentMethod === 'CARD' ? 'Kartu' : 
+                               paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+                  amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+                  change: calculateChange()
+                }}
+                widthScale={0.85}
+              />
             </div>
             
-            <h3 className="text-xl font-bold text-gray-800 mb-2">Pembayaran Berhasil!</h3>
-            <p className="text-gray-600 mb-6">Transaksi telah selesai</p>
-            
-            <div className="border-2 border-gray-100 rounded-xl p-4 mb-6">
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">No. Transaksi:</span>
-                <span className="font-medium">{generateReceiptNumber()}</span>
-              </div>
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">Tanggal:</span>
-                <span className="font-medium">{new Date().toLocaleDateString('id-ID')}</span>
-              </div>
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">Metode Pembayaran:</span>
-                <span className="font-medium">
-                  {paymentMethod === 'CASH' ? 'Tunai' : 
-                   paymentMethod === 'CARD' ? 'Kartu' : 
-                   paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet'}
-                </span>
-              </div>
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">Total:</span>
-                <span className="font-bold text-gray-800">{formatRupiah(total)}</span>
-              </div>
-              {paymentMethod === 'CASH' && (
-                <>
+            {/* Kolom Kanan - Status dan Tombol */}
+            <div className="lg:w-1/2 p-6 flex flex-col justify-between">
+              <div className="text-center">
+                <div className="w-20 h-20 mx-auto rounded-full bg-green-100 flex items-center justify-center text-green-600 mb-4">
+                  <FaCheckCircle size={40} />
+                </div>
+                
+                <h3 className="text-xl font-bold text-gray-800 mb-2">Pembayaran Berhasil!</h3>
+                <p className="text-gray-600 mb-6">Transaksi telah selesai</p>
+                
+                <div className="border-2 border-gray-100 rounded-xl p-4 mb-6 text-left">
                   <div className="flex justify-between mb-2">
-                    <span className="text-gray-600">Dibayar:</span>
-                    <span className="font-medium">{formatRupiah(parseInt(amountPaid))}</span>
+                    <span className="text-gray-600">No. Transaksi:</span>
+                    <span className="font-medium">{receiptNumber || generateReceiptNumber()}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Kembalian:</span>
-                    <span className="font-medium text-green-600">{formatRupiah(calculateChange())}</span>
+                  <div className="flex justify-between mb-2">
+                    <span className="text-gray-600">Tanggal:</span>
+                    <span className="font-medium">{new Date().toLocaleDateString('id-ID')}</span>
                   </div>
-                </>
-              )}
+                  <div className="flex justify-between mb-2">
+                    <span className="text-gray-600">Metode Pembayaran:</span>
+                    <span className="font-medium">
+                      {paymentMethod === 'CASH' ? 'Tunai' : 
+                       paymentMethod === 'CARD' ? 'Kartu' : 
+                       paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between mb-2">
+                    <span className="text-gray-600">Total:</span>
+                    <span className="font-bold text-gray-800">{formatRupiah(total)}</span>
+                  </div>
+                  {paymentMethod === 'CASH' && (
+                    <>
+                      <div className="flex justify-between mb-2">
+                        <span className="text-gray-600">Dibayar:</span>
+                        <span className="font-medium">{formatRupiah(parseInt(amountPaid))}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Kembalian:</span>
+                        <span className="font-medium text-green-600">{formatRupiah(calculateChange())}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+              
+              <div className="mt-auto">
+                <div className="flex space-x-3 mb-4">
+                  <button className="flex-1 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center justify-center" onClick={handlePrintReceipt}>
+                    <FaPrint className="mr-2" />
+                    Cetak Struk
+                  </button>
+                  <button className="flex-1 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center">
+                    <FaWhatsapp className="mr-2" />
+                    Kirim ke WhatsApp
+                  </button>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    className="py-3 rounded-xl font-medium text-white bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 shadow-lg"
+                    onClick={onComplete}
+                  >
+                    Transaksi Baru
+                  </button>
+                  <button
+                    className="py-3 rounded-xl font-medium border-2 border-gray-300 text-gray-700 hover:bg-gray-100"
+                    onClick={onClose}
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
             </div>
-            
-            <div className="flex space-x-3 mb-4">
-              <button className="flex-1 py-2.5 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center justify-center">
-                <FaPrint className="mr-2" />
-                Cetak Struk
-              </button>
-              <button className="flex-1 py-2.5 rounded-lg bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center">
-                <FaWhatsapp className="mr-2" />
-                Kirim ke WhatsApp
-              </button>
-            </div>
-            
-            <button
-              className="w-full py-3 rounded-xl font-medium text-white bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 shadow-lg"
-              onClick={onComplete}
-            >
-              Transaksi Baru
-            </button>
           </div>
         )}
       </div>

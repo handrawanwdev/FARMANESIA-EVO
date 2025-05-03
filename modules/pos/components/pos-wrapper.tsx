@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSession } from 'next-auth/react';
 import ModulePos from '../module-pos';
 import ShiftValidator from './shift-validator';
 
@@ -6,12 +7,15 @@ import ShiftValidator from './shift-validator';
  * This wrapper component adds shift validation to the POS module
  * while maintaining compatibility with Next.js
  */
-const POSWrapper = () => {
-  // Current user info - in a real app, this would come from your auth context
+const POSWrapper = ({ children }: { children?: React.ReactNode }) => {
+  // Use actual session data instead of hardcoded values
+  const { data: session } = useSession();
+  
+  // Current user info from session
   const currentUser = {
-    id: '3', // Example user ID - replace with actual user ID from auth
-    name: 'Budi Santoso', // Example user name - replace with actual user name
-    role: 'Kasir' // Example user role - replace with actual user role
+    id: session?.user?.id || '3', // Fallback to default for development
+    name: session?.user?.name || 'Budi Santoso', // Fallback to default
+    role: session?.user?.role || 'CASHIER' // Fallback to default
   };
 
   return (
@@ -20,7 +24,7 @@ const POSWrapper = () => {
       userName={currentUser.name}
       role={currentUser.role}
     >
-      <ModulePos />
+      {children || <ModulePos />}
     </ShiftValidator>
   );
 };

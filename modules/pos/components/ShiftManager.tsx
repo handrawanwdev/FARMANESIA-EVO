@@ -13,17 +13,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 interface ShiftManagerProps {
   userId: string;
   userName: string;
-  onShiftUpdate?: (shiftStatus: boolean) => void;
+  onShiftUpdate?: (shiftStatus: boolean, cashAmount?: number) => void;
 }
 
 interface ShiftData {
   id: string;
   userId: string;
+  userName?: string;
   startTime: Date;
   endTime: Date | null;
   startCash: number;
   endCash: number | null;
   status: 'active' | 'closed';
+  notes?: string;
+  branchId?: string;
 }
 
 const formatIDR = (value: number): string => {
@@ -78,6 +81,8 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
         return;
       }
       
+      const startCashAmount = parseFloat(initialCash);
+      
       // Create new shift data
       const newShift: ShiftData = {
         id: `shift_${Date.now()}`,
@@ -85,7 +90,7 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
         userName, // Tambahkan nama user
         startTime: new Date(),
         endTime: null,
-        startCash: parseFloat(initialCash),
+        startCash: startCashAmount,
         endCash: null,
         status: 'active',
         branchId, // Tambahkan ID cabang
@@ -99,7 +104,7 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
       const success = await saveShiftToSchedule(newShift);
       
       if (!success) {
-        toast.warning('Shift disimpan secara lokal, tetapi gagal tersinkronisasi dengan server.');
+        toast.info('Shift disimpan secara lokal, tetapi gagal tersinkronisasi dengan server.');
       }
       
       setCurrentShift(newShift);
@@ -107,7 +112,7 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
       
       // Trigger callback untuk update status shift di parent component
       if (onShiftUpdate) {
-        onShiftUpdate(true);
+        onShiftUpdate(true, startCashAmount);
       }
       
       toast.success('Shift berhasil dibuka');
@@ -123,42 +128,36 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
     try {
       setIsLoading(true);
       
-      if (!currentShift) {
-        toast.error('Tidak ada shift aktif untuk ditutup');
-        return;
-      }
-      
-      // Validate input
+      // Validate final cash input
       if (!finalCash || isNaN(parseFloat(finalCash))) {
         toast.error('Masukkan jumlah kas akhir yang valid');
         return;
       }
       
+      if (!currentShift) {
+        toast.error('Tidak ada shift yang aktif saat ini');
+        return;
+      }
+      
+      const endCashAmount = parseFloat(finalCash);
+      
       // Update shift data
-      const updatedShift: ShiftData = {
+      const closedShift = {
         ...currentShift,
         endTime: new Date(),
-        endCash: parseFloat(finalCash),
-        status: 'closed',
+        endCash: endCashAmount,
+        status: 'closed' as const,
         notes: notes || ''
       };
       
-      // Hitung metadata
-      const shiftMetadata = {
-        ...updatedShift,
-        duration: getShiftDuration(updatedShift.startTime, updatedShift.endTime as Date),
-        cashDifference: updatedShift.endCash - updatedShift.startCash
-      };
+      // Simpan ke localStorage dan API
+      localStorage.removeItem('currentShift');
       
-      // Simpan ke localStorage
-      localStorage.setItem('currentShift', JSON.stringify(updatedShift));
-      localStorage.setItem(`closedShift_${updatedShift.id}`, JSON.stringify(shiftMetadata));
-      
-      // Integrasi dengan modul jadwal dan API
-      const success = await saveShiftToSchedule(updatedShift);
+      // Integrasi dengan API
+      const success = await saveShiftToSchedule(closedShift);
       
       if (!success) {
-        toast.warning('Shift disimpan secara lokal, tetapi gagal tersinkronisasi dengan server.');
+        toast.info('Shift ditutup secara lokal, tetapi gagal tersinkronisasi dengan server.');
       }
       
       setCurrentShift(null);
@@ -166,7 +165,7 @@ const ShiftManager: React.FC<ShiftManagerProps> = ({ userId, userName, onShiftUp
       
       // Trigger callback untuk update status shift di parent component
       if (onShiftUpdate) {
-        onShiftUpdate(false);
+        onShiftUpdate(false, endCashAmount);
       }
       
       toast.success('Shift berhasil ditutup');

@@ -79,7 +79,7 @@ const mockPromotions: Promotion[] = [
     tenantId: 'default-tenant',
     validFrom: '2025-01-01T00:00:00Z',
     validUntil: '2025-12-31T23:59:59Z',
-    applyTo: 'customer',
+    applyTo: 'all',
     selectedItem: 'birthday',
     usageCount: 76
   }

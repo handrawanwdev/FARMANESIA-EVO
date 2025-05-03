@@ -10,6 +10,10 @@ import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ShiftManager from '@/modules/pos/components/ShiftManager';
+import ShiftLog from '@/components/pos/premium/ShiftLog';
+import { mockShiftLogs } from '@/data/mockShiftLogs';
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 
 import { 
   FaCashRegister, FaArrowRight, FaStar, FaHistory, FaChartBar, FaUserFriends, 
@@ -26,7 +30,14 @@ const PosPage = () => {
   const [activeTab, setActiveTab] = useState("overview");
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
-  const [currentShift, setCurrentShift] = useState<{active: boolean, startTime?: Date}>({ active: false });
+  const [currentShift, setCurrentShift] = useState<{active: boolean, startTime?: Date, cashAmount?: number}>({ active: false });
+  const [isHandoverDialogOpen, setIsHandoverDialogOpen] = useState(false);
+  const [handoverDetails, setHandoverDetails] = useState({
+    handoverTo: '',
+    handoverToRole: '',
+    finalCashAmount: '',
+    notes: ''
+  });
   
   // Mock sales data for charts/stats
   const totalSales = 12500000;
@@ -131,18 +142,36 @@ const PosPage = () => {
       style: 'currency',
       currency: 'IDR',
       minimumFractionDigits: 0,
+      maximumFractionDigits: 0
     }).format(amount);
   };
   
   // Format date and time
-  const formatDateTime = (date: Date): string => {
+  const formatDateTime = (date: Date) => {
     return new Intl.DateTimeFormat('id-ID', {
-      day: '2-digit',
-      month: 'short',
+      weekday: 'long',
       year: 'numeric',
+      month: 'long',
+      day: 'numeric',
       hour: '2-digit',
       minute: '2-digit'
     }).format(date);
+  };
+  
+  // Format duration in hours, minutes and seconds
+  const formatDuration = (milliseconds: number) => {
+    const seconds = Math.floor(milliseconds / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
+    
+    if (hours > 0) {
+      return `${hours} jam ${minutes} menit`;
+    } else if (minutes > 0) {
+      return `${minutes} menit ${remainingSeconds} detik`;
+    } else {
+      return `${remainingSeconds} detik`;
+    }
   };
   
   // Handle print shift report
@@ -285,6 +314,47 @@ const PosPage = () => {
     }, 1000);
   };
 
+  // Handle shift handover
+  const handleShiftHandover = () => {
+    if (!handoverDetails.handoverTo || !handoverDetails.handoverToRole || !handoverDetails.finalCashAmount) {
+      toast({
+        title: "Data tidak lengkap",
+        description: "Harap lengkapi semua field yang diperlukan untuk serah terima shift",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const finalCashAmount = parseFloat(handoverDetails.finalCashAmount.replace(/[^\d]/g, ''));
+    
+    // In a real implementation, we would save this information to a database
+    // For demo, we'll just update local state and show a success message
+    setCurrentShift({
+      active: false,
+      cashAmount: 0
+    });
+    
+    setIsHandoverDialogOpen(false);
+    
+    toast({
+      title: "Serah terima shift berhasil",
+      description: `Shift telah diserahterimakan kepada ${handoverDetails.handoverTo} (${handoverDetails.handoverToRole}) dengan jumlah kas akhir ${formatIDR(finalCashAmount)}`,
+      variant: "default",
+    });
+  };
+
+  // Handle currency input format
+  const handleCurrencyInput = (e: React.ChangeEvent<HTMLInputElement>, field: string) => {
+    const value = e.target.value.replace(/[^\d]/g, '');
+    const numValue = value === '' ? '' : parseInt(value, 10).toString();
+    const formattedValue = numValue === '' ? '' : formatIDR(parseInt(numValue));
+    
+    setHandoverDetails(prev => ({
+      ...prev,
+      [field]: formattedValue
+    }));
+  };
+  
   return (
     <PosLayout>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-8">
@@ -415,6 +485,10 @@ const PosPage = () => {
               <FaBoxes className="h-4 w-4 mr-2" />
               Modul
             </TabsTrigger>
+            <TabsTrigger value="shift_log" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+              <FaHistory className="h-4 w-4 mr-2" />
+              Riwayat Shift
+            </TabsTrigger>
           </TabsList>
           
           <TabsContent value="overview" className="space-y-4">
@@ -498,17 +572,8 @@ const PosPage = () => {
                   size="sm" 
                   className="text-red-600 border-red-200 hover:bg-red-50"
                   onClick={handlePrintShiftReport}
-                  disabled={printDialogOpen}
                 >
-                  {printDialogOpen ? (
-                    <>
-                      <FaSyncAlt className="h-4 w-4 mr-1 animate-spin" /> Menyiapkan...
-                    </>
-                  ) : (
-                    <>
-                      <FaPrint className="h-4 w-4 mr-1" /> Cetak Laporan Shift
-                    </>
-                  )}
+                  <FaPrint className="h-4 w-4 mr-1" /> Cetak Laporan Shift
                 </Button>
               </CardFooter>
             </Card>
@@ -652,6 +717,117 @@ const PosPage = () => {
               ))}
             </div>
           </TabsContent>
+          
+          <TabsContent value="shift_log" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg font-bold text-gray-800">Riwayat Serah Terima Kas</CardTitle>
+                  <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">
+                    <FaPrint className="mr-2 h-4 w-4" /> Cetak Laporan
+                  </Button>
+                </div>
+                <CardDescription>
+                  Informasi lengkap aktivitas buka dan tutup shift serta serah terima kas
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ShiftLog entries={mockShiftLogs} />
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg font-bold text-gray-800">Status Kas Saat Ini</CardTitle>
+                <CardDescription>
+                  Informasi status dan kondisi kas pada shift aktif
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="bg-white rounded-xl p-4 border border-red-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500">Status Shift:</span>
+                        <Badge className={currentShift.active ? 
+                          "bg-gradient-to-r from-green-500 to-green-600" : 
+                          "bg-gradient-to-r from-red-600 to-orange-500"}>
+                          {currentShift.active ? 
+                            <><FaUnlock className="mr-1" /> Shift Aktif</> : 
+                            <><FaLock className="mr-1" /> Shift Tutup</>}
+                        </Badge>
+                      </div>
+                      
+                      {currentShift.active && (
+                        <>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-gray-500">Waktu Mulai:</span>
+                            <span className="text-sm font-medium">
+                              {currentShift.startTime?.toLocaleString('id-ID', {
+                                dateStyle: 'short',
+                                timeStyle: 'short'
+                              }) || '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-gray-500">Durasi Shift:</span>
+                            <span className="text-sm font-medium">
+                              {currentShift.startTime ? 
+                                formatDuration(new Date().getTime() - currentShift.startTime.getTime()) : 
+                                '-'}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                      
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500">Kasir:</span>
+                        <span className="text-sm font-medium">Ani Wijaya</span>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500">Kas Awal:</span>
+                        <span className="text-sm font-medium">{formatIDR(shiftData.cashDrawerAmount - shiftData.salesDuringShift)}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500">Penjualan:</span>
+                        <span className="text-sm font-medium text-green-600">+{formatIDR(shiftData.salesDuringShift)}</span>
+                      </div>
+                      <Separator className="my-1" />
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium text-gray-700">Jumlah Kas Saat Ini:</span>
+                        <span className="text-sm font-bold text-gray-800">{formatIDR(shiftData.cashDrawerAmount)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-4 pt-3 border-t border-dashed border-red-100">
+                    <div className="flex justify-between">
+                      <Button 
+                        onClick={() => setIsShiftDialogOpen(true)}
+                        className={currentShift.active ? 
+                          "bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600" : 
+                          "border border-red-600 text-red-600 hover:bg-red-50"}
+                      >
+                        {currentShift.active ? 
+                          <><FaLock className="mr-2 h-4 w-4" /> Tutup Shift</> : 
+                          <><FaUnlock className="mr-2 h-4 w-4" /> Buka Shift</>}
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        onClick={handlePrintShiftReport}
+                      >
+                        <FaPrint className="mr-2 h-4 w-4" /> Cetak Laporan Shift
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </div>
       {/* Shift Dialog */}
@@ -663,10 +839,11 @@ const PosPage = () => {
           <ShiftManager
             userId="cashier_1" // Gunakan ID kasir yang sesuai dari konteks otentikasi
             userName="Kasir" // Gunakan nama kasir yang sesuai dari konteks otentikasi
-            onShiftUpdate={(isActive) => {
+            onShiftUpdate={(isActive, cashAmount) => {
               setCurrentShift({
                 active: isActive,
-                startTime: isActive ? new Date() : undefined
+                startTime: isActive ? new Date() : undefined,
+                cashAmount: cashAmount || 0
               });
               setIsShiftDialogOpen(false);
               
@@ -674,12 +851,118 @@ const PosPage = () => {
               toast({
                 title: isActive ? "Shift dibuka" : "Shift ditutup",
                 description: isActive
-                  ? `Shift berhasil dibuka pada ${new Date().toLocaleTimeString()}`
+                  ? `Shift berhasil dibuka pada ${new Date().toLocaleTimeString()} dengan kas awal ${formatIDR(cashAmount || 0)}`
                   : `Shift berhasil ditutup pada ${new Date().toLocaleTimeString()}`,
                 variant: "default",
               });
             }}
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* Shift Handover Dialog */}
+      <Dialog 
+        open={isHandoverDialogOpen} 
+        onOpenChange={(open) => setIsHandoverDialogOpen(open)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FaHandshake className="text-red-500" /> Serah Terima Shift
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="py-4 space-y-4">
+            <div>
+              <Label htmlFor="handoverTo" className="block text-sm font-medium text-gray-700 mb-1">
+                Nama Penerima Shift
+              </Label>
+              <Input
+                type="text"
+                id="handoverTo"
+                placeholder="Masukkan nama penerima shift"
+                value={handoverDetails.handoverTo}
+                onChange={(e) => setHandoverDetails({...handoverDetails, handoverTo: e.target.value})}
+                className="w-full"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="handoverToRole" className="block text-sm font-medium text-gray-700 mb-1">
+                Jabatan Penerima
+              </Label>
+              <Input
+                type="text"
+                id="handoverToRole"
+                placeholder="Masukkan jabatan penerima"
+                value={handoverDetails.handoverToRole}
+                onChange={(e) => setHandoverDetails({...handoverDetails, handoverToRole: e.target.value})}
+                className="w-full"
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="finalCashAmount" className="block text-sm font-medium text-gray-700 mb-1">
+                Jumlah Kas Akhir
+              </Label>
+              <div className="relative mt-1 rounded-md shadow-sm">
+                <Input
+                  type="text"
+                  id="finalCashAmount"
+                  placeholder="Rp 0"
+                  value={handoverDetails.finalCashAmount}
+                  onChange={(e) => handleCurrencyInput(e, 'finalCashAmount')}
+                  className="w-full pl-8"
+                />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <span className="text-gray-500 sm:text-sm">Rp</span>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="notes" className="block text-sm font-medium text-gray-700 mb-1">
+                Catatan (Opsional)
+              </Label>
+              <textarea
+                id="notes"
+                rows={3}
+                className="w-full rounded-md border border-gray-300 shadow-sm p-2 focus:ring-red-500 focus:border-red-500"
+                placeholder="Tambahkan catatan terkait serah terima shift..."
+                value={handoverDetails.notes}
+                onChange={(e) => setHandoverDetails({...handoverDetails, notes: e.target.value})}
+              />
+            </div>
+            
+            <div className="p-3 bg-gray-50 rounded-md text-sm">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-gray-500">Kasir Saat Ini:</span>
+                  <div className="font-medium">Ani Wijaya</div>
+                </div>
+                <div>
+                  <span className="text-gray-500">Jumlah Kas:</span>
+                  <div className="font-medium">{formatIDR(shiftData.cashDrawerAmount)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex justify-end space-x-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsHandoverDialogOpen(false)}
+              className="border-gray-300 text-gray-700"
+            >
+              Batal
+            </Button>
+            <Button
+              onClick={handleShiftHandover}
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+            >
+              Konfirmasi Serah Terima
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </PosLayout>

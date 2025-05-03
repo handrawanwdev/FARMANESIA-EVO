@@ -121,21 +121,32 @@ const PremiumSidebar: React.FC = () => {
     <div className={`h-full flex flex-col bg-white text-black shadow-md overflow-hidden transition-all duration-300 ${collapsed ? 'w-20' : 'w-64'}`}>
       <div className="flex items-center justify-between h-20 border-b border-gray-200 px-4">
         {!collapsed && (
-          <div className="relative h-10">
-            <div className="flex items-center">
-              <div className="h-10 w-10 bg-gradient-to-br from-red-500 to-orange-500 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/20">
-                <span className="font-bold text-xl text-white">F</span>
-              </div>
-              <span className="ml-2 font-bold text-xl bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-transparent tracking-tight">
-                FARMANESIA
-              </span>
-            </div>
+          <div className="flex items-center h-full py-2">
+            <Link href="/pos" className="relative h-full w-[140px] flex items-center">
+              <Image
+                src="/assets/images/farmanesia.png"
+                alt="Farmanesia Logo"
+                fill
+                sizes="140px"
+                className="object-contain"
+                priority
+              />
+            </Link>
           </div>
         )}
         
         {collapsed && (
-          <div className="h-10 w-10 mx-auto bg-gradient-to-br from-red-500 to-orange-500 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/20">
-            <span className="font-bold text-xl text-white">F</span>
+          <div className="flex justify-center items-center w-full h-full py-2">
+            <Link href="/pos" className="relative h-10 w-10 flex items-center justify-center">
+              <Image
+                src="/assets/images/farmanesia.png"
+                alt="Farmanesia Logo"
+                fill
+                sizes="40px"
+                className="object-contain"
+                priority
+              />
+            </Link>
           </div>
         )}
 

@@ -461,6 +461,7 @@ const KasirPremium = () => {
               onSearch={setSearchQuery} 
               cartItemCount={cart.length}
               onScanBarcode={handleBarcodeScanner}
+              products={mockProducts}
             />
           </div>
           
