@@ -1,0 +1,635 @@
+import React, { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/router';
+import Head from 'next/head';
+import { 
+  FaExclamationTriangle, 
+  FaShoppingBag,
+  FaSpinner
+} from 'react-icons/fa';
+import toast from 'react-hot-toast';
+
+// Import custom components
+import PremiumSidebar from '../../components/pos/premium/PremiumSidebar';
+import PremiumHeader from '../../components/pos/premium/PremiumHeader';
+import ProductCard, { Product } from '../../components/pos/premium/ProductCard';
+import CartPanel, { CartItem } from '../../components/pos/premium/CartPanel';
+import CategoryFilter from '../../components/pos/premium/CategoryFilter';
+import PaymentModal from '../../components/pos/premium/PaymentModal';
+
+// Mock Products Data
+const mockProducts: Product[] = [
+  {
+    id: 1,
+    name: 'Paracetamol 500mg',
+    price: 15000,
+    stock: 120,
+    category: 'Analgesik',
+    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Obat pereda nyeri dan penurun demam',
+    barcode: '8992695100116',
+    isFeatured: true,
+    rating: 4.8
+  },
+  {
+    id: 2,
+    name: 'Amoxicillin 500mg',
+    price: 45000,
+    stock: 75,
+    category: 'Antibiotik',
+    image: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Antibiotik untuk infeksi bakteri',
+    barcode: '8992695100123'
+  },
+  {
+    id: 3,
+    name: 'Vitamin C 1000mg',
+    price: 65000,
+    stock: 48,
+    category: 'Vitamin & Suplemen',
+    image: 'https://images.unsplash.com/photo-1584362917136-75bc2c8d1570?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Suplemen vitamin C untuk imunitas',
+    barcode: '8992695100130',
+    discount: 15,
+    isFeatured: true
+  },
+  {
+    id: 4,
+    name: 'Omeprazole 20mg',
+    price: 32000,
+    stock: 60,
+    category: 'Saluran Cerna',
+    image: 'https://images.unsplash.com/photo-1550572017-82b6161a7165?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Obat untuk GERD dan sakit maag',
+    barcode: '8992695100147'
+  },
+  {
+    id: 5,
+    name: 'Cetirizine 10mg',
+    price: 28000,
+    stock: 90,
+    category: 'Alergi',
+    image: 'https://images.unsplash.com/photo-1550572017-82b6161a7165?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Antihistamin untuk alergi',
+    barcode: '8992695100154'
+  },
+  {
+    id: 6,
+    name: 'Ibuprofen 400mg',
+    price: 18000,
+    stock: 110,
+    category: 'Analgesik',
+    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Anti-inflamasi dan analgesik',
+    barcode: '8992695100161',
+    discount: 10
+  },
+  {
+    id: 7,
+    name: 'Multivitamin Harian',
+    price: 85000,
+    stock: 35,
+    category: 'Vitamin & Suplemen',
+    image: 'https://images.unsplash.com/photo-1584362917136-75bc2c8d1570?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Multivitamin lengkap kebutuhan harian',
+    barcode: '8992695100178',
+    isFeatured: true,
+    rating: 4.5
+  },
+  {
+    id: 8,
+    name: 'Metformin 500mg',
+    price: 54000,
+    stock: 45,
+    category: 'Diabetes',
+    image: 'https://images.unsplash.com/photo-1550572017-82b6161a7165?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Obat untuk diabetes tipe 2',
+    barcode: '8992695100185'
+  },
+  {
+    id: 9,
+    name: 'Masker Medis (50 pcs)',
+    price: 50000,
+    stock: 30,
+    category: 'Alat Kesehatan',
+    image: 'https://images.unsplash.com/photo-1584483766114-2cea6facdf57?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Masker medis 3 ply',
+    barcode: '8992695100192',
+    discount: 20
+  },
+  {
+    id: 10,
+    name: 'Hand Sanitizer 500ml',
+    price: 65000,
+    stock: 25,
+    category: 'Alat Kesehatan',
+    image: 'https://images.unsplash.com/photo-1584483766114-2cea6facdf57?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Hand sanitizer dengan alkohol 70%',
+    barcode: '8992695100208',
+    rating: 4.2
+  },
+  {
+    id: 11,
+    name: 'Sirup Batuk Dewasa',
+    price: 38000,
+    stock: 55,
+    category: 'Batuk & Pilek',
+    image: 'https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Obat batuk untuk dewasa',
+    barcode: '8992695100215',
+    isFeatured: true
+  },
+  {
+    id: 12,
+    name: 'Sirup Batuk Anak',
+    price: 42000,
+    stock: 48,
+    category: 'Batuk & Pilek',
+    image: 'https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Obat batuk rasa jeruk untuk anak',
+    barcode: '8992695100222',
+    discount: 5
+  },
+  {
+    id: 13,
+    name: 'Salep Kulit Anti Jamur',
+    price: 29000,
+    stock: 50,
+    category: 'Kulit',
+    image: 'https://images.unsplash.com/photo-1550572017-82b6161a7165?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Salep untuk mengatasi jamur pada kulit',
+    barcode: '8992695100239'
+  },
+  {
+    id: 14,
+    name: 'Tensimeter Digital',
+    price: 350000,
+    stock: 10,
+    category: 'Alat Kesehatan',
+    image: 'https://images.unsplash.com/photo-1550572017-82b6161a7165?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Tensimeter digital otomatis',
+    barcode: '8992695100246',
+    discount: 10,
+    rating: 4.6
+  },
+  {
+    id: 15,
+    name: 'Termometer Digital',
+    price: 125000,
+    stock: 15,
+    category: 'Alat Kesehatan',
+    image: 'https://images.unsplash.com/photo-1550572017-82b6161a7165?ixlib=rb-1.2.1&auto=format&fit=crop&w=400&q=80',
+    description: 'Termometer digital infrared',
+    barcode: '8992695100253',
+    isFeatured: true
+  },
+];
+
+// Extract unique categories
+const categories = Array.from(new Set(mockProducts.map(product => product.category)));
+
+const KasirPremium = () => {
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // State management
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [productDetailModal, setProductDetailModal] = useState<Product | null>(null);
+  const [voucher, setVoucher] = useState<{
+    code: string;
+    discountAmount: number;
+    discountType: 'percentage' | 'fixed';
+    name: string;
+    description: string;
+    expiry: string;
+    minPurchase?: number;
+  } | null>(null);
+
+  // Sample available vouchers
+  const availableVouchers = [
+    { 
+      code: 'FARMA10', 
+      name: 'Diskon 10%', 
+      description: 'Diskon 10% untuk semua produk farmasi', 
+      discountAmount: 10, 
+      discountType: 'percentage' as const,
+      expiry: '31 Mei 2025',
+    },
+    { 
+      code: 'FARMA20', 
+      name: 'Diskon 20%', 
+      description: 'Diskon 20% untuk pembelian minimum Rp200.000', 
+      discountAmount: 20, 
+      discountType: 'percentage' as const,
+      expiry: '15 Mei 2025',
+      minPurchase: 200000,
+    },
+    { 
+      code: 'DISKON50K', 
+      name: 'Potongan Rp50.000', 
+      description: 'Potongan Rp50.000 untuk pembelian minimum Rp300.000', 
+      discountAmount: 50000, 
+      discountType: 'fixed' as const,
+      expiry: '10 Mei 2025',
+      minPurchase: 300000,
+    },
+    { 
+      code: 'VITAMIN25', 
+      name: 'Diskon Vitamin 25%', 
+      description: 'Diskon 25% khusus untuk pembelian vitamin dan suplemen', 
+      discountAmount: 25, 
+      discountType: 'percentage' as const,
+      expiry: '20 Mei 2025',
+    },
+    { 
+      code: 'NEWUSER', 
+      name: 'Diskon Pengguna Baru', 
+      description: 'Diskon Rp25.000 untuk pengguna baru FARMANESIA', 
+      discountAmount: 25000, 
+      discountType: 'fixed' as const,
+      expiry: '31 Des 2025',
+    },
+  ];
+  
+  // Filtered products based on search and category
+  const filteredProducts = mockProducts.filter(product => {
+    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          product.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          product.barcode?.includes(searchQuery);
+    
+    const matchesCategory = selectedCategory === null || product.category === selectedCategory;
+    
+    return matchesSearch && matchesCategory;
+  });
+  
+  // Check if user is authenticated and authorized
+  useEffect(() => {
+    if (status === 'loading') return;
+    
+    if (!session) {
+      // Comment out this redirect to allow access without login for demo purposes
+      // router.push('/api/auth/signin?callbackUrl=/pos/kasir-premium');
+      setIsLoading(false);
+      return;
+    }
+    
+    const role = session?.user?.role;
+    if (!(role === 'ADMIN' || role === 'MANAGER' || role === 'CASHIER' || role === 'PHARMACIST')) {
+      // Comment out this redirect to allow access without login for demo purposes
+      // router.push('/dashboard');
+      // return;
+    }
+    
+    setIsLoading(false);
+  }, [session, status, router]);
+  
+  // Cart management functions
+  const handleAddToCart = (product: Product) => {
+    const existingCartItemIndex = cart.findIndex(item => item.product.id === product.id);
+    
+    if (existingCartItemIndex >= 0) {
+      // Update quantity if product already in cart
+      const updatedCart = [...cart];
+      const currentItem = updatedCart[existingCartItemIndex];
+      updatedCart[existingCartItemIndex] = {
+        ...currentItem,
+        quantity: currentItem.quantity + 1,
+        subtotal: (currentItem.quantity + 1) * (product.discount 
+          ? product.price - (product.price * product.discount / 100)
+          : product.price)
+      };
+      setCart(updatedCart);
+    } else {
+      // Add new item to cart
+      const price = product.discount 
+        ? product.price - (product.price * product.discount / 100)
+        : product.price;
+      
+      setCart([...cart, {
+        product,
+        quantity: 1,
+        subtotal: price
+      }]);
+    }
+  };
+  
+  const handleUpdateQuantity = (index: number, newQuantity: number) => {
+    if (newQuantity <= 0) {
+      // Remove item if quantity is zero or negative
+      handleRemoveCartItem(index);
+      return;
+    }
+    
+    // Ensure we don't exceed available stock
+    if (newQuantity > cart[index].product.stock) {
+      alert(`Hanya tersedia ${cart[index].product.stock} stok`);
+      return;
+    }
+    
+    const updatedCart = [...cart];
+    const price = cart[index].product.discount 
+      ? cart[index].product.price - (cart[index].product.price * cart[index].product.discount / 100)
+      : cart[index].product.price;
+    
+    updatedCart[index] = {
+      ...updatedCart[index],
+      quantity: newQuantity,
+      subtotal: newQuantity * price
+    };
+    
+    setCart(updatedCart);
+  };
+  
+  const handleRemoveCartItem = (index: number) => {
+    const updatedCart = [...cart];
+    updatedCart.splice(index, 1);
+    setCart(updatedCart);
+  };
+  
+  const handleCheckout = () => {
+    setShowPaymentModal(true);
+  };
+  
+  const handlePaymentComplete = () => {
+    // In a real app, you would submit the transaction to the backend here
+    setShowPaymentModal(false);
+    setCart([]);
+    alert('Transaksi berhasil!');
+  };
+  
+  const handleBarcodeScanner = () => {
+    const barcode = prompt('Scan atau masukkan barcode produk:');
+    if (barcode) {
+      const product = mockProducts.find(p => p.barcode === barcode);
+      if (product) {
+        handleAddToCart(product);
+      } else {
+        alert('Produk dengan barcode tersebut tidak ditemukan');
+      }
+    }
+  };
+  
+  const handleViewProductDetails = (product: Product) => {
+    setProductDetailModal(product);
+  };
+  
+  // Handle voucher application
+  const handleApplyVoucher = (code: string) => {
+    // Find the voucher in our available vouchers
+    const foundVoucher = availableVouchers.find(v => v.code === code);
+    
+    if (foundVoucher) {
+      // Check if the voucher has minimum purchase requirement
+      if (foundVoucher.minPurchase && calculateCartTotal() < foundVoucher.minPurchase) {
+        toast.error(`Minimal pembelian Rp${formatNumber(foundVoucher.minPurchase)} untuk menggunakan voucher ini`);
+        return;
+      }
+      
+      setVoucher(foundVoucher);
+      toast.success(`Voucher ${code} berhasil diterapkan`);
+    } else {
+      toast.error('Kode voucher tidak valid');
+    }
+  };
+  
+  // Calculate cart total for voucher validation
+  const calculateCartTotal = () => {
+    return cart.reduce((total, item) => total + item.subtotal, 0);
+  };
+  
+  // Format number to IDR without currency symbol
+  const formatNumber = (amount: number) => {
+    return new Intl.NumberFormat('id-ID').format(amount);
+  };
+  
+  // Handle removing voucher
+  const handleRemoveVoucher = () => {
+    setVoucher(null);
+    toast.success('Voucher telah dihapus');
+  };
+  
+  // If loading, show loading state
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-50">
+        <div className="text-center">
+          <FaSpinner className="animate-spin text-4xl text-orange-500 mx-auto mb-4" />
+          <p className="text-gray-600">Memuat POS Kasir Premium...</p>
+        </div>
+      </div>
+    );
+  }
+  
+  // If not authorized or not authenticated, show appropriate message
+  if (!session) {
+    // Comment this out to allow access without session for demo
+    /*
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-50">
+        <div className="text-center">
+          <FaExclamationTriangle className="text-4xl text-orange-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-gray-800 mb-2">Akses Ditolak</h1>
+          <p className="text-gray-600 mb-6">Silakan login terlebih dahulu untuk mengakses halaman ini</p>
+        </div>
+      </div>
+    );
+    */
+  }
+  
+  return (
+    <>
+      <Head>
+        <title>POS Kasir Premium | FARMANESIA</title>
+      </Head>
+      
+      <div className="flex h-screen w-screen overflow-hidden bg-gray-50">
+        {/* Sidebar */}
+        <div className="h-full flex-shrink-0">
+          <PremiumSidebar />
+        </div>
+        
+        {/* Main Content */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="p-1">
+            <PremiumHeader 
+              onSearch={setSearchQuery} 
+              cartItemCount={cart.length}
+              onScanBarcode={handleBarcodeScanner}
+            />
+          </div>
+          
+          {/* Body */}
+          <div className="flex-1 overflow-hidden p-0">
+            <div className="flex h-full">
+              {/* Product Area */}
+              <div className="flex-[1.5] overflow-hidden flex flex-col rounded-xl bg-white shadow-lg m-1 p-2">
+                {/* Category Filter */}
+                <CategoryFilter 
+                  categories={categories}
+                  selectedCategory={selectedCategory}
+                  onSelectCategory={setSelectedCategory}
+                  className="mb-2"
+                />
+                
+                {/* Products Grid */}
+                <div className="flex-1 overflow-y-auto">
+                  {filteredProducts.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-center">
+                      <div>
+                        <FaShoppingBag className="text-5xl text-gray-300 mx-auto mb-4" />
+                        <h3 className="text-lg font-medium text-gray-600 mb-1">Tidak ada produk</h3>
+                        <p className="text-gray-500">Coba ubah filter atau kata kunci pencarian</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-2">
+                      {filteredProducts.map((product) => (
+                        <ProductCard 
+                          key={product.id}
+                          product={product}
+                          onAddToCart={handleAddToCart}
+                          onViewDetails={handleViewProductDetails}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              {/* Cart */}
+              <div className="w-96 h-full flex-shrink-0">
+                <CartPanel 
+                  cart={cart} 
+                  onUpdateQuantity={handleUpdateQuantity} 
+                  onRemoveItem={handleRemoveCartItem}
+                  onCheckout={handleCheckout}
+                  voucher={voucher}
+                  onApplyVoucher={handleApplyVoucher}
+                  onRemoveVoucher={handleRemoveVoucher}
+                  availableVouchers={availableVouchers}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      {/* Payment Modal */}
+      <PaymentModal 
+        isOpen={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        total={cart.reduce((sum, item) => sum + item.subtotal, 0)}
+        onComplete={handlePaymentComplete}
+      />
+      
+      {/* Product Detail Modal */}
+      {productDetailModal && (
+        <div className="fixed inset-0 z-50 overflow-auto bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden">
+            <div className="relative h-64 bg-gray-100">
+              <div 
+                className="h-full w-full bg-cover bg-center"
+                style={{ backgroundImage: `url(${productDetailModal.image || 'https://via.placeholder.com/800x400'})` }}
+              ></div>
+              {productDetailModal.discount && (
+                <div className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-full font-medium">
+                  -{productDetailModal.discount}% OFF
+                </div>
+              )}
+              <button 
+                className="absolute top-4 right-4 bg-white rounded-full p-2 shadow-md hover:bg-gray-100"
+                onClick={() => setProductDetailModal(null)}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="p-6">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <span className="inline-block px-2 py-1 bg-gray-100 text-sm text-gray-600 rounded mb-2">
+                    {productDetailModal.category}
+                  </span>
+                  <h2 className="text-2xl font-bold text-gray-800 mb-1">{productDetailModal.name}</h2>
+                  <div className="flex items-center">
+                    {productDetailModal.discount ? (
+                      <>
+                        <span className="text-2xl font-bold text-red-600">
+                          {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(
+                            productDetailModal.price - (productDetailModal.price * productDetailModal.discount / 100)
+                          )}
+                        </span>
+                        <span className="ml-2 text-gray-500 line-through">
+                          {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(productDetailModal.price)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-2xl font-bold text-gray-800">
+                        {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(productDetailModal.price)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="flex items-center space-x-1">
+                  {[...Array(5)].map((_, i) => (
+                    <svg 
+                      key={i}
+                      xmlns="http://www.w3.org/2000/svg" 
+                      className={`h-5 w-5 ${i < (productDetailModal.rating || 0) ? 'text-yellow-400' : 'text-gray-300'}`} 
+                      fill="currentColor" 
+                      viewBox="0 0 20 20"
+                    >
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                  {productDetailModal.rating && (
+                    <span className="text-sm text-gray-600 ml-1">{productDetailModal.rating}</span>
+                  )}
+                </div>
+              </div>
+              
+              <div className="mb-6">
+                <p className="text-gray-600">{productDetailModal.description}</p>
+              </div>
+              
+              <div className="flex items-center justify-between mb-6">
+                <div className="bg-gray-100 rounded-lg px-3 py-2">
+                  <span className="text-sm text-gray-500">Stok Tersedia</span>
+                  <div className="font-bold text-gray-800">{productDetailModal.stock} unit</div>
+                </div>
+                
+                <div className="bg-gray-100 rounded-lg px-3 py-2">
+                  <span className="text-sm text-gray-500">Kode Produk</span>
+                  <div className="font-mono text-gray-800">{productDetailModal.barcode || 'N/A'}</div>
+                </div>
+              </div>
+              
+              <button
+                className="w-full py-3 rounded-xl font-medium text-white bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 shadow-lg flex items-center justify-center"
+                onClick={() => {
+                  handleAddToCart(productDetailModal);
+                  setProductDetailModal(null);
+                }}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                Tambahkan ke Keranjang
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default KasirPremium;
