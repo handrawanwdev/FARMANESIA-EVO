@@ -42,6 +42,10 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   const paperHeight = receiptSettings.paperHeight || 996;
   const scale = widthScale;
 
+  // Konstanta untuk thermal printer
+  const THERMAL_PRINTER_PADDING = 8; // Padding dalam pixel
+  const THERMAL_ITEM_SPACING = 3; // Spacing antar item dalam pixel
+
   // Render konten item berdasarkan tipe
   const renderItemContent = (item: ReceiptItem) => {
     // Jika item tidak visible, tidak perlu render
@@ -49,22 +53,27 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
 
     // Semua tampilan teks menggunakan pengaturan font dari receiptSettings
     const textStyle = {
-      fontFamily: receiptSettings.fontFamily,
+      fontFamily: "'Courier New', monospace", // Using monospace font for better alignment
       fontWeight: receiptSettings.fontWeight as any,
       fontSize: receiptSettings.fontSize + 'pt',
       textAlign: receiptSettings.textAlign as any,
-      width: '100%'
+      width: '100%',
+      lineHeight: '1.2', // Tighter line height for thermal receipts
+      letterSpacing: '-0.2px', // Slightly tighter letter spacing
+      margin: `${THERMAL_ITEM_SPACING}px 0`,
+      padding: 0
     };
 
     // Tampilkan konten berdasarkan tipe
     switch (item.type) {
       case 'logo':
         return receiptSettings.showLogo && (
-          <div className="relative">
+          <div className="thermal-receipt-logo flex justify-center my-1">
             <img 
               src={receiptSettings.logoUrl} 
               alt="Logo" 
-              className="max-w-[120px] max-h-[80px] object-contain"
+              className="max-w-[90px] max-h-[60px] object-contain"
+              style={{ marginBottom: THERMAL_ITEM_SPACING }}
             />
           </div>
         );
@@ -74,9 +83,12 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           <h2 
             style={{ 
               ...textStyle,
-              fontSize: '16pt', 
-              margin: '5px 0',
+              fontSize: '14pt', 
+              margin: `${THERMAL_ITEM_SPACING}px 0`,
+              fontWeight: 'bold',
+              textAlign: 'center'
             }}
+            className="thermal-receipt-header"
           >
             {receiptSettings.headerText}
           </h2>
@@ -84,19 +96,28 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       
       case 'address':
         return (
-          <p style={textStyle}>
+          <p style={{
+            ...textStyle,
+            fontSize: '8pt',
+            textAlign: 'center',
+            marginBottom: THERMAL_ITEM_SPACING * 2
+          }} className="thermal-receipt-address">
             {receiptSettings.storeAddress}
           </p>
         );
       
       case 'divider':
         return (
-          <div className="w-full border-t border-gray-300 my-2" />
+          <div className="thermal-receipt-divider" style={{
+            borderTop: '1px dashed #999',
+            width: '100%',
+            margin: `${THERMAL_ITEM_SPACING * 2}px 0`
+          }} />
         );
       
       case 'transactionInfo':
         if (!transactionData) return (
-          <p style={textStyle}>
+          <p style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-info">
             No. Transaksi: INV-230501-0001<br />
             Tanggal: 01/05/2023 14:30<br />
             Kasir: Admin
@@ -104,7 +125,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         );
         
         return (
-          <p style={textStyle}>
+          <p style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-info">
             No. Transaksi: {transactionData.receiptNumber}<br />
             Tanggal: {transactionData.date}<br />
             Kasir: {transactionData.cashier}
@@ -114,63 +135,127 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       
       case 'itemsHeader':
         return (
-          <p style={{ ...textStyle, fontWeight: 'bold' }}>
-            Qty  Item              Harga     Subtotal
-          </p>
+          <div style={{...textStyle, fontWeight: 'bold', fontSize: '9pt'}} className="thermal-receipt-items-header">
+            <div className="flex justify-between border-b border-dashed border-gray-400 pb-1">
+              <span className="w-8 text-left">Qty</span>
+              <span className="flex-1 text-left">Item</span>
+              <span className="w-16 text-right">Harga</span>
+              <span className="w-20 text-right">Subtotal</span>
+            </div>
+          </div>
         );
       
       case 'items':
         if (!transactionData) return (
-          <p style={textStyle}>
-            2x  Paracetamol 500mg   10.000    20.000<br />
-            1x  Vitamin C 500mg     15.000    15.000
-          </p>
+          <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-items">
+            <div className="flex justify-between py-1">
+              <span className="w-8 text-left">2</span>
+              <span className="flex-1 text-left truncate" title="Paracetamol 500mg">Paracetamol 500mg</span>
+              <span className="w-16 text-right">10.000</span>
+              <span className="w-20 text-right">20.000</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span className="w-8 text-left">1</span>
+              <span className="flex-1 text-left truncate" title="Vitamin C 500mg">Vitamin C 500mg</span>
+              <span className="w-16 text-right">15.000</span>
+              <span className="w-20 text-right">15.000</span>
+            </div>
+          </div>
         );
         
         return (
-          <div style={textStyle}>
+          <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-items">
             {transactionData.items.map((item, idx) => (
-              <p key={idx}>
-                {item.quantity}x {item.name.padEnd(20).substring(0, 20)} {item.price.toLocaleString('id-ID').padStart(8)} {item.subtotal.toLocaleString('id-ID').padStart(10)}
-              </p>
+              <div key={idx} className="flex justify-between py-1">
+                <span className="w-8 text-left">{item.quantity}</span>
+                <span className="flex-1 text-left truncate" title={item.name}>{item.name}</span>
+                <span className="w-16 text-right">{item.price.toLocaleString('id-ID')}</span>
+                <span className="w-20 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+              </div>
             ))}
           </div>
         );
       
       case 'summary':
         if (!transactionData) return (
-          <p style={textStyle}>
-            Subtotal:   35.000<br />
-            Diskon:     0<br />
-            Pajak:      3.500<br />
-            Total:      38.500
-          </p>
+          <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-summary">
+            <div className="flex justify-between py-1">
+              <span>Subtotal:</span>
+              <span>35.000</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span>Diskon:</span>
+              <span>0</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span>Pajak:</span>
+              <span>3.500</span>
+            </div>
+            <div className="flex justify-between py-1 font-bold border-t border-dashed border-gray-400 mt-1 pt-1">
+              <span>Total:</span>
+              <span>38.500</span>
+            </div>
+          </div>
         );
         
         return (
-          <p style={textStyle}>
-            Subtotal:   {transactionData.subtotal.toLocaleString('id-ID')}<br />
-            Diskon:     {transactionData.discount.toLocaleString('id-ID')}<br />
-            Pajak:      {transactionData.tax.toLocaleString('id-ID')}<br />
-            Total:      {transactionData.total.toLocaleString('id-ID')}
-          </p>
+          <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-summary">
+            <div className="flex justify-between py-1">
+              <span>Subtotal:</span>
+              <span>{transactionData.subtotal.toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span>Diskon:</span>
+              <span>{transactionData.discount.toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span>Pajak:</span>
+              <span>{transactionData.tax.toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between py-1 font-bold border-t border-dashed border-gray-400 mt-1 pt-1">
+              <span>Total:</span>
+              <span>{transactionData.total.toLocaleString('id-ID')}</span>
+            </div>
+          </div>
         );
       
       case 'paymentInfo':
         if (!transactionData) return (
-          <p style={textStyle}>
-            Metode Pembayaran: TUNAI<br />
-            Diterima: Rp 50.000<br />
-            Kembalian: Rp 11.500
-          </p>
+          <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-payment">
+            <div className="pt-1">
+              <div className="flex justify-between">
+                <span>Metode Pembayaran:</span>
+                <span>TUNAI</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Diterima:</span>
+                <span>Rp 50.000</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Kembalian:</span>
+                <span>Rp 11.500</span>
+              </div>
+            </div>
+          </div>
         );
         
         return (
-          <p style={textStyle}>
-            Metode Pembayaran: {transactionData.paymentMethod}<br />
-            Diterima: Rp {transactionData.amountPaid.toLocaleString('id-ID')}<br />
-            Kembalian: Rp {transactionData.change.toLocaleString('id-ID')}
-          </p>
+          <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-payment">
+            <div className="pt-1">
+              <div className="flex justify-between">
+                <span>Metode Pembayaran:</span>
+                <span>{transactionData.paymentMethod}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Diterima:</span>
+                <span>Rp {transactionData.amountPaid.toLocaleString('id-ID')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Kembalian:</span>
+                <span>Rp {transactionData.change.toLocaleString('id-ID')}</span>
+              </div>
+            </div>
+          </div>
         );
       
       case 'footer':
@@ -178,15 +263,17 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           <p style={{ 
             ...textStyle,
             fontStyle: 'italic', 
-            margin: '5px 0',
-          }}>
+            fontSize: '8pt',
+            textAlign: 'center',
+            margin: `${THERMAL_ITEM_SPACING * 3}px 0 ${THERMAL_ITEM_SPACING}px`,
+          }} className="thermal-receipt-footer">
             {receiptSettings.footerText}
           </p>
         );
       
       default:
         return (
-          <p style={textStyle}>
+          <p style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-content">
             {item.content}
           </p>
         );
@@ -203,8 +290,10 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         border: '1px solid rgba(229, 231, 235, 1)',
         boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
         overflowY: 'hidden',
-        fontFamily: receiptSettings.fontFamily,
+        fontFamily: "'Courier New', monospace",
         fontSize: `${receiptSettings.fontSize}pt`,
+        paddingLeft: THERMAL_PRINTER_PADDING,
+        paddingRight: THERMAL_PRINTER_PADDING,
       }}
     >
       {/* Grid untuk bantuan visual (opsional) */}
@@ -239,123 +328,140 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       
       {/* Tampilan struk standar jika tidak menggunakan configured layout */}
       {!useConfiguredLayout && (
-        <div className="p-3 flex flex-col items-center w-full">
+        <div className="flex flex-col items-center w-full px-1 pt-2">
           {receiptSettings.showLogo && (
-            <div className="mb-4 flex justify-center">
+            <div className="mb-2 flex justify-center">
               <img 
                 src={receiptSettings.logoUrl} 
                 alt="Logo" 
-                className="max-w-[120px] max-h-[80px] object-contain"
+                className="max-w-[90px] max-h-[60px] object-contain"
               />
             </div>
           )}
           
           <h2 
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: '16pt', 
-              fontWeight: receiptSettings.fontWeight as any, 
-              margin: '5px 0',
-              textAlign: receiptSettings.textAlign as any,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '14pt', 
+              fontWeight: 'bold', 
+              margin: `${THERMAL_ITEM_SPACING}px 0`,
+              textAlign: 'center',
               width: '100%',
             }}
+            className="thermal-receipt-header"
           >
             {receiptSettings.headerText}
           </h2>
           
           <p
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: `${receiptSettings.fontSize}pt`,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '8pt',
               fontWeight: receiptSettings.fontWeight as any, 
-              textAlign: receiptSettings.textAlign as any,
+              textAlign: 'center',
               width: '100%',
+              marginBottom: THERMAL_ITEM_SPACING * 2
             }}
+            className="thermal-receipt-address"
           >
             {receiptSettings.storeAddress}
           </p>
           
-          <div className="w-full border-t border-gray-300 my-2" />
+          <div className="w-full border-t border-dashed border-gray-400 my-2" />
           
           <div 
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: `${receiptSettings.fontSize}pt`,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '9pt',
               fontWeight: receiptSettings.fontWeight as any, 
               textAlign: 'left',
               width: '100%',
             }}
-            className="mb-2"
+            className="mb-2 thermal-receipt-info"
           >
-            <p>No. Transaksi: {transactionData?.receiptNumber || 'INV-230501-0001'}</p>
-            <p>Tanggal: {transactionData?.date || '01/05/2023 14:30'}</p>
-            <p>Kasir: {transactionData?.cashier || 'Admin'}</p>
-            {transactionData?.customer && <p>Pelanggan: {transactionData.customer.name}</p>}
+            <div className="flex justify-between py-1">
+              <span>No. Transaksi:</span>
+              <span>{transactionData?.receiptNumber || 'INV-230501-0001'}</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span>Tanggal:</span>
+              <span>{transactionData?.date || '01/05/2023 14:30'}</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span>Kasir:</span>
+              <span>{transactionData?.cashier || 'Admin'}</span>
+            </div>
+            {transactionData?.customer && 
+              <div className="flex justify-between py-1">
+                <span>Pelanggan:</span>
+                <span>{transactionData.customer.name}</span>
+              </div>
+            }
           </div>
           
-          <div className="w-full border-t border-gray-300 my-2" />
+          <div className="w-full border-t border-dashed border-gray-400 my-2" />
           
           <div 
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: `${receiptSettings.fontSize}pt`,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '9pt',
               fontWeight: 'bold',
               width: '100%',
             }}
-            className="mb-1"
+            className="mb-1 thermal-receipt-items-header"
           >
-            <div className="flex">
-              <span className="w-8">Qty</span>
-              <span className="flex-1">Item</span>
-              <span className="w-20 text-right">Harga</span>
-              <span className="w-24 text-right">Subtotal</span>
+            <div className="flex justify-between border-b border-dashed border-gray-400 pb-1">
+              <span className="w-8 text-left">Qty</span>
+              <span className="flex-1 text-left">Item</span>
+              <span className="w-16 text-right">Harga</span>
+              <span className="w-20 text-right">Subtotal</span>
             </div>
           </div>
           
           <div 
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: `${receiptSettings.fontSize}pt`,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '9pt',
               width: '100%',
             }}
-            className="mb-2"
+            className="mb-2 thermal-receipt-items"
           >
             {(transactionData?.items || [
               { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
               { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
             ]).map((item, idx) => (
-              <div key={idx} className="flex">
-                <span className="w-8">{item.quantity}x</span>
-                <span className="flex-1">{item.name}</span>
-                <span className="w-20 text-right">{item.price.toLocaleString('id-ID')}</span>
-                <span className="w-24 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+              <div key={idx} className="flex justify-between py-1">
+                <span className="w-8 text-left">{item.quantity}</span>
+                <span className="flex-1 text-left truncate" title={item.name}>{item.name}</span>
+                <span className="w-16 text-right">{item.price.toLocaleString('id-ID')}</span>
+                <span className="w-20 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
               </div>
             ))}
           </div>
           
-          <div className="w-full border-t border-gray-300 my-2" />
+          <div className="w-full border-t border-dashed border-gray-400 my-2" />
           
           <div 
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: `${receiptSettings.fontSize}pt`,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '9pt',
               width: '100%',
             }}
-            className="mb-2"
+            className="mb-2 thermal-receipt-summary"
           >
-            <div className="flex justify-between">
+            <div className="flex justify-between py-1">
               <span>Subtotal:</span>
               <span>{(transactionData?.subtotal || 35000).toLocaleString('id-ID')}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between py-1">
               <span>Diskon:</span>
               <span>{(transactionData?.discount || 0).toLocaleString('id-ID')}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between py-1">
               <span>Pajak:</span>
               <span>{(transactionData?.tax || 0).toLocaleString('id-ID')}</span>
             </div>
-            <div className="flex justify-between font-bold">
+            <div className="flex justify-between py-1 font-bold border-t border-dashed border-gray-400 mt-1 pt-1">
               <span>Total:</span>
               <span>{(transactionData?.total || 35000).toLocaleString('id-ID')}</span>
             </div>
@@ -363,38 +469,49 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           
           {transactionData && (
             <>
-              <div className="w-full border-t border-gray-300 my-2" />
+              <div className="w-full border-t border-dashed border-gray-400 my-2" />
               
               <div 
                 style={{ 
-                  fontFamily: receiptSettings.fontFamily,
-                  fontSize: `${receiptSettings.fontSize}pt`,
+                  fontFamily: "'Courier New', monospace",
+                  fontSize: '9pt',
                   width: '100%',
                 }}
-                className="mb-2"
+                className="mb-2 thermal-receipt-payment"
               >
-                <p>Metode Pembayaran: {transactionData.paymentMethod}</p>
+                <div className="flex justify-between py-1">
+                  <span>Metode Pembayaran:</span>
+                  <span>{transactionData.paymentMethod}</span>
+                </div>
                 {transactionData.paymentMethod === 'Tunai' && (
                   <>
-                    <p>Diterima: Rp {transactionData.amountPaid.toLocaleString('id-ID')}</p>
-                    <p>Kembalian: Rp {transactionData.change.toLocaleString('id-ID')}</p>
+                    <div className="flex justify-between py-1">
+                      <span>Diterima:</span>
+                      <span>Rp {transactionData.amountPaid.toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span>Kembalian:</span>
+                      <span>Rp {transactionData.change.toLocaleString('id-ID')}</span>
+                    </div>
                   </>
                 )}
               </div>
             </>
           )}
           
-          <div className="w-full border-t border-gray-300 my-2" />
+          <div className="w-full border-t border-dashed border-gray-400 my-2" />
           
           <p 
             style={{ 
-              fontFamily: receiptSettings.fontFamily,
-              fontSize: `${receiptSettings.fontSize}pt`,
+              fontFamily: "'Courier New', monospace",
+              fontSize: '8pt',
               fontStyle: 'italic',
               fontWeight: receiptSettings.fontWeight as any, 
-              textAlign: receiptSettings.textAlign as any,
+              textAlign: 'center',
               width: '100%',
+              margin: `${THERMAL_ITEM_SPACING * 3}px 0 ${THERMAL_ITEM_SPACING}px`,
             }}
+            className="thermal-receipt-footer"
           >
             {receiptSettings.footerText}
           </p>
