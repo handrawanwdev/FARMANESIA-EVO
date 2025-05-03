@@ -148,17 +148,21 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       case 'items':
         if (!transactionData) return (
           <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-items">
-            <div className="flex justify-between py-1">
-              <span className="w-8 text-left">2</span>
-              <span className="flex-1 text-left truncate" title="Paracetamol 500mg">Paracetamol 500mg</span>
-              <span className="w-16 text-right">10.000</span>
-              <span className="w-20 text-right">20.000</span>
+            <div className="py-1">
+              <div className="flex justify-between">
+                <span className="w-8 text-left">2</span>
+                <span className="w-[calc(100%-104px)] text-left break-words">Paracetamol 500mg</span>
+                <span className="w-16 text-right">10.000</span>
+                <span className="w-20 text-right">20.000</span>
+              </div>
             </div>
-            <div className="flex justify-between py-1">
-              <span className="w-8 text-left">1</span>
-              <span className="flex-1 text-left truncate" title="Vitamin C 500mg">Vitamin C 500mg</span>
-              <span className="w-16 text-right">15.000</span>
-              <span className="w-20 text-right">15.000</span>
+            <div className="py-1">
+              <div className="flex justify-between">
+                <span className="w-8 text-left">1</span>
+                <span className="w-[calc(100%-104px)] text-left break-words">Vitamin C 500mg</span>
+                <span className="w-16 text-right">15.000</span>
+                <span className="w-20 text-right">15.000</span>
+              </div>
             </div>
           </div>
         );
@@ -166,11 +170,13 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         return (
           <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-items">
             {transactionData.items.map((item, idx) => (
-              <div key={idx} className="flex justify-between py-1">
-                <span className="w-8 text-left">{item.quantity}</span>
-                <span className="flex-1 text-left truncate" title={item.name}>{item.name}</span>
-                <span className="w-16 text-right">{item.price.toLocaleString('id-ID')}</span>
-                <span className="w-20 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+              <div key={idx} className="py-1">
+                <div className="flex justify-between">
+                  <span className="w-8 text-left">{item.quantity}</span>
+                  <span className="w-[calc(100%-104px)] text-left break-words">{item.name}</span>
+                  <span className="w-16 text-right">{item.price.toLocaleString('id-ID')}</span>
+                  <span className="w-20 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+                </div>
               </div>
             ))}
           </div>
@@ -430,11 +436,13 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
               { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
               { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
             ]).map((item, idx) => (
-              <div key={idx} className="flex justify-between py-1">
-                <span className="w-8 text-left">{item.quantity}</span>
-                <span className="flex-1 text-left truncate" title={item.name}>{item.name}</span>
-                <span className="w-16 text-right">{item.price.toLocaleString('id-ID')}</span>
-                <span className="w-20 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+              <div key={idx} className="py-1">
+                <div className="flex justify-between">
+                  <span className="w-8 text-left">{item.quantity}</span>
+                  <span className="w-[calc(100%-104px)] text-left break-words">{item.name}</span>
+                  <span className="w-16 text-right">{item.price.toLocaleString('id-ID')}</span>
+                  <span className="w-20 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+                </div>
               </div>
             ))}
           </div>
