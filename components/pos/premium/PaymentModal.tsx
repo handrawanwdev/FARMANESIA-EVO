@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   FaTimes, 
   FaMoneyBillWave, 
@@ -8,23 +8,27 @@ import {
   FaReceipt,
   FaCheckCircle,
   FaPrint,
-  FaWhatsapp
+  FaWhatsapp,
+  FaUser
 } from 'react-icons/fa';
 import ReceiptPreview from './ReceiptPreview';
 import { useReceiptSettings } from '../../../hooks/use-receipt-settings';
+import { Customer } from './CustomerSelectModal';
 
 interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   total: number;
   onComplete: () => void;
+  customer: Customer | null;
 }
 
 const PaymentModal: React.FC<PaymentModalProps> = ({ 
   isOpen, 
   onClose, 
   total,
-  onComplete
+  onComplete,
+  customer
 }) => {
   const [paymentMethod, setPaymentMethod] = useState<string | null>(null);
   const [amountPaid, setAmountPaid] = useState<string>('');
@@ -32,6 +36,11 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [receiptNumber, setReceiptNumber] = useState('');
   const { receiptSettings } = useReceiptSettings();
+  
+  // State untuk WhatsApp
+  const [showWhatsAppInput, setShowWhatsAppInput] = useState(false);
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const whatsappInputRef = useRef<HTMLInputElement>(null);
   
   // Format to Rupiah
   const formatRupiah = (amount: number) => {
@@ -96,7 +105,27 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     if (isCompleted && receiptNumber === '') {
       generateReceiptNumber();
     }
-  }, [isCompleted, receiptNumber]);
+    
+    // Reset WhatsApp state when modal opens/closes
+    if (!isOpen) {
+      setShowWhatsAppInput(false);
+      setWhatsappNumber('');
+    }
+    
+    // Pre-fill whatsapp number if customer is selected
+    if (customer && customer.phone) {
+      setWhatsappNumber(customer.phone);
+    } else {
+      setWhatsappNumber('');
+    }
+  }, [isCompleted, receiptNumber, isOpen, customer]);
+  
+  // Focus whatsapp input when shown
+  useEffect(() => {
+    if (showWhatsAppInput && whatsappInputRef.current) {
+      whatsappInputRef.current.focus();
+    }
+  }, [showWhatsAppInput]);
   
   // Handle print receipt
   const handlePrintReceipt = () => {
@@ -126,7 +155,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                          paymentMethod === 'CARD' ? 'Kartu' : 
                          paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
           amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
-          change: calculateChange()
+          change: calculateChange(),
+          customer: customer
         };
         
         // Create HTML for the print window
@@ -204,6 +234,14 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               <p>Diterima: Rp ${transactionData.amountPaid.toLocaleString('id-ID')}</p>
               <p>Kembalian: Rp ${transactionData.change.toLocaleString('id-ID')}</p>
             </div>
+            ${transactionData.customer && `
+              <div class="divider"></div>
+              <div>
+                <p>Pelanggan: ${transactionData.customer.name}</p>
+                <p>ID: ${transactionData.customer.id}</p>
+                <p>Telepon: ${transactionData.customer.phone}</p>
+              </div>
+            `}
             <div class="divider"></div>
             <div class="footer">${receiptSettings.footerText}</div>
           </body>
@@ -226,6 +264,87 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
       // Use default settings
       alert('Struk dicetak dengan pengaturan default');
     }
+  };
+  
+  // Handle WhatsApp send
+  const handleWhatsAppSend = () => {
+    // Check if customer exists and has phone number
+    if (customer && customer.phone) {
+      // Use customer's phone
+      sendWhatsAppMessage(customer.phone);
+    } else if (showWhatsAppInput) {
+      // Validate and use input number
+      if (!whatsappNumber.trim()) {
+        alert('Silakan masukkan nomor WhatsApp yang valid');
+        return;
+      }
+      
+      // Clean and validate the number
+      let cleanNumber = whatsappNumber.replace(/\D/g, '');
+      
+      // Make sure it starts with country code
+      if (cleanNumber.startsWith('0')) {
+        cleanNumber = '62' + cleanNumber.substring(1);
+      } else if (!cleanNumber.startsWith('62')) {
+        cleanNumber = '62' + cleanNumber;
+      }
+      
+      sendWhatsAppMessage(cleanNumber);
+    } else {
+      // Show input if not customer and input not shown
+      setShowWhatsAppInput(true);
+    }
+  };
+  
+  // Function to actually send the WhatsApp message
+  const sendWhatsAppMessage = (phoneNumber: string) => {
+    // Prepare transaction data for receipt
+    const transactionData = {
+      receiptNumber: receiptNumber || generateReceiptNumber(),
+      date: new Date().toLocaleString('id-ID'),
+      cashier: 'Admin',
+      items: [
+        { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
+        { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
+      ],
+      subtotal: total,
+      discount: 0,
+      tax: 0,
+      total: total,
+      paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                    paymentMethod === 'CARD' ? 'Kartu' : 
+                    paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+      amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+      change: calculateChange()
+    };
+    
+    // Create message text
+    const message = `*STRUK PEMBAYARAN* - ${transactionData.receiptNumber}\n\n` +
+      `Tanggal: ${transactionData.date}\n` +
+      `Kasir: ${transactionData.cashier}\n` +
+      (customer ? `Pelanggan: ${customer.name}\n` : '') +
+      `\n*DETAIL PEMBELIAN*\n` +
+      transactionData.items.map(item => 
+        `${item.quantity}x ${item.name} @ ${item.price.toLocaleString('id-ID')} = ${item.subtotal.toLocaleString('id-ID')}`
+      ).join('\n') +
+      `\n\nSubtotal: ${transactionData.subtotal.toLocaleString('id-ID')}\n` +
+      `Diskon: ${transactionData.discount.toLocaleString('id-ID')}\n` +
+      `Pajak: ${transactionData.tax.toLocaleString('id-ID')}\n` +
+      `Total: ${transactionData.total.toLocaleString('id-ID')}\n` +
+      `\nMetode Pembayaran: ${transactionData.paymentMethod}\n` +
+      (paymentMethod === 'CASH' ? 
+        `Diterima: ${transactionData.amountPaid.toLocaleString('id-ID')}\n` +
+        `Kembalian: ${transactionData.change.toLocaleString('id-ID')}\n` : '') +
+      `\n${receiptSettings.footerText}`;
+    
+    // Encode message for URL
+    const encodedMessage = encodeURIComponent(message);
+    
+    // Open WhatsApp web or app with pre-filled message
+    window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
+    
+    // Hide input after sending
+    setShowWhatsAppInput(false);
   };
   
   if (!isOpen) return null;
@@ -253,6 +372,38 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
         {/* Modal Content */}
         {!isCompleted ? (
           <div className="p-6">
+            {/* Customer Information (if available) */}
+            {customer && (
+              <div className="mb-6 p-4 border border-gray-200 rounded-xl bg-gray-50">
+                <div className="flex items-center mb-2">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-r from-red-500 to-orange-500 flex items-center justify-center text-white mr-2">
+                    <FaUser size={14} />
+                  </div>
+                  <h3 className="font-medium">Informasi Pelanggan</h3>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <span className="text-gray-500">Nama:</span>
+                    <span className="ml-2 font-medium">{customer.name}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">ID:</span>
+                    <span className="ml-2 font-medium">{customer.id}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Telepon:</span>
+                    <span className="ml-2 font-medium">{customer.phone}</span>
+                  </div>
+                  {customer.points !== undefined && (
+                    <div>
+                      <span className="text-gray-500">Poin:</span>
+                      <span className="ml-2 font-medium text-red-600">{customer.points}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            
             {/* Payment Methods */}
             {!paymentMethod && (
               <div className="grid grid-cols-2 gap-4 mb-6">
@@ -460,7 +611,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                                paymentMethod === 'CARD' ? 'Kartu' : 
                                paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
                   amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
-                  change: calculateChange()
+                  change: calculateChange(),
+                  customer: customer
                 }}
                 widthScale={0.85}
               />
@@ -485,6 +637,12 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                     <span className="text-gray-600">Tanggal:</span>
                     <span className="font-medium">{new Date().toLocaleDateString('id-ID')}</span>
                   </div>
+                  {customer && (
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-600">Pelanggan:</span>
+                      <span className="font-medium">{customer.name}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-600">Metode Pembayaran:</span>
                     <span className="font-medium">
@@ -518,11 +676,36 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                     <FaPrint className="mr-2" />
                     Cetak Struk
                   </button>
-                  <button className="flex-1 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center">
+                  <button className="flex-1 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center" onClick={handleWhatsAppSend}>
                     <FaWhatsapp className="mr-2" />
                     Kirim ke WhatsApp
                   </button>
                 </div>
+                
+                {/* WhatsApp Number Input */}
+                {showWhatsAppInput && (
+                  <div className="mb-4">
+                    <div className="relative">
+                      <input
+                        ref={whatsappInputRef}
+                        type="tel"
+                        className="w-full py-3 pl-10 pr-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-green-500"
+                        placeholder="Masukkan nomor WhatsApp..."
+                        value={whatsappNumber}
+                        onChange={(e) => setWhatsappNumber(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleWhatsAppSend()}
+                      />
+                      <FaWhatsapp className="absolute left-3 top-3.5 text-green-500" />
+                      <button 
+                        className="absolute right-3 top-2.5 bg-green-500 text-white p-1 rounded-lg hover:bg-green-600"
+                        onClick={handleWhatsAppSend}
+                      >
+                        <FaWhatsapp />
+                      </button>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Format: 08xxxxxxxxxx atau 628xxxxxxxxxx</p>
+                  </div>
+                )}
                 
                 <div className="grid grid-cols-2 gap-3">
                   <button

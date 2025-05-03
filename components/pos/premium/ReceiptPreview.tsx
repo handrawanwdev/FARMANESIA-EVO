@@ -1,5 +1,6 @@
 import React from 'react';
 import { ReceiptSettings, ReceiptItem } from '../../../hooks/use-receipt-settings';
+import { Customer } from './CustomerSelectModal';
 
 interface ReceiptPreviewProps {
   receiptSettings: ReceiptSettings;
@@ -20,6 +21,7 @@ interface ReceiptPreviewProps {
     paymentMethod: string;
     amountPaid: number;
     change: number;
+    customer?: Customer | null;
   };
   className?: string;
   widthScale?: number;
@@ -104,6 +106,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             No. Transaksi: {transactionData.receiptNumber}<br />
             Tanggal: {transactionData.date}<br />
             Kasir: {transactionData.cashier}
+            {transactionData.customer && (<><br />Pelanggan: {transactionData.customer.name}</>)}
           </p>
         );
       

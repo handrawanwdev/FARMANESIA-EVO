@@ -16,6 +16,7 @@ import ProductCard, { Product } from '../../components/pos/premium/ProductCard';
 import CartPanel, { CartItem } from '../../components/pos/premium/CartPanel';
 import CategoryFilter from '../../components/pos/premium/CategoryFilter';
 import PaymentModal from '../../components/pos/premium/PaymentModal';
+import CustomerSelectModal, { Customer } from '../../components/pos/premium/CustomerSelectModal';
 
 // Mock Products Data
 const mockProducts: Product[] = [
@@ -199,6 +200,8 @@ const KasirPremium = () => {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [productDetailModal, setProductDetailModal] = useState<Product | null>(null);
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [voucher, setVoucher] = useState<{
     code: string;
     discountAmount: number;
@@ -208,7 +211,7 @@ const KasirPremium = () => {
     expiry: string;
     minPurchase?: number;
   } | null>(null);
-
+  
   // Sample available vouchers
   const availableVouchers = [
     { 
@@ -352,6 +355,17 @@ const KasirPremium = () => {
   };
   
   const handleCheckout = () => {
+    if (cart.length === 0) {
+      toast.error('Keranjang belanja kosong');
+      return;
+    }
+    
+    setIsCustomerModalOpen(true);
+  };
+  
+  const handleCustomerSelected = (customer: Customer | null) => {
+    setSelectedCustomer(customer);
+    setIsCustomerModalOpen(false);
     setShowPaymentModal(true);
   };
   
@@ -359,7 +373,9 @@ const KasirPremium = () => {
     // In a real app, you would submit the transaction to the backend here
     setShowPaymentModal(false);
     setCart([]);
-    alert('Transaksi berhasil!');
+    setSelectedCustomer(null);
+    setVoucher(null);
+    toast.success('Transaksi berhasil!');
   };
   
   const handleBarcodeScanner = () => {
@@ -530,6 +546,14 @@ const KasirPremium = () => {
         onClose={() => setShowPaymentModal(false)}
         total={cart.reduce((sum, item) => sum + item.subtotal, 0)}
         onComplete={handlePaymentComplete}
+        customer={selectedCustomer}
+      />
+      
+      {/* Customer Select Modal */}
+      <CustomerSelectModal 
+        isOpen={isCustomerModalOpen}
+        onClose={() => setIsCustomerModalOpen(false)}
+        onSelectCustomer={handleCustomerSelected}
       />
       
       {/* Product Detail Modal */}
