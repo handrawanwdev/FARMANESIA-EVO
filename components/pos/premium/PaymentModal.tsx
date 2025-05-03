@@ -11,6 +11,7 @@ import {
   FaWhatsapp,
   FaUser
 } from 'react-icons/fa';
+import Image from 'next/image';
 import ReceiptPreview from './ReceiptPreview';
 import { useReceiptSettings } from '../../../hooks/use-receipt-settings';
 import { Customer } from './CustomerSelectModal';
@@ -659,19 +660,37 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                   
                   {paymentMethod === 'EWALLET' && (
                     <div className="flex justify-center space-x-4 mt-4">
-                      <button className="p-2 border border-gray-200 rounded-lg">
-                        <div className="w-12 h-12 bg-gray-100 rounded flex items-center justify-center">
-                          <span className="text-xs text-gray-500">DANA</span>
+                      <button className="p-2 border border-gray-200 rounded-lg hover:border-red-300 transition-colors">
+                        <div className="w-16 h-16 flex items-center justify-center">
+                          <Image 
+                            src="/assets/dana.png" 
+                            alt="DANA" 
+                            width={60} 
+                            height={60} 
+                            className="object-contain" 
+                          />
                         </div>
                       </button>
-                      <button className="p-2 border border-gray-200 rounded-lg">
-                        <div className="w-12 h-12 bg-gray-100 rounded flex items-center justify-center">
-                          <span className="text-xs text-gray-500">OVO</span>
+                      <button className="p-2 border border-gray-200 rounded-lg hover:border-red-300 transition-colors">
+                        <div className="w-16 h-16 flex items-center justify-center">
+                          <Image 
+                            src="/assets/ovo.png" 
+                            alt="OVO" 
+                            width={60} 
+                            height={60} 
+                            className="object-contain" 
+                          />
                         </div>
                       </button>
-                      <button className="p-2 border border-gray-200 rounded-lg">
-                        <div className="w-12 h-12 bg-gray-100 rounded flex items-center justify-center">
-                          <span className="text-xs text-gray-500">GoPay</span>
+                      <button className="p-2 border border-gray-200 rounded-lg hover:border-red-300 transition-colors">
+                        <div className="w-16 h-16 flex items-center justify-center">
+                          <Image 
+                            src="/assets/gopay.png" 
+                            alt="GoPay" 
+                            width={60} 
+                            height={60} 
+                            className="object-contain" 
+                          />
                         </div>
                       </button>
                     </div>

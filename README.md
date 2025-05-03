@@ -14,7 +14,7 @@
 [Features](#key-features) • [Architecture](#system-architecture) • [Screenshots](#screenshots) • [Getting Started](#getting-started) • [Tech Stack](#tech-stack)
 
 </div>
-
+wq
 ## 🚀 Overview
 
 Farmanesia EVO is a cutting-edge B2B ERP platform tailored for the pharmaceutical industry. Our platform streamlines operations, enhances inventory management, and optimizes financial tracking with a beautiful red-orange themed UI that prioritizes user experience.
