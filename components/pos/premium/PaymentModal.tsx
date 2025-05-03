@@ -737,16 +737,28 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
         ) : (
           <div className="flex flex-col lg:flex-row h-full overflow-hidden">
             {/* Kolom Kiri - Struk Preview */}
-            <div className="lg:w-1/2 p-4 flex items-center justify-center bg-gray-50 border-r border-gray-200 overflow-auto">
-              <div className="bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200"
+            <div className="lg:w-1/2 border-r border-gray-200 bg-gray-50 flex items-center justify-center p-4 overflow-hidden">
+              <div 
+                className="struk-container overflow-auto scrollbar-thin scrollbar-thumb-red-400 scrollbar-track-gray-100"
                 style={{
-                  width: `${receiptSettings.paperWidth * 3}px`,
-                  maxHeight: '600px',
-                  overflow: 'auto'
+                  width: '280px',  // Slightly wider to accommodate scrollbar
+                  height: '500px', // Fixed height for the container
+                  padding: '8px',
+                  backgroundColor: '#fef2f2', // Light red background
+                  boxShadow: '0 4px 12px rgba(239, 68, 68, 0.15)',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(252, 165, 165, 0.5)' // Light red border
                 }}
               >
+                <div className="bg-gradient-to-r from-red-500 to-orange-400 text-white text-center text-sm font-medium py-1 px-3 rounded-t-md mb-2">
+                  Preview Struk
+                </div>
                 <ReceiptPreview 
-                  receiptSettings={receiptSettings}
+                  receiptSettings={{
+                    ...receiptSettings,
+                    paperWidth: 265,
+                    paperHeight: 996
+                  }}
                   transactionData={{
                     receiptNumber,
                     date: new Date().toLocaleString('id-ID'),
@@ -765,6 +777,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                   }}
                   widthScale={1}
                   useConfiguredLayout={true}
+                  className="receipt-preview shadow-sm" // Add class for custom styling
                 />
               </div>
             </div>

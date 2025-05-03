@@ -38,8 +38,8 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   useConfiguredLayout = false,
 }) => {
   // Default ukuran kertas dan skala
-  const paperWidth = receiptSettings.paperWidth;
-  const paperHeight = receiptSettings.paperHeight;
+  const paperWidth = receiptSettings.paperWidth || 265;
+  const paperHeight = receiptSettings.paperHeight || 996;
   const scale = widthScale;
 
   // Render konten item berdasarkan tipe
@@ -195,11 +195,16 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
 
   return (
     <div 
-      className={`relative bg-white border shadow-sm mx-auto overflow-hidden ${className}`}
+      className={`relative bg-white ${className}`}
       style={{
-        width: `${paperWidth * scale}mm`,
-        minHeight: `${paperHeight * scale}mm`,
-        maxHeight: `${paperHeight * scale}mm`,
+        width: `${paperWidth * scale}px`,
+        height: `${paperHeight * scale}px`,
+        maxHeight: `${paperHeight * scale}px`,
+        border: '1px solid rgba(229, 231, 235, 1)',
+        boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+        overflowY: 'hidden',
+        fontFamily: receiptSettings.fontFamily,
+        fontSize: `${receiptSettings.fontSize}pt`,
       }}
     >
       {/* Grid untuk bantuan visual (opsional) */}
@@ -207,8 +212,8 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         <div 
           className="absolute inset-0 pointer-events-none" 
           style={{
-            backgroundImage: 'linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)',
-            backgroundSize: `${10 * scale}mm ${10 * scale}mm`,
+            backgroundImage: 'linear-gradient(to right, rgba(239, 68, 68, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(239, 68, 68, 0.05) 1px, transparent 1px)',
+            backgroundSize: `${10 * scale}px ${10 * scale}px`,
           }}
         />
       )}
@@ -220,9 +225,9 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             key={item.id}
             className="absolute"
             style={{
-              left: `${item.position.x * scale}mm`,
-              top: `${item.position.y * scale}mm`,
-              width: `${paperWidth * scale}mm`,
+              left: `${item.position.x * scale}px`,
+              top: `${item.position.y * scale}px`,
+              width: `${paperWidth * scale - 20}px`,
               padding: '0 10px',
               boxSizing: 'border-box',
             }}
@@ -234,7 +239,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       
       {/* Tampilan struk standar jika tidak menggunakan configured layout */}
       {!useConfiguredLayout && (
-        <div className="p-4 flex flex-col items-center w-full">
+        <div className="p-3 flex flex-col items-center w-full">
           {receiptSettings.showLogo && (
             <div className="mb-4 flex justify-center">
               <img 
