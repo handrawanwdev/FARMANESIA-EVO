@@ -58,6 +58,17 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     return isNaN(paid) ? 0 : Math.max(0, paid - total);
   };
   
+  // Retrieve cart items from parent component
+  const [cartItems, setCartItems] = useState<Array<{
+    quantity: number;
+    name: string;
+    price: number;
+    subtotal: number;
+  }>>([
+    { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
+    { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
+  ]);
+
   // Handle payment method selection
   const handleSelectPaymentMethod = (method: string) => {
     setPaymentMethod(method);
@@ -143,10 +154,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           receiptNumber: receiptNumber || generateReceiptNumber(),
           date: new Date().toLocaleString('id-ID'),
           cashier: 'Admin',
-          items: [
-            { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
-            { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
-          ],
+          items: cartItems,
           subtotal: total,
           discount: 0,
           tax: 0,
@@ -303,10 +311,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
       receiptNumber: receiptNumber || generateReceiptNumber(),
       date: new Date().toLocaleString('id-ID'),
       cashier: 'Admin',
-      items: [
-        { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
-        { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
-      ],
+      items: cartItems,
       subtotal: total,
       discount: 0,
       tax: 0,
@@ -599,10 +604,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                   receiptNumber: receiptNumber || generateReceiptNumber(),
                   date: new Date().toLocaleDateString('id-ID') + ' ' + new Date().toLocaleTimeString('id-ID'),
                   cashier: 'Admin',
-                  items: [
-                    { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
-                    { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
-                  ],
+                  items: cartItems,
                   subtotal: total,
                   discount: 0,
                   tax: 0,
@@ -615,6 +617,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                   customer: customer
                 }}
                 widthScale={0.85}
+                useConfiguredLayout={true}
               />
             </div>
             

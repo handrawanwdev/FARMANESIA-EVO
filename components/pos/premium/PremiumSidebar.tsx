@@ -189,7 +189,13 @@ const PremiumSidebar: React.FC = () => {
         {menuItems.map((item) => (
           <div key={item.name} className="mb-1">
             <div 
-              onClick={() => item.subitems ? toggleSubMenu(item.name) : router.push(item.href)}
+              onClick={() => {
+                if (item.subitems) {
+                  toggleSubMenu(item.name);
+                } else {
+                  router.push(item.href);
+                }
+              }}
               className={`
                 group flex items-center ${collapsed ? 'justify-center px-2' : 'px-3'} py-2.5 text-sm font-medium rounded-xl transition-all duration-150 cursor-pointer
                 ${isActive(item.href) 
@@ -199,7 +205,7 @@ const PremiumSidebar: React.FC = () => {
             >
               <span className={`
                 ${isActive(item.href) ? 'text-white' : 'text-gray-600 group-hover:text-gray-800'}
-                ${collapsed ? '' : 'mr-3'} flex-shrink-0 h-5 w-5
+                ${collapsed ? '' : 'mr-3'} flex-shrink-0 h-6 w-6
               `}>
                 {item.icon}
               </span>
@@ -270,7 +276,7 @@ const PremiumSidebar: React.FC = () => {
                 >
                   <span className={`
                     ${isActive(item.href) ? 'text-white' : 'text-gray-600 group-hover:text-gray-800'}
-                    ${collapsed ? '' : 'mr-3'} flex-shrink-0 h-5 w-5
+                    ${collapsed ? '' : 'mr-3'} flex-shrink-0 h-6 w-6
                   `}>
                     {item.icon}
                   </span>
@@ -299,7 +305,7 @@ const PremiumSidebar: React.FC = () => {
       <div className={`p-${collapsed ? '2' : '4'} border-t border-gray-200`}>
         <Link href="/api/auth/signout">
           <button className={`w-full flex items-center ${collapsed ? 'justify-center' : ''} px-${collapsed ? '2' : '4'} py-2.5 text-sm font-medium rounded-xl bg-gray-100 text-gray-700 hover:bg-red-500 hover:text-white transition-all duration-150`}>
-            <FaSignOutAlt className={collapsed ? '' : 'mr-2'} />
+            <FaSignOutAlt className={`${collapsed ? '' : 'mr-2'} h-6 w-6`} />
             {!collapsed && 'Sign Out'}
           </button>
         </Link>

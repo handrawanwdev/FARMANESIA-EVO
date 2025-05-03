@@ -26,6 +26,7 @@ interface ReceiptPreviewProps {
   className?: string;
   widthScale?: number;
   showGrid?: boolean;
+  useConfiguredLayout?: boolean;
 }
 
 const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
@@ -34,6 +35,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   className = '',
   widthScale = 1,
   showGrid = false,
+  useConfiguredLayout = false,
 }) => {
   // Default ukuran kertas dan skala
   const paperWidth = receiptSettings.paperWidth;
@@ -212,7 +214,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       )}
       
       {/* Konten struk berdasarkan posisi item */}
-      {receiptSettings.receiptItems?.map((item) => (
+      {useConfiguredLayout && receiptSettings.receiptItems?.map((item) => (
         item.visible && (
           <div 
             key={item.id}
@@ -229,6 +231,170 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           </div>
         )
       ))}
+      
+      {/* Tampilan struk standar jika tidak menggunakan configured layout */}
+      {!useConfiguredLayout && (
+        <div className="p-4 flex flex-col items-center w-full">
+          {receiptSettings.showLogo && (
+            <div className="mb-4 flex justify-center">
+              <img 
+                src={receiptSettings.logoUrl} 
+                alt="Logo" 
+                className="max-w-[120px] max-h-[80px] object-contain"
+              />
+            </div>
+          )}
+          
+          <h2 
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: '16pt', 
+              fontWeight: receiptSettings.fontWeight as any, 
+              margin: '5px 0',
+              textAlign: receiptSettings.textAlign as any,
+              width: '100%',
+            }}
+          >
+            {receiptSettings.headerText}
+          </h2>
+          
+          <p
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: `${receiptSettings.fontSize}pt`,
+              fontWeight: receiptSettings.fontWeight as any, 
+              textAlign: receiptSettings.textAlign as any,
+              width: '100%',
+            }}
+          >
+            {receiptSettings.storeAddress}
+          </p>
+          
+          <div className="w-full border-t border-gray-300 my-2" />
+          
+          <div 
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: `${receiptSettings.fontSize}pt`,
+              fontWeight: receiptSettings.fontWeight as any, 
+              textAlign: 'left',
+              width: '100%',
+            }}
+            className="mb-2"
+          >
+            <p>No. Transaksi: {transactionData?.receiptNumber || 'INV-230501-0001'}</p>
+            <p>Tanggal: {transactionData?.date || '01/05/2023 14:30'}</p>
+            <p>Kasir: {transactionData?.cashier || 'Admin'}</p>
+            {transactionData?.customer && <p>Pelanggan: {transactionData.customer.name}</p>}
+          </div>
+          
+          <div className="w-full border-t border-gray-300 my-2" />
+          
+          <div 
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: `${receiptSettings.fontSize}pt`,
+              fontWeight: 'bold',
+              width: '100%',
+            }}
+            className="mb-1"
+          >
+            <div className="flex">
+              <span className="w-8">Qty</span>
+              <span className="flex-1">Item</span>
+              <span className="w-20 text-right">Harga</span>
+              <span className="w-24 text-right">Subtotal</span>
+            </div>
+          </div>
+          
+          <div 
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: `${receiptSettings.fontSize}pt`,
+              width: '100%',
+            }}
+            className="mb-2"
+          >
+            {(transactionData?.items || [
+              { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
+              { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
+            ]).map((item, idx) => (
+              <div key={idx} className="flex">
+                <span className="w-8">{item.quantity}x</span>
+                <span className="flex-1">{item.name}</span>
+                <span className="w-20 text-right">{item.price.toLocaleString('id-ID')}</span>
+                <span className="w-24 text-right">{item.subtotal.toLocaleString('id-ID')}</span>
+              </div>
+            ))}
+          </div>
+          
+          <div className="w-full border-t border-gray-300 my-2" />
+          
+          <div 
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: `${receiptSettings.fontSize}pt`,
+              width: '100%',
+            }}
+            className="mb-2"
+          >
+            <div className="flex justify-between">
+              <span>Subtotal:</span>
+              <span>{(transactionData?.subtotal || 35000).toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Diskon:</span>
+              <span>{(transactionData?.discount || 0).toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Pajak:</span>
+              <span>{(transactionData?.tax || 0).toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex justify-between font-bold">
+              <span>Total:</span>
+              <span>{(transactionData?.total || 35000).toLocaleString('id-ID')}</span>
+            </div>
+          </div>
+          
+          {transactionData && (
+            <>
+              <div className="w-full border-t border-gray-300 my-2" />
+              
+              <div 
+                style={{ 
+                  fontFamily: receiptSettings.fontFamily,
+                  fontSize: `${receiptSettings.fontSize}pt`,
+                  width: '100%',
+                }}
+                className="mb-2"
+              >
+                <p>Metode Pembayaran: {transactionData.paymentMethod}</p>
+                {transactionData.paymentMethod === 'Tunai' && (
+                  <>
+                    <p>Diterima: Rp {transactionData.amountPaid.toLocaleString('id-ID')}</p>
+                    <p>Kembalian: Rp {transactionData.change.toLocaleString('id-ID')}</p>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+          
+          <div className="w-full border-t border-gray-300 my-2" />
+          
+          <p 
+            style={{ 
+              fontFamily: receiptSettings.fontFamily,
+              fontSize: `${receiptSettings.fontSize}pt`,
+              fontStyle: 'italic',
+              fontWeight: receiptSettings.fontWeight as any, 
+              textAlign: receiptSettings.textAlign as any,
+              width: '100%',
+            }}
+          >
+            {receiptSettings.footerText}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

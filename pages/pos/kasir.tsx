@@ -5,7 +5,12 @@ import Head from 'next/head';
 import { 
   FaExclamationTriangle, 
   FaShoppingBag,
-  FaSpinner
+  FaSpinner,
+  FaTicketAlt,
+  FaTags,
+  FaPercent,
+  FaCalendarAlt,
+  FaTimesCircle
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 
@@ -211,52 +216,148 @@ const KasirPremium = () => {
     expiry: string;
     minPurchase?: number;
   } | null>(null);
+  const [availableVouchers, setAvailableVouchers] = useState<any[]>([]);
+  const [availablePromotions, setAvailablePromotions] = useState<any[]>([]);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
   
-  // Sample available vouchers
-  const availableVouchers = [
-    { 
-      code: 'FARMA10', 
-      name: 'Diskon 10%', 
-      description: 'Diskon 10% untuk semua produk farmasi', 
-      discountAmount: 10, 
-      discountType: 'percentage' as const,
-      expiry: '31 Mei 2025',
-    },
-    { 
-      code: 'FARMA20', 
-      name: 'Diskon 20%', 
-      description: 'Diskon 20% untuk pembelian minimum Rp200.000', 
-      discountAmount: 20, 
-      discountType: 'percentage' as const,
-      expiry: '15 Mei 2025',
-      minPurchase: 200000,
-    },
-    { 
-      code: 'DISKON50K', 
-      name: 'Potongan Rp50.000', 
-      description: 'Potongan Rp50.000 untuk pembelian minimum Rp300.000', 
-      discountAmount: 50000, 
-      discountType: 'fixed' as const,
-      expiry: '10 Mei 2025',
-      minPurchase: 300000,
-    },
-    { 
-      code: 'VITAMIN25', 
-      name: 'Diskon Vitamin 25%', 
-      description: 'Diskon 25% khusus untuk pembelian vitamin dan suplemen', 
-      discountAmount: 25, 
-      discountType: 'percentage' as const,
-      expiry: '20 Mei 2025',
-    },
-    { 
-      code: 'NEWUSER', 
-      name: 'Diskon Pengguna Baru', 
-      description: 'Diskon Rp25.000 untuk pengguna baru FARMANESIA', 
-      discountAmount: 25000, 
-      discountType: 'fixed' as const,
-      expiry: '31 Des 2025',
-    },
-  ];
+  useEffect(() => {
+    // Simulate loading
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 1000);
+    
+    // Fetch vouchers and promotions from API
+    fetchPromosAndVouchers();
+    
+    return () => clearTimeout(timer);
+  }, []);
+  
+  // Function to fetch promos and vouchers from the promo page
+  const fetchPromosAndVouchers = async () => {
+    try {
+      // Using a relative URL to fetch from the same domain
+      const response = await fetch('/api/promotion/promotions');
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch promos and vouchers');
+      }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        // Convert vouchers to the format expected by the kasir page
+        const formattedVouchers = data.vouchers.map((voucher: any) => ({
+          code: voucher.code,
+          name: voucher.code,
+          description: `${voucher.discountType === 'percentage' ? `Diskon ${voucher.discountValue}%` : `Potongan Rp${formatNumber(voucher.discountValue)}`} ${voucher.minPurchase ? `untuk pembelian minimum Rp${formatNumber(voucher.minPurchase)}` : ''}`,
+          discountAmount: voucher.discountValue,
+          discountType: voucher.discountType,
+          expiry: new Date(voucher.validUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+          minPurchase: voucher.minPurchase,
+          status: voucher.status
+        }));
+        
+        setAvailableVouchers(formattedVouchers);
+        setAvailablePromotions(data.promotions);
+      } else {
+        console.error('Error fetching promo data:', data.message);
+        
+        // Fallback to mock data if API fails
+        setAvailableVouchers([
+          { 
+            code: 'FARMA10', 
+            name: 'Diskon 10%', 
+            description: 'Diskon 10% untuk semua produk farmasi', 
+            discountAmount: 10, 
+            discountType: 'percentage' as const,
+            expiry: '31 Mei 2025',
+          },
+          { 
+            code: 'FARMA20', 
+            name: 'Diskon 20%', 
+            description: 'Diskon 20% untuk pembelian minimum Rp200.000', 
+            discountAmount: 20, 
+            discountType: 'percentage' as const,
+            expiry: '15 Mei 2025',
+            minPurchase: 200000,
+          },
+          { 
+            code: 'DISKON50K', 
+            name: 'Potongan Rp50.000', 
+            description: 'Potongan Rp50.000 untuk pembelian minimum Rp300.000', 
+            discountAmount: 50000, 
+            discountType: 'fixed' as const,
+            expiry: '10 Mei 2025',
+            minPurchase: 300000,
+          },
+          { 
+            code: 'VITAMIN25', 
+            name: 'Diskon Vitamin 25%', 
+            description: 'Diskon 25% khusus untuk pembelian vitamin dan suplemen', 
+            discountAmount: 25, 
+            discountType: 'percentage' as const,
+            expiry: '20 Mei 2025',
+          },
+          { 
+            code: 'NEWUSER', 
+            name: 'Diskon Pengguna Baru', 
+            description: 'Diskon Rp25.000 untuk pengguna baru FARMANESIA', 
+            discountAmount: 25000, 
+            discountType: 'fixed' as const,
+            expiry: '31 Des 2025',
+          },
+        ]);
+      }
+    } catch (error) {
+      console.error('Error fetching promos and vouchers:', error);
+      
+      // Fallback to mock data if fetch fails
+      setAvailableVouchers([
+        { 
+          code: 'FARMA10', 
+          name: 'Diskon 10%', 
+          description: 'Diskon 10% untuk semua produk farmasi', 
+          discountAmount: 10, 
+          discountType: 'percentage' as const,
+          expiry: '31 Mei 2025',
+        },
+        { 
+          code: 'FARMA20', 
+          name: 'Diskon 20%', 
+          description: 'Diskon 20% untuk pembelian minimum Rp200.000', 
+          discountAmount: 20, 
+          discountType: 'percentage' as const,
+          expiry: '15 Mei 2025',
+          minPurchase: 200000,
+        },
+        { 
+          code: 'DISKON50K', 
+          name: 'Potongan Rp50.000', 
+          description: 'Potongan Rp50.000 untuk pembelian minimum Rp300.000', 
+          discountAmount: 50000, 
+          discountType: 'fixed' as const,
+          expiry: '10 Mei 2025',
+          minPurchase: 300000,
+        },
+        { 
+          code: 'VITAMIN25', 
+          name: 'Diskon Vitamin 25%', 
+          description: 'Diskon 25% khusus untuk pembelian vitamin dan suplemen', 
+          discountAmount: 25, 
+          discountType: 'percentage' as const,
+          expiry: '20 Mei 2025',
+        },
+        { 
+          code: 'NEWUSER', 
+          name: 'Diskon Pengguna Baru', 
+          description: 'Diskon Rp25.000 untuk pengguna baru FARMANESIA', 
+          discountAmount: 25000, 
+          discountType: 'fixed' as const,
+          expiry: '31 Des 2025',
+        },
+      ]);
+    }
+  };
   
   // Filtered products based on search and category
   const filteredProducts = mockProducts.filter(product => {
@@ -463,7 +564,7 @@ const KasirPremium = () => {
         <title>POS Kasir Premium | FARMANESIA</title>
       </Head>
       
-      <div className="flex h-screen w-screen overflow-hidden bg-gray-50">
+      <div className="flex h-screen bg-gray-50">
         {/* Sidebar */}
         <div className="h-full flex-shrink-0">
           <PremiumSidebar />
@@ -540,11 +641,136 @@ const KasirPremium = () => {
         </div>
       </div>
       
+      {/* Modal for displaying Promos and Vouchers */}
+      {showVoucherModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col">
+            <div className="p-5 border-b flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-800 flex items-center">
+                <FaTicketAlt className="text-orange-500 mr-2" />
+                Promo & Voucher Tersedia
+              </h2>
+              <button 
+                onClick={() => setShowVoucherModal(false)}
+                className="text-gray-500 hover:text-red-500 transition-colors"
+              >
+                <FaTimesCircle className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-auto p-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Vouchers Section */}
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                  <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white p-4">
+                    <h3 className="font-bold text-lg flex items-center">
+                      <FaTicketAlt className="mr-2" />
+                      Voucher Tersedia
+                    </h3>
+                  </div>
+                  <div className="p-4">
+                    {availableVouchers.length === 0 ? (
+                      <div className="text-center py-6 text-gray-500">
+                        <p>Tidak ada voucher tersedia saat ini</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {availableVouchers.map((voucher) => (
+                          <div 
+                            key={voucher.code}
+                            className="border border-gray-200 rounded-lg p-4 hover:border-orange-300 hover:bg-orange-50 transition-colors cursor-pointer"
+                            onClick={() => {
+                              handleApplyVoucher(voucher.code);
+                              setShowVoucherModal(false);
+                            }}
+                          >
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <h4 className="font-bold text-gray-800">{voucher.code}</h4>
+                                <p className="text-sm text-gray-600 mt-1">{voucher.description}</p>
+                              </div>
+                              <div className="bg-orange-100 text-orange-800 py-1 px-3 rounded-full text-xs font-semibold">
+                                {voucher.discountType === 'percentage' ? `${voucher.discountAmount}%` : `Rp${formatNumber(voucher.discountAmount)}`}
+                              </div>
+                            </div>
+                            <div className="flex items-center mt-3 text-xs text-gray-500">
+                              <FaCalendarAlt className="mr-1" />
+                              <span>Berlaku hingga: {voucher.expiry}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {/* Promotions Section */}
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                  <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white p-4">
+                    <h3 className="font-bold text-lg flex items-center">
+                      <FaPercent className="mr-2" />
+                      Promo Tersedia
+                    </h3>
+                  </div>
+                  <div className="p-4">
+                    {availablePromotions.length === 0 ? (
+                      <div className="text-center py-6 text-gray-500">
+                        <p>Tidak ada promo tersedia saat ini</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {availablePromotions.map((promo) => (
+                          <div 
+                            key={promo.id}
+                            className="border border-gray-200 rounded-lg p-4 hover:border-orange-300 hover:bg-orange-50 transition-colors"
+                          >
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <h4 className="font-bold text-gray-800">{promo.name}</h4>
+                                <p className="text-sm text-gray-600 mt-1">
+                                  {promo.discountType === 'percentage' 
+                                    ? `Diskon ${promo.discountValue}%` 
+                                    : promo.discountType === 'fixed'
+                                      ? `Potongan Rp${formatNumber(promo.discountValue)}`
+                                      : `Beli ${promo.buyQuantity} Gratis ${promo.getQuantity}`}
+                                  {promo.applyTo === 'category' ? ` untuk kategori tertentu` : 
+                                    promo.applyTo === 'product' ? ` untuk produk tertentu` : ''}
+                                </p>
+                              </div>
+                              <div className="bg-green-100 text-green-800 py-1 px-3 rounded-full text-xs font-semibold">
+                                {promo.status === 'active' ? 'Aktif' : 'Berakhir'}
+                              </div>
+                            </div>
+                            <div className="flex items-center mt-3 text-xs text-gray-500">
+                              <FaCalendarAlt className="mr-1" />
+                              <span>Berlaku: {new Date(promo.validFrom).toLocaleDateString('id-ID')} - {new Date(promo.validUntil).toLocaleDateString('id-ID')}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="border-t p-4 flex justify-end">
+              <button 
+                onClick={() => setShowVoucherModal(false)}
+                className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-2 rounded-lg font-medium transition-colors"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
       {/* Payment Modal */}
       <PaymentModal 
         isOpen={showPaymentModal}
         onClose={() => setShowPaymentModal(false)}
-        total={cart.reduce((sum, item) => sum + item.subtotal, 0)}
+        total={cart.reduce((total, item) => total + item.subtotal, 0)}
         onComplete={handlePaymentComplete}
         customer={selectedCustomer}
       />
@@ -616,7 +842,7 @@ const KasirPremium = () => {
                       fill="currentColor" 
                       viewBox="0 0 20 20"
                     >
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292z" />
                     </svg>
                   ))}
                   {productDetailModal.rating && (
