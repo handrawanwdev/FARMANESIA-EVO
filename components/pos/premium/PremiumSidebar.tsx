@@ -46,7 +46,7 @@ const PremiumSidebar: React.FC = () => {
     {
       name: 'POS Kasir',
       icon: <FaShoppingBag />,
-      href: '/pos/kasir-premium',
+      href: '/pos/kasir',
       badge: 'Active',
       badgeColor: 'bg-emerald-500',
     },
