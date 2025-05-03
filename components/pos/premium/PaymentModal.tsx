@@ -167,7 +167,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           customer: customer
         };
         
-        // Create HTML for the print window
+        // Create HTML for the print window using the customized receipt template
         const receiptHTML = `
           <!DOCTYPE html>
           <html>
@@ -183,24 +183,92 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                 margin: 0 auto;
                 padding: 5mm;
               }
-              .header {
+              .receipt-container {
+                width: 100%;
+              }
+              .receipt-logo {
+                text-align: center;
+                margin-bottom: 8px;
+              }
+              .receipt-logo img {
+                max-width: 120px;
+                max-height: 80px;
+              }
+              .receipt-header {
                 font-size: 16pt;
                 font-weight: bold;
                 text-align: center;
-                margin-bottom: 5mm;
+                margin-bottom: 5px;
               }
-              .address {
+              .receipt-address {
                 text-align: center;
-                margin-bottom: 3mm;
+                margin-bottom: 8px;
               }
-              .divider {
+              .receipt-divider {
                 border-top: 1px dashed #000;
-                margin: 3mm 0;
+                margin: 8px 0;
               }
-              .footer {
+              .receipt-items-header {
+                font-weight: bold;
+                display: flex;
+                margin-bottom: 5px;
+              }
+              .receipt-items-header .qty {
+                width: 30px;
+              }
+              .receipt-items-header .item {
+                flex: 1;
+              }
+              .receipt-items-header .price {
+                width: 80px;
+                text-align: right;
+              }
+              .receipt-items-header .subtotal {
+                width: 100px;
+                text-align: right;
+              }
+              .receipt-item {
+                display: flex;
+                margin-bottom: 3px;
+              }
+              .receipt-item .qty {
+                width: 30px;
+              }
+              .receipt-item .item {
+                flex: 1;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
+              .receipt-item .price {
+                width: 80px;
+                text-align: right;
+              }
+              .receipt-item .subtotal {
+                width: 100px;
+                text-align: right;
+              }
+              .receipt-summary {
+                margin: 8px 0;
+              }
+              .receipt-summary-row {
+                display: flex;
+                justify-content: space-between;
+                margin-bottom: 3px;
+              }
+              .receipt-summary-row.total {
+                font-weight: bold;
+              }
+              .receipt-payment {
+                margin: 8px 0;
+              }
+              .receipt-footer {
                 font-style: italic;
                 text-align: center;
-                margin-top: 5mm;
+                margin-top: 8px;
+              }
+              .receipt-customer {
+                margin: 8px 0;
               }
               @media print {
                 body {
@@ -211,47 +279,88 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
             </style>
           </head>
           <body>
-            ${receiptSettings.showLogo ? `<div style="text-align:center;margin-bottom:5mm"><img src="${receiptSettings.logoUrl}" style="max-width:120px;max-height:80px"></div>` : ''}
-            <div class="header">${receiptSettings.headerText}</div>
-            <div class="address">${receiptSettings.storeAddress}</div>
-            <div class="divider"></div>
-            <div>
-              <p>No. Transaksi: ${transactionData.receiptNumber}</p>
-              <p>Tanggal: ${transactionData.date}</p>
-              <p>Kasir: ${transactionData.cashier}</p>
-            </div>
-            <div class="divider"></div>
-            <div style="font-weight:bold">
-              Qty  Item              Harga     Subtotal
-            </div>
-            <div>
-              ${transactionData.items.map(item => `
-                <p>${item.quantity}x ${item.name.padEnd(20).substring(0, 20)} ${item.price.toLocaleString('id-ID').padStart(8)} ${item.subtotal.toLocaleString('id-ID').padStart(10)}</p>
-              `).join('')}
-            </div>
-            <div class="divider"></div>
-            <div>
-              <p>Subtotal: ${transactionData.subtotal.toLocaleString('id-ID')}</p>
-              <p>Diskon: ${transactionData.discount.toLocaleString('id-ID')}</p>
-              <p>Pajak: ${transactionData.tax.toLocaleString('id-ID')}</p>
-              <p style="font-weight:bold">Total: ${transactionData.total.toLocaleString('id-ID')}</p>
-            </div>
-            <div class="divider"></div>
-            <div>
-              <p>Metode Pembayaran: ${transactionData.paymentMethod}</p>
-              <p>Diterima: Rp ${transactionData.amountPaid.toLocaleString('id-ID')}</p>
-              <p>Kembalian: Rp ${transactionData.change.toLocaleString('id-ID')}</p>
-            </div>
-            ${transactionData.customer && `
-              <div class="divider"></div>
-              <div>
-                <p>Pelanggan: ${transactionData.customer.name}</p>
-                <p>ID: ${transactionData.customer.id}</p>
-                <p>Telepon: ${transactionData.customer.phone}</p>
+            <div class="receipt-container">
+              ${receiptSettings.showLogo ? `
+                <div class="receipt-logo">
+                  <img src="${receiptSettings.logoUrl}" alt="Logo">
+                </div>
+              ` : ''}
+              
+              <div class="receipt-header">${receiptSettings.headerText}</div>
+              
+              <div class="receipt-address">${receiptSettings.storeAddress}</div>
+              
+              <div class="receipt-divider"></div>
+              
+              <div class="receipt-info">
+                <p>No. Transaksi: ${transactionData.receiptNumber}</p>
+                <p>Tanggal: ${transactionData.date}</p>
+                <p>Kasir: ${transactionData.cashier}</p>
+                ${transactionData.customer ? `<p>Pelanggan: ${transactionData.customer.name}</p>` : ''}
               </div>
-            `}
-            <div class="divider"></div>
-            <div class="footer">${receiptSettings.footerText}</div>
+              
+              <div class="receipt-divider"></div>
+              
+              <div class="receipt-items-header">
+                <div class="qty">Qty</div>
+                <div class="item">Item</div>
+                <div class="price">Harga</div>
+                <div class="subtotal">Subtotal</div>
+              </div>
+              
+              ${transactionData.items.map(item => `
+                <div class="receipt-item">
+                  <div class="qty">${item.quantity}x</div>
+                  <div class="item">${item.name}</div>
+                  <div class="price">${item.price.toLocaleString('id-ID')}</div>
+                  <div class="subtotal">${item.subtotal.toLocaleString('id-ID')}</div>
+                </div>
+              `).join('')}
+              
+              <div class="receipt-divider"></div>
+              
+              <div class="receipt-summary">
+                <div class="receipt-summary-row">
+                  <span>Subtotal:</span>
+                  <span>${transactionData.subtotal.toLocaleString('id-ID')}</span>
+                </div>
+                <div class="receipt-summary-row">
+                  <span>Diskon:</span>
+                  <span>${transactionData.discount.toLocaleString('id-ID')}</span>
+                </div>
+                <div class="receipt-summary-row">
+                  <span>Pajak:</span>
+                  <span>${transactionData.tax.toLocaleString('id-ID')}</span>
+                </div>
+                <div class="receipt-summary-row total">
+                  <span>Total:</span>
+                  <span>${transactionData.total.toLocaleString('id-ID')}</span>
+                </div>
+              </div>
+              
+              <div class="receipt-divider"></div>
+              
+              <div class="receipt-payment">
+                <p>Metode Pembayaran: ${transactionData.paymentMethod}</p>
+                ${transactionData.paymentMethod === 'Tunai' ? `
+                  <p>Diterima: Rp ${transactionData.amountPaid.toLocaleString('id-ID')}</p>
+                  <p>Kembalian: Rp ${transactionData.change.toLocaleString('id-ID')}</p>
+                ` : ''}
+              </div>
+              
+              ${transactionData.customer ? `
+                <div class="receipt-divider"></div>
+                <div class="receipt-customer">
+                  <p>Pelanggan: ${transactionData.customer.name}</p>
+                  <p>ID: ${transactionData.customer.id}</p>
+                  <p>Telepon: ${transactionData.customer.phone}</p>
+                </div>
+              ` : ''}
+              
+              <div class="receipt-divider"></div>
+              
+              <div class="receipt-footer">${receiptSettings.footerText}</div>
+            </div>
           </body>
           </html>
         `;
@@ -266,11 +375,9 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           printWindow.close();
         }, 500);
       }
-      
-      alert(`Struk dicetak menggunakan konfigurasi yang tersimpan`);
     } else {
       // Use default settings
-      alert('Struk dicetak dengan pengaturan default');
+      alert('Pengaturan struk tidak ditemukan. Silakan konfigurasikan pengaturan struk terlebih dahulu.');
     }
   };
   
@@ -598,27 +705,67 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="flex flex-col lg:flex-row h-full overflow-hidden">
             {/* Kolom Kiri - Struk Preview */}
             <div className="lg:w-1/2 p-4 flex items-center justify-center bg-gray-50 border-r border-gray-200 overflow-auto">
-              <ReceiptPreview 
-                receiptSettings={receiptSettings}
-                transactionData={{
-                  receiptNumber: receiptNumber || generateReceiptNumber(),
-                  date: new Date().toLocaleDateString('id-ID') + ' ' + new Date().toLocaleTimeString('id-ID'),
-                  cashier: 'Admin',
-                  items: cartItems,
-                  subtotal: total,
-                  discount: 0,
-                  tax: 0,
-                  total: total,
-                  paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
-                               paymentMethod === 'CARD' ? 'Kartu' : 
-                               paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
-                  amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
-                  change: calculateChange(),
-                  customer: customer
-                }}
-                widthScale={0.85}
-                useConfiguredLayout={true}
-              />
+              <div className="mb-6 bg-gray-50 p-4 rounded-xl overflow-hidden">
+                <div className="flex justify-center">
+                  <div 
+                    className="bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200"
+                    style={{
+                      width: `${receiptSettings.paperWidth * 3}px`,
+                      maxHeight: '400px',
+                      overflow: 'auto'
+                    }}
+                  >
+                    <ReceiptPreview 
+                      receiptSettings={receiptSettings}
+                      transactionData={{
+                        receiptNumber,
+                        date: new Date().toLocaleString('id-ID'),
+                        cashier: 'Admin',
+                        items: cartItems,
+                        subtotal: total,
+                        discount: 0,
+                        tax: 0,
+                        total,
+                        paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                                      paymentMethod === 'CARD' ? 'Kartu' : 
+                                      paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+                        amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+                        change: calculateChange(),
+                        customer
+                      }}
+                      widthScale={0.8}
+                      useConfiguredLayout={true}
+                    />
+                  </div>
+                </div>
+              </div>
+              
+              <div className="space-y-2 mb-4">
+                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                  <div className="text-sm text-gray-500 mb-1">Metode Pembayaran</div>
+                  <div className="font-medium">
+                    {paymentMethod === 'CASH' ? 'Tunai' : 
+                     paymentMethod === 'CARD' ? 'Kartu' : 
+                     paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet'}
+                  </div>
+                </div>
+                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                  <div className="text-sm text-gray-500 mb-1">Total</div>
+                  <div className="font-bold text-gray-800">{formatRupiah(total)}</div>
+                </div>
+                {paymentMethod === 'CASH' && (
+                  <>
+                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                      <div className="text-sm text-gray-500 mb-1">Dibayar</div>
+                      <div className="font-medium">{formatRupiah(parseInt(amountPaid))}</div>
+                    </div>
+                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                      <div className="text-sm text-gray-500 mb-1">Kembalian</div>
+                      <div className="font-medium text-green-600">{formatRupiah(calculateChange())}</div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
             
             {/* Kolom Kanan - Status dan Tombol */}
@@ -634,7 +781,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                 <div className="border-2 border-gray-100 rounded-xl p-4 mb-6 text-left">
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-600">No. Transaksi:</span>
-                    <span className="font-medium">{receiptNumber || generateReceiptNumber()}</span>
+                    <span className="font-medium">{receiptNumber}</span>
                   </div>
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-600">Tanggal:</span>
