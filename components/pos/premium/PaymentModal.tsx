@@ -635,11 +635,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                 </div>
                 
                 <div className="text-center py-8">
-                  <div className={`w-24 h-24 mx-auto rounded-full flex items-center justify-center mb-4 ${
-                    paymentMethod === 'CARD' ? 'bg-blue-100 text-blue-600' : 
-                    paymentMethod === 'QRIS' ? 'bg-purple-100 text-purple-600' : 
-                    'bg-orange-100 text-orange-600'
-                  }`}>
+                  <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-r from-red-500 to-orange-500 flex items-center justify-center mb-4">
                     {paymentMethod === 'CARD' ? <FaCreditCard size={36} /> : 
                      paymentMethod === 'QRIS' ? <FaQrcode size={36} /> : 
                      <FaWallet size={36} />}
@@ -705,66 +701,34 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="flex flex-col lg:flex-row h-full overflow-hidden">
             {/* Kolom Kiri - Struk Preview */}
             <div className="lg:w-1/2 p-4 flex items-center justify-center bg-gray-50 border-r border-gray-200 overflow-auto">
-              <div className="mb-6 bg-gray-50 p-4 rounded-xl overflow-hidden">
-                <div className="flex justify-center">
-                  <div 
-                    className="bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200"
-                    style={{
-                      width: `${receiptSettings.paperWidth * 3}px`,
-                      maxHeight: '400px',
-                      overflow: 'auto'
-                    }}
-                  >
-                    <ReceiptPreview 
-                      receiptSettings={receiptSettings}
-                      transactionData={{
-                        receiptNumber,
-                        date: new Date().toLocaleString('id-ID'),
-                        cashier: 'Admin',
-                        items: cartItems,
-                        subtotal: total,
-                        discount: 0,
-                        tax: 0,
-                        total,
-                        paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
-                                      paymentMethod === 'CARD' ? 'Kartu' : 
-                                      paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
-                        amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
-                        change: calculateChange(),
-                        customer
-                      }}
-                      widthScale={0.8}
-                      useConfiguredLayout={true}
-                    />
-                  </div>
-                </div>
-              </div>
-              
-              <div className="space-y-2 mb-4">
-                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                  <div className="text-sm text-gray-500 mb-1">Metode Pembayaran</div>
-                  <div className="font-medium">
-                    {paymentMethod === 'CASH' ? 'Tunai' : 
-                     paymentMethod === 'CARD' ? 'Kartu' : 
-                     paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet'}
-                  </div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                  <div className="text-sm text-gray-500 mb-1">Total</div>
-                  <div className="font-bold text-gray-800">{formatRupiah(total)}</div>
-                </div>
-                {paymentMethod === 'CASH' && (
-                  <>
-                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="text-sm text-gray-500 mb-1">Dibayar</div>
-                      <div className="font-medium">{formatRupiah(parseInt(amountPaid))}</div>
-                    </div>
-                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="text-sm text-gray-500 mb-1">Kembalian</div>
-                      <div className="font-medium text-green-600">{formatRupiah(calculateChange())}</div>
-                    </div>
-                  </>
-                )}
+              <div className="bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200"
+                style={{
+                  width: `${receiptSettings.paperWidth * 3}px`,
+                  maxHeight: '600px',
+                  overflow: 'auto'
+                }}
+              >
+                <ReceiptPreview 
+                  receiptSettings={receiptSettings}
+                  transactionData={{
+                    receiptNumber,
+                    date: new Date().toLocaleString('id-ID'),
+                    cashier: 'Admin',
+                    items: cartItems,
+                    subtotal: total,
+                    discount: 0,
+                    tax: 0,
+                    total,
+                    paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                                  paymentMethod === 'CARD' ? 'Kartu' : 
+                                  paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+                    amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+                    change: calculateChange(),
+                    customer
+                  }}
+                  widthScale={1}
+                  useConfiguredLayout={true}
+                />
               </div>
             </div>
             
