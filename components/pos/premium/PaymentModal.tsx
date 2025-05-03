@@ -544,8 +544,14 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                   className="p-4 border-2 border-gray-200 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-all flex flex-col items-center"
                   onClick={() => handleSelectPaymentMethod('QRIS')}
                 >
-                  <div className="w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 mb-3">
-                    <FaQrcode size={24} />
+                  <div className="w-16 h-16 flex items-center justify-center mb-2">
+                    <Image 
+                      src="/assets/QRIS.png" 
+                      alt="QRIS" 
+                      width={64} 
+                      height={64}
+                      className="object-contain" 
+                    />
                   </div>
                   <span className="font-medium text-gray-800">QRIS</span>
                 </button>
@@ -638,7 +644,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                 <div className="text-center py-8">
                   <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-r from-red-500 to-orange-500 flex items-center justify-center mb-4">
                     {paymentMethod === 'CARD' ? <FaCreditCard size={36} /> : 
-                     paymentMethod === 'QRIS' ? <FaQrcode size={36} /> : 
+                     paymentMethod === 'QRIS' ? <Image 
+                      src="/assets/QRIS.png" 
+                      alt="QRIS" 
+                      width={64} 
+                      height={64}
+                      className="object-contain" 
+                    /> : 
                      <FaWallet size={36} />}
                   </div>
                   
@@ -651,9 +663,15 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                   <p className="text-gray-600 mb-4">Total: {formatRupiah(total)}</p>
                   
                   {paymentMethod === 'QRIS' && (
-                    <div className="w-48 h-48 mx-auto border-2 border-gray-200 rounded-lg p-3 bg-white">
-                      <div className="w-full h-full bg-gray-100 rounded flex items-center justify-center">
-                        <span className="text-xs text-gray-500">QR Code Simulator</span>
+                    <div className="w-64 h-64 mx-auto border-2 border-gray-200 rounded-lg p-3 bg-white">
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Image 
+                          src="/assets/QRIS.png" 
+                          alt="QRIS Code" 
+                          width={220} 
+                          height={220}
+                          className="object-contain" 
+                        />
                       </div>
                     </div>
                   )}
