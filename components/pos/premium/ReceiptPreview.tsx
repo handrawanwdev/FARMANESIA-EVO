@@ -43,8 +43,9 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   const scale = widthScale;
 
   // Konstanta untuk thermal printer
-  const THERMAL_PRINTER_PADDING = 8; // Padding dalam pixel
-  const THERMAL_ITEM_SPACING = 3; // Spacing antar item dalam pixel
+  const THERMAL_PRINTER_PADDING = 10; // Padding dalam pixel
+  const THERMAL_ITEM_SPACING = 4; // Spacing antar item dalam pixel
+  const ITEM_SECTION_SPACING = 8; // Spacing between sections
 
   // Render konten item berdasarkan tipe
   const renderItemContent = (item: ReceiptItem) => {
@@ -111,7 +112,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           <div className="thermal-receipt-divider" style={{
             borderTop: '1px dashed #999',
             width: '100%',
-            margin: `${THERMAL_ITEM_SPACING * 2}px 0`
+            margin: `${ITEM_SECTION_SPACING}px 0`
           }} />
         );
       
@@ -148,7 +149,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       case 'items':
         if (!transactionData) return (
           <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-items">
-            <div className="py-1">
+            <div className="py-1 mb-2">
               <div className="flex justify-between">
                 <span className="w-8 text-left">2</span>
                 <span className="w-[calc(100%-104px)] text-left break-words">Paracetamol 500mg</span>
@@ -156,7 +157,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 <span className="w-20 text-right">20.000</span>
               </div>
             </div>
-            <div className="py-1">
+            <div className="py-1 mb-2">
               <div className="flex justify-between">
                 <span className="w-8 text-left">1</span>
                 <span className="w-[calc(100%-104px)] text-left break-words">Vitamin C 500mg</span>
@@ -170,7 +171,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         return (
           <div style={{...textStyle, fontSize: '9pt'}} className="thermal-receipt-items">
             {transactionData.items.map((item, idx) => (
-              <div key={idx} className="py-1">
+              <div key={idx} className="py-1 mb-2">
                 <div className="flex justify-between">
                   <span className="w-8 text-left">{item.quantity}</span>
                   <span className="w-[calc(100%-104px)] text-left break-words">{item.name}</span>
@@ -291,15 +292,18 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       className={`relative bg-white ${className}`}
       style={{
         width: `${paperWidth * scale}px`,
-        height: `${paperHeight * scale}px`,
-        maxHeight: `${paperHeight * scale}px`,
+        minHeight: `${Math.min(200, paperHeight * scale)}px`, // Minimum height
+        height: 'auto', // Auto height to adapt to content
+        maxHeight: useConfiguredLayout ? `${paperHeight * scale}px` : 'none', // Only constrain height for configured layout
         border: '1px solid rgba(229, 231, 235, 1)',
         boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-        overflowY: 'hidden',
+        overflowY: 'auto', // Add scrolling if needed
         fontFamily: "'Courier New', monospace",
         fontSize: `${receiptSettings.fontSize}pt`,
         paddingLeft: THERMAL_PRINTER_PADDING,
         paddingRight: THERMAL_PRINTER_PADDING,
+        paddingTop: THERMAL_PRINTER_PADDING,
+        paddingBottom: THERMAL_PRINTER_PADDING,
       }}
     >
       {/* Grid untuk bantuan visual (opsional) */}
@@ -436,7 +440,7 @@ const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
               { quantity: 2, name: 'Paracetamol 500mg', price: 10000, subtotal: 20000 },
               { quantity: 1, name: 'Vitamin C 500mg', price: 15000, subtotal: 15000 }
             ]).map((item, idx) => (
-              <div key={idx} className="py-1">
+              <div key={idx} className="py-1 mb-2">
                 <div className="flex justify-between">
                   <span className="w-8 text-left">{item.quantity}</span>
                   <span className="w-[calc(100%-104px)] text-left break-words">{item.name}</span>

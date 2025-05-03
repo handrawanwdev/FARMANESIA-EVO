@@ -742,7 +742,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                 className="struk-container overflow-auto scrollbar-thin scrollbar-thumb-red-400 scrollbar-track-gray-100"
                 style={{
                   width: '280px',  // Slightly wider to accommodate scrollbar
-                  height: '500px', // Fixed height for the container
+                  maxHeight: '500px', // Max height for the container
                   padding: '8px',
                   backgroundColor: '#fef2f2', // Light red background
                   boxShadow: '0 4px 12px rgba(239, 68, 68, 0.15)',
@@ -776,8 +776,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                     customer
                   }}
                   widthScale={1}
-                  useConfiguredLayout={true}
-                  className="receipt-preview shadow-sm" // Add class for custom styling
+                  useConfiguredLayout={false} // Using non-configured layout for better adaptive height
+                  className="receipt-preview shadow-sm mb-2" // Add class for custom styling
                 />
               </div>
             </div>
