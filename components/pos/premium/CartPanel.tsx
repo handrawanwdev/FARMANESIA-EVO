@@ -245,6 +245,63 @@ const CartPanel: React.FC<CartPanelProps> = ({
         )}
       </div>
       
+      {/* Prescription Upload Accordion */}
+      <div className="mb-4 border border-red-100 rounded-lg overflow-hidden">
+        <details className="group">
+          <summary className="flex justify-between items-center p-3 font-medium cursor-pointer bg-gradient-to-r from-red-50 to-orange-50 hover:from-red-100 hover:to-orange-100 text-red-600">
+            <div className="flex items-center">
+              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+              <span>Upload Resep Dokter</span>
+            </div>
+            <svg className="w-5 h-5 group-open:rotate-180 transition-transform" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div className="p-4 bg-white">
+            <div className="mb-3">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Foto Resep
+              </label>
+              <div className="relative">
+                <input
+                  type="file"
+                  className="hidden"
+                  id="prescription-upload"
+                  accept="image/*"
+                />
+                <label
+                  htmlFor="prescription-upload"
+                  className="cursor-pointer flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+                >
+                  <svg className="w-10 h-10 text-red-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                  </svg>
+                  <span className="text-sm text-gray-600">Klik untuk upload atau tarik gambar ke sini</span>
+                </label>
+              </div>
+            </div>
+            <div className="mb-3">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Catatan (opsional)
+              </label>
+              <textarea
+                rows={2}
+                className="w-full px-3 py-2 text-sm text-gray-700 border border-red-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                placeholder="Tambahkan catatan untuk apoteker..."
+              ></textarea>
+            </div>
+            <button
+              type="button"
+              className="w-full py-2 px-4 bg-gradient-to-r from-red-500 to-orange-400 text-white font-medium rounded-lg hover:from-red-600 hover:to-orange-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-opacity-50 transition-colors"
+            >
+              Kirim Resep
+            </button>
+          </div>
+        </details>
+      </div>
+      
       {/* Cart Summary */}
       <div className="p-3 border-t border-gray-100 bg-white">
         {/* Summary */}
@@ -271,22 +328,6 @@ const CartPanel: React.FC<CartPanelProps> = ({
           <div className="flex justify-between items-center">
             <span className="font-bold text-gray-800">Total</span>
             <span className="font-bold text-lg text-orange-600">{formatRupiah(calculateTotal())}</span>
-          </div>
-        </div>
-        
-        {/* Payment Method Icons */}
-        <div className="flex justify-center space-x-4 mb-4">
-          <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-500">
-            <FaCreditCard />
-          </div>
-          <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-500">
-            <FaMoneyBillWave />
-          </div>
-          <div className="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-purple-500">
-            <FaQrcode />
-          </div>
-          <div className="w-8 h-8 rounded-full bg-orange-50 flex items-center justify-center text-orange-500">
-            <FaWallet />
           </div>
         </div>
         
