@@ -270,8 +270,9 @@ const KasirPremium = () => {
   useEffect(() => {
     if (status === 'loading') return;
     
+    // Remove authentication requirement for development/testing
+    /*
     if (!session) {
-      // Comment out this redirect to allow access without login for demo purposes
       router.push('/api/auth/signin?callbackUrl=/pos/kasir');
       setIsLoading(false);
       return;
@@ -279,10 +280,10 @@ const KasirPremium = () => {
     
     const role = session?.user?.role;
     if (!(role === 'ADMIN' || role === 'MANAGER' || role === 'CASHIER' || role === 'PHARMACIST')) {
-      // Comment out this redirect to allow access without login for demo purposes
-      // router.push('/dashboard');
-      // return;
+      router.push('/dashboard');
+      return;
     }
+    */
     
     setIsLoading(false);
   }, [session, status, router]);
@@ -475,6 +476,9 @@ const KasirPremium = () => {
                   onSelectCategory={setSelectedCategory}
                   className="mb-2"
                 />
+                
+                {/* Red-orange divider */}
+                <div className="h-0.5 w-full bg-gradient-to-r from-red-600 to-orange-500 mb-3 opacity-80"></div>
                 
                 {/* Products Grid */}
                 <div className="flex-1 overflow-y-auto">
