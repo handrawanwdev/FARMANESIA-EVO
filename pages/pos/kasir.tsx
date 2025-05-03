@@ -246,7 +246,7 @@ const KasirPremium = () => {
       
       if (data.success) {
         // Convert vouchers to the format expected by the kasir page
-        const formattedVouchers = data.vouchers.map((voucher: any) => ({
+        const formattedVouchers = data.vouchers?.map((voucher: any) => ({
           code: voucher.code,
           name: voucher.code,
           description: `${voucher.discountType === 'percentage' ? `Diskon ${voucher.discountValue}%` : `Potongan Rp${formatNumber(voucher.discountValue)}`} ${voucher.minPurchase ? `untuk pembelian minimum Rp${formatNumber(voucher.minPurchase)}` : ''}`,
@@ -255,10 +255,10 @@ const KasirPremium = () => {
           expiry: new Date(voucher.validUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
           minPurchase: voucher.minPurchase,
           status: voucher.status
-        }));
+        })) || [];
         
         setAvailableVouchers(formattedVouchers);
-        setAvailablePromotions(data.promotions);
+        setAvailablePromotions(data.promotions || []);
       } else {
         console.error('Error fetching promo data:', data.message);
         
