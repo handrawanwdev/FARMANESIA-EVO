@@ -9,12 +9,16 @@ import {
   FaCheckCircle,
   FaPrint,
   FaWhatsapp,
-  FaUser
+  FaUser,
+  FaFilePdf,
+  FaSpinner
 } from 'react-icons/fa';
 import Image from 'next/image';
 import ReceiptPreview from './ReceiptPreview';
 import { useReceiptSettings } from '../../../hooks/use-receipt-settings';
 import { Customer } from './CustomerSelectModal';
+import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -37,11 +41,14 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [receiptNumber, setReceiptNumber] = useState('');
   const { receiptSettings } = useReceiptSettings();
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfLink, setPdfLink] = useState<string | null>(null);
   
   // State untuk WhatsApp
   const [showWhatsAppInput, setShowWhatsAppInput] = useState(false);
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const whatsappInputRef = useRef<HTMLInputElement>(null);
+  const receiptRef = useRef<HTMLDivElement>(null);
   
   // Format to Rupiah
   const formatRupiah = (amount: number) => {
@@ -141,323 +148,152 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   
   // Handle print receipt
   const handlePrintReceipt = () => {
-    // Check if receipt settings exist
-    const receiptSettingsStr = localStorage.getItem('pos-receipt-settings');
-    const printerSettings = localStorage.getItem('pos-printer-settings');
-    
-    // If settings exist, use them for printing
-    if (receiptSettingsStr && printerSettings) {
-      // Create a new window for printing
-      const printWindow = window.open('', '_blank');
-      if (printWindow) {
-        // Prepare transaction data for receipt
-        const transactionData = {
-          receiptNumber: receiptNumber || generateReceiptNumber(),
-          date: new Date().toLocaleString('id-ID'),
-          cashier: 'Admin',
-          items: cartItems,
-          subtotal: total,
-          discount: 0,
-          tax: 0,
-          total: total,
-          paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
-                         paymentMethod === 'CARD' ? 'Kartu' : 
-                         paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
-          amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
-          change: calculateChange(),
-          customer: customer
-        };
-        
-        // Create HTML for the print window using the customized receipt template
-        const receiptHTML = `
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <title>Struk Pembayaran - ${transactionData.receiptNumber}</title>
-            <style>
-              body {
-                font-family: ${receiptSettings.fontFamily};
-                font-size: ${receiptSettings.fontSize}pt;
-                font-weight: ${receiptSettings.fontWeight};
-                text-align: ${receiptSettings.textAlign};
-                width: ${receiptSettings.paperWidth}mm;
-                margin: 0 auto;
-                padding: 5mm;
-              }
-              .receipt-container {
-                width: 100%;
-              }
-              .receipt-logo {
-                text-align: center;
-                margin-bottom: 8px;
-              }
-              .receipt-logo img {
-                max-width: 120px;
-                max-height: 80px;
-              }
-              .receipt-header {
-                font-size: 16pt;
-                font-weight: bold;
-                text-align: center;
-                margin-bottom: 5px;
-              }
-              .receipt-address {
-                text-align: center;
-                margin-bottom: 8px;
-              }
-              .receipt-divider {
-                border-top: 1px dashed #000;
-                margin: 8px 0;
-              }
-              .receipt-items-header {
-                font-weight: bold;
-                display: flex;
-                margin-bottom: 5px;
-              }
-              .receipt-items-header .qty {
-                width: 30px;
-              }
-              .receipt-items-header .item {
-                flex: 1;
-              }
-              .receipt-items-header .price {
-                width: 80px;
-                text-align: right;
-              }
-              .receipt-items-header .subtotal {
-                width: 100px;
-                text-align: right;
-              }
-              .receipt-item {
-                display: flex;
-                margin-bottom: 3px;
-              }
-              .receipt-item .qty {
-                width: 30px;
-              }
-              .receipt-item .item {
-                flex: 1;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-              }
-              .receipt-item .price {
-                width: 80px;
-                text-align: right;
-              }
-              .receipt-item .subtotal {
-                width: 100px;
-                text-align: right;
-              }
-              .receipt-summary {
-                margin: 8px 0;
-              }
-              .receipt-summary-row {
-                display: flex;
-                justify-content: space-between;
-                margin-bottom: 3px;
-              }
-              .receipt-summary-row.total {
-                font-weight: bold;
-              }
-              .receipt-payment {
-                margin: 8px 0;
-              }
-              .receipt-footer {
-                font-style: italic;
-                text-align: center;
-                margin-top: 8px;
-              }
-              .receipt-customer {
-                margin: 8px 0;
-              }
-              @media print {
-                body {
-                  width: ${receiptSettings.paperWidth}mm;
-                  padding: 0;
-                }
-              }
-            </style>
-          </head>
-          <body>
-            <div class="receipt-container">
-              ${receiptSettings.showLogo ? `
-                <div class="receipt-logo">
-                  <img src="${receiptSettings.logoUrl}" alt="Logo">
-                </div>
-              ` : ''}
-              
-              <div class="receipt-header">${receiptSettings.headerText}</div>
-              
-              <div class="receipt-address">${receiptSettings.storeAddress}</div>
-              
-              <div class="receipt-divider"></div>
-              
-              <div class="receipt-info">
-                <p>No. Transaksi: ${transactionData.receiptNumber}</p>
-                <p>Tanggal: ${transactionData.date}</p>
-                <p>Kasir: ${transactionData.cashier}</p>
-                ${transactionData.customer ? `<p>Pelanggan: ${transactionData.customer.name}</p>` : ''}
-              </div>
-              
-              <div class="receipt-divider"></div>
-              
-              <div class="receipt-items-header">
-                <div class="qty">Qty</div>
-                <div class="item">Item</div>
-                <div class="price">Harga</div>
-                <div class="subtotal">Subtotal</div>
-              </div>
-              
-              ${transactionData.items.map(item => `
-                <div class="receipt-item">
-                  <div class="qty">${item.quantity}x</div>
-                  <div class="item">${item.name}</div>
-                  <div class="price">${item.price.toLocaleString('id-ID')}</div>
-                  <div class="subtotal">${item.subtotal.toLocaleString('id-ID')}</div>
-                </div>
-              `).join('')}
-              
-              <div class="receipt-divider"></div>
-              
-              <div class="receipt-summary">
-                <div class="receipt-summary-row">
-                  <span>Subtotal:</span>
-                  <span>${transactionData.subtotal.toLocaleString('id-ID')}</span>
-                </div>
-                <div class="receipt-summary-row">
-                  <span>Diskon:</span>
-                  <span>${transactionData.discount.toLocaleString('id-ID')}</span>
-                </div>
-                <div class="receipt-summary-row">
-                  <span>Pajak:</span>
-                  <span>${transactionData.tax.toLocaleString('id-ID')}</span>
-                </div>
-                <div class="receipt-summary-row total">
-                  <span>Total:</span>
-                  <span>${transactionData.total.toLocaleString('id-ID')}</span>
-                </div>
-              </div>
-              
-              <div class="receipt-divider"></div>
-              
-              <div class="receipt-payment">
-                <p>Metode Pembayaran: ${transactionData.paymentMethod}</p>
-                ${transactionData.paymentMethod === 'Tunai' ? `
-                  <p>Diterima: Rp ${transactionData.amountPaid.toLocaleString('id-ID')}</p>
-                  <p>Kembalian: Rp ${transactionData.change.toLocaleString('id-ID')}</p>
-                ` : ''}
-              </div>
-              
-              ${transactionData.customer ? `
-                <div class="receipt-divider"></div>
-                <div class="receipt-customer">
-                  <p>Pelanggan: ${transactionData.customer.name}</p>
-                  <p>ID: ${transactionData.customer.id}</p>
-                  <p>Telepon: ${transactionData.customer.phone}</p>
-                </div>
-              ` : ''}
-              
-              <div class="receipt-divider"></div>
-              
-              <div class="receipt-footer">${receiptSettings.footerText}</div>
-            </div>
-          </body>
-          </html>
-        `;
-        
-        printWindow.document.open();
-        printWindow.document.write(receiptHTML);
-        printWindow.document.close();
-        
-        // Print the content
-        setTimeout(() => {
-          printWindow.print();
-          printWindow.close();
-        }, 500);
-      }
-    } else {
-      // Use default settings
-      alert('Pengaturan struk tidak ditemukan. Silakan konfigurasikan pengaturan struk terlebih dahulu.');
-    }
+    window.print();
   };
   
   // Handle WhatsApp send
-  const handleWhatsAppSend = () => {
-    // Check if customer exists and has phone number
-    if (customer && customer.phone) {
-      // Use customer's phone
-      sendWhatsAppMessage(customer.phone);
-    } else if (showWhatsAppInput) {
-      // Validate and use input number
-      if (!whatsappNumber.trim()) {
-        alert('Silakan masukkan nomor WhatsApp yang valid');
-        return;
+  const handleWhatsAppSend = async () => {
+    // Set generating PDF state
+    setIsGeneratingPdf(true);
+    
+    try {
+      // Check if customer exists and has phone number
+      if (customer && customer.phone) {
+        // Use customer's phone
+        await sendWhatsAppMessage(customer.phone);
+      } else if (showWhatsAppInput) {
+        // Validate and use input number
+        if (!whatsappNumber.trim()) {
+          alert('Silakan masukkan nomor WhatsApp yang valid');
+          setIsGeneratingPdf(false);
+          return;
+        }
+        
+        // Clean up and format phone number
+        let cleanNumber = whatsappNumber.replace(/\D/g, '');
+        
+        // Add country code if not present
+        if (cleanNumber.startsWith('0')) {
+          cleanNumber = '62' + cleanNumber.substring(1);
+        } else if (!cleanNumber.startsWith('62')) {
+          cleanNumber = '62' + cleanNumber;
+        }
+        
+        await sendWhatsAppMessage(cleanNumber);
+      } else {
+        // Show input if not customer and input not shown
+        setShowWhatsAppInput(true);
+        setIsGeneratingPdf(false);
       }
-      
-      // Clean and validate the number
-      let cleanNumber = whatsappNumber.replace(/\D/g, '');
-      
-      // Make sure it starts with country code
-      if (cleanNumber.startsWith('0')) {
-        cleanNumber = '62' + cleanNumber.substring(1);
-      } else if (!cleanNumber.startsWith('62')) {
-        cleanNumber = '62' + cleanNumber;
-      }
-      
-      sendWhatsAppMessage(cleanNumber);
-    } else {
-      // Show input if not customer and input not shown
-      setShowWhatsAppInput(true);
+    } catch (error) {
+      console.error('Error sending WhatsApp message:', error);
+      alert('Gagal mengirim struk via WhatsApp. Silakan coba lagi.');
+      setIsGeneratingPdf(false);
     }
   };
   
   // Function to actually send the WhatsApp message
-  const sendWhatsAppMessage = (phoneNumber: string) => {
-    // Prepare transaction data for receipt
-    const transactionData = {
-      receiptNumber: receiptNumber || generateReceiptNumber(),
-      date: new Date().toLocaleString('id-ID'),
-      cashier: 'Admin',
-      items: cartItems,
-      subtotal: total,
-      discount: 0,
-      tax: 0,
-      total: total,
-      paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
-                    paymentMethod === 'CARD' ? 'Kartu' : 
-                    paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
-      amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
-      change: calculateChange()
-    };
-    
-    // Create message text
-    const message = `*STRUK PEMBAYARAN* - ${transactionData.receiptNumber}\n\n` +
-      `Tanggal: ${transactionData.date}\n` +
-      `Kasir: ${transactionData.cashier}\n` +
-      (customer ? `Pelanggan: ${customer.name}\n` : '') +
-      `\n*DETAIL PEMBELIAN*\n` +
-      transactionData.items.map(item => 
-        `${item.quantity}x ${item.name} @ ${item.price.toLocaleString('id-ID')} = ${item.subtotal.toLocaleString('id-ID')}`
-      ).join('\n') +
-      `\n\nSubtotal: ${transactionData.subtotal.toLocaleString('id-ID')}\n` +
-      `Diskon: ${transactionData.discount.toLocaleString('id-ID')}\n` +
-      `Pajak: ${transactionData.tax.toLocaleString('id-ID')}\n` +
-      `Total: ${transactionData.total.toLocaleString('id-ID')}\n` +
-      `\nMetode Pembayaran: ${transactionData.paymentMethod}\n` +
-      (paymentMethod === 'CASH' ? 
-        `Diterima: ${transactionData.amountPaid.toLocaleString('id-ID')}\n` +
-        `Kembalian: ${transactionData.change.toLocaleString('id-ID')}\n` : '') +
-      `\n${receiptSettings.footerText}`;
-    
-    // Encode message for URL
-    const encodedMessage = encodeURIComponent(message);
-    
-    // Open WhatsApp web or app with pre-filled message
-    window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
-    
-    // Hide input after sending
-    setShowWhatsAppInput(false);
+  const sendWhatsAppMessage = async (phoneNumber: string) => {
+    try {
+      // Prepare transaction data for receipt
+      const transactionData = {
+        receiptNumber: receiptNumber || generateReceiptNumber(),
+        date: new Date().toLocaleString('id-ID'),
+        cashier: 'Admin',
+        items: cartItems,
+        subtotal: total,
+        discount: 0,
+        tax: 0,
+        total: total,
+        paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                      paymentMethod === 'CARD' ? 'Kartu' : 
+                      paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+        amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+        change: calculateChange(),
+        customer
+      };
+      
+      // Create message text
+      const message = `*STRUK PEMBAYARAN* - ${transactionData.receiptNumber}\n\n` +
+        `Transaksi Anda telah selesai. Silakan lihat PDF struk pembayaran terlampir.\n\n` +
+        `Terima kasih telah berbelanja di ${receiptSettings.headerText}!\n` +
+        `${receiptSettings.footerText}`;
+      
+      // Generate the PDF
+      const pdfBlob = await createReceiptPdf(transactionData);
+      
+      // Create a link to download the PDF manually if needed
+      const pdfUrl = URL.createObjectURL(pdfBlob);
+      setPdfLink(pdfUrl);
+      
+      // Encode message for URL
+      const encodedMessage = encodeURIComponent(message);
+      
+      // Create a form to send the file (WhatsApp Web doesn't directly support file attachments via URL)
+      const formData = new FormData();
+      formData.append('file', pdfBlob, `struk-${transactionData.receiptNumber}.pdf`);
+      
+      // Open WhatsApp with the text message
+      window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
+      
+      // Hide input after sending
+      setShowWhatsAppInput(false);
+      setIsGeneratingPdf(false);
+      
+      // Show instruction to the user
+      alert('Struk telah disiapkan sebagai PDF. Silakan download dan lampirkan file PDF struk secara manual ke WhatsApp Anda.');
+    } catch (error) {
+      console.error('Error in sendWhatsAppMessage:', error);
+      setIsGeneratingPdf(false);
+      throw error;
+    }
+  };
+  
+  // Function to create receipt PDF
+  const createReceiptPdf = async (transactionData: any) => {
+    try {
+      // Find the receipt component in the DOM
+      const receiptElement = document.querySelector('.receipt-preview');
+      
+      if (!receiptElement) {
+        throw new Error('Receipt element not found');
+      }
+      
+      // Use html2canvas to generate the receipt image
+      const canvas = await html2canvas(receiptElement as HTMLElement, {
+        scale: 2, // Higher scale for better quality
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff'
+      });
+      
+      // Calculate dimensions to maintain aspect ratio
+      const imgWidth = 210; // A4 width in mm (standard PDF width)
+      const pageHeight = 297; // A4 height in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      
+      // Create a new jsPDF instance
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      
+      // Add the receipt image to the PDF
+      pdf.addImage(
+        canvas.toDataURL('image/png'), 
+        'PNG', 
+        0, 
+        0, 
+        imgWidth, 
+        imgHeight
+      );
+      
+      // Save the PDF as a blob
+      const pdfBlob = pdf.output('blob');
+      
+      return pdfBlob;
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      alert('Gagal membuat PDF struk. Silakan coba lagi.');
+      return new Blob(); // Empty blob as fallback
+    }
   };
   
   if (!isOpen) return null;
@@ -836,14 +672,42 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               
               <div className="mt-auto">
                 <div className="flex space-x-3 mb-4">
-                  <button className="flex-1 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center justify-center" onClick={handlePrintReceipt}>
+                  <button 
+                    className="flex-1 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center justify-center"
+                    onClick={handlePrintReceipt}
+                  >
                     <FaPrint className="mr-2" />
                     Cetak Struk
                   </button>
-                  <button className="flex-1 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center" onClick={handleWhatsAppSend}>
-                    <FaWhatsapp className="mr-2" />
-                    Kirim ke WhatsApp
-                  </button>
+                  
+                  {pdfLink ? (
+                    <a 
+                      href={pdfLink} 
+                      download={`struk-${receiptNumber}.pdf`}
+                      className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium flex items-center justify-center"
+                    >
+                      <FaFilePdf className="mr-2" />
+                      Download PDF
+                    </a>
+                  ) : (
+                    <button
+                      className="flex-1 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center"
+                      onClick={handleWhatsAppSend}
+                      disabled={isGeneratingPdf}
+                    >
+                      {isGeneratingPdf ? (
+                        <>
+                          <FaSpinner className="mr-2 animate-spin" />
+                          Menyiapkan PDF...
+                        </>
+                      ) : (
+                        <>
+                          <FaWhatsapp className="mr-2" />
+                          Kirim ke WhatsApp
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
                 
                 {/* WhatsApp Number Input */}
