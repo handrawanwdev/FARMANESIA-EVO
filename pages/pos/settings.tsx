@@ -78,6 +78,9 @@ interface PrinterSettings {
   ipAddress?: string;
   port?: string;
   driverName?: string;
+  thermalModel?: string;
+  driverProfile?: string;
+  paperCutter?: boolean;
 }
 
 // Interface untuk detected printer
@@ -107,7 +110,43 @@ interface ReceiptSettings {
   itemsAlignment: 'left' | 'center' | 'right';
   footerAlignment: 'left' | 'center' | 'right';
   paperWidth: number;
+  logoUrl: string;
+  storeAddress: string;
+  storePhone: string;
+  storeEmail: string;
 }
+
+// Common thermal printer models
+const thermalPrinterModels = [
+  { value: 'epson-tm-t82', label: 'Epson TM-T82', manufacturer: 'Epson' },
+  { value: 'epson-tm-t88', label: 'Epson TM-T88 Series', manufacturer: 'Epson' },
+  { value: 'epson-tm-t20', label: 'Epson TM-T20 Series', manufacturer: 'Epson' },
+  { value: 'epson-tmm10', label: 'Epson TM-m10', manufacturer: 'Epson' },
+  { value: 'epson-tmm30', label: 'Epson TM-m30', manufacturer: 'Epson' },
+  { value: 'star-tsp100', label: 'Star TSP100 Series', manufacturer: 'Star Micronics' },
+  { value: 'star-tsp650', label: 'Star TSP650 Series', manufacturer: 'Star Micronics' },
+  { value: 'star-tsp700', label: 'Star TSP700 Series', manufacturer: 'Star Micronics' },
+  { value: 'star-tsp800', label: 'Star TSP800 Series', manufacturer: 'Star Micronics' },
+  { value: 'xprinter-xp80', label: 'XPrinter XP-80', manufacturer: 'XPrinter' },
+  { value: 'xprinter-xp58', label: 'XPrinter XP-58', manufacturer: 'XPrinter' },
+  { value: 'xprinter-xp76', label: 'XPrinter XP-76', manufacturer: 'XPrinter' },
+  { value: 'custom-kube', label: 'Custom KUBE Series', manufacturer: 'Custom' },
+  { value: 'zjiang-zj8220', label: 'ZJiang ZJ-8220', manufacturer: 'ZJiang' },
+  { value: 'other', label: 'Printer Lainnya', manufacturer: 'Other' },
+];
+
+// Common thermal printer drivers
+const thermalPrinterDrivers = [
+  { value: 'escpos', label: 'ESC/POS Command Set' },
+  { value: 'escpos-network', label: 'ESC/POS Network' },
+  { value: 'escpos-usb', label: 'ESC/POS USB' },
+  { value: 'escpos-bluetooth', label: 'ESC/POS Bluetooth' },
+  { value: 'star-line', label: 'Star Line Mode' },
+  { value: 'star-graphics', label: 'Star Graphics Mode' },
+  { value: 'epson-default', label: 'Epson Default Driver' },
+  { value: 'generic-text', label: 'Generic Text Only Driver' },
+  { value: 'custom-driver', label: 'Custom Driver' },
+];
 
 // Default printer settings
 const defaultPrinterSettings: PrinterSettings = {
@@ -116,7 +155,10 @@ const defaultPrinterSettings: PrinterSettings = {
   connectionType: 'usb',
   ipAddress: '',
   port: '',
-  driverName: ''
+  driverName: '',
+  thermalModel: '',
+  driverProfile: 'escpos',
+  paperCutter: true
 };
 
 // Default receipt settings
@@ -136,7 +178,11 @@ const defaultReceiptSettings: ReceiptSettings = {
   headerAlignment: 'center',
   itemsAlignment: 'left',
   footerAlignment: 'center',
-  paperWidth: 80
+  paperWidth: 80,
+  logoUrl: '/assets/images/farmanesia.png',
+  storeAddress: 'Jl. Jendral Sudirman No. 123, Jakarta',
+  storePhone: '021-1234567',
+  storeEmail: 'info@farmanesia.com'
 };
 
 const SettingsPage: NextPage = () => {
@@ -149,6 +195,8 @@ const SettingsPage: NextPage = () => {
   const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings>(defaultReceiptSettings);
   const [showDocumentationModal, setShowDocumentationModal] = useState(false);
   const [scale, setScale] = useState(1);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDetectingPrinters, setIsDetectingPrinters] = useState(false);
   const [detectedPrinters, setDetectedPrinters] = useState<DetectedPrinter[]>([]);
   const [showPrinterDetectionModal, setShowPrinterDetectionModal] = useState(false);
@@ -372,11 +420,8 @@ const SettingsPage: NextPage = () => {
             <Tabs defaultValue="printer" className="w-full">
               <div className="flex justify-between items-center mb-6">
                 <TabsList className="bg-white dark:bg-gray-800">
-                  <TabsTrigger value="basic">Pengaturan Dasar</TabsTrigger>
                   <TabsTrigger value="printer">Printer & Struk</TabsTrigger>
                   <TabsTrigger value="receipt">Desain Struk</TabsTrigger>
-                  <TabsTrigger value="shift">Pergantian Shift</TabsTrigger>
-                  <TabsTrigger value="user">Pengguna</TabsTrigger>
                 </TabsList>
               </div>
 
@@ -505,6 +550,95 @@ const SettingsPage: NextPage = () => {
                           </div>
                         </div>
 
+                        {printerSettings.printerType === 'thermal' && (
+                          <div className="border-t border-gray-200 pt-4 mt-4 space-y-4">
+                            <h3 className="font-medium text-sm text-red-600">Pengaturan Printer Thermal</h3>
+                            
+                            {/* Model Printer Thermal */}
+                            <div className="space-y-2">
+                              <Label htmlFor="thermalModel">Model Printer Thermal</Label>
+                              <Select 
+                                value={printerSettings.thermalModel || 'placeholder'} 
+                                onValueChange={(value) => updatePrinterSetting('thermalModel', value === 'placeholder' ? '' : value)}
+                              >
+                                <SelectTrigger id="thermalModel" className="w-full">
+                                  <SelectValue placeholder="Pilih model printer" />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-[300px]">
+                                  <SelectItem value="placeholder">-- Pilih Model Printer --</SelectItem>
+                                  {thermalPrinterModels.map((model) => (
+                                    <SelectItem key={model.value} value={model.value}>
+                                      {model.label} ({model.manufacturer})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            
+                            {/* Driver Profile */}
+                            <div className="space-y-2">
+                              <Label htmlFor="driverProfile">Driver Printer</Label>
+                              <Select 
+                                value={printerSettings.driverProfile || 'escpos'} 
+                                onValueChange={(value) => updatePrinterSetting('driverProfile', value)}
+                              >
+                                <SelectTrigger id="driverProfile" className="w-full">
+                                  <SelectValue placeholder="Pilih driver printer" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {thermalPrinterDrivers.map((driver) => (
+                                    <SelectItem key={driver.value} value={driver.value}>
+                                      {driver.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <p className="text-xs text-gray-500">
+                                {printerSettings.driverProfile === 'escpos' && 'ESC/POS adalah standar perintah untuk sebagian besar printer struk.'}
+                                {printerSettings.driverProfile === 'star-line' && 'Mode baris Star Printer untuk kompatibilitas optimal dengan printer Star.'}
+                                {printerSettings.driverProfile === 'epson-default' && 'Driver default Epson untuk printer Epson TM Series.'}
+                                {printerSettings.driverProfile === 'custom-driver' && 'Gunakan driver kustom untuk printer non-standar.'}
+                                {(!printerSettings.driverProfile || printerSettings.driverProfile === 'placeholder') && 'Pilih driver yang sesuai dengan printer Anda.'}
+                              </p>
+                            </div>
+                            
+                            {/* Paper Cutter Option */}
+                            <div className="flex items-center space-x-2">
+                              <Checkbox 
+                                id="paperCutter" 
+                                checked={printerSettings.paperCutter}
+                                onCheckedChange={(checked) => 
+                                  updatePrinterSetting('paperCutter', checked === true ? true : false)
+                                }
+                              />
+                              <Label htmlFor="paperCutter" className="text-sm">
+                                Aktifkan Auto-Cutter (Pemotong Kertas Otomatis)
+                              </Label>
+                            </div>
+                            
+                            {/* Thermal Printer List */}
+                            <div className="space-y-2 mt-4">
+                              <h3 className="font-medium text-sm text-red-600">Printer Thermal yang Didukung</h3>
+                              <div className="border rounded-lg h-40 overflow-y-auto p-2">
+                                <div className="space-y-1">
+                                  {thermalPrinterModels.filter(m => m.value !== 'other').map((model) => (
+                                    <div 
+                                      key={model.value} 
+                                      className={`p-2 text-sm rounded flex justify-between items-center hover:bg-gray-50 cursor-pointer ${printerSettings.thermalModel === model.value ? 'bg-red-50 border border-red-100' : ''}`}
+                                      onClick={() => updatePrinterSetting('thermalModel', model.value)}
+                                    >
+                                      <span className="font-medium">{model.label}</span>
+                                      <span className="text-xs text-gray-500">{model.manufacturer}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                              <p className="text-xs text-gray-500 italic">
+                                Klik pada model untuk memilih. Jika printer Anda tidak ada dalam daftar, pilih "Printer Lainnya".
+                              </p>
+                            </div>
+                          </div>
+                        )}
                         <div className="space-y-2">
                           <Label htmlFor="connectionType">Metode Koneksi</Label>
                           <div className="grid grid-cols-4 gap-2 mb-4">
@@ -602,41 +736,6 @@ const SettingsPage: NextPage = () => {
                             Driver terdeteksi secara otomatis saat printer ditemukan.
                           </p>
                         </div>
-
-                        <div className="flex justify-between pt-4 border-t border-gray-100">
-                          <Button 
-                            variant="outline" 
-                            onClick={handleResetPrinterSettings}
-                          >
-                            <FaUndo className="mr-2" />
-                            Reset Default
-                          </Button>
-
-                          <div className="space-x-2">
-                            <Button 
-                              variant="outline" 
-                              onClick={handleTestPrint}
-                              disabled={isTestingPrinter}
-                            >
-                              {isTestingPrinter ? (
-                                <>
-                                  <FaSpinner className="mr-2 animate-spin" /> Mencetak...
-                                </>
-                              ) : (
-                                <>
-                                  <FaPrint className="mr-2" /> Test Print
-                                </>
-                              )}
-                            </Button>
-
-                            <Button 
-                              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
-                              onClick={handleSavePrinterSettings}
-                            >
-                              <FaSave className="mr-2" /> Simpan
-                            </Button>
-                          </div>
-                        </div>
                       </div>
                     </CardContent>
                     <CardFooter className="flex justify-between">
@@ -708,10 +807,20 @@ const SettingsPage: NextPage = () => {
                               {/* Logo */}
                               {receiptSettings.showLogo && (
                                 <div className="flex justify-center mb-3">
-                                  <div className="border border-dashed border-gray-300 rounded h-16 w-32 flex items-center justify-center">
-                                    <FaImage className="text-gray-400" />
-                                    <span className="text-xs text-gray-500 ml-1">Logo</span>
-                                  </div>
+                                  {receiptSettings.logoUrl ? (
+                                    <div className="h-16 flex items-center justify-center">
+                                      <img 
+                                        src={logoPreview || receiptSettings.logoUrl} 
+                                        alt="Logo" 
+                                        className="max-h-16 max-w-32 object-contain"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <div className="border border-dashed border-gray-300 rounded h-16 w-32 flex items-center justify-center">
+                                      <FaImage className="text-gray-400" />
+                                      <span className="text-xs text-gray-500 ml-1">Logo</span>
+                                    </div>
+                                  )}
                                 </div>
                               )}
                               
@@ -719,13 +828,13 @@ const SettingsPage: NextPage = () => {
                               <div className={`text-center mb-3`}>
                                 <h2 className="font-bold text-lg">APOTEK FARMANESIA</h2>
                                 {receiptSettings.showAddress && (
-                                  <p className="text-sm">Jl. Jendral Sudirman No. 123, Jakarta</p>
+                                  <p className="text-sm">{receiptSettings.storeAddress}</p>
                                 )}
                                 {receiptSettings.showPhone && (
-                                  <p className="text-sm">Telp: 021-1234567</p>
+                                  <p className="text-sm">Telp: {receiptSettings.storePhone}</p>
                                 )}
                                 {receiptSettings.showEmail && (
-                                  <p className="text-sm">Email: info@farmanesia.com</p>
+                                  <p className="text-sm">Email: {receiptSettings.storeEmail}</p>
                                 )}
                               </div>
                               
@@ -1065,65 +1174,119 @@ const SettingsPage: NextPage = () => {
                             </div>
                           </div>
                         </div>
+
+                        {/* Logo Upload */}
+                        {receiptSettings.showLogo && (
+                          <div className="border-t pt-3 mt-3">
+                            <h4 className="font-medium text-sm mb-2">Logo Struk</h4>
+                            <div className="flex flex-col space-y-2">
+                              <div className="flex items-center justify-center">
+                                {logoPreview || receiptSettings.logoUrl ? (
+                                  <div className="relative mb-2">
+                                    <img 
+                                      src={logoPreview || receiptSettings.logoUrl} 
+                                      alt="Logo Preview" 
+                                      className="max-h-16 max-w-full object-contain border rounded p-1" 
+                                    />
+                                    <Button 
+                                      variant="destructive" 
+                                      size="sm"
+                                      className="absolute -top-2 -right-2 w-6 h-6 p-0 rounded-full"
+                                      onClick={() => {
+                                        setLogoPreview(null);
+                                        setReceiptSettings(prev => ({ ...prev, logoUrl: '' }));
+                                        if (fileInputRef.current) {
+                                          fileInputRef.current.value = '';
+                                        }
+                                      }}
+                                    >
+                                      <FaTrash size={12} />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <div className="border-2 border-dashed border-gray-300 rounded p-4 mb-2 flex items-center justify-center w-full">
+                                    <FaImage className="text-gray-400 mr-2" />
+                                    <span className="text-gray-500">Logo belum diunggah</span>
+                                  </div>
+                                )}
+                              </div>
+                              <input
+                                type="file"
+                                id="logo-upload"
+                                className="hidden"
+                                accept="image/*"
+                                ref={fileInputRef}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) {
+                                    const reader = new FileReader();
+                                    reader.onload = (event) => {
+                                      const result = event.target?.result as string;
+                                      setLogoPreview(result);
+                                      setReceiptSettings(prev => ({ ...prev, logoUrl: result }));
+                                    };
+                                    reader.readAsDataURL(file);
+                                  }
+                                }}
+                              />
+                              <Button 
+                                variant="outline" 
+                                className="w-full" 
+                                onClick={() => fileInputRef.current?.click()}
+                              >
+                                <FaUpload className="mr-2" /> Unggah Logo
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Address */}
+                        {receiptSettings.showAddress && (
+                          <div className="border-t pt-3 mt-3">
+                            <h4 className="font-medium text-sm mb-2">Alamat Toko</h4>
+                            <Textarea 
+                              value={receiptSettings.storeAddress}
+                              onChange={(e) => setReceiptSettings(prev => ({ ...prev, storeAddress: e.target.value }))}
+                              className="resize-none text-sm"
+                              placeholder="Masukkan alamat toko"
+                              rows={2}
+                            />
+                          </div>
+                        )}
+                        
+                        {/* Phone */}
+                        {receiptSettings.showPhone && (
+                          <div className="border-t pt-3 mt-3">
+                            <h4 className="font-medium text-sm mb-2">Nomor Telepon</h4>
+                            <Input 
+                              value={receiptSettings.storePhone}
+                              onChange={(e) => setReceiptSettings(prev => ({ ...prev, storePhone: e.target.value }))}
+                              className="text-sm"
+                              placeholder="Contoh: 021-1234567"
+                            />
+                          </div>
+                        )}
+                        
+                        {/* Email */}
+                        {receiptSettings.showEmail && (
+                          <div className="border-t pt-3 mt-3">
+                            <h4 className="font-medium text-sm mb-2">Email</h4>
+                            <Input 
+                              value={receiptSettings.storeEmail}
+                              onChange={(e) => setReceiptSettings(prev => ({ ...prev, storeEmail: e.target.value }))}
+                              className="text-sm"
+                              placeholder="Contoh: info@tokoanda.com"
+                              type="email"
+                            />
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
+
                 </div>
               </TabsContent>
 
-              <TabsContent value="basic" className="space-y-6">
-                {/* Pengaturan Dasar */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <FaCog className="mr-2 text-red-500" />
-                      Pengaturan Dasar
-                    </CardTitle>
-                    <CardDescription>
-                      Konfigurasi pengaturan dasar aplikasi POS
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p>Konten pengaturan dasar akan ditambahkan di sini.</p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="shift" className="space-y-6">
-                {/* Pengaturan Shift */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <FaUserClock className="mr-2 text-red-500" />
-                      Pengaturan Shift
-                    </CardTitle>
-                    <CardDescription>
-                      Konfigurasi pengaturan pergantian shift
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p>Konten pengaturan shift akan ditambahkan di sini.</p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="user" className="space-y-6">
-                {/* Pengaturan Pengguna */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <FaUserCircle className="mr-2 text-red-500" />
-                      Pengaturan Pengguna
-                    </CardTitle>
-                    <CardDescription>
-                      Konfigurasi pengaturan pengguna dan hak akses
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p>Konten pengaturan pengguna akan ditambahkan di sini.</p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
             </Tabs>
           </div>
         </div>
