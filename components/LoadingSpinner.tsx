@@ -5,6 +5,7 @@ type LoadingSpinnerProps = {
   color?: 'primary' | 'secondary' | 'white';
   text?: string;
   fullScreen?: boolean;
+  className?: string;
 };
 
 /**
@@ -14,7 +15,8 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   size = 'md',
   color = 'primary',
   text,
-  fullScreen = false
+  fullScreen = false,
+  className
 }) => {
   // Configuración tamaño
   const sizeClasses = {
@@ -32,7 +34,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
 
   // Componente de spinner
   const spinner = (
-    <div className="flex flex-col items-center justify-center">
+    <div className={`flex flex-col items-center justify-center ${className}`}>
       <svg
         className={`animate-spin ${sizeClasses[size]} ${colorClasses[color]}`}
         xmlns="http://www.w3.org/2000/svg"

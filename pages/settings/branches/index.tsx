@@ -49,10 +49,32 @@ import {
   FaUsers,
   FaExclamationTriangle
 } from 'react-icons/fa';
+import axios from 'axios';
+import { toast } from 'react-hot-toast';
+import LoadingSpinner from '@/components/LoadingSpinner';
+
+// Branch interface for type safety
+interface Branch {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  apa: string;
+  apaId?: string | number;
+  employeeCount?: number;
+  openHours: string;
+  status: string;
+  establishedDate?: string;
+  code?: string;
+  tenantId?: string;
+  updatedAt?: Date;
+  createdAt?: Date;
+}
 
 // Pharmacist interface for dropdown selection
 interface Pharmacist {
-  id: number;
+  id: string | number;
   name: string;
   email: string;
   phone: string;
@@ -101,9 +123,9 @@ const initialPharmacists: Pharmacist[] = [
 ];
 
 // Dummy data for branches
-const initialBranches = [
+const initialBranches: Branch[] = [
   {
-    id: 1,
+    id: '1',
     name: 'Cabang Utama',
     address: 'Jl. Gatot Subroto No. 123, Jakarta Selatan',
     phone: '021-5551234',
@@ -116,7 +138,7 @@ const initialBranches = [
     establishedDate: '2022-01-15'
   },
   {
-    id: 2,
+    id: '2',
     name: 'Cabang Timur',
     address: 'Jl. Raya Bogor Km. 26, Jakarta Timur',
     phone: '021-8701234',
@@ -129,7 +151,7 @@ const initialBranches = [
     establishedDate: '2022-06-10'
   },
   {
-    id: 3,
+    id: '3',
     name: 'Cabang Barat',
     address: 'Jl. Panjang No. 76, Jakarta Barat',
     phone: '021-5371234',
@@ -142,7 +164,7 @@ const initialBranches = [
     establishedDate: '2023-02-20'
   },
   {
-    id: 4,
+    id: '4',
     name: 'Cabang Selatan',
     address: 'Jl. Fatmawati No. 50, Jakarta Selatan',
     phone: '021-7501234',
@@ -160,31 +182,82 @@ export default function BranchesPage() {
   const router = useRouter();
   const { currentUsage, willExceedLimit, getLimitForResource, getPlanName } = useSubscription();
   
-  const [branches, setBranches] = useState(initialBranches);
-  const [pharmacists, setPharmacists] = useState<Pharmacist[]>(initialPharmacists);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [pharmacists, setPharmacists] = useState<Pharmacist[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingError, setLoadingError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAddBranchOpen, setIsAddBranchOpen] = useState(false);
   const [isEditBranchOpen, setIsEditBranchOpen] = useState(false);
-  const [selectedBranch, setSelectedBranch] = useState<any>(null);
+  const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showLimitAlert, setShowLimitAlert] = useState(false);
   const [showAddPharmacistDropdown, setShowAddPharmacistDropdown] = useState(false);
   const [showEditPharmacistDropdown, setShowEditPharmacistDropdown] = useState(false);
-  const [newBranch, setNewBranch] = useState({
+  const [newBranch, setNewBranch] = useState<Branch>({
+    id: '',
     name: '',
     address: '',
     phone: '',
     email: '',
     apa: '',
-    apaId: 0,
+    apaId: '',
     openHours: '08:00 - 21:00',
     status: 'active'
   });
 
+  // Load data ketika komponen dimuat
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      setLoadingError(null);
+      
+      try {
+        // Fetch data cabang
+        const branchesResponse = await axios.get('/api/settings/branches');
+        
+        if (branchesResponse.data.success) {
+          setBranches(branchesResponse.data.data);
+        } else {
+          throw new Error('Failed to fetch branches data');
+        }
+        
+        // Fetch data apoteker for APA assignment
+        try {
+          const pharmacistsResponse = await axios.get('/api/settings/employees', {
+            params: { role: 'Apoteker' }
+          });
+          
+          if (pharmacistsResponse.data.success) {
+            setPharmacists(pharmacistsResponse.data.data);
+          }
+        } catch (error) {
+          // Fallback to static data for pharmacists
+          setPharmacists(initialPharmacists);
+          console.error("Error fetching pharmacists:", error);
+        }
+        
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        setLoadingError('Gagal memuat data cabang');
+        
+        // Fallback ke data statis
+        setBranches(initialBranches);
+        setPharmacists(initialPharmacists);
+        
+        setIsLoading(false);
+      }
+    };
+    
+    fetchData();
+  }, []);
+
   // Filter branches based on search
   const filteredBranches = branches.filter(branch => 
     branch.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    branch.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    branch.apa.toLowerCase().includes(searchQuery.toLowerCase())
+    branch.address?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    branch.apa?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   // Check if adding a new branch would exceed subscription limits
@@ -200,120 +273,170 @@ export default function BranchesPage() {
       return true; // Limit exceeded
     }
     
-    return false; // Within limits
+    return false; // Under limit
   };
-  
-  // Handle opening the add branch dialog with subscription check
-  const handleOpenAddBranchDialog = () => {
-    if (checkBranchLimit()) {
-      // Don't open the dialog if limit exceeded
+
+  const handleAddBranch = async () => {
+    if (!newBranch.name || !newBranch.address || !newBranch.phone || !newBranch.apa || !newBranch.apaId) {
+      toast.error('Mohon lengkapi semua informasi cabang');
       return;
     }
-    setIsAddBranchOpen(true);
-  };
-  
-  // Get available pharmacists (only active ones)
-  const availablePharmacists = pharmacists.filter(p => p.status === 'active');
-
-  // Handle pharmacist selection
-  const handleSelectPharmacist = (pharmacist: Pharmacist, isEdit: boolean = false) => {
-    if (isEdit && selectedBranch) {
-      setSelectedBranch({
-        ...selectedBranch,
-        apa: pharmacist.name,
-        apaId: pharmacist.id
-      });
-      setShowEditPharmacistDropdown(false);
-    } else {
-      setNewBranch({
+    
+    // Check if adding a branch would exceed the subscription limit
+    if (checkBranchLimit()) {
+      toast.error(`Batas cabang pada paket ${getPlanName()} Anda telah tercapai`);
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      // Create branch code from name
+      const code = 'CBG-' + newBranch.name.substring(0, 3).toUpperCase() + 
+                  '-' + Math.floor(Math.random() * 900 + 100);
+      
+      // Prepare branch data for API
+      const branchData = {
         ...newBranch,
-        apa: pharmacist.name,
-        apaId: pharmacist.id
+        code,
+        employeeCount: 0
+      };
+      
+      // Call API to add branch
+      const response = await axios.post('/api/settings/branches', branchData);
+      
+      if (response.data.success) {
+        // Update state with the new branch
+        setBranches([...branches, response.data.data]);
+        
+        // Reset form
+        setNewBranch({
+          id: '',
+          name: '',
+          address: '',
+          phone: '',
+          email: '',
+          apa: '',
+          apaId: '',
+          openHours: '08:00 - 21:00',
+          status: 'active'
+        });
+        
+        setIsAddBranchOpen(false);
+        toast.success('Cabang berhasil ditambahkan!');
+      } else {
+        toast.error(response.data.error || 'Gagal menambahkan cabang');
+      }
+    } catch (error: any) {
+      console.error('Error adding branch:', error);
+      toast.error(error.response?.data?.error || 'Gagal menambahkan cabang');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteBranch = async (branchId: string) => {
+    try {
+      // Call API to deactivate branch
+      const response = await axios.put(`/api/settings/branches?id=${branchId}`, {
+        status: 'inactive'
       });
-      setShowAddPharmacistDropdown(false);
+      
+      if (response.data.success) {
+        // Update state
+        setBranches(branches.map(branch => 
+          branch.id === branchId 
+            ? { ...branch, status: 'inactive' } 
+            : branch
+        ));
+        
+        toast.success('Cabang berhasil dinonaktifkan!');
+      } else {
+        toast.error(response.data.error || 'Gagal menonaktifkan cabang');
+      }
+    } catch (error: any) {
+      console.error('Error deactivating branch:', error);
+      toast.error(error.response?.data?.error || 'Gagal menonaktifkan cabang');
     }
   };
 
-  // Redirect to employee page
-  const redirectToEmployeesPage = () => {
-    router.push('/settings/employees');
-  };
-
-  const handleAddBranch = () => {
-    // Double-check subscription limit before actually adding
-    if (checkBranchLimit()) {
-      return;
+  const handleReactivateBranch = async (branchId: string) => {
+    try {
+      // Call API to reactivate branch
+      const response = await axios.put(`/api/settings/branches?id=${branchId}`, {
+        status: 'active'
+      });
+      
+      if (response.data.success) {
+        // Update state
+        setBranches(branches.map(branch => 
+          branch.id === branchId 
+            ? { ...branch, status: 'active' } 
+            : branch
+        ));
+        
+        toast.success('Cabang berhasil diaktifkan kembali!');
+      } else {
+        toast.error(response.data.error || 'Gagal mengaktifkan kembali cabang');
+      }
+    } catch (error: any) {
+      console.error('Error reactivating branch:', error);
+      toast.error(error.response?.data?.error || 'Gagal mengaktifkan kembali cabang');
     }
-    
-    const branchId = branches.length > 0 ? Math.max(...branches.map(b => b.id)) + 1 : 1;
-    const today = new Date().toISOString().split('T')[0];
-    
-    const newBranchData = {
-      ...newBranch,
-      id: branchId,
-      employeeCount: 0,
-      establishedDate: today
-    };
-    
-    setBranches([...branches, newBranchData]);
-    setNewBranch({
-      name: '',
-      address: '',
-      phone: '',
-      email: '',
-      apa: '',
-      apaId: 0,
-      openHours: '08:00 - 21:00',
-      status: 'active'
-    });
-    setIsAddBranchOpen(false);
   };
-
-  const handleDeleteBranch = (branchId: number) => {
-    setBranches(branches.map(branch => 
-      branch.id === branchId 
-        ? { ...branch, status: 'inactive' } 
-        : branch
-    ));
-  };
-
-  const handleReactivateBranch = (branchId: number) => {
-    setBranches(branches.map(branch => 
-      branch.id === branchId 
-        ? { ...branch, status: 'active' } 
-        : branch
-    ));
-  };
-
-  interface Branch {
-    id: number;
-    name: string;
-    address: string;
-    phone: string;
-    email: string;
-    apa: string;
-    apaId: number;
-    employeeCount: number;
-    openHours: string;
-    status: string;
-    establishedDate: string;
-  }
 
   const openEditBranch = (branch: Branch) => {
     setSelectedBranch(branch);
     setIsEditBranchOpen(true);
   };
 
-  const handleUpdateBranch = () => {
+  const handleUpdateBranch = async () => {
     if (!selectedBranch) return;
     
-    setBranches(branches.map(branch => 
-      branch.id === selectedBranch.id 
-        ? { ...selectedBranch } 
-        : branch
-    ));
-    setIsEditBranchOpen(false);
+    if (!selectedBranch.name || !selectedBranch.address || !selectedBranch.phone || 
+        !selectedBranch.apa || !selectedBranch.apaId) {
+      toast.error('Mohon lengkapi semua informasi cabang');
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      // Call API to update branch
+      const response = await axios.put(`/api/settings/branches?id=${selectedBranch.id}`, selectedBranch);
+      
+      if (response.data.success) {
+        // Update state
+        setBranches(branches.map(branch => 
+          branch.id === selectedBranch.id 
+            ? response.data.data 
+            : branch
+        ));
+        
+        setSelectedBranch(null);
+        setIsEditBranchOpen(false);
+        toast.success('Cabang berhasil diperbarui!');
+      } else {
+        toast.error(response.data.error || 'Gagal memperbarui cabang');
+      }
+    } catch (error: any) {
+      console.error('Error updating branch:', error);
+      toast.error(error.response?.data?.error || 'Gagal memperbarui cabang');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+  
+  // Render loading state
+  if (isLoading) {
+    return (
+      <SettingsLayout>
+        <div className="flex items-center justify-center min-h-[70vh]">
+          <LoadingSpinner size="lg" text="Memuat data cabang..." />
+        </div>
+      </SettingsLayout>
+    );
+  }
 
   return (
     <SettingsLayout>
@@ -329,8 +452,8 @@ export default function BranchesPage() {
             <p className="text-gray-500">Kelola cabang apotek Anda</p>
           </div>
           <Button 
-            onClick={handleOpenAddBranchDialog} 
-            className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+            onClick={() => setIsAddBranchOpen(true)} 
+            className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
           >
             <FaPlus className="mr-2" /> Tambah Cabang
           </Button>
@@ -390,7 +513,7 @@ export default function BranchesPage() {
                     <div>
                       <h3 className="font-medium text-gray-700">Total Karyawan</h3>
                       <p className="text-2xl font-bold text-orange-600">
-                        {branches.filter(b => b.status === 'active').reduce((sum, branch) => sum + branch.employeeCount, 0)}
+                        {branches.filter(b => b.status === 'active').reduce((sum, branch) => sum + (branch.employeeCount || 0), 0)}
                       </p>
                     </div>
                   </div>
@@ -443,7 +566,7 @@ export default function BranchesPage() {
                         </div>
                         <div className="flex items-center text-xs text-gray-600">
                           <FaUsers className="w-3 h-3 mr-1.5" />
-                          {branch.employeeCount} karyawan
+                          {(branch.employeeCount || 0)} karyawan
                         </div>
                       </div>
                     </TableCell>
@@ -567,15 +690,22 @@ export default function BranchesPage() {
                 {showAddPharmacistDropdown && (
                   <div className="absolute z-10 w-full mt-1 rounded-md border border-orange-100 bg-white shadow-lg">
                     <div className="max-h-[200px] overflow-auto py-1">
-                      {availablePharmacists.length > 0 ? (
-                        availablePharmacists.map((pharmacist) => (
+                      {pharmacists.length > 0 ? (
+                        pharmacists.map((pharmacist) => (
                           <div 
                             key={pharmacist.id}
                             className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex justify-between items-center"
-                            onClick={() => handleSelectPharmacist(pharmacist, false)}
+                            onClick={() => {
+                              setNewBranch({
+                                ...newBranch,
+                                apa: pharmacist.name,
+                                apaId: pharmacist.id
+                              });
+                              setShowAddPharmacistDropdown(false);
+                            }}
                           >
                             <div className="flex items-center">
-                              <FaUserMd className="text-orange-500 mr-2 h-4 w-4" />
+                              <FaUserMd className="text-red-600 mr-2 h-4 w-4" />
                               <span>{pharmacist.name}</span>
                             </div>
                             <div className="text-xs text-gray-500">{pharmacist.branch}</div>
@@ -588,7 +718,7 @@ export default function BranchesPage() {
                       <div className="border-t border-orange-100 mt-1">
                         <div 
                           className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex items-center text-orange-600 font-medium"
-                          onClick={redirectToEmployeesPage}
+                          onClick={() => router.push('/settings/employees')}
                         >
                           <PlusCircle className="h-4 w-4 mr-2" />
                           Tambah apoteker baru
@@ -599,7 +729,7 @@ export default function BranchesPage() {
                   </div>
                 )}
               </div>
-              {availablePharmacists.length === 0 && (
+              {pharmacists.length === 0 && (
                 <div className="flex items-center mt-2 text-xs text-orange-600">
                   <FaExclamationTriangle className="h-3 w-3 mr-1" />
                   <span>Tidak ada apoteker tersedia. <Link href="/settings/employees" className="underline font-medium">Tambah apoteker baru</Link></span>
@@ -620,8 +750,8 @@ export default function BranchesPage() {
             <Button variant="outline" onClick={() => setIsAddBranchOpen(false)}>Batal</Button>
             <Button 
               onClick={handleAddBranch}
-              disabled={!newBranch.name || !newBranch.address || !newBranch.phone || !newBranch.apa || newBranch.apaId === 0}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+              disabled={!newBranch.name || !newBranch.address || !newBranch.phone || !newBranch.apa || !newBranch.apaId}
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
             >
               Tambah Cabang
             </Button>
@@ -692,15 +822,22 @@ export default function BranchesPage() {
                   {showEditPharmacistDropdown && (
                     <div className="absolute z-10 w-full mt-1 rounded-md border border-orange-100 bg-white shadow-lg">
                       <div className="max-h-[200px] overflow-auto py-1">
-                        {availablePharmacists.length > 0 ? (
-                          availablePharmacists.map((pharmacist) => (
+                        {pharmacists.length > 0 ? (
+                          pharmacists.map((pharmacist) => (
                             <div 
                               key={pharmacist.id}
                               className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex justify-between items-center"
-                              onClick={() => handleSelectPharmacist(pharmacist, true)}
+                              onClick={() => {
+                                setSelectedBranch({
+                                  ...selectedBranch,
+                                  apa: pharmacist.name,
+                                  apaId: pharmacist.id
+                                });
+                                setShowEditPharmacistDropdown(false);
+                              }}
                             >
                               <div className="flex items-center">
-                                <FaUserMd className="text-orange-500 mr-2 h-4 w-4" />
+                                <FaUserMd className="text-red-600 mr-2 h-4 w-4" />
                                 <span>{pharmacist.name}</span>
                               </div>
                               <div className="text-xs text-gray-500">{pharmacist.branch}</div>
@@ -713,7 +850,7 @@ export default function BranchesPage() {
                         <div className="border-t border-orange-100 mt-1">
                           <div 
                             className="px-3 py-2 text-sm cursor-pointer hover:bg-orange-50 flex items-center text-orange-600 font-medium"
-                            onClick={redirectToEmployeesPage}
+                            onClick={() => router.push('/settings/employees')}
                           >
                             <PlusCircle className="h-4 w-4 mr-2" />
                             Tambah apoteker baru
@@ -724,7 +861,7 @@ export default function BranchesPage() {
                     </div>
                   )}
                 </div>
-                {availablePharmacists.length === 0 && (
+                {pharmacists.length === 0 && (
                   <div className="flex items-center mt-2 text-xs text-orange-600">
                     <FaExclamationTriangle className="h-3 w-3 mr-1" />
                     <span>Tidak ada apoteker tersedia. <Link href="/settings/employees" className="underline font-medium">Tambah apoteker baru</Link></span>
@@ -746,7 +883,7 @@ export default function BranchesPage() {
             <Button 
               onClick={handleUpdateBranch}
               disabled={!selectedBranch?.name || !selectedBranch?.address || !selectedBranch?.phone || !selectedBranch?.apa || !selectedBranch?.apaId}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
             >
               Simpan Perubahan
             </Button>

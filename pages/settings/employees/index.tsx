@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import SettingsLayout from '@/components/layouts/settings-layout';
@@ -49,10 +49,15 @@ import {
   FaEnvelope,
   FaIdCard
 } from 'react-icons/fa';
+import axios from 'axios';
+import { toast } from 'react-hot-toast';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
-// Employee interface for type safety
+/**
+ * Employee interface for type safety
+ */
 interface Employee {
-  id: number;
+  id: string;
   name: string;
   role: string;
   email: string;
@@ -64,124 +69,70 @@ interface Employee {
   status: string;
   joinDate: string;
   username: string;
-  password: string;
+  password?: string;
   newPassword?: string;
+  tenantId?: string;
+  updatedAt?: Date;
+  createdAt?: Date;
 }
 
-// Dummy data for employees
-const initialEmployees: Employee[] = [
+interface Branch {
+  id: string;
+  name: string;
+  code: string;
+  status: string;
+}
+
+interface Role {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+// Placeholder data jika dibutuhkan untuk fallback
+const initialDummyEmployees: Employee[] = [
   {
-    id: 1,
-    name: 'Dr. Ahmad Suherman',
+    id: "mock-emp-1",
+    name: 'Dr. Anita Wijaya',
     role: 'Apoteker',
-    email: 'ahmad.s@farmax.co.id',
-    phone: '0812-3456-7890',
-    branch: 'Cabang Utama',
-    branches: ['Cabang Utama'],
+    email: 'anita.w@farmanesia.co.id',
+    phone: '081234567890',
+    branch: 'Cabang Pusat',
+    branches: ['Cabang Pusat'],
     isMultiBranch: false,
-    avatar: '/avatars/ahmad.jpg',
-    status: 'active',
-    joinDate: '2023-01-15',
-    username: 'ahmad.s',
-    password: '********'
+    avatar: '/images/avatars/pharmacist-1.jpg',
+    status: 'Active',
+    joinDate: '2022-08-15',
+    username: 'anitaw'
   },
   {
-    id: 2,
+    id: "mock-emp-2",
     name: 'Budi Santoso',
-    role: 'Super Admin',
-    email: 'budi@farmax.co.id',
-    phone: '0813-2345-6789',
-    branch: 'Cabang Utama',
-    avatar: '/avatars/budi.jpg',
-    status: 'active',
-    joinDate: '2022-05-20',
-    username: 'budi',
-    password: '********'
-  },
-  {
-    id: 3,
-    name: 'Siti Aminah',
     role: 'Asisten Apoteker',
-    email: 'siti@farmax.co.id',
-    phone: '0857-1234-5678',
-    branch: 'Cabang Utama',
-    avatar: '/avatars/siti.jpg',
-    status: 'active',
-    joinDate: '2023-08-10',
-    username: 'siti',
-    password: '********'
-  },
-  {
-    id: 4,
-    name: 'Joko Widodo',
-    role: 'Gudang',
-    email: 'joko@farmax.co.id',
-    phone: '0822-9876-5432',
-    branch: 'Cabang Timur',
-    avatar: '/avatars/joko.jpg',
-    status: 'active',
-    joinDate: '2023-03-05',
-    username: 'joko',
-    password: '********'
-  },
-  {
-    id: 5,
-    name: 'Ratna Dewi',
-    role: 'Finance',
-    email: 'ratna@farmax.co.id',
-    phone: '0815-5678-9012',
-    branch: 'Cabang Barat',
-    avatar: '/avatars/ratna.jpg',
-    status: 'active',
-    joinDate: '2023-06-12',
-    username: 'ratna',
-    password: '********'
-  },
-  {
-    id: 6,
-    name: 'Dr. Hasan Sadikin',
-    role: 'Apoteker',
-    email: 'hasan@farmax.co.id',
-    phone: '0877-8765-4321',
-    branch: 'Cabang Timur',
-    avatar: '/avatars/hasan.jpg',
-    status: 'inactive',
-    joinDate: '2022-11-18',
-    username: 'hasan',
-    password: '********'
+    email: 'budi.s@farmanesia.co.id',
+    phone: '081234567891',
+    branch: 'Cabang Pusat',
+    branches: ['Cabang Pusat', 'Cabang Barat'],
+    isMultiBranch: true,
+    avatar: '/images/avatars/staff-1.jpg',
+    status: 'Active',
+    joinDate: '2022-09-01',
+    username: 'budis'
   }
 ];
 
-// Role icons mapping
-const roleIcons: Record<'Super Admin' | 'Apoteker' | 'Asisten Apoteker' | 'Gudang' | 'Finance', React.ReactNode> = {
-  'Super Admin': <FaUserCog className="w-4 h-4 text-purple-500" />,
-  'Apoteker': <FaUserMd className="w-4 h-4 text-blue-500" />,
-  'Asisten Apoteker': <FaUserTie className="w-4 h-4 text-green-500" />,
-  'Gudang': <FaPrescriptionBottleAlt className="w-4 h-4 text-amber-500" />,
-  'Finance': <FaMoneyBillWave className="w-4 h-4 text-red-500" />
-};
-
-// Branch data
-const branches = [
-  { id: 1, name: 'Cabang Utama' },
-  { id: 2, name: 'Cabang Timur' },
-  { id: 3, name: 'Cabang Barat' }
-];
-
-// Role data
-const roles = [
-  { id: 1, name: 'Super Admin' },
-  { id: 2, name: 'Apoteker' },
-  { id: 3, name: 'Asisten Apoteker' },
-  { id: 4, name: 'Gudang' },
-  { id: 5, name: 'Finance' }
-];
-
-export default function EmployeesPage() {
+function EmployeesPage() {
   const router = useRouter();
   const { currentUsage, getLimitForResource, willExceedLimit, getPlanName } = useSubscription();
   
-  const [employees, setEmployees] = useState(initialEmployees);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingError, setLoadingError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false);
   const [isEditEmployeeOpen, setIsEditEmployeeOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
@@ -196,345 +147,562 @@ export default function EmployeesPage() {
     email: '',
     phone: '',
     branch: '',
-    branches: [] as string[],  // For multi-branch selection
-    isMultiBranch: false,     // Flag to indicate multi-branch employee
-    status: 'active',
+    branches: [] as string[],
+    isMultiBranch: false,
+    status: 'Active',
     username: '',
     password: ''
   });
   const [autoGeneratePassword, setAutoGeneratePassword] = useState(false);
 
+  // Load data ketika komponen dimuat
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      setLoadingError(null);
+      
+      try {
+        // Fetch karyawan
+        const employeesResponse = await axios.get('/api/settings/employees');
+        
+        if (employeesResponse.data.success) {
+          setEmployees(employeesResponse.data.data);
+        } else {
+          throw new Error('Failed to fetch employees data');
+        }
+        
+        // Fetch cabang
+        const branchesResponse = await axios.get('/api/settings/branches');
+        
+        if (branchesResponse.data.success) {
+          setBranches(branchesResponse.data.data);
+        } else {
+          throw new Error('Failed to fetch branches data');
+        }
+        
+        // Fetch roles
+        try {
+          const rolesResponse = await axios.get('/api/settings/roles');
+          if (rolesResponse.data.success) {
+            setRoles(rolesResponse.data.data);
+          }
+        } catch (error) {
+          // Fallback ke data statis untuk role
+          setRoles([
+            { id: '1', name: 'Super Admin' },
+            { id: '2', name: 'Apoteker' },
+            { id: '3', name: 'Asisten Apoteker' },
+            { id: '4', name: 'Gudang' },
+            { id: '5', name: 'Finance' }
+          ]);
+        }
+        
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        setLoadingError('Gagal memuat data');
+        
+        // Fallback ke data statis
+        setEmployees(initialDummyEmployees);
+        setBranches([
+          { id: '1', name: 'Cabang Pusat', code: 'CP-001', status: 'Active' },
+          { id: '2', name: 'Cabang Barat', code: 'CB-002', status: 'Active' },
+          { id: '3', name: 'Cabang Timur', code: 'CT-003', status: 'Active' }
+        ]);
+        setRoles([
+          { id: '1', name: 'Super Admin' },
+          { id: '2', name: 'Apoteker' },
+          { id: '3', name: 'Asisten Apoteker' },
+          { id: '4', name: 'Gudang' },
+          { id: '5', name: 'Finance' }
+        ]);
+        
+        setIsLoading(false);
+      }
+    };
+    
+    fetchData();
+  }, []);
+
   // Filter employees based on search and filters
   const filteredEmployees = employees.filter(employee => {
     const matchesSearch = employee.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          employee.email.toLowerCase().includes(searchQuery.toLowerCase());
+                          (employee.email && employee.email.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesRole = filterRole === '' || employee.role === filterRole;
     const matchesBranch = filterBranch === '' || employee.branch === filterBranch;
     
     return matchesSearch && matchesRole && matchesBranch;
   });
 
-  const handleAddEmployee = () => {
-    const employeeId = employees.length > 0 ? Math.max(...employees.map(e => e.id)) + 1 : 1;
-    const today = new Date().toISOString().split('T')[0];
-    
-    // Prepare branch info based on whether it's multi-branch or single branch
-    const branchInfo = newEmployee.isMultiBranch
-      ? { 
-          branch: 'Multi Cabang',
-          branches: newEmployee.branches,
-          isMultiBranch: true
-        }
-      : { 
-          branch: newEmployee.branch,
-          branches: [newEmployee.branch],
-          isMultiBranch: false
-        };
-    
-    const newEmployeeData = {
-      ...newEmployee,
-      ...branchInfo,
-      id: employeeId,
-      joinDate: today,
-      avatar: '/avatars/default.jpg'
-    };
-    
-    setEmployees([...employees, newEmployeeData]);
-    setNewEmployee({
-      name: '',
-      role: '',
-      email: '',
-      phone: '',
-      branch: '',
-      branches: [],
-      isMultiBranch: false,
-      status: 'active',
-      username: '',
-      password: ''
-    });
-    setAutoGeneratePassword(false);
-    setSelectedBranches([]);
-    setIsMultiBranch(false);
-    setIsAddEmployeeOpen(false);
-  };
-
-  const handleDeleteEmployee = (employeeId: number) => {
-    setEmployees(employees.map(emp => 
-      emp.id === employeeId 
-        ? { ...emp, status: 'inactive' } 
-        : emp
-    ));
-  };
-
-  const handleReactivateEmployee = (employeeId: number) => {
-    setEmployees(employees.map(emp => 
-      emp.id === employeeId 
-        ? { ...emp, status: 'active' } 
-        : emp
-    ));
-  };
-
-  const openEditEmployee = (employee: Employee) => {
-    setSelectedEmployee(employee);
-    setIsEditEmployeeOpen(true);
-  };
-
-  const handleUpdateEmployee = () => {
-    if (!selectedEmployee) return;
-    
-    // Prepare data based on whether it's multi-branch or single branch
-    let updatedEmployee: Employee;
-    
-    if (selectedEmployee.isMultiBranch) {
-      // For multi-branch employees
-      if (!selectedEmployee.branches || selectedEmployee.branches.length === 0) {
-        return; // Don't update if no branches selected
-      }
-      
-      updatedEmployee = {
-        ...selectedEmployee,
-        branch: 'Multi Cabang',
-        isMultiBranch: true,
-        password: selectedEmployee.newPassword || selectedEmployee.password,
-        newPassword: undefined
-      };
-    } else {
-      // For single branch employees
-      updatedEmployee = {
-        ...selectedEmployee,
-        branches: [selectedEmployee.branch], // Store the single branch in the branches array too
-        isMultiBranch: false,
-        password: selectedEmployee.newPassword || selectedEmployee.password,
-        newPassword: undefined
-      };
-    }
-    
-    setEmployees(employees.map(emp => 
-      emp.id === selectedEmployee.id ? updatedEmployee : emp
-    ));
-    
-    setIsEditEmployeeOpen(false);
-  };
-
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .map((part: string) => part[0])
-      .join('')
-      .toUpperCase()
-      .substring(0, 2);
-  };
-
-  // Function to generate username from name
-  const generateUsername = (name: string) => {
-    if (!name) return '';
-    // Convert to lowercase, remove spaces, take first 8 chars
-    return name.toLowerCase().replace(/\s+/g, '.').substring(0, 8);
-  };
-
-  // Function to generate a random password
-  const generateRandomPassword = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-    let password = '';
-    for (let i = 0; i < 10; i++) {
-      password += chars.charAt(Math.floor(Math.random() * chars.length));
+  // Generate random password
+  const generateRandomPassword = (length = 10) => {
+    const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
+    let password = "";
+    for (let i = 0; i < length; i++) {
+      const randomIndex = Math.floor(Math.random() * charset.length);
+      password += charset[randomIndex];
     }
     return password;
   };
-
-  // Handle username generation when name changes
-  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newName = e.target.value;
-    const username = generateUsername(newName);
-    setNewEmployee({...newEmployee, name: newName, username: username});
+  
+  // Generate username from name
+  const generateUsername = (name: string) => {
+    if (!name) return '';
+    // Ambil nama depan dan belakang
+    const nameParts = name.toLowerCase().split(' ');
+    let username = '';
+    
+    if (nameParts.length > 1) {
+      // Jika ada nama belakang, gabungkan huruf pertama nama depan dengan nama belakang
+      username = nameParts[0].charAt(0) + nameParts[nameParts.length - 1];
+    } else {
+      // Jika hanya satu kata, gunakan nama tersebut
+      username = nameParts[0];
+    }
+    
+    // Tambahkan 3 angka random
+    const randomNum = Math.floor(Math.random() * 900) + 100; // 100-999
+    return username + randomNum;
   };
 
-  // Handle auto password generation
-  const handleToggleAutoPassword = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const isChecked = e.target.checked;
-    setAutoGeneratePassword(isChecked);
-    if (isChecked) {
-      setNewEmployee({...newEmployee, password: generateRandomPassword()});
-    } else {
-      setNewEmployee({...newEmployee, password: ''});
+  const handleAddEmployee = async () => {
+    if (
+      !newEmployee.name ||
+      !newEmployee.role ||
+      (!newEmployee.branch && !newEmployee.isMultiBranch) ||
+      (newEmployee.isMultiBranch && newEmployee.branches.length === 0) ||
+      !newEmployee.username ||
+      !newEmployee.password
+    ) {
+      toast.error('Mohon lengkapi semua data karyawan!');
+      return;
+    }
+    
+    // Check if subscription would be exceeded
+    if (willExceedLimit('users', 1)) {
+      toast.error(`Batas karyawan pada paket ${getPlanName()} Anda telah tercapai`);
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      // Prepare branch info based on whether it's multi-branch or single branch
+      const branchInfo = newEmployee.isMultiBranch
+        ? { 
+            branch: 'Multi Cabang',
+            branches: newEmployee.branches,
+            isMultiBranch: true
+          }
+        : { 
+            branch: newEmployee.branch,
+            branches: [newEmployee.branch],
+            isMultiBranch: false
+          };
+      
+      // Panggil API untuk menambahkan karyawan
+      const response = await axios.post('/api/settings/employees', {
+        ...newEmployee,
+        ...branchInfo,
+      });
+      
+      if (response.data.success) {
+        // Update state dengan data baru
+        setEmployees(prevEmployees => [...prevEmployees, response.data.data]);
+        
+        // Reset form
+        setNewEmployee({
+          name: '',
+          role: '',
+          email: '',
+          phone: '',
+          branch: '',
+          branches: [],
+          isMultiBranch: false,
+          status: 'Active',
+          username: '',
+          password: ''
+        });
+        setAutoGeneratePassword(false);
+        setSelectedBranches([]);
+        setIsMultiBranch(false);
+        setIsAddEmployeeOpen(false);
+        
+        toast.success('Karyawan berhasil ditambahkan!');
+      } else {
+        toast.error(response.data.error || 'Gagal menambahkan karyawan');
+      }
+    } catch (error: any) {
+      console.error('Error adding employee:', error);
+      toast.error(error.response?.data?.error || 'Gagal menambahkan karyawan');
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  const handleEditEmployee = async () => {
+    if (!selectedEmployee) return;
+    
+    setIsSubmitting(true);
+    
+    try {
+      // Prepare branch info based on whether it's multi-branch or single branch
+      const branchInfo = isMultiBranch
+        ? { 
+            branch: 'Multi Cabang',
+            branches: selectedBranches,
+            isMultiBranch: true
+          }
+        : { 
+            branch: selectedEmployee.branch,
+            branches: [selectedEmployee.branch],
+            isMultiBranch: false
+          };
+      
+      // Prepare data untuk update
+      const updateData = {
+        ...selectedEmployee,
+        ...branchInfo
+      };
+      
+      // If a new password is set, include it
+      if (selectedEmployee.newPassword) {
+        updateData.password = selectedEmployee.newPassword;
+      }
+      
+      // Remove unnecessary fields
+      delete updateData.newPassword;
+      
+      // Panggil API untuk update karyawan
+      const response = await axios.put(`/api/settings/employees?id=${selectedEmployee.id}`, updateData);
+      
+      if (response.data.success) {
+        // Update state dengan data baru
+        setEmployees(prevEmployees => 
+          prevEmployees.map(emp => 
+            emp.id === selectedEmployee.id ? response.data.data : emp
+          )
+        );
+        
+        setSelectedEmployee(null);
+        setSelectedBranches([]);
+        setIsMultiBranch(false);
+        setIsEditEmployeeOpen(false);
+        
+        toast.success('Karyawan berhasil diperbarui!');
+      } else {
+        toast.error(response.data.error || 'Gagal memperbarui karyawan');
+      }
+    } catch (error: any) {
+      console.error('Error updating employee:', error);
+      toast.error(error.response?.data?.error || 'Gagal memperbarui karyawan');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteEmployee = async (employeeId: string) => {
+    try {
+      // Panggil API untuk menghapus/menonaktifkan karyawan
+      const response = await axios.put(`/api/settings/employees?id=${employeeId}`, {
+        status: 'Inactive'
+      });
+      
+      if (response.data.success) {
+        // Update state
+        setEmployees(employees.map(emp => 
+          emp.id === employeeId 
+            ? { ...emp, status: 'Inactive' } 
+            : emp
+        ));
+        
+        toast.success('Karyawan berhasil dinonaktifkan!');
+      } else {
+        toast.error(response.data.error || 'Gagal menonaktifkan karyawan');
+      }
+    } catch (error: any) {
+      console.error('Error deactivating employee:', error);
+      toast.error(error.response?.data?.error || 'Gagal menonaktifkan karyawan');
+    }
+  };
+
+  const handleReactivateEmployee = async (employeeId: string) => {
+    try {
+      // Panggil API untuk mengaktifkan kembali karyawan
+      const response = await axios.put(`/api/settings/employees?id=${employeeId}`, {
+        status: 'Active'
+      });
+      
+      if (response.data.success) {
+        // Update state
+        setEmployees(employees.map(emp => 
+          emp.id === employeeId 
+            ? { ...emp, status: 'Active' } 
+            : emp
+        ));
+        
+        toast.success('Karyawan berhasil diaktifkan kembali!');
+      } else {
+        toast.error(response.data.error || 'Gagal mengaktifkan kembali karyawan');
+      }
+    } catch (error: any) {
+      console.error('Error reactivating employee:', error);
+      toast.error(error.response?.data?.error || 'Gagal mengaktifkan kembali karyawan');
+    }
+  };
+
+  const handleEditClick = (employee: Employee) => {
+    setSelectedEmployee(employee);
+    setIsMultiBranch(!!employee.isMultiBranch);
+    setSelectedBranches(employee.branches || []);
+    setIsEditEmployeeOpen(true);
+  };
+  
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const name = e.target.value;
+    setNewEmployee({ ...newEmployee, name });
+    
+    if (autoGeneratePassword) {
+      const username = generateUsername(name);
+      const password = generateRandomPassword();
+      setNewEmployee(prev => ({ ...prev, name, username, password }));
+    }
+  };
+  
+  const toggleAutoGeneratePassword = () => {
+    const newValue = !autoGeneratePassword;
+    setAutoGeneratePassword(newValue);
+    
+    if (newValue && newEmployee.name) {
+      const username = generateUsername(newEmployee.name);
+      const password = generateRandomPassword();
+      setNewEmployee(prev => ({ ...prev, username, password }));
+    }
+  };
+  
+  // Render loading state
+  if (isLoading) {
+    return (
+      <SettingsLayout>
+        <div className="flex items-center justify-center min-h-[70vh]">
+          <LoadingSpinner size="lg" text="Memuat data karyawan..." />
+        </div>
+      </SettingsLayout>
+    );
+  }
 
   return (
     <SettingsLayout>
       <Head>
-        <title>Manajemen Karyawan - FARMAX</title>
-        <meta name="description" content="Kelola data karyawan apotek" />
+        <title>Kelola Karyawan | FARMANESIA-EVO</title>
       </Head>
-
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
+      
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold">Manajemen Karyawan</h1>
-            <p className="text-gray-500">Kelola data karyawan apotek Anda</p>
+            <h1 className="text-2xl font-bold">Kelola Karyawan</h1>
+            <p className="text-gray-600">Tambah, edit, dan kelola karyawan Anda</p>
           </div>
-          <Button 
-            onClick={() => setIsAddEmployeeOpen(true)} 
-            className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
-          >
-            <FaPlus className="mr-2" /> Tambah Karyawan
-          </Button>
+          
+          <div className="flex space-x-2">
+            <Button 
+              onClick={() => setIsAddEmployeeOpen(true)}
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+            >
+              <FaPlus className="mr-2" /> Tambah Karyawan
+            </Button>
+          </div>
         </div>
 
-        <Card className="border-orange-100">
-          <CardHeader className="pb-3">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <CardTitle>Daftar Karyawan</CardTitle>
-              <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
-                <div className="relative w-full md:w-64">
-                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                  <Input 
-                    placeholder="Cari karyawan..." 
-                    className="pl-9"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <select 
-                    className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={filterRole}
-                    onChange={(e) => setFilterRole(e.target.value)}
-                  >
-                    <option value="">Semua Role</option>
-                    {roles.map(role => (
-                      <option key={role.id} value={role.name}>{role.name}</option>
-                    ))}
-                  </select>
-                  <select 
-                    className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={filterBranch}
-                    onChange={(e) => setFilterBranch(e.target.value)}
-                  >
-                    <option value="">Semua Cabang</option>
-                    {branches.map(branch => (
-                      <option key={branch.id} value={branch.name}>{branch.name}</option>
-                    ))}
-                  </select>
-                </div>
+        {loadingError && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+            <p>{loadingError}</p>
+            <p className="text-sm">Data yang ditampilkan adalah data statis.</p>
+          </div>
+        )}
+        
+        {/* Search and Filter */}
+        <Card className="mb-6 border-red-100">
+          <CardContent className="pt-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="relative">
+                <Input
+                  type="text"
+                  placeholder="Cari karyawan..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 border-gray-300"
+                />
+                <FaSearch className="absolute left-3 top-3 text-gray-400" />
+              </div>
+              
+              <div>
+                <select
+                  value={filterRole}
+                  onChange={(e) => setFilterRole(e.target.value)}
+                  className="w-full p-2 border border-gray-300 rounded-md"
+                >
+                  <option value="">Semua Peran</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.name}>
+                      {role.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              
+              <div>
+                <select
+                  value={filterBranch}
+                  onChange={(e) => setFilterBranch(e.target.value)}
+                  className="w-full p-2 border border-gray-300 rounded-md"
+                >
+                  <option value="">Semua Cabang</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.name}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
+          </CardContent>
+        </Card>
+        
+        {/* Employees Table */}
+        <Card className="border-red-100">
+          <CardHeader>
+            <CardTitle>Daftar Karyawan</CardTitle>
+            <CardDescription>
+              Menampilkan {filteredEmployees.length} dari {employees.length} karyawan
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Nama</TableHead>
-                  <TableHead>Jabatan</TableHead>
-                  <TableHead>Kontak</TableHead>
+                  <TableHead>Karyawan</TableHead>
+                  <TableHead>Peran</TableHead>
                   <TableHead>Cabang</TableHead>
-                  <TableHead className="text-center">Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead>Kontak</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredEmployees.map((employee) => (
-                  <TableRow key={employee.id}>
-                    <TableCell>
-                      <div className="flex items-center space-x-3">
-                        <Avatar>
-                          <AvatarImage src={employee.avatar} alt={employee.name} />
-                          <AvatarFallback className="bg-gradient-to-br from-orange-400 to-amber-600 text-white">
-                            {getInitials(employee.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">{employee.name}</div>
-                          <div className="text-xs text-gray-500">Bergabung: {employee.joinDate}</div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center">
-                        {roleIcons[employee.role as 'Super Admin' | 'Apoteker' | 'Asisten Apoteker' | 'Gudang' | 'Finance'] || 
-                          <FaUserTie className="w-4 h-4 text-gray-500" />}
-                        <span className="ml-2">{employee.role}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="space-y-1">
-                        <div className="flex items-center text-xs text-gray-600">
-                          <FaEnvelope className="w-3 h-3 mr-1.5" />
-                          {employee.email}
-                        </div>
-                        <div className="flex items-center text-xs text-gray-600">
-                          <FaPhoneAlt className="w-3 h-3 mr-1.5" />
-                          {employee.phone}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {employee.isMultiBranch ? (
-                        <div>
-                          <div className="flex items-center mb-1">
-                            <FaBuilding className="w-3.5 h-3.5 mr-1.5 text-orange-500" />
-                            <span className="text-sm font-medium text-orange-600">Multi Cabang</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {employee.branches && employee.branches.map((branch, idx) => (
-                              <Badge key={idx} variant="outline" className="text-xs bg-orange-50 border-orange-200 text-orange-700">
-                                {branch}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
+                {filteredEmployees.length > 0 ? (
+                  filteredEmployees.map((employee) => (
+                    <TableRow key={employee.id}>
+                      <TableCell>
                         <div className="flex items-center">
-                          <FaBuilding className="w-3.5 h-3.5 mr-1.5 text-gray-500" />
-                          {employee.branch}
+                          <Avatar className="h-10 w-10 mr-3">
+                            {employee.avatar ? (
+                              <AvatarImage src={employee.avatar} alt={employee.name} />
+                            ) : null}
+                            <AvatarFallback className="bg-gradient-to-r from-red-600 to-orange-500 text-white">
+                              {getInitials(employee.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-semibold">{employee.name}</div>
+                            <div className="text-sm text-gray-500">@{employee.username}</div>
+                          </div>
                         </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {employee.status === 'active' ? (
-                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200">Aktif</Badge>
-                      ) : (
-                        <Badge variant="outline" className="border-red-300 text-red-700">Nonaktif</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          className="h-8 border-orange-200 hover:bg-orange-50 text-orange-700"
-                          onClick={() => openEditEmployee(employee)}
-                        >
-                          <FaEdit className="mr-1" /> Edit
-                        </Button>
-                        
-                        {employee.status === 'active' ? (
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="h-8 border-red-200 hover:bg-red-50 text-red-700"
-                            onClick={() => handleDeleteEmployee(employee.id)}
-                          >
-                            <FaTrash className="mr-1" /> Nonaktifkan
-                          </Button>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="border-orange-300 text-orange-700">
+                          {employee.role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {employee.isMultiBranch ? (
+                          <div>
+                            <Badge className="bg-blue-100 text-blue-800 border-0">Multi Cabang</Badge>
+                            <div className="text-xs text-gray-500 mt-1">
+                              {employee.branches?.join(', ')}
+                            </div>
+                          </div>
                         ) : (
+                          employee.branch
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <div className="flex items-center text-sm">
+                            <FaEnvelope className="mr-2 text-gray-400" />
+                            {employee.email}
+                          </div>
+                          <div className="flex items-center text-sm mt-1">
+                            <FaPhoneAlt className="mr-2 text-gray-400" />
+                            {employee.phone}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {employee.status === 'Active' ? (
+                          <Badge className="bg-green-100 text-green-800 border-0">
+                            Aktif
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-gray-100 text-gray-800 border-0">
+                            Nonaktif
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
                           <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="h-8 border-green-200 hover:bg-green-50 text-green-700"
-                            onClick={() => handleReactivateEmployee(employee.id)}
+                            onClick={() => handleEditClick(employee)}
+                            size="sm" 
+                            variant="outline"
+                            className="text-blue-600 border-blue-200 hover:bg-blue-50"
                           >
-                            <FaUserMd className="mr-1" /> Aktifkan
+                            <FaEdit />
+                          </Button>
+                          
+                          {employee.status === 'Active' ? (
+                            <Button 
+                              onClick={() => handleDeleteEmployee(employee.id)}
+                              size="sm" 
+                              variant="outline" 
+                              className="text-red-600 border-red-200 hover:bg-red-50"
+                            >
+                              <FaTrash />
+                            </Button>
+                          ) : (
+                            <Button 
+                              onClick={() => handleReactivateEmployee(employee.id)}
+                              size="sm" 
+                              variant="outline" 
+                              className="text-green-600 border-green-200 hover:bg-green-50"
+                            >
+                              Aktifkan
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      <div className="flex flex-col items-center justify-center">
+                        <FaUserTie className="text-gray-300 text-5xl mb-3" />
+                        <p className="text-gray-500">Tidak ada karyawan yang ditemukan</p>
+                        {(searchQuery || filterRole || filterBranch) && (
+                          <Button 
+                            variant="link" 
+                            onClick={() => {
+                              setSearchQuery('');
+                              setFilterRole('');
+                              setFilterBranch('');
+                            }}
+                            className="mt-2"
+                          >
+                            Reset filter
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {filteredEmployees.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-6 text-gray-500">
-                      Tidak ada karyawan yang ditemukan
                     </TableCell>
                   </TableRow>
                 )}
@@ -542,397 +710,407 @@ export default function EmployeesPage() {
             </Table>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Add Employee Dialog */}
-      <Dialog open={isAddEmployeeOpen} onOpenChange={setIsAddEmployeeOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Tambah Karyawan Baru</DialogTitle>
-            <DialogDescription>
-              Masukkan informasi karyawan baru di bawah ini.
-            </DialogDescription>
-          </DialogHeader>
-          
-          {/* Subscription Quota Info */}
-          <div className="bg-orange-50 border border-orange-100 rounded-md p-3 mt-2 mb-1">
-            <div className="flex items-start">
-              <div className="mr-3 mt-1 bg-orange-100 rounded-full p-1">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+        
+        {/* Add Employee Dialog */}
+        <Dialog open={isAddEmployeeOpen} onOpenChange={setIsAddEmployeeOpen}>
+          <DialogContent className="sm:max-w-[600px]">
+            <DialogHeader>
+              <DialogTitle>Tambah Karyawan Baru</DialogTitle>
+              <DialogDescription>
+                Tambahkan karyawan baru ke sistem. Isi semua informasi dengan benar.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="grid grid-cols-2 gap-4 py-4">
+              <div className="col-span-2">
+                <Label htmlFor="name">Nama Lengkap</Label>
+                <Input 
+                  id="name" 
+                  value={newEmployee.name} 
+                  onChange={handleNameChange}
+                  placeholder="Masukkan nama lengkap karyawan"
+                  className="mt-1"
+                />
               </div>
-              <div className="flex-1">
-                <p className="text-sm font-medium text-orange-800">Kuota Karyawan</p>
-                <div className="flex justify-between mt-1">
-                  <span className="text-xs text-gray-600">Paket {getPlanName()}</span>
-                  <span className="text-xs font-medium">
-                    {currentUsage.users} / {getLimitForResource('users')}
-                  </span>
+              
+              <div>
+                <Label htmlFor="role">Peran</Label>
+                <select
+                  id="role"
+                  value={newEmployee.role}
+                  onChange={(e) => setNewEmployee({...newEmployee, role: e.target.value})}
+                  className="w-full p-2 border border-gray-300 rounded-md mt-1"
+                >
+                  <option value="">Pilih Peran</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.name}>
+                      {role.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              
+              <div>
+                <Label htmlFor="multi-branch">Penempatan</Label>
+                <div className="flex items-center space-x-2 mt-2">
+                  <input 
+                    type="checkbox" 
+                    id="multi-branch" 
+                    checked={newEmployee.isMultiBranch}
+                    onChange={(e) => setNewEmployee({...newEmployee, isMultiBranch: e.target.checked, branch: ''})}
+                    className="mr-2"
+                  />
+                  <Label htmlFor="multi-branch" className="cursor-pointer">
+                    Karyawan Multi Cabang
+                  </Label>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1.5">
-                  <div 
-                    className="bg-gradient-to-r from-orange-500 to-amber-500 h-1.5 rounded-full" 
-                    style={{ width: `${(currentUsage.users / getLimitForResource('users') * 100)}%` }}
-                  ></div>
-                </div>
-                <p className={`text-xs mt-1.5 ${willExceedLimit('users', 1) ? 'text-red-600' : 'text-green-600'}`}>
-                  {willExceedLimit('users', 1) 
-                    ? 'Kuota karyawan sudah penuh. Upgrade paket langganan untuk menambah karyawan.'
-                    : `Tersisa ${getLimitForResource('users') - currentUsage.users} kuota karyawan pada paket langganan Anda.`
-                  }
-                </p>
-                {willExceedLimit('users', 1) && (
-                  <div className="mt-2">
-                    <Button 
-                      size="sm" 
-                      className="text-xs h-7 bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 transition-all w-full justify-center"
-                      onClick={() => {
-                        setIsAddEmployeeOpen(false);
-                        router.push('/billing?tab=subscription&from=settings');
-                      }}
-                    >
-                      Upgrade Langganan
-                    </Button>
+              </div>
+              
+              {newEmployee.isMultiBranch ? (
+                <div className="col-span-2">
+                  <Label>Pilih Cabang (Multi)</Label>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {branches.map((branch) => (
+                      <div key={branch.id} className="flex items-center">
+                        <input 
+                          type="checkbox" 
+                          id={`branch-${branch.id}`} 
+                          checked={newEmployee.branches.includes(branch.name)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setNewEmployee({
+                                ...newEmployee, 
+                                branches: [...newEmployee.branches, branch.name]
+                              });
+                            } else {
+                              setNewEmployee({
+                                ...newEmployee, 
+                                branches: newEmployee.branches.filter(b => b !== branch.name)
+                              });
+                            }
+                          }}
+                          className="mr-2"
+                        />
+                        <Label htmlFor={`branch-${branch.id}`} className="cursor-pointer">
+                          {branch.name}
+                        </Label>
+                      </div>
+                    ))}
                   </div>
+                </div>
+              ) : (
+                <div className="col-span-2">
+                  <Label htmlFor="branch">Cabang</Label>
+                  <select
+                    id="branch"
+                    value={newEmployee.branch}
+                    onChange={(e) => setNewEmployee({...newEmployee, branch: e.target.value})}
+                    className="w-full p-2 border border-gray-300 rounded-md mt-1"
+                    disabled={newEmployee.isMultiBranch}
+                  >
+                    <option value="">Pilih Cabang</option>
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.name}>
+                        {branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              
+              <div>
+                <Label htmlFor="email">Email</Label>
+                <Input 
+                  id="email" 
+                  type="email"
+                  value={newEmployee.email || ''}
+                  onChange={(e) => setNewEmployee({...newEmployee, email: e.target.value})}
+                  placeholder="email@farmanesia.co.id"
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="phone">No. Telepon</Label>
+                <Input 
+                  id="phone" 
+                  value={newEmployee.phone || ''}
+                  onChange={(e) => setNewEmployee({...newEmployee, phone: e.target.value})}
+                  placeholder="08xxxxxxxxxx"
+                  className="mt-1"
+                />
+              </div>
+              
+              <div className="col-span-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="generate-password">Kredensial Akses</Label>
+                  <div className="flex items-center">
+                    <input 
+                      type="checkbox" 
+                      id="generate-password" 
+                      checked={autoGeneratePassword}
+                      onChange={toggleAutoGeneratePassword}
+                      className="mr-2"
+                    />
+                    <Label htmlFor="generate-password" className="text-sm cursor-pointer">
+                      Buat otomatis
+                    </Label>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4 mt-2">
+                  <div>
+                    <Input 
+                      id="username" 
+                      value={newEmployee.username}
+                      onChange={(e) => setNewEmployee({...newEmployee, username: e.target.value})}
+                      placeholder="Username"
+                      className="mb-2"
+                      disabled={autoGeneratePassword}
+                    />
+                  </div>
+                  <div>
+                    <Input 
+                      id="password" 
+                      type="text"
+                      value={newEmployee.password}
+                      onChange={(e) => setNewEmployee({...newEmployee, password: e.target.value})}
+                      placeholder="Password"
+                      disabled={autoGeneratePassword}
+                    />
+                  </div>
+                </div>
+                
+                {autoGeneratePassword && (
+                  <p className="text-sm text-gray-500 mt-2">
+                    Username dan password akan dibuat otomatis berdasarkan nama
+                  </p>
                 )}
               </div>
             </div>
-          </div>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Nama Lengkap</Label>
-              <Input 
-                id="name" 
-                placeholder="Masukkan nama lengkap" 
-                value={newEmployee.name}
-                onChange={handleNameChange}
-              />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="role">Jabatan</Label>
-                <select 
-                  id="role"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={newEmployee.role}
-                  onChange={(e) => setNewEmployee({...newEmployee, role: e.target.value})}
-                >
-                  <option value="">Pilih Jabatan</option>
-                  {roles.map(role => (
-                    <option key={role.id} value={role.name}>{role.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="branch">Cabang</Label>
-                <select 
-                  id="branch"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={newEmployee.branch}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === 'multi') {
-                      setNewEmployee({...newEmployee, branch: value, isMultiBranch: true});
-                      setIsMultiBranch(true);
-                    } else {
-                      setNewEmployee({...newEmployee, branch: value, isMultiBranch: false});
-                      setIsMultiBranch(false);
-                    }
-                  }}
-                >
-                  <option value="">Pilih Cabang</option>
-                  <option value="multi" className="font-medium text-orange-600">Multi Cabang</option>
-                  {branches.map(branch => (
-                    <option key={branch.id} value={branch.name}>{branch.name}</option>
-                  ))}
-                </select>
+            
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsAddEmployeeOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button 
+                className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                onClick={handleAddEmployee}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <>
+                    <LoadingSpinner size="sm" className="mr-2" /> 
+                    Menyimpan...
+                  </>
+                ) : (
+                  'Simpan Karyawan'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        
+        {/* Edit Employee Dialog */}
+        <Dialog open={isEditEmployeeOpen} onOpenChange={setIsEditEmployeeOpen}>
+          <DialogContent className="sm:max-w-[600px]">
+            <DialogHeader>
+              <DialogTitle>Edit Karyawan</DialogTitle>
+              <DialogDescription>
+                Update informasi karyawan. Isi hanya data yang ingin diubah.
+              </DialogDescription>
+            </DialogHeader>
+            
+            {selectedEmployee && (
+              <div className="grid grid-cols-2 gap-4 py-4">
+                <div className="col-span-2">
+                  <Label htmlFor="edit-name">Nama Lengkap</Label>
+                  <Input 
+                    id="edit-name" 
+                    value={selectedEmployee.name} 
+                    onChange={(e) => setSelectedEmployee({...selectedEmployee, name: e.target.value})}
+                    className="mt-1"
+                  />
+                </div>
                 
-                {/* Multi Branch Selection */}
-                {isMultiBranch && (
-                  <div className="mt-3 p-3 border border-orange-100 rounded-md bg-orange-50">
-                    <p className="text-sm font-medium mb-2 text-orange-800">Pilih cabang yang akan ditugaskan:</p>
-                    <div className="space-y-2 max-h-40 overflow-y-auto pr-2">
-                      {branches.map(branch => (
-                        <div key={`multi-${branch.id}`} className="flex items-center">
+                <div>
+                  <Label htmlFor="edit-role">Peran</Label>
+                  <select
+                    id="edit-role"
+                    value={selectedEmployee.role}
+                    onChange={(e) => setSelectedEmployee({...selectedEmployee, role: e.target.value})}
+                    className="w-full p-2 border border-gray-300 rounded-md mt-1"
+                  >
+                    <option value="">Pilih Peran</option>
+                    {roles.map((role) => (
+                      <option key={role.id} value={role.name}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                <div>
+                  <Label htmlFor="edit-multi-branch">Penempatan</Label>
+                  <div className="flex items-center space-x-2 mt-2">
+                    <input 
+                      type="checkbox" 
+                      id="edit-multi-branch" 
+                      checked={isMultiBranch}
+                      onChange={(e) => {
+                        setIsMultiBranch(e.target.checked);
+                        if (!e.target.checked) {
+                          setSelectedEmployee({...selectedEmployee, isMultiBranch: false, branch: branches[0]?.name || ''});
+                        } else {
+                          setSelectedEmployee({...selectedEmployee, isMultiBranch: true, branch: 'Multi Cabang'});
+                        }
+                      }}
+                      className="mr-2"
+                    />
+                    <Label htmlFor="edit-multi-branch" className="cursor-pointer">
+                      Karyawan Multi Cabang
+                    </Label>
+                  </div>
+                </div>
+                
+                {isMultiBranch ? (
+                  <div className="col-span-2">
+                    <Label>Pilih Cabang (Multi)</Label>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {branches.map((branch) => (
+                        <div key={branch.id} className="flex items-center">
                           <input 
                             type="checkbox" 
-                            id={`branch-${branch.id}`} 
-                            className="rounded text-orange-500 focus:ring-orange-500 mr-2"
-                            checked={newEmployee.branches.includes(branch.name)}
+                            id={`edit-branch-${branch.id}`} 
+                            checked={selectedBranches.includes(branch.name)}
                             onChange={(e) => {
                               if (e.target.checked) {
-                                setNewEmployee({
-                                  ...newEmployee, 
-                                  branches: [...newEmployee.branches, branch.name]
-                                });
+                                setSelectedBranches([...selectedBranches, branch.name]);
                               } else {
-                                setNewEmployee({
-                                  ...newEmployee, 
-                                  branches: newEmployee.branches.filter(b => b !== branch.name)
-                                });
+                                setSelectedBranches(selectedBranches.filter(b => b !== branch.name));
                               }
                             }}
+                            className="mr-2"
                           />
-                          <Label htmlFor={`branch-${branch.id}`} className="text-sm cursor-pointer">
+                          <Label htmlFor={`edit-branch-${branch.id}`} className="cursor-pointer">
                             {branch.name}
                           </Label>
                         </div>
                       ))}
                     </div>
-                    {newEmployee.branches.length === 0 && (
-                      <p className="text-xs text-red-500 mt-2">Pilih minimal satu cabang</p>
-                    )}
+                  </div>
+                ) : (
+                  <div className="col-span-2">
+                    <Label htmlFor="edit-branch">Cabang</Label>
+                    <select
+                      id="edit-branch"
+                      value={selectedEmployee.branch}
+                      onChange={(e) => setSelectedEmployee({...selectedEmployee, branch: e.target.value})}
+                      className="w-full p-2 border border-gray-300 rounded-md mt-1"
+                      disabled={isMultiBranch}
+                    >
+                      <option value="">Pilih Cabang</option>
+                      {branches.map((branch) => (
+                        <option key={branch.id} value={branch.name}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 )}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input 
-                id="email" 
-                type="email"
-                placeholder="email@farmax.co.id" 
-                value={newEmployee.email}
-                onChange={(e) => setNewEmployee({...newEmployee, email: e.target.value})}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="phone">Nomor Telepon</Label>
-              <Input 
-                id="phone" 
-                placeholder="08xx-xxxx-xxxx" 
-                value={newEmployee.phone}
-                onChange={(e) => setNewEmployee({...newEmployee, phone: e.target.value})}
-              />
-            </div>
-            
-            {/* New fields for username and password */}
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input 
-                id="username" 
-                placeholder="username.login" 
-                value={newEmployee.username}
-                onChange={(e) => setNewEmployee({...newEmployee, username: e.target.value})}
-              />
-              <p className="text-xs text-gray-500">Username dihasilkan otomatis dari nama, Anda dapat mengubahnya</p>
-            </div>
-            
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <Label htmlFor="password">Password</Label>
-                <div className="flex items-center space-x-2">
-                  <input 
-                    type="checkbox" 
-                    id="auto-generate" 
-                    className="rounded text-orange-500 focus:ring-orange-500"
-                    checked={autoGeneratePassword}
-                    onChange={handleToggleAutoPassword}
+                
+                <div>
+                  <Label htmlFor="edit-email">Email</Label>
+                  <Input 
+                    id="edit-email" 
+                    type="email"
+                    value={selectedEmployee.email || ''}
+                    onChange={(e) => setSelectedEmployee({...selectedEmployee, email: e.target.value})}
+                    className="mt-1"
                   />
-                  <Label htmlFor="auto-generate" className="text-xs font-normal cursor-pointer">Generate otomatis</Label>
                 </div>
-              </div>
-              <Input 
-                id="password" 
-                type="text"
-                placeholder="Masukkan password" 
-                value={newEmployee.password}
-                onChange={(e) => setNewEmployee({...newEmployee, password: e.target.value})}
-                readOnly={autoGeneratePassword}
-                className={autoGeneratePassword ? "bg-gray-50" : ""}
-              />
-              {autoGeneratePassword && (
-                <p className="text-xs text-gray-500">Password dihasilkan secara otomatis dan aman</p>
-              )}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddEmployeeOpen(false)}>Batal</Button>
-            <Button 
-              onClick={handleAddEmployee}
-              disabled={!newEmployee.name || !newEmployee.role || 
-                !newEmployee.email || !newEmployee.username || !newEmployee.password || 
-                willExceedLimit('users', 1) ||
-                (newEmployee.isMultiBranch && newEmployee.branches.length === 0) ||
-                (!newEmployee.isMultiBranch && !newEmployee.branch)
-              }
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
-            >
-              Tambah Karyawan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Employee Dialog */}
-      <Dialog open={isEditEmployeeOpen} onOpenChange={setIsEditEmployeeOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Karyawan</DialogTitle>
-            <DialogDescription>
-              Ubah informasi karyawan di bawah ini.
-            </DialogDescription>
-          </DialogHeader>
-          {selectedEmployee && (
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-name">Nama Lengkap</Label>
-                <Input 
-                  id="edit-name" 
-                  value={selectedEmployee.name}
-                  onChange={(e) => setSelectedEmployee({...selectedEmployee, name: e.target.value})}
-                />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="edit-role">Jabatan</Label>
-                  <select 
-                    id="edit-role"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={selectedEmployee.role}
-                    onChange={(e) => setSelectedEmployee({...selectedEmployee, role: e.target.value})}
-                  >
-                    {roles.map(role => (
-                      <option key={role.id} value={role.name}>{role.name}</option>
-                    ))}
-                  </select>
+                
+                <div>
+                  <Label htmlFor="edit-phone">No. Telepon</Label>
+                  <Input 
+                    id="edit-phone" 
+                    value={selectedEmployee.phone || ''}
+                    onChange={(e) => setSelectedEmployee({...selectedEmployee, phone: e.target.value})}
+                    className="mt-1"
+                  />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="edit-branch">Cabang</Label>
-                  <select 
-                    id="edit-branch"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={selectedEmployee.isMultiBranch ? 'multi' : selectedEmployee.branch}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === 'multi') {
-                        setSelectedEmployee({
-                          ...selectedEmployee, 
-                          branch: 'Multi Cabang',
-                          isMultiBranch: true,
-                          branches: selectedEmployee.branches || []
-                        });
-                      } else {
-                        setSelectedEmployee({
-                          ...selectedEmployee, 
-                          branch: value,
-                          isMultiBranch: false,
-                          branches: [value]
-                        });
-                      }
-                    }}
-                  >
-                    <option value="multi" className="font-medium text-orange-600">Multi Cabang</option>
-                    {branches.map(branch => (
-                      <option key={branch.id} value={branch.name}>{branch.name}</option>
-                    ))}
-                  </select>
-                  
-                  {/* Multi Branch Selection for Edit */}
-                  {selectedEmployee.isMultiBranch && (
-                    <div className="mt-3 p-3 border border-orange-100 rounded-md bg-orange-50">
-                      <p className="text-sm font-medium mb-2 text-orange-800">Pilih cabang yang akan ditugaskan:</p>
-                      <div className="space-y-2 max-h-40 overflow-y-auto pr-2">
-                        {branches.map(branch => (
-                          <div key={`edit-multi-${branch.id}`} className="flex items-center">
-                            <input 
-                              type="checkbox" 
-                              id={`edit-branch-${branch.id}`} 
-                              className="rounded text-orange-500 focus:ring-orange-500 mr-2"
-                              checked={selectedEmployee.branches?.includes(branch.name) || false}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedEmployee({
-                                    ...selectedEmployee, 
-                                    branches: [...(selectedEmployee.branches || []), branch.name]
-                                  });
-                                } else {
-                                  setSelectedEmployee({
-                                    ...selectedEmployee, 
-                                    branches: (selectedEmployee.branches || []).filter(b => b !== branch.name)
-                                  });
-                                }
-                              }}
-                            />
-                            <Label htmlFor={`edit-branch-${branch.id}`} className="text-sm cursor-pointer">
-                              {branch.name}
-                            </Label>
-                          </div>
-                        ))}
-                      </div>
-                      {(!selectedEmployee.branches || selectedEmployee.branches.length === 0) && (
-                        <p className="text-xs text-red-500 mt-2">Pilih minimal satu cabang</p>
-                      )}
-                    </div>
-                  )}
+                
+                <div className="col-span-2">
+                  <Label htmlFor="edit-username">Username</Label>
+                  <Input 
+                    id="edit-username" 
+                    value={selectedEmployee.username}
+                    onChange={(e) => setSelectedEmployee({...selectedEmployee, username: e.target.value})}
+                    className="mt-1"
+                  />
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-email">Email</Label>
-                <Input 
-                  id="edit-email" 
-                  type="email"
-                  value={selectedEmployee.email}
-                  onChange={(e) => setSelectedEmployee({...selectedEmployee, email: e.target.value})}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-phone">Nomor Telepon</Label>
-                <Input 
-                  id="edit-phone" 
-                  value={selectedEmployee.phone}
-                  onChange={(e) => setSelectedEmployee({...selectedEmployee, phone: e.target.value})}
-                />
-              </div>
-              
-              {/* New fields for username and password */}
-              <div className="space-y-2">
-                <Label htmlFor="edit-username">Username</Label>
-                <Input 
-                  id="edit-username" 
-                  value={selectedEmployee.username}
-                  onChange={(e) => setSelectedEmployee({...selectedEmployee, username: e.target.value})}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="edit-password">Reset Password</Label>
-                <div className="flex space-x-2">
+                
+                <div className="col-span-2">
+                  <Label htmlFor="edit-password">Password Baru (kosongkan jika tidak diubah)</Label>
                   <Input 
                     id="edit-password" 
-                    type="text"
-                    placeholder="Masukkan password baru" 
-                    value={selectedEmployee.newPassword || ""}
+                    type="password"
+                    value={selectedEmployee.newPassword || ''}
                     onChange={(e) => setSelectedEmployee({...selectedEmployee, newPassword: e.target.value})}
+                    placeholder="Masukkan password baru"
+                    className="mt-1"
                   />
-                  <Button 
-                    onClick={() => setSelectedEmployee({
-                      ...selectedEmployee, 
-                      newPassword: generateRandomPassword()
-                    })}
-                    variant="outline"
-                    className="whitespace-nowrap"
-                  >
-                    Generate
-                  </Button>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Biarkan kosong jika tidak ingin mereset password</p>
               </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditEmployeeOpen(false)}>Batal</Button>
-            <Button 
-              onClick={handleUpdateEmployee}
-              disabled={selectedEmployee?.isMultiBranch && (!selectedEmployee.branches || selectedEmployee.branches.length === 0)}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
-            >
-              Simpan Perubahan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            )}
+            
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setSelectedEmployee(null);
+                  setIsEditEmployeeOpen(false);
+                }}
+              >
+                Batal
+              </Button>
+              <Button 
+                className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                onClick={handleEditEmployee}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <>
+                    <LoadingSpinner size="sm" className="mr-2" /> 
+                    Menyimpan...
+                  </>
+                ) : (
+                  'Simpan Perubahan'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </SettingsLayout>
   );
 }
+
+// Helper function for generating avatar initials
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .substring(0, 2);
+}
+
+EmployeesPage.getLayout = function getLayout(page: React.ReactNode) {
+  return <SettingsLayout>{page}</SettingsLayout>;
+};
+
+export default EmployeesPage;

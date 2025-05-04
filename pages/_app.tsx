@@ -15,7 +15,7 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { SessionProvider } from 'next-auth/react'
 
 export default function App({ Component, pageProps }: AppProps) {
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false); 
   const router = useRouter();
   
   // Check if we're on a POS page
@@ -25,28 +25,32 @@ export default function App({ Component, pageProps }: AppProps) {
   const isAuthPage = router.pathname.startsWith('/auth/login') || router.pathname === '/login';
 
   useEffect(() => {
-    // Set a timeout to ensure the app renders properly
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 300);
+    // Only show loading on actual route changes, not initial page load
+    const handleStart = () => {
+      setIsLoading(true);
+    };
 
-    // Handle route changes
-    const handleRouteChange = () => {
-      // Force a reflow on route change
+    const handleComplete = () => {
+      setIsLoading(false);
+      
+      // Force a reflow on route change completion to ensure proper rendering
       setTimeout(() => {
         window.dispatchEvent(new Event('resize'));
       }, 100);
     };
 
-    router.events.on('routeChangeComplete', handleRouteChange);
+    router.events.on('routeChangeStart', handleStart);
+    router.events.on('routeChangeComplete', handleComplete);
+    router.events.on('routeChangeError', handleComplete);
 
     return () => {
-      clearTimeout(timer);
-      router.events.off('routeChangeComplete', handleRouteChange);
+      router.events.off('routeChangeStart', handleStart);
+      router.events.off('routeChangeComplete', handleComplete);
+      router.events.off('routeChangeError', handleComplete);
     };
   }, [router.events]);
 
-  // Simple loading state
+  // Loading state - only shows during actual route changes now
   if (isLoading) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-white z-50">

@@ -10,6 +10,32 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import idLocaleFC from '@fullcalendar/core/locales/id';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
+import { 
+  Tabs, 
+  TabsContent, 
+  TabsList, 
+  TabsTrigger 
+} from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { 
+  FaPlus, FaEdit, FaTrash, FaUserMd, FaCalendarAlt, FaClock, FaStore, 
+  FaSyncAlt, FaUsers, FaCheck, FaTimes, FaCalendarDay, FaBuilding,
+  FaCheckCircle, FaExclamationTriangle 
+} from 'react-icons/fa';
+import { FaRegCalendarCheck, FaRegCalendarAlt, FaRegClock, FaRegCalendarTimes } from 'react-icons/fa';
 // Import shared schedule service
 import { useSharedScheduleStore, initializeScheduleStore, ScheduleTemplate, ScheduleEvent } from '@/services/sharedScheduleService';
 
@@ -215,7 +241,8 @@ export default function SchedulesPage() {
   }, [initialized]);
 
   const router = useRouter();
-  const calendarRef = useRef(null);
+  // Fix the ref type for calendar
+  const calendarRef = useRef<any>(null);
   const [activeTab, setActiveTab] = useState('calendar');
   // Initialize with templates from the store or defaults if empty
   const [schedules, setSchedules] = useState<ScheduleTemplate[]>(templates.length > 0 ? templates : initialSchedules);
@@ -258,39 +285,41 @@ export default function SchedulesPage() {
   // Function to convert holidays to FullCalendar events
   const getHolidayEvents = (): CalendarEvent[] => {
     return indonesianHolidays.map(holiday => ({
+      id: `holiday-${holiday.date}`,
       title: holiday.title,
       start: holiday.date,
       allDay: true,
-      backgroundColor: '#f44336',
-      borderColor: '#d32f2f',
-      classNames: ['holiday-event'],
+      backgroundColor: '#ef4444', // Red-500 sesuai dengan skema warna merah-oranye
+      borderColor: '#b91c1c', // Red-700
+      textColor: 'white',
       extendedProps: {
         type: 'holiday',
         holidayType: holiday.type
-      }
+      },
+      type: 'holiday',
     }));
   };
 
   // Function to convert working schedules to FullCalendar events
   const getScheduleEvents = (): CalendarEvent[] => {
-    return schedules.map(schedule => {
-      const daysOfWeek = schedule.daysOfWeek;
-      
-      return {
-        id: schedule.id.toString(),
-        title: schedule.title,
-        startTime: schedule.startTime,
-        endTime: schedule.endTime,
-        daysOfWeek: daysOfWeek,
-        backgroundColor: schedule.color,
-        borderColor: schedule.color,
+    return schedules.flatMap(template => {
+      return template.daysOfWeek.map(day => ({
+        id: `schedule-${template.id}-${day}`,
+        title: template.title,
+        startTime: template.startTime,
+        endTime: template.endTime,
+        daysOfWeek: [day],
+        backgroundColor: template.color,
+        borderColor: template.color,
+        textColor: 'white',
         extendedProps: {
           type: 'schedule',
-          staffRole: schedule.staffRole,
-          branch: schedule.branch,
-          staffAssigned: schedule.staffAssigned
-        }
-      };
+          staffRole: template.staffRole,
+          branch: template.branch,
+          staffAssigned: template.staffAssigned
+        },
+        type: 'schedule'
+      }));
     });
   };
 
@@ -387,7 +416,7 @@ export default function SchedulesPage() {
     ));
     
     // Update the global store
-    updateTemplate(updatedSchedule);
+    updateTemplate(selectedSchedule.id, updatedSchedule);
     
     // Regenerate events based on updated templates
     regenerateEvents();
@@ -508,6 +537,46 @@ export default function SchedulesPage() {
   const filteredEditStaff = selectedSchedule ? 
     getFilteredStaff(selectedSchedule.staffRole, selectedSchedule.branch) : [];
     
+  // Sync calendar with Indonesian holidays
+  const syncCalendarWithHolidays = () => {
+    // Memformat hari libur untuk format yang diperlukan FullCalendar
+    const formattedHolidays = indonesianHolidays.map((holiday, index) => ({
+      id: `holiday-${index}`,
+      title: holiday.title,
+      start: holiday.date,
+      allDay: true,
+      backgroundColor: '#f87171', // Red-400
+      borderColor: '#ef4444', // Red-500
+      textColor: 'white',
+      type: 'holiday',
+      extendedProps: {
+        type: 'holiday',
+        holidayType: holiday.type
+      }
+    }));
+
+    // Perbarui event di store
+    const currentEvents = formattedHolidays;
+    
+    // Tampilkan toast sukses
+    setToastMessage('Berhasil sinkronisasi hari libur nasional Indonesia tahun 2025');
+    setToastType('success');
+    setShowToast(true);
+    
+    // Auto hide toast after 3 seconds
+    setTimeout(() => {
+      setShowToast(false);
+    }, 3000);
+    
+    // Refresh kalender
+    if (calendarRef.current) {
+      const calendarApi = calendarRef.current.getApi();
+      calendarApi.removeAllEvents();
+      calendarApi.addEventSource(formattedHolidays);
+      calendarApi.addEventSource(getScheduleEvents());
+    }
+  };
+
   // Render JSX for the page
   return (
     <SettingsLayout>
@@ -532,7 +601,7 @@ export default function SchedulesPage() {
             </Button>
             <Button 
               onClick={() => setShowAddScheduleDialog(true)}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
             >
               <FaPlus className="mr-2" /> Tambah Jadwal
             </Button>
@@ -720,7 +789,7 @@ export default function SchedulesPage() {
                               <div className="space-y-1">
                                 {schedule.staffAssigned.map((staff, index) => (
                                   <div key={index} className="flex items-center">
-                                    <FaUserMd className="h-3 w-3 mr-1.5 text-orange-500" />
+                                    <FaUserMd className="h-3 w-3 mr-1.5 text-red-600" />
                                     <span className="text-sm">{staff}</span>
                                   </div>
                                 ))}
@@ -740,7 +809,7 @@ export default function SchedulesPage() {
                     <p className="text-gray-400 mb-4">Buat jadwal baru untuk mengatur shift kerja</p>
                     <Button 
                       onClick={() => setShowAddScheduleDialog(true)}
-                      className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+                      className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
                     >
                       <FaPlus className="mr-2" /> Tambah Jadwal
                     </Button>
@@ -1054,7 +1123,7 @@ export default function SchedulesPage() {
             <Button 
               onClick={handleAddSchedule}
               disabled={!newSchedule.title || selectedDays[0] === false && selectedDays[1] === false && selectedDays[2] === false && selectedDays[3] === false && selectedDays[4] === false && selectedDays[5] === false && selectedDays[6] === false}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
             >
               Tambah Jadwal
             </Button>
@@ -1337,7 +1406,7 @@ export default function SchedulesPage() {
             <Button 
               onClick={handleEditSchedule}
               disabled={!selectedSchedule?.title || Object.values(selectedDays).every(day => !day)}
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
             >
               Simpan & Terapkan Perubahan
             </Button>

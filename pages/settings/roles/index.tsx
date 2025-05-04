@@ -39,17 +39,18 @@ import {
   FaUserMd, 
   FaUserCog, 
   FaUserTie, 
+  FaUser, 
+  FaUserNurse, 
+  FaUserGraduate, 
+  FaUserCheck, 
+  FaUserTag, 
+  FaUsers, 
+  FaUsersCog, 
   FaPrescriptionBottleAlt, 
   FaMoneyBillWave,
   FaSearch,
-  FaUser,
-  FaUserNurse,
-  FaUserGraduate,
-  FaUserCheck,
-  FaUserTag,
   FaUserPlus,
   FaUserAlt,
-  FaUsers,
   FaUserSecret,
   FaCashRegister,
   FaBoxes,
@@ -59,7 +60,6 @@ import {
   FaStore,
   FaTruck,
   FaHandHoldingMedical,
-  FaUsersCog,
   FaShieldAlt,
   FaCalendarAlt,
   FaDesktop,
@@ -348,7 +348,7 @@ export default function RolesPage() {
           </div>
           <Button 
             onClick={() => setIsAddRoleOpen(true)}
-            className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
+            className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
           >
             <FaPlus className="mr-2" /> Tambah Role
           </Button>
@@ -451,7 +451,7 @@ export default function RolesPage() {
           </button>
           <div className="flex flex-col h-full">
             {/* Header with orange gradient - lower height */}
-            <div className="relative w-full bg-gradient-to-r from-orange-500 to-amber-500 py-4 px-6">
+            <div className="relative w-full bg-gradient-to-r from-red-600 to-orange-500 py-4 px-6">
               <div className="absolute top-0 left-0 w-full h-full opacity-10 overflow-hidden">
                 <div className="absolute -top-8 -left-8 w-40 h-40 rounded-full bg-white opacity-20"></div>
                 <div className="absolute top-2 right-16 w-20 h-20 rounded-full bg-white opacity-10"></div>
@@ -583,7 +583,7 @@ export default function RolesPage() {
                 <div className="grid grid-cols-3 gap-3 pb-4">
                   {moduleCategories.map((category) => (
                     <div key={category.id} className="bg-white border rounded-md shadow-sm overflow-hidden h-min">
-                      <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-2 text-white font-medium text-xs flex justify-between items-center">
+                      <div className="bg-gradient-to-r from-red-600 to-orange-500 p-2 text-white font-medium text-xs flex justify-between items-center">
                         <span>{category.name}</span>
                         <span className="text-xs bg-white/20 rounded-full px-1.5 py-0.5">
                           {category.permissions.filter(p => newRole.permissions.includes(p)).length}/{category.permissions.length}
@@ -596,7 +596,7 @@ export default function RolesPage() {
                               id={permission} 
                               checked={newRole.permissions.includes(permission)}
                               onCheckedChange={() => handlePermissionToggle(permission)}
-                              className="h-3.5 w-3.5 text-orange-500 border-orange-200 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
+                              className="h-3.5 w-3.5 text-red-600 border-red-200 data-[state=checked]:bg-red-600 data-[state=checked]:border-red-600"
                             />
                             <Label htmlFor={permission} className="text-xs font-normal cursor-pointer">
                               {permission.split('.')[1] === 'view' ? 'Lihat' : 
@@ -659,7 +659,7 @@ export default function RolesPage() {
                 <Button 
                   onClick={handleAddRole}
                   disabled={!newRole.name || newRole.permissions.length === 0}
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-xs h-8"
+                  className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-xs h-8"
                   size="sm"
                 >
                   Simpan Role
@@ -685,7 +685,7 @@ export default function RolesPage() {
           {selectedRole && (
             <div className="flex flex-col h-full">
               {/* Header with orange gradient - lower height */}
-              <div className="relative w-full bg-gradient-to-r from-orange-500 to-amber-500 py-4 px-6">
+              <div className="relative w-full bg-gradient-to-r from-red-600 to-orange-500 py-4 px-6">
                 <div className="absolute top-0 left-0 w-full h-full opacity-10 overflow-hidden">
                   <div className="absolute -top-8 -left-8 w-40 h-40 rounded-full bg-white opacity-20"></div>
                   <div className="absolute top-2 right-16 w-20 h-20 rounded-full bg-white opacity-10"></div>
@@ -817,7 +817,7 @@ export default function RolesPage() {
                   <div className="grid grid-cols-3 gap-3 pb-4">
                     {moduleCategories.map((category) => (
                       <div key={category.id} className="bg-white border rounded-md shadow-sm overflow-hidden h-min">
-                        <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-2 text-white font-medium text-xs flex justify-between items-center">
+                        <div className="bg-gradient-to-r from-red-600 to-orange-500 p-2 text-white font-medium text-xs flex justify-between items-center">
                           <span>{category.name}</span>
                           <span className="text-xs bg-white/20 rounded-full px-1.5 py-0.5">
                             {category.permissions.filter(p => selectedRole.permissions.includes(p)).length}/{category.permissions.length}
@@ -842,7 +842,7 @@ export default function RolesPage() {
                                     });
                                   }
                                 }}
-                                className="h-3.5 w-3.5 text-orange-500 border-orange-200 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
+                                className="h-3.5 w-3.5 text-red-600 border-red-200 data-[state=checked]:bg-red-600 data-[state=checked]:border-red-600"
                               />
                               <Label htmlFor={`edit-${permission}`} className="text-xs font-normal cursor-pointer">
                                 {permission.split('.')[1] === 'view' ? 'Lihat' : 
@@ -904,7 +904,7 @@ export default function RolesPage() {
                   <Button 
                     onClick={handleUpdateRole}
                     disabled={!selectedRole.name || selectedRole.permissions.length === 0}
-                    className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-xs h-8"
+                    className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-xs h-8"
                     size="sm"
                   >
                     Simpan Perubahan
@@ -921,7 +921,7 @@ export default function RolesPage() {
         <div className="fixed bottom-4 right-4 bg-green-100 border-l-4 border-green-500 text-green-700 p-4 shadow-md rounded-md z-50 animate-in fade-in slide-in-from-bottom-5">
           <div className="flex items-center">
             <svg className="h-6 w-6 text-green-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
             <p>{toastMessage}</p>
           </div>
