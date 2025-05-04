@@ -6,15 +6,19 @@ import { useSession, signOut } from 'next-auth/react';
 
 type LayoutProps = {
   children: React.ReactNode;
+  pageTitle?: string;
 };
 
-const Layout: React.FC<LayoutProps> = ({ children }) => {
+const Layout: React.FC<LayoutProps> = ({ children, pageTitle }) => {
   const router = useRouter();
   const { data: session } = useSession();
   
   const isActive = (path: string) => {
     return router.pathname.startsWith(path) ? 'bg-orange-700' : '';
   };
+  
+  const currentPageTitle = pageTitle || 
+    (router.pathname.split('/')[1].charAt(0).toUpperCase() + router.pathname.split('/')[1].slice(1));
   
   return (
     <div className="flex h-screen bg-gray-50">
@@ -74,6 +78,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             </Link>
           )}
           
+          {/* Notifications */}
+          <Link href="/notifications" className={`group flex items-center rounded-md px-2 py-2 text-base font-medium ${isActive('/notifications')}`}>
+            <svg className="mr-4 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            Notifikasi
+          </Link>
+          
           {/* Clinic */}
           {['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'CLINICIAN'].includes(session?.user?.role as string) && (
             <Link href="/clinic" className={`group flex items-center rounded-md px-2 py-2 text-base font-medium ${isActive('/clinic')}`}>
@@ -113,11 +125,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       
       {/* Main Content */}
       <div className="ml-64 flex flex-col flex-1 overflow-hidden">
+        <Head>
+          <title>{currentPageTitle} | FARMANESIA-EVO</title>
+        </Head>
         {/* Top Nav */}
         <div className="flex-shrink-0 bg-white h-16 border-b border-gray-200 shadow-sm flex items-center px-6">
           <div className="flex-1">
             <h1 className="text-xl font-semibold text-gray-900">
-              {router.pathname.split('/')[1].charAt(0).toUpperCase() + router.pathname.split('/')[1].slice(1)}
+              {currentPageTitle}
             </h1>
           </div>
           <div className="ml-4 flex items-center space-x-4">

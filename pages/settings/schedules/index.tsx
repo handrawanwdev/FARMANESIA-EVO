@@ -3,7 +3,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import SettingsLayout from '@/components/layouts/settings-layout';
 import Link from 'next/link';
-import { useScheduleStore, applyTemplateToSchedule } from '@/services/schedule-service';
 import { format, isToday, parseISO, isWeekend } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import FullCalendar from '@fullcalendar/react';
@@ -11,75 +10,11 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import idLocaleFC from '@fullcalendar/core/locales/id';
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Switch } from '@/components/ui/switch';
-import {
-  Toast,
-  ToastClose,
-  ToastDescription,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-} from "@/components/ui/toast";
-
-import { 
-  FaCalendarAlt, 
-  FaCalendarDay, 
-  FaCalendarWeek,
-  FaClock, 
-  FaPlus,
-  FaEdit,
-  FaTrash,
-  FaEye,
-  FaSync,
-  FaTag,
-  FaBuilding,
-  FaUserMd,
-  FaStore,
-  FaSyncAlt,
-  FaExclamationTriangle,
-  FaRegCalendarCheck,
-  FaRegCalendarTimes,
-  FaCheckCircle
-} from 'react-icons/fa';
+// Import shared schedule service
+import { useSharedScheduleStore, initializeScheduleStore, ScheduleTemplate, ScheduleEvent } from '@/services/sharedScheduleService';
 
 // Indonesian holidays for 2025 (just an example, can be replaced with API data)
-const indonesianHolidays: Holiday[] = [
+const indonesianHolidays: any[] = [
   { title: 'Tahun Baru 2025', date: '2025-01-01', type: 'national' },
   { title: 'Tahun Baru Imlek 2576', date: '2025-01-29', type: 'national' },
   { title: 'Isra Mikraj Nabi Muhammad SAW', date: '2025-02-18', type: 'national' },
@@ -122,7 +57,7 @@ const branchAssignmentOptions = [
 ];
 
 // Initial working schedules for example
-const initialSchedules: Schedule[] = [
+const initialSchedules: ScheduleTemplate[] = [
   {
     id: 1,
     title: 'Shift Pagi - Apoteker',
@@ -260,7 +195,7 @@ const staffMembers: StaffMember[] = [
 
 // Main component
 export default function SchedulesPage() {
-  // Use the schedule store for state management
+  // Use the shared schedule store
   const { 
     templates, 
     setTemplates, 
@@ -268,54 +203,27 @@ export default function SchedulesPage() {
     updateTemplate, 
     deleteTemplate,
     getTemplatesForBranch,
-  } = useScheduleStore();
-  // Function to download Indonesian holidays data from API
-  // In a real implementation, this would fetch from an actual API
-  const fetchIndonesianHolidays = async () => {
-    // This would normally be an API call
-    // For this example, we're using the predefined data
-    console.log('Fetching Indonesian holidays data...');
-    // If this were a real implementation:
-    // const response = await fetch('https://api.tanggal.com/v1/holidays/ID/2025');
-    // const data = await response.json();
-    // return data.holidays;
-    
-    return indonesianHolidays;
-  };
-  
-  // Sync calendar with holidays data
-  const syncCalendarWithHolidays = async () => {
-    try {
-      const holidays = await fetchIndonesianHolidays();
-      console.log(`Loaded ${holidays.length} Indonesian holidays`);
-      // In a real implementation, you might update state here
-    } catch (error) {
-      console.error('Error fetching holiday data:', error);
-    }
-  };
-  
-  // Initialize calendar, fetch holiday data, and sync with schedule store
+    regenerateEvents,
+    initialized
+  } = useSharedScheduleStore();
+
+  // Initialize the store if needed
   useEffect(() => {
-    syncCalendarWithHolidays();
-    
-    // Sync local state with store if store has templates
-    if (templates.length > 0) {
-      setSchedules(templates);
-    } else if (schedules.length > 0) {
-      // Initialize store with default schedules if it's empty
-      setTemplates(schedules);
+    if (!initialized) {
+      initializeScheduleStore();
     }
-  }, [templates]);
+  }, [initialized]);
+
   const router = useRouter();
   const calendarRef = useRef(null);
   const [activeTab, setActiveTab] = useState('calendar');
   // Initialize with templates from the store or defaults if empty
-  const [schedules, setSchedules] = useState<Schedule[]>(templates.length > 0 ? templates : initialSchedules);
+  const [schedules, setSchedules] = useState<ScheduleTemplate[]>(templates.length > 0 ? templates : initialSchedules);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAddScheduleDialog, setShowAddScheduleDialog] = useState(false);
   const [showEditScheduleDialog, setShowEditScheduleDialog] = useState(false);
-  const [selectedSchedule, setSelectedSchedule] = useState<Schedule | null>(null);
-  const [newSchedule, setNewSchedule] = useState<Schedule>({  
+  const [selectedSchedule, setSelectedSchedule] = useState<ScheduleTemplate | null>(null);
+  const [newSchedule, setNewSchedule] = useState<ScheduleTemplate>({  
     id: 0, // Will be replaced with a real ID when added
     title: '',
     startTime: '08:00',
@@ -412,8 +320,8 @@ export default function SchedulesPage() {
     // Add to the global store
     addTemplate(scheduleToAdd);
     
-    // Apply the template to generate events
-    applyTemplateToSchedule(scheduleToAdd);
+    // Regenerate events based on updated templates
+    regenerateEvents();
     
     setShowAddScheduleDialog(false);
     resetNewScheduleForm();
@@ -481,8 +389,8 @@ export default function SchedulesPage() {
     // Update the global store
     updateTemplate(updatedSchedule);
     
-    // Apply the updated template to regenerate events
-    applyTemplateToSchedule(updatedSchedule);
+    // Regenerate events based on updated templates
+    regenerateEvents();
     
     setShowEditScheduleDialog(false);
     
@@ -530,6 +438,9 @@ export default function SchedulesPage() {
     
     // Delete from the global store
     deleteTemplate(scheduleId);
+    
+    // Regenerate events based on updated templates
+    regenerateEvents();
     
     // Show success toast
     setToastMessage('Jadwal kerja berhasil dihapus dari semua cabang');

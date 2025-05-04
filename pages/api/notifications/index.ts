@@ -1,9 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
-
-const prisma = new PrismaClient();
 
 // Mock data untuk fallback
 const mockNotifications = {
@@ -64,193 +61,308 @@ const mockNotifications = {
 };
 
 /**
- * Get notifications for current user
+ * Handler untuk API notifications
+ * Menggunakan Sequelize untuk interaksi dengan database
  */
-async function getNotificationsFromDatabase(userId: string, limit: number = 50) {
-  try {
-    // Get all notifications for the user, ordered by creation date (newest first)
-    const notifications = await prisma.notification.findMany({
-      where: {
-        OR: [
-          { userId },
-          { userRole: { in: ['ALL'] } }
-        ]
-      },
-      orderBy: {
-        createdAt: 'desc'
-      },
-      take: limit
-    });
-    
-    // Get count of unread notifications
-    const unreadCount = await prisma.notification.count({
-      where: {
-        OR: [
-          { userId },
-          { userRole: { in: ['ALL'] } }
-        ],
-        isRead: false
-      }
-    });
-    
-    return {
-      notifications: notifications.map(notification => ({
-        id: notification.id,
-        title: notification.title,
-        message: notification.message,
-        type: notification.type,
-        module: notification.module,
-        isRead: notification.isRead,
-        createdAt: notification.createdAt.toISOString(),
-        linkTo: notification.linkTo
-      })),
-      unreadCount,
-      isLive: true
-    };
-  } catch (error) {
-    console.error('Error fetching notifications:', error);
-    throw error;
-  }
-}
-
-/**
- * Create a new notification
- */
-async function createNotification(data: any) {
-  try {
-    const notification = await prisma.notification.create({
-      data: {
-        title: data.title,
-        message: data.message,
-        type: data.type,
-        module: data.module,
-        userId: data.userId || null,
-        userRole: data.userRole || null,
-        linkTo: data.linkTo || null,
-        isRead: false
-      }
-    });
-    
-    return notification;
-  } catch (error) {
-    console.error('Error creating notification:', error);
-    throw error;
-  }
-}
-
-/**
- * Mark notifications as read
- */
-async function markNotificationsAsRead(userId: string, notificationIds: string[]) {
-  try {
-    await prisma.notification.updateMany({
-      where: {
-        id: { in: notificationIds },
-        OR: [
-          { userId },
-          { userRole: { in: ['ALL'] } }
-        ]
-      },
-      data: {
-        isRead: true
-      }
-    });
-    
-    return { success: true };
-  } catch (error) {
-    console.error('Error marking notifications as read:', error);
-    throw error;
-  }
-}
-
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
-  if (!session) {
-    return res.status(401).json({ message: 'Unauthorized' });
-  }
+  try {
+    // Auth check
+    const session = await getServerSession(req, res, authOptions);
+    if (!session) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
 
-  // GET method - Fetch notifications
-  if (req.method === 'GET') {
-    try {
-      const { limit } = req.query;
-      const limitNum = typeof limit === 'string' ? parseInt(limit) : 50;
-      
-      // Coba ambil data dari database dengan timeout
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Database timeout')), 5000)
-      );
-      
-      const dataPromise = getNotificationsFromDatabase(session.user.id, limitNum);
-      
-      // Gunakan Promise.race untuk menerapkan timeout
-      const notificationsData = await Promise.race([dataPromise, timeoutPromise]);
-      
-      return res.status(200).json(notificationsData);
-    } catch (error) {
-      console.error('Error fetching notifications:', error);
-      
-      // Fallback ke mock data
-      return res.status(200).json(mockNotifications);
+    // User info
+    const userId = (session.user as any).id;
+    const tenantId = (session.user as any).tenantId;
+
+    if (!userId || !tenantId) {
+      return res.status(400).json({ error: 'Missing user ID or tenant ID' });
     }
+
+    // Import adapter functions
+    const {
+      getNotifications,
+      getNotificationById,
+      createNotification,
+      markAsRead,
+      markAllAsRead,
+      deleteNotification,
+      getUnreadCount,
+      createDefaultCategories
+    } = require('../../../server/sequelize/adapters/notifications-adapter');
+
+    // Initialize default categories for tenant if needed
+    await createDefaultCategories(tenantId);
+
+    // Handle different methods
+    switch (req.method) {
+      case 'GET':
+        await handleGetRequest(req, res, userId, tenantId, {
+          getNotifications,
+          getNotificationById,
+          getUnreadCount
+        });
+        break;
+
+      case 'POST':
+        await handlePostRequest(req, res, userId, tenantId, {
+          createNotification
+        });
+        break;
+
+      case 'PUT':
+        await handlePutRequest(req, res, userId, tenantId, {
+          markAsRead,
+          markAllAsRead
+        });
+        break;
+
+      case 'DELETE':
+        await handleDeleteRequest(req, res, userId, tenantId, {
+          deleteNotification
+        });
+        break;
+
+      default:
+        res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
+        return res.status(405).json({ 
+          success: false,
+          error: `Method ${req.method} Not Allowed`
+        });
+    }
+  } catch (error) {
+    console.error('Error in notifications API:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Internal Server Error',
+      data: mockNotifications,
+      isMock: true
+    });
   }
-  
-  // POST method - Create a new notification
-  if (req.method === 'POST') {
-    try {
-      const { title, message, type, module, userId, userRole, linkTo } = req.body;
+}
+
+/**
+ * Handle GET requests
+ */
+async function handleGetRequest(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  userId: string,
+  tenantId: string,
+  adapters: any
+) {
+  try {
+    const { id } = req.query;
+    const page = parseInt(req.query.page as string) || 1;
+    const pageSize = parseInt(req.query.pageSize as string) || 10;
+    const isRead = req.query.isRead as string;
+    const type = req.query.type as string;
+    const categoryId = req.query.categoryId as string;
+
+    // Build filter
+    const filter: any = {};
+    if (isRead !== undefined) filter.isRead = isRead === 'true';
+    if (type) filter.type = type;
+    if (categoryId) filter.categoryId = categoryId;
+
+    // Get single notification by ID
+    if (id) {
+      const notification = await adapters.getNotificationById(id, userId, tenantId);
       
-      // Validate required fields
-      if (!title || !message || !type || !module) {
-        return res.status(400).json({ 
-          message: 'Missing required fields. Required: title, message, type, module' 
+      if (!notification) {
+        return res.status(404).json({
+          success: false,
+          error: 'Notification not found'
         });
       }
       
-      // Only Admin and Manager roles can create global notifications
-      if (userRole === 'ALL' && session.user.role !== 'ADMIN' && session.user.role !== 'MANAGER') {
-        return res.status(403).json({ 
-          message: 'Only Admin and Manager roles can create global notifications' 
-        });
-      }
-      
-      const notification = await createNotification({
-        title,
-        message,
-        type,
-        module,
-        userId,
-        userRole,
-        linkTo
+      return res.status(200).json({
+        success: true,
+        data: notification
       });
-      
-      return res.status(201).json(notification);
-    } catch (error) {
-      console.error('Error creating notification:', error);
-      return res.status(500).json({ message: 'Failed to create notification', error: error.message });
     }
-  }
-  
-  // PUT method - Mark notifications as read
-  if (req.method === 'PUT') {
-    try {
-      const { notificationIds } = req.body;
-      
-      if (!notificationIds || !Array.isArray(notificationIds) || notificationIds.length === 0) {
-        return res.status(400).json({ message: 'notificationIds array is required' });
+
+    // Get notifications list with pagination
+    const result = await adapters.getNotifications(userId, tenantId, filter, page, pageSize);
+    
+    return res.status(200).json({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+      unreadCount: result.unreadCount,
+      adapter: 'sequelize',
+      theme: {
+        primary: '#ef4444',    // Merah
+        secondary: '#f97316',  // Oranye
+        gradient: 'from-red-600 to-orange-500'
       }
-      
-      const result = await markNotificationsAsRead(session.user.id, notificationIds);
-      
-      return res.status(200).json(result);
-    } catch (error) {
-      console.error('Error marking notifications as read:', error);
-      return res.status(500).json({ message: 'Failed to mark notifications as read', error: error.message });
-    }
+    });
+  } catch (error) {
+    console.error('Error getting notifications:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to get notifications',
+      data: mockNotifications,
+      isMock: true
+    });
   }
-  
-  return res.status(405).json({ message: 'Method not allowed' });
+}
+
+/**
+ * Handle POST requests
+ */
+async function handlePostRequest(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  userId: string,
+  tenantId: string,
+  adapters: any
+) {
+  try {
+    const { title, message, type, link, sourceType, sourceId, categoryId, metadata, targetUserId } = req.body;
+    
+    // Validate required fields
+    if (!title || !message || !type) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing required fields (title, message, type)'
+      });
+    }
+    
+    // Create notification
+    const notificationData = {
+      userId: targetUserId || userId, // Bisa mengirim ke user lain atau diri sendiri
+      title,
+      message,
+      type,
+      link,
+      sourceType: sourceType || 'user',
+      sourceId: sourceId || userId,
+      categoryId,
+      metadata,
+      tenantId
+    };
+    
+    const notification = await adapters.createNotification(notificationData);
+    
+    if (notification.skipped) {
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        reason: notification.reason,
+        message: 'Notification was not created due to user preferences'
+      });
+    }
+    
+    return res.status(201).json({
+      success: true,
+      data: notification,
+      message: 'Notification created successfully'
+    });
+  } catch (error) {
+    console.error('Error creating notification:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to create notification'
+    });
+  }
+}
+
+/**
+ * Handle PUT requests
+ */
+async function handlePutRequest(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  userId: string,
+  tenantId: string,
+  adapters: any
+) {
+  try {
+    const { id, markAll, categoryId } = req.body;
+    
+    // Mark all as read
+    if (markAll) {
+      const updatedCount = await adapters.markAllAsRead(userId, tenantId, categoryId);
+      return res.status(200).json({
+        success: true,
+        count: updatedCount,
+        message: `Marked ${updatedCount} notifications as read`
+      });
+    }
+    
+    // Mark single notification as read
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        error: 'Notification ID is required'
+      });
+    }
+    
+    const updated = await adapters.markAsRead(id, userId, tenantId);
+    
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        error: 'Notification not found or already read'
+      });
+    }
+    
+    return res.status(200).json({
+      success: true,
+      message: 'Notification marked as read'
+    });
+  } catch (error) {
+    console.error('Error updating notification:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to update notification'
+    });
+  }
+}
+
+/**
+ * Handle DELETE requests
+ */
+async function handleDeleteRequest(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  userId: string,
+  tenantId: string,
+  adapters: any
+) {
+  try {
+    const { id } = req.query;
+    
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        error: 'Notification ID is required'
+      });
+    }
+    
+    const deleted = await adapters.deleteNotification(id as string, userId, tenantId);
+    
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        error: 'Notification not found'
+      });
+    }
+    
+    return res.status(200).json({
+      success: true,
+      message: 'Notification deleted successfully'
+    });
+  } catch (error) {
+    console.error('Error deleting notification:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to delete notification'
+    });
+  }
 }

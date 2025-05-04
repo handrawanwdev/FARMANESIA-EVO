@@ -4,17 +4,10 @@ import { Card } from '@/components/ui/card';
 import ScheduleNavigation from '@/components/schedule/ScheduleNavigation';
 import EmployeeScheduleView from '@/components/schedule/EmployeeScheduleView';
 import ScheduleExchangeView from '@/components/schedule/ScheduleExchangeView';
+import IndonesianCalendarView from '@/components/schedule/IndonesianCalendarView';
+import ScheduleReportsView from '@/components/schedule/ScheduleReportsView';
 
 // Placeholder components - akan diimplementasikan secara terpisah
-const CalendarView = () => (
-  <div className="p-4">
-    <h2 className="text-xl font-bold text-gray-800 mb-4">Kalender</h2>
-    <div className="border border-red-100 rounded-md p-4 bg-white">
-      <p className="text-gray-600">Tampilan kalender akan tersedia di sini.</p>
-    </div>
-  </div>
-);
-
 const AppointmentsView = () => (
   <div className="p-4">
     <h2 className="text-xl font-bold text-gray-800 mb-4">Appointment</h2>
@@ -142,7 +135,7 @@ export const ModuleSchedule: React.FC<ModuleScheduleProps> = ({ defaultTab = "ca
           </div>
           
           <TabsContent value="calendar">
-            <CalendarView />
+            <IndonesianCalendarView />
           </TabsContent>
           
           <TabsContent value="appointments">
@@ -166,7 +159,7 @@ export const ModuleSchedule: React.FC<ModuleScheduleProps> = ({ defaultTab = "ca
           </TabsContent>
           
           <TabsContent value="reports">
-            <ReportsView />
+            <ScheduleReportsView />
           </TabsContent>
         </Tabs>
       </Card>

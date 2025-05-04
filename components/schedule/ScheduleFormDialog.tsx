@@ -19,6 +19,7 @@ import { format, addDays, isSameDay } from 'date-fns';
 import { CalendarIcon, Clock } from 'lucide-react';
 import { id } from 'date-fns/locale';
 import { FaTimes, FaInfoCircle, FaCalendarDay, FaUser, FaMapMarkerAlt, FaClock, FaPalette } from 'react-icons/fa';
+import { cn } from '@/lib/utils';
 
 // Type untuk lokasi
 interface Location {
@@ -49,18 +50,19 @@ const formSchema = z.object({
   title: z.string().min(3, { message: "Judul minimal 3 karakter" }),
   description: z.string().optional(),
   dateRange: z.object({
-    from: z.date({ required_error: "Tanggal mulai diperlukan" }),
-    to: z.date({ required_error: "Tanggal selesai diperlukan" })
+    from: z.date(),
+    to: z.date()
   }),
-  startTime: z.string({ required_error: "Waktu mulai diperlukan" }),
-  endTime: z.string({ required_error: "Waktu selesai diperlukan" }),
-  location: z.string({ required_error: "Lokasi diperlukan" }),
+  date: z.date().optional(),
+  startTime: z.string(),
+  endTime: z.string(),
+  location: z.string(),
   allDay: z.boolean().default(false),
-  participants: z.array(z.string()).optional(),
-  offDays: z.array(z.number()).default([]), // 0=Minggu, 1=Senin, dst.
-  color: z.string().default("#ef4444"),
+  participants: z.array(z.string()).default([]),
+  offDays: z.array(z.date()).default([]),
+  color: z.string().default("#ff0000"),
   recurring: z.boolean().default(false),
-  recurringType: z.enum(["daily", "weekly", "monthly"]).optional(),
+  recurringType: z.string().optional(),
   notes: z.string().optional()
 });
 
@@ -94,13 +96,14 @@ export const ScheduleFormDialog = ({
         from: new Date(), 
         to: addDays(new Date(), 7) 
       },
+      date: editData?.date || new Date(),
       startTime: editData?.startTime || '09:00',
       endTime: editData?.endTime || '17:00',
       location: editData?.location || '',
       allDay: editData?.allDay || false,
       participants: editData?.participants || [],
       offDays: editData?.offDays || [0, 6], // Default off: Sabtu & Minggu
-      color: editData?.color || '#ef4444',
+      color: editData?.color || '#ff0000',
       recurring: editData?.recurring || false,
       recurringType: editData?.recurringType || 'weekly',
       notes: editData?.notes || ''
@@ -144,14 +147,14 @@ export const ScheduleFormDialog = ({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[700px] md:max-w-[800px] max-h-[85vh] overflow-y-auto p-4 sm:p-6 grid gap-4">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold flex items-center">
+          <DialogTitle className="text-xl font-semibold text-center sm:text-left">
             <FaCalendarDay className="mr-2 text-red-500" />
             {editData ? 'Edit Jadwal' : 'Tambah Jadwal Baru'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-sm text-gray-500 text-center sm:text-left">
             {scheduleType === 'single' 
               ? 'Buat jadwal untuk tanggal tertentu'
               : 'Buat jadwal untuk rentang tanggal dengan pengaturan hari libur'}
@@ -159,31 +162,28 @@ export const ScheduleFormDialog = ({
         </DialogHeader>
         
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="bg-red-50 rounded-lg p-4">
               <Tabs 
                 defaultValue={scheduleType} 
-                onValueChange={(v) => setScheduleType(v as 'single' | 'range')}
-                className="w-full"
+                onValueChange={(value) => setScheduleType(value as 'single' | 'range')}
               >
-                <TabsList className="grid grid-cols-2 mb-4 bg-white">
+                <TabsList className="grid w-full grid-cols-2 mb-2">
                   <TabsTrigger 
-                    value="single"
-                    className={`${
-                      scheduleType === "single" 
-                        ? "bg-gradient-to-r from-red-600 to-orange-500 text-white" 
-                        : "bg-white hover:bg-red-50 hover:text-red-600"
-                    }`}
+                    value="single" 
+                    className={scheduleType === 'single' 
+                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' 
+                      : ''
+                    }
                   >
                     Tanggal Tunggal
                   </TabsTrigger>
                   <TabsTrigger 
-                    value="range"
-                    className={`${
-                      scheduleType === "range" 
-                        ? "bg-gradient-to-r from-red-600 to-orange-500 text-white" 
-                        : "bg-white hover:bg-red-50 hover:text-red-600"
-                    }`}
+                    value="range" 
+                    className={scheduleType === 'range' 
+                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' 
+                      : ''
+                    }
                   >
                     Rentang Tanggal
                   </TabsTrigger>
@@ -193,25 +193,24 @@ export const ScheduleFormDialog = ({
                   {/* Form untuk tanggal tunggal */}
                   <FormField
                     control={form.control}
-                    name="dateRange.from"
+                    name="date"
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
-                        <FormLabel className="flex items-center text-base">
-                          <FaCalendarDay className="mr-2 text-red-500" /> Tanggal
-                        </FormLabel>
+                        <FormLabel>Tanggal</FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
-                                variant="outline"
-                                className="border-red-100 pl-3 text-left font-normal w-full"
+                                variant="outline" 
+                                className={cn("w-full pl-3 text-left font-normal border-red-100 h-10",
+                                  !field.value && "text-muted-foreground")}
                               >
-                                <CalendarIcon className="mr-2 h-4 w-4 text-red-500" />
                                 {field.value ? (
-                                  format(field.value, "EEEE, d MMMM yyyy", { locale: id })
+                                  format(field.value, "PPP", { locale: id })
                                 ) : (
                                   <span>Pilih tanggal</span>
                                 )}
+                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
@@ -219,17 +218,15 @@ export const ScheduleFormDialog = ({
                             <Calendar
                               mode="single"
                               selected={field.value}
-                              onSelect={(date) => {
-                                field.onChange(date);
-                                // Set tanggal selesai sama dengan tanggal mulai
-                                form.setValue('dateRange.to', date);
+                              modifiers={{
+                                today: [new Date()]
                               }}
-                              initialFocus
-                              className="rounded-md border border-red-100"
-                              classNames={{
-                                day_selected: "bg-red-500 text-white hover:bg-red-600 hover:text-white focus:bg-red-500 focus:text-white",
-                                day_today: "bg-red-50 text-red-600",
+                              modifiersStyles={{
+                                selected: { backgroundColor: "#dc2626", color: "white" },
+                                today: { backgroundColor: "#fee2e2", color: "#dc2626", fontWeight: "bold" }
                               }}
+                              onSelect={field.onChange}
+                              className="border-red-100 rounded-md"
                             />
                           </PopoverContent>
                         </Popover>
@@ -245,22 +242,18 @@ export const ScheduleFormDialog = ({
                     control={form.control}
                     name="dateRange"
                     render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel className="flex items-center text-base">
-                          <FaCalendarDay className="mr-2 text-red-500" /> Rentang Tanggal
-                        </FormLabel>
-                        <div>
-                          <DateRangePickerInput
-                            value={field.value}
-                            onChange={(range) => {
-                              if (range?.from && range?.to) {
-                                field.onChange(range);
-                              }
-                            }}
-                            locale={id}
-                            className="border-red-100"
-                          />
-                        </div>
+                      <FormItem>
+                        <FormLabel>Rentang Tanggal</FormLabel>
+                        <FormControl>
+                          <div className="w-full">
+                            <DateRangePickerInput
+                              value={field.value}
+                              onChange={field.onChange}
+                              className="border-red-100 max-w-full"
+                              locale={id}
+                            />
+                          </div>
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -320,274 +313,294 @@ export const ScheduleFormDialog = ({
             </div>
             
             <div className="space-y-5">
-              <div className="bg-white rounded-lg border border-red-100 p-4 space-y-4">
-                <h3 className="font-semibold text-lg flex items-center border-b border-red-100 pb-2">
-                  <FaClock className="mr-2 text-red-500" /> Informasi Jadwal
+              <div className="mb-2">
+                <h3 className="flex items-center mb-2 text-md font-medium text-gray-700">
+                  <FaInfoCircle className="mr-2 text-red-500" />
+                  Detail Jadwal
                 </h3>
-                
-                {/* Input judul */}
-                <FormField
-                  control={form.control}
-                  name="title"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Judul Jadwal</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Masukkan judul jadwal" className="border-red-100" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                {/* Waktu */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="bg-gray-50 rounded-lg p-3 sm:p-4 space-y-3">
                   <FormField
                     control={form.control}
-                    name="startTime"
+                    name="title"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Waktu Mulai</FormLabel>
-                        <div className="flex items-center">
-                          <Clock className="mr-2 h-4 w-4 text-red-500" />
-                          <FormControl>
-                            <Input type="time" className="border-red-100" {...field} />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <FormField
-                    control={form.control}
-                    name="endTime"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Waktu Selesai</FormLabel>
-                        <div className="flex items-center">
-                          <Clock className="mr-2 h-4 w-4 text-red-500" />
-                          <FormControl>
-                            <Input type="time" className="border-red-100" {...field} />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                
-                {/* Deskripsi */}
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Deskripsi</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Deskripsi jadwal" 
-                          className="resize-none border-red-100" 
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="bg-white rounded-lg border border-red-100 p-4 space-y-4">
-                <h3 className="font-semibold text-lg flex items-center border-b border-red-100 pb-2">
-                  <FaMapMarkerAlt className="mr-2 text-red-500" /> Lokasi dan Peserta
-                </h3>
-                
-                {/* Lokasi */}
-                <FormField
-                  control={form.control}
-                  name="location"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Lokasi</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        defaultValue={field.value}
-                      >
+                      <FormItem className="mb-1">
+                        <FormLabel>Judul</FormLabel>
                         <FormControl>
-                          <SelectTrigger className="border-red-100">
-                            <SelectValue placeholder="Pilih lokasi" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {locations.map(location => (
-                            <SelectItem key={location.id} value={location.id}>
-                              {location.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                {/* Peserta */}
-                <FormField
-                  control={form.control}
-                  name="participants"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center">
-                        <FaUser className="mr-2 text-red-500" /> Peserta
-                      </FormLabel>
-                      <Select 
-                        onValueChange={(value) => {
-                          if (!field.value.includes(value)) {
-                            field.onChange([...field.value, value]);
-                          }
-                        }}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="border-red-100">
-                            <SelectValue placeholder="Pilih peserta" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {employees
-                            .filter(emp => !field.value.includes(emp.id))
-                            .map(employee => (
-                              <SelectItem key={employee.id} value={employee.id}>
-                                {employee.name} ({employee.role})
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      
-                      {field.value.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mt-2 border border-red-100 p-2 rounded-md">
-                          {field.value.map(participantId => {
-                            const employee = employees.find(emp => emp.id === participantId);
-                            return (
-                              <Badge 
-                                key={participantId}
-                                className="bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 flex items-center space-x-1"
-                              >
-                                <span>{employee?.name}</span>
-                                <button
-                                  type="button"
-                                  className="ml-1 text-red-500 hover:text-red-700"
-                                  onClick={() => {
-                                    field.onChange(field.value.filter(id => id !== participantId));
-                                  }}
-                                >
-                                  <FaTimes size={12} />
-                                </button>
-                              </Badge>
-                            );
-                          })}
-                        </div>
-                      )}
-                      
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="bg-white rounded-lg border border-red-100 p-4 space-y-4">
-                <h3 className="font-semibold text-lg flex items-center border-b border-red-100 pb-2">
-                  <FaPalette className="mr-2 text-red-500" /> Pengaturan Lainnya
-                </h3>
-                
-                {/* All Day dan Color */}
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="allDay"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-red-100 p-4">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            className="data-[state=checked]:bg-red-600"
+                          <Input 
+                            placeholder="Masukkan judul jadwal" 
+                            {...field} 
+                            className="border-red-100 focus:border-red-300"
                           />
                         </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel>
-                            Sepanjang Hari
-                          </FormLabel>
-                          <p className="text-sm text-gray-500">
-                            Jadwal berlangsung sepanjang hari
-                          </p>
-                        </div>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
                   
                   <FormField
                     control={form.control}
-                    name="color"
+                    name="description"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Warna</FormLabel>
+                        <FormLabel>Deskripsi</FormLabel>
                         <FormControl>
-                          <div className="flex items-center space-x-2">
-                            <Input 
-                              type="color" 
-                              className="w-12 h-10 p-1 border-red-100" 
-                              {...field} 
-                            />
-                            <Input 
-                              type="text" 
-                              className="border-red-100" 
-                              value={field.value}
-                              onChange={field.onChange}
-                            />
-                          </div>
+                          <Textarea 
+                            placeholder="Deskripsi jadwal (opsional)" 
+                            {...field} 
+                            className="border-red-100 focus:border-red-300 resize-none h-20"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
-                
-                {/* Notes */}
-                <FormField
-                  control={form.control}
-                  name="notes"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Catatan</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Catatan tambahan" 
-                          className="resize-none border-red-100" 
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              </div>
+              
+              <div className="mb-2">
+                <h3 className="flex items-center mb-2 text-md font-medium text-gray-700">
+                  <FaClock className="mr-2 text-red-500" />
+                  Waktu dan Tanggal
+                </h3>
+                <div className="bg-gray-50 rounded-lg p-3 sm:p-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="startTime"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Waktu Mulai</FormLabel>
+                          <div className="flex items-center">
+                            <Clock className="mr-2 h-4 w-4 text-red-500" />
+                            <FormControl>
+                              <Input type="time" className="border-red-100" {...field} />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="endTime"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Waktu Selesai</FormLabel>
+                          <div className="flex items-center">
+                            <Clock className="mr-2 h-4 w-4 text-red-500" />
+                            <FormControl>
+                              <Input type="time" className="border-red-100" {...field} />
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+              </div>
+              
+              <div className="mb-2">
+                <h3 className="flex items-center mb-2 text-md font-medium text-gray-700">
+                  <FaMapMarkerAlt className="mr-2 text-red-500" />
+                  Lokasi
+                </h3>
+                <div className="bg-gray-50 rounded-lg p-3 sm:p-4">
+                  <FormField
+                    control={form.control}
+                    name="location"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lokasi</FormLabel>
+                        <Select 
+                          onValueChange={field.onChange} 
+                          defaultValue={field.value}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="border-red-100">
+                              <SelectValue placeholder="Pilih lokasi" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {locations.map(location => (
+                              <SelectItem key={location.id} value={location.id}>
+                                {location.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+              
+              <div className="mb-2">
+                <h3 className="flex items-center mb-2 text-md font-medium text-gray-700">
+                  <FaUser className="mr-2 text-red-500" />
+                  Peserta
+                </h3>
+                <div className="bg-gray-50 rounded-lg p-3 sm:p-4 max-h-[25vh] overflow-auto">
+                  <FormField
+                    control={form.control}
+                    name="participants"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center">
+                          <FaUser className="mr-2 text-red-500" /> Peserta
+                        </FormLabel>
+                        <Select 
+                          onValueChange={(value) => {
+                            if (!field.value.includes(value)) {
+                              field.onChange([...field.value, value]);
+                            }
+                          }}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="border-red-100">
+                              <SelectValue placeholder="Pilih peserta" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {employees
+                              .filter(emp => !field.value.includes(emp.id))
+                              .map(employee => (
+                                <SelectItem key={employee.id} value={employee.id}>
+                                  {employee.name} ({employee.role})
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                        
+                        {field.value.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mt-2 border border-red-100 p-2 rounded-md">
+                            {field.value.map(participantId => {
+                              const employee = employees.find(emp => emp.id === participantId);
+                              return (
+                                <Badge 
+                                  key={participantId}
+                                  className="bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 flex items-center space-x-1"
+                                >
+                                  <span>{employee?.name}</span>
+                                  <button
+                                    type="button"
+                                    className="ml-1 text-red-500 hover:text-red-700"
+                                    onClick={() => {
+                                      field.onChange(field.value.filter(id => id !== participantId));
+                                    }}
+                                  >
+                                    <FaTimes size={12} />
+                                  </button>
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
+                        
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+              
+              <div className="mb-2">
+                <h3 className="flex items-center mb-2 text-md font-medium text-gray-700">
+                  <FaPalette className="mr-2 text-red-500" /> Pengaturan Lainnya
+                </h3>
+                <div className="bg-gray-50 rounded-lg p-3 sm:p-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="allDay"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-red-100 p-4">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              className="data-[state=checked]:bg-red-600"
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel>
+                              Sepanjang Hari
+                            </FormLabel>
+                            <p className="text-sm text-gray-500">
+                              Jadwal berlangsung sepanjang hari
+                            </p>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="color"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Warna</FormLabel>
+                          <FormControl>
+                            <div className="flex items-center space-x-2">
+                              <Input 
+                                type="color" 
+                                className="w-12 h-10 p-1 border-red-100" 
+                                {...field} 
+                              />
+                              <Input 
+                                type="text" 
+                                className="border-red-100" 
+                                value={field.value}
+                                onChange={field.onChange}
+                              />
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <FormField
+                    control={form.control}
+                    name="notes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Catatan</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="Catatan tambahan" 
+                            {...field} 
+                            className="border-red-100 focus:border-red-300 resize-none h-20"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
             </div>
             
-            <DialogFooter className="pt-4 border-t border-red-100">
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={onClose}
-                className="border-red-200 text-gray-700 hover:bg-red-50"
-              >
-                Batal
-              </Button>
-              <Button 
-                type="submit"
-                className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
-              >
-                {editData ? 'Perbarui' : 'Simpan'} Jadwal
-              </Button>
+            <DialogFooter>
+              <div className="flex flex-row gap-2 w-full justify-end mt-2">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={onClose}
+                  className="border-red-200 hover:bg-red-50"
+                >
+                  Batal
+                </Button>
+                <Button 
+                  type="submit" 
+                  className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                >
+                  {editData ? 'Update Jadwal' : 'Simpan Jadwal'}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </Form>

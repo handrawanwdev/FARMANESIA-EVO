@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -22,7 +23,6 @@ import {
   FaSpinner
 } from 'react-icons/fa';
 import { useScheduleExchanges, ScheduleExchange } from '@/hooks/useScheduleExchanges';
-import { useSession } from 'next-auth/react';
 import { useToast } from '@/components/ui/use-toast';
 import axios from 'axios';
 
@@ -256,7 +256,13 @@ const ScheduleExchangeView: React.FC = () => {
   useEffect(() => {
     const fetchEmployees = async () => {
       try {
-        const response = await axios.get('/api/users');
+        // Try to make the API call with credentials, but don't throw if no session
+        const response = await axios.get('/api/users', {
+          withCredentials: true,
+          headers: {
+            'Content-Type': 'application/json',
+          }
+        });
         setEmployees(response.data);
       } catch (error) {
         console.error('Error fetching employees:', error);
@@ -265,11 +271,13 @@ const ScheduleExchangeView: React.FC = () => {
           description: "Menggunakan data dummy untuk sementara",
           variant: "destructive",
         });
+        // Always fallback to dummy data on any error
+        setEmployees(dummyEmployees);
       }
     };
     
     fetchEmployees();
-  }, [toast]);
+  }, [toast, session]);
   
   // Mengambil jadwal user saat dialog new request dibuka
   useEffect(() => {
