@@ -4,7 +4,7 @@ import { authOptions } from '../../auth/[...nextauth]';
 
 /**
  * Bridge handler untuk API Goods Receipt
- * Mengalihkan request ke implementasi Prisma atau Sequelize berdasarkan flag USE_SEQUELIZE
+ * Implementasi dengan Sequelize
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -21,39 +21,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Tenant ID is required' });
     }
 
-    // Cek penggunaan Sequelize
-    const useSequelize = process.env.USE_SEQUELIZE === 'true';
-    
-    if (useSequelize) {
-      // Arahkan ke implementasi Sequelize
-      console.log('[Goods Receipt API] Menggunakan Sequelize Adapter');
-      
-      // Handle based on method type
-      if (req.method === 'GET') {
-        return handleGetRequest(req, res, tenantId);
-      } else if (req.method === 'POST') {
-        return handlePostRequest(req, res, tenantId);
-      } else if (req.method === 'PUT') {
-        return handlePutRequest(req, res, tenantId);
-      } else {
-        return res.status(405).json({
-          error: 'Method Not Allowed',
-          success: false
-        });
-      }
+    // Handle based on method type
+    if (req.method === 'GET') {
+      return handleGetRequest(req, res, tenantId);
+    } else if (req.method === 'POST') {
+      return handlePostRequest(req, res, tenantId);
+    } else if (req.method === 'PUT') {
+      return handlePutRequest(req, res, tenantId);
+    } else if (req.method === 'DELETE') {
+      return handleDeleteRequest(req, res, tenantId);
     } else {
-      // Arahkan ke implementasi Prisma (default)
-      console.log('[Goods Receipt API] Menggunakan Prisma');
-      const prismaHandler = require('../receipts').default;
-      return prismaHandler(req, res);
+      return res.status(405).json({
+        error: 'Method Not Allowed',
+        success: false
+      });
     }
   } catch (err: any) {
     console.error('Error handling goods receipt request:', err);
     return res.status(500).json({
       error: 'Internal Server Error',
       message: err.message,
-      success: false,
-      receipts: []
+      success: false
     });
   }
 }
@@ -77,6 +65,13 @@ async function handleGetRequest(req: NextApiRequest, res: NextApiResponse, tenan
   if (id) {
     const receipt = await getGoodsReceiptById(id as string, tenantId);
     
+    if (!receipt) {
+      return res.status(404).json({ 
+        error: 'Goods receipt not found',
+        success: false
+      });
+    }
+    
     return res.status(200).json({
       receipt,
       success: true,
@@ -90,10 +85,10 @@ async function handleGetRequest(req: NextApiRequest, res: NextApiResponse, tenan
     Number(limit), 
     Number(offset), 
     { 
-      supplierId: supplierId as string,
-      purchaseOrderId: purchaseOrderId as string,
-      startDate: startDate as string,
-      endDate: endDate as string
+      supplierId: supplierId as string || undefined,
+      purchaseOrderId: purchaseOrderId as string || undefined,
+      startDate: startDate as string || undefined,
+      endDate: endDate as string || undefined
     }
   );
   
@@ -149,10 +144,41 @@ async function handlePutRequest(req: NextApiRequest, res: NextApiResponse, tenan
   // Update goods receipt
   const receipt = await updateGoodsReceipt(id as string, updateData, tenantId);
   
+  if (!receipt) {
+    return res.status(404).json({ 
+      error: 'Goods receipt not found',
+      success: false
+    });
+  }
+  
   return res.status(200).json({
     receipt,
     success: true,
     adapter: 'sequelize',
     message: 'Goods receipt updated successfully'
+  });
+}
+
+// Handle DELETE requests
+async function handleDeleteRequest(req: NextApiRequest, res: NextApiResponse, tenantId: string) {
+  const { id } = req.query;
+  
+  if (!id) {
+    return res.status(400).json({
+      error: 'ID is required for deleting a goods receipt',
+      success: false
+    });
+  }
+  
+  // Get adapter function
+  const { deleteGoodsReceipt } = require('../../../../server/sequelize/adapters/purchasing-adapter');
+  
+  // Delete goods receipt
+  await deleteGoodsReceipt(id as string, tenantId);
+  
+  return res.status(200).json({
+    success: true,
+    adapter: 'sequelize',
+    message: 'Goods receipt deleted successfully'
   });
 }

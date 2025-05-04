@@ -4,7 +4,7 @@ import { authOptions } from '../auth/[...nextauth]';
 
 /**
  * Bridge handler untuk API Customers
- * Mengalihkan request ke implementasi Prisma atau Sequelize berdasarkan flag USE_SEQUELIZE
+ * Implementasi dengan Sequelize
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -21,19 +21,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Tenant ID is required' });
     }
 
-    // Cek penggunaan Sequelize
-    const useSequelize = process.env.USE_SEQUELIZE === 'true';
-    
-    if (useSequelize) {
-      // Arahkan ke implementasi Sequelize
-      console.log('[Customers API] Menggunakan Sequelize Adapter');
-      return handleSequelizeRequest(req, res, tenantId);
-    } else {
-      // Arahkan ke implementasi Prisma (default)
-      console.log('[Customers API] Menggunakan Prisma');
-      const prismaHandler = require('./index').default;
-      return prismaHandler(req, res);
-    }
+    // Selalu menggunakan Sequelize
+    console.log('[Customers API] Menggunakan Sequelize Adapter');
+    return handleSequelizeRequest(req, res, tenantId);
   } catch (err: any) {
     console.error('Error handling customers request:', err);
     return res.status(500).json({
@@ -42,6 +32,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       success: false
     });
   }
+}
+
+// Define types for the adapter functions
+interface CustomerAdapter {
+  getCustomers: (tenantId: string, limit: number, offset: number, filters: any) => Promise<any>;
+  getCustomerById: (id: string, tenantId: string) => Promise<any>;
+  createCustomer: (customerData: any) => Promise<any>;
+  updateCustomer: (id: string, updateData: any, tenantId: string) => Promise<any>;
+  deleteCustomer: (id: string, tenantId: string) => Promise<any>;
+  getCustomerStatistics: (tenantId: string) => Promise<any>;
+  getCustomerPurchaseHistory: (customerId: string, tenantId: string, limit: number, offset: number) => Promise<any>;
 }
 
 async function handleSequelizeRequest(req: NextApiRequest, res: NextApiResponse, tenantId: string) {
@@ -54,7 +55,7 @@ async function handleSequelizeRequest(req: NextApiRequest, res: NextApiResponse,
     deleteCustomer,
     getCustomerStatistics,
     getCustomerPurchaseHistory
-  } = require('../../../server/sequelize/adapters/customers-adapter');
+  }: CustomerAdapter = require('../../../server/sequelize/adapters/customers-adapter');
 
   // Handle based on HTTP method
   if (req.method === 'GET') {
@@ -74,7 +75,7 @@ async function handleGetRequest(
   req: NextApiRequest, 
   res: NextApiResponse, 
   tenantId: string,
-  { getCustomers, getCustomerById, getCustomerStatistics, getCustomerPurchaseHistory }
+  { getCustomers, getCustomerById, getCustomerStatistics, getCustomerPurchaseHistory }: Pick<CustomerAdapter, 'getCustomers' | 'getCustomerById' | 'getCustomerStatistics' | 'getCustomerPurchaseHistory'>
 ) {
   const { 
     id, 
@@ -148,7 +149,7 @@ async function handlePostRequest(
   req: NextApiRequest, 
   res: NextApiResponse, 
   tenantId: string,
-  { createCustomer }
+  { createCustomer }: Pick<CustomerAdapter, 'createCustomer'>
 ) {
   const customerData = {
     ...req.body,
@@ -169,7 +170,7 @@ async function handlePutRequest(
   req: NextApiRequest, 
   res: NextApiResponse, 
   tenantId: string,
-  { updateCustomer }
+  { updateCustomer }: Pick<CustomerAdapter, 'updateCustomer'>
 ) {
   const { id } = req.query;
   
@@ -193,7 +194,7 @@ async function handleDeleteRequest(
   req: NextApiRequest, 
   res: NextApiResponse, 
   tenantId: string,
-  { deleteCustomer }
+  { deleteCustomer }: Pick<CustomerAdapter, 'deleteCustomer'>
 ) {
   const { id } = req.query;
   

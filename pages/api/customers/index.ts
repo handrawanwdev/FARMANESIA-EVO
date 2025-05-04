@@ -2,6 +2,15 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { authenticateUser, isAuthorized } from '../../../middleware/auth';
 import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
 import { ApiError } from '@/middleware/error-handler';
+import {
+  getCustomers,
+  getCustomerById,
+  createCustomer,
+  updateCustomer,
+  deleteCustomer,
+  getCustomerStatistics,
+  getCustomerPurchaseHistory
+} from '../../../server/sequelize/adapters/customers-adapter';
 
 // Sample customer data with red-orange theme for status indicators (used as fallback when database is unavailable)
 const mockCustomers = [
@@ -144,11 +153,18 @@ async function handler(
   context: ApiContext
 ) {
   // Authenticate user
-  const user = await authenticateUser(req, res);
+  const user = await authenticateUser(req);
   
   // Check if user has permissions to access customer data
   if (!isAuthorized(user, ['ADMIN', 'MANAGER', 'CASHIER', 'PHARMACIST'])) {
     throw new ApiError(403, 'Unauthorized access to customer data', 'PERMISSION_ERROR');
+  }
+  
+  // Get tenant ID from user session
+  const tenantId = user?.tenantId;
+  
+  if (!tenantId) {
+    throw new ApiError(400, 'Tenant ID is required', 'VALIDATION_ERROR');
   }
   
   // Handle different HTTP methods
@@ -169,7 +185,7 @@ async function handler(
     try {
       // If specific customer ID is requested
       if (params.id) {
-        const customer = await getCustomerById(context, params.id);
+        const customer = await getCustomerById(params.id, tenantId);
         if (!customer) {
           throw new ApiError(404, 'Customer not found', 'NOT_FOUND');
         }
@@ -177,7 +193,8 @@ async function handler(
       }
       
       // Otherwise get all customers with pagination
-      const customersData = await getCustomers(context, params);
+      const offset = (params.page - 1) * params.limit;
+      const customersData = await getCustomers(tenantId, params.limit, offset, { search: params.search });
       return success(res, customersData);
     } catch (dbError) {
       console.error('Database error fetching customers:', dbError);
@@ -197,290 +214,100 @@ async function handler(
         return success(res, { ...customer, isFallback: true });
       }
       
-      // Filter customers based on search query
+      // Filter customers based on search query for fallback
       let filteredCustomers = [...mockCustomers];
       
       if (params.search) {
         const searchLower = params.search.toLowerCase();
-        filteredCustomers = filteredCustomers.filter(customer => 
-          customer.name.toLowerCase().includes(searchLower) ||
-          customer.email?.toLowerCase().includes(searchLower) ||
-          customer.phone?.includes(params.search) ||
-          customer.memberNumber?.toLowerCase().includes(searchLower)
+        filteredCustomers = mockCustomers.filter(c => 
+          c.name.toLowerCase().includes(searchLower) || 
+          c.phone?.includes(params.search) || 
+          c.email?.toLowerCase().includes(searchLower)
         );
       }
       
-      // Pagination logic
+      // Paginate results
       const startIndex = (params.page - 1) * params.limit;
-      const endIndex = params.page * params.limit;
+      const endIndex = startIndex + params.limit;
       const paginatedCustomers = filteredCustomers.slice(startIndex, endIndex);
       
       // Return response with fallback warning header
       res.setHeader('X-Data-Source', 'fallback');
       return success(res, {
         customers: paginatedCustomers,
-        pagination: {
-          total: filteredCustomers.length,
-          page: params.page,
-          limit: params.limit,
-          totalPages: Math.ceil(filteredCustomers.length / params.limit)
-        },
+        total: filteredCustomers.length,
+        hasMore: endIndex < filteredCustomers.length,
         isFallback: true
       });
     }
   } else if (req.method === 'POST') {
-    // Create a new customer
-    const newCustomer = req.body;
-    
-    // Validate required fields
-    const requiredFields = ['name', 'phone'];
-    const missingFields = requiredFields.filter(field => !newCustomer[field]);
-    
-    if (missingFields.length > 0) {
-      throw new ApiError(
-        400, 
-        `Missing required fields: ${missingFields.join(', ')}`,
-        'VALIDATION_ERROR'
-      );
-    }
-    
     try {
-      // Create customer in database
-      const customer = await createCustomer(context, newCustomer);
-      return success(res, customer, 201);
-    } catch (dbError) {
-      console.error('Database error creating customer:', dbError);
-      
-      // Fallback for offline mode - create a mock customer
-      console.warn('Falling back to mock customer creation');
-      
-      // Generate a unique customer ID and member number
-      const customerId = `C${String(mockCustomers.length + 1).padStart(3, '0')}`;
-      const memberNumber = `FM-${String(mockCustomers.length + 1).padStart(3, '0')}-${new Date().getFullYear()}`;
-      
-      // Create new customer object with default values including red-orange status color
-      const customer = {
-        id: customerId,
-        memberNumber,
-        registrationDate: new Date().toISOString().split('T')[0],
-        type: 'regular',
-        statusColor: '#f97316', // Orange for regular customers (maintaining color scheme)
-        points: 0,
-        totalSpent: 0,
-        ...newCustomer
+      // Add tenant ID to customer data
+      const customerData = {
+        ...req.body,
+        tenantId
       };
       
-      // Add to mock customers array
-      mockCustomers.push(customer);
-      
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, { ...customer, isFallback: true }, 201);
+      // Create new customer
+      const newCustomer = await createCustomer(customerData);
+      return success(res, newCustomer, 201);
+    } catch (dbError) {
+      console.error('Error creating customer:', dbError);
+      throw new ApiError(500, 'Failed to create customer', 'DATABASE_ERROR');
     }
   } else if (req.method === 'PUT') {
-    // Update an existing customer
-    const { id, ...updateData } = req.body;
-    
-    if (!id) {
-      throw new ApiError(400, 'Customer ID is required', 'VALIDATION_ERROR');
-    }
+    // Parse query parameters
+    const params = parseQueryParams<{ id: string }>(req, {
+      id: { type: 'string', required: true }
+    });
     
     try {
-      // Update customer in database
-      const updatedCustomer = await updateCustomer(context, id, updateData);
+      // Update customer
+      const updatedCustomer = await updateCustomer(params.id, req.body, tenantId);
+      
       if (!updatedCustomer) {
         throw new ApiError(404, 'Customer not found', 'NOT_FOUND');
       }
       
       return success(res, updatedCustomer);
     } catch (dbError) {
-      console.error('Database error updating customer:', dbError);
+      console.error('Error updating customer:', dbError);
       
-      // Fallback for offline mode - update mock customer
-      console.warn('Falling back to mock customer update');
-      
-      // Find the customer by ID
-      const customerIndex = mockCustomers.findIndex(c => c.id === id);
-      
-      if (customerIndex === -1) {
+      // Check if it's a not found error
+      if ((dbError as any).code === 'P2025') {
         throw new ApiError(404, 'Customer not found', 'NOT_FOUND');
       }
       
-      // Update customer data
-      const updatedCustomer = {
-        ...mockCustomers[customerIndex],
-        ...updateData
-      };
-      
-      // Update the array
-      mockCustomers[customerIndex] = updatedCustomer;
-      
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, { ...updatedCustomer, isFallback: true });
+      throw new ApiError(500, 'Failed to update customer', 'DATABASE_ERROR');
     }
   } else if (req.method === 'DELETE') {
-    // Delete a customer
-    const { id } = req.query;
-    
-    if (!id) {
-      throw new ApiError(400, 'Customer ID is required', 'VALIDATION_ERROR');
-    }
+    // Parse query parameters
+    const params = parseQueryParams<{ id: string }>(req, {
+      id: { type: 'string', required: true }
+    });
     
     try {
-      // Delete customer from database
-      await deleteCustomer(context, id);
-      return success(res, { message: 'Customer deleted successfully' });
-    } catch (dbError) {
-      console.error('Database error deleting customer:', dbError);
+      // Delete customer
+      const result = await deleteCustomer(params.id, tenantId);
       
-      // Fallback for offline mode - delete mock customer
-      console.warn('Falling back to mock customer deletion');
-      
-      // Find the customer by ID
-      const customerIndex = mockCustomers.findIndex(c => c.id === id);
-      
-      if (customerIndex === -1) {
+      if (!result) {
         throw new ApiError(404, 'Customer not found', 'NOT_FOUND');
       }
       
-      // Remove the customer from the array
-      mockCustomers.splice(customerIndex, 1);
+      return success(res, { message: 'Customer deleted successfully' });
+    } catch (dbError) {
+      console.error('Error deleting customer:', dbError);
       
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, { message: 'Customer deleted successfully', isFallback: true });
+      // Check if it's a not found error
+      if ((dbError as any).code === 'P2025') {
+        throw new ApiError(404, 'Customer not found', 'NOT_FOUND');
+      }
+      
+      throw new ApiError(500, 'Failed to delete customer', 'DATABASE_ERROR');
     }
   } else {
-    throw new ApiError(405, 'Method not allowed', 'METHOD_NOT_ALLOWED');
+    throw new ApiError(405, 'Method not allowed', 'METHOD_ERROR');
   }
-}
-
-/**
- * Fetch a customer by ID from the database
- */
-async function getCustomerById(context: ApiContext, id: string) {
-  return context.db.getById('customers', id);
-}
-
-/**
- * Fetch customers from database with filtering and pagination
- */
-async function getCustomers(context: ApiContext, params: any) {
-  const { page, limit, search } = params;
-  
-  // Create base query
-  const query = context.db.query<any>(
-    'customers',
-    (q) => {
-      let query = q.select('*');
-      
-      // Apply search filter if provided
-      if (search) {
-        query = query.or(
-          `name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,member_number.ilike.%${search}%`
-        );
-      }
-      
-      // Apply sorting - sort by registration date descending by default
-      query = query.order('registration_date', { ascending: false });
-      
-      // Apply pagination
-      query = query.range((page - 1) * limit, page * limit - 1);
-      
-      return query;
-    }
-  );
-  
-  // Get total count for pagination
-  const countResult = await context.db.query<{count: number}>(
-    'customers',
-    (q) => {
-      let countQuery = q.select('count');
-      
-      // Apply same filters as main query
-      if (search) {
-        countQuery = countQuery.or(
-          `name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,member_number.ilike.%${search}%`
-        );
-      }
-      
-      return countQuery;
-    }
-  );
-  
-  const total = countResult[0]?.count || 0;
-  
-  // Return formatted response
-  return {
-    customers: query,
-    pagination: {
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit)
-    }
-  };
-}
-
-/**
- * Create a new customer in the database
- */
-async function createCustomer(context: ApiContext, customerData: any) {
-  // Generate member number if not provided
-  if (!customerData.member_number) {
-    // Get current count to generate sequential number
-    const countResult = await context.db.query<{count: number}>(
-      'customers',
-      (q) => q.select('count'),
-      { bypassTenantFilter: false }
-    );
-    
-    const count = countResult[0]?.count || 0;
-    const memberNumber = `FM-${String(count + 1).padStart(3, '0')}-${new Date().getFullYear()}`;
-    customerData.member_number = memberNumber;
-  }
-  
-  // Set defaults for new customer
-  const newCustomer = {
-    registration_date: new Date().toISOString(),
-    type: 'regular',
-    status_color: '#f97316', // Orange for regular customers (maintaining color scheme)
-    points: 0,
-    total_spent: 0,
-    ...customerData
-  };
-  
-  // Insert into database
-  return context.db.insert('customers', newCustomer);
-}
-
-/**
- * Update an existing customer in the database
- */
-async function updateCustomer(context: ApiContext, id: string, updateData: any) {
-  // First check if customer exists
-  const existingCustomer = await context.db.getById('customers', id);
-  if (!existingCustomer) {
-    return null;
-  }
-  
-  // Update customer
-  return context.db.update('customers', id, updateData);
-}
-
-/**
- * Delete a customer from the database
- */
-async function deleteCustomer(context: ApiContext, id: string) {
-  // First check if customer exists
-  const existingCustomer = await context.db.getById('customers', id);
-  if (!existingCustomer) {
-    throw new ApiError(404, 'Customer not found', 'NOT_FOUND');
-  }
-  
-  // Delete customer
-  return context.db.delete('customers', id);
 }
 
 // Export the handler with API utilities

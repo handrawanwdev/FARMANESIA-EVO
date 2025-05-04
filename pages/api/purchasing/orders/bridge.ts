@@ -4,7 +4,7 @@ import { authOptions } from '../../auth/[...nextauth]';
 
 /**
  * Bridge handler untuk API Purchase Orders
- * Mengalihkan request ke implementasi Prisma atau Sequelize berdasarkan flag USE_SEQUELIZE
+ * Implementasi dengan Sequelize
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -29,21 +29,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       status = '',
       startDate = '',
       endDate = '',
-      id = '' 
+      searchQuery = ''
     } = req.query;
 
-    // Cek penggunaan Sequelize
-    const useSequelize = process.env.USE_SEQUELIZE === 'true';
-    
-    if (useSequelize) {
-      // Arahkan ke implementasi Sequelize
-      console.log('[Purchase Orders API] Menggunakan Sequelize Adapter');
-      
-      const { getPurchaseOrders, getPurchaseOrderById } = require('../../../../server/sequelize/adapters/purchasing-adapter');
-      
-      // Jika ID disediakan, dapatkan purchase order berdasarkan ID
-      if (id) {
-        const purchaseOrder = await getPurchaseOrderById(id, tenantId);
+    // Import function dari Sequelize adapter
+    const { 
+      getPurchaseOrders,
+      getPurchaseOrderById,
+      createPurchaseOrder,
+      updatePurchaseOrderStatus
+    } = require('../../../../server/sequelize/adapters/purchasing-adapter');
+
+    // Handle berbagai request berdasarkan HTTP method
+    if (req.method === 'GET') {
+      // Jika ada ID spesifik, ambil satu PO
+      if (req.query.id) {
+        const purchaseOrder = await getPurchaseOrderById(req.query.id as string, tenantId);
+        
+        if (!purchaseOrder) {
+          return res.status(404).json({ error: 'Purchase order not found' });
+        }
         
         return res.status(200).json({
           purchaseOrder,
@@ -52,43 +57,71 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       }
       
-      // Jika tidak, dapatkan semua purchase orders dengan filter
+      // Jika tidak ada ID, ambil daftar PO dengan filter
       const purchaseOrders = await getPurchaseOrders(
-        tenantId, 
-        Number(limit), 
-        Number(offset), 
-        { 
-          supplierId: supplierId as string,
-          status: status as string,
-          startDate: startDate as string,
-          endDate: endDate as string
+        tenantId,
+        Number(limit),
+        Number(offset),
+        {
+          supplierId: supplierId as string || undefined,
+          status: status as string || undefined,
+          startDate: startDate as string || undefined,
+          endDate: endDate as string || undefined,
+          searchQuery: searchQuery as string || undefined
         }
       );
       
       return res.status(200).json({
-        purchaseOrders,
+        ...purchaseOrders,
         success: true,
-        adapter: 'sequelize',
-        total: purchaseOrders.length,
-        pagination: {
-          limit: Number(limit),
-          offset: Number(offset),
-          hasMore: purchaseOrders.length === Number(limit)
-        }
+        adapter: 'sequelize'
+      });
+    } else if (req.method === 'POST') {
+      // Buat purchase order baru
+      const poData = {
+        ...req.body,
+        tenantId
+      };
+      
+      const purchaseOrder = await createPurchaseOrder(poData);
+      
+      return res.status(201).json({
+        purchaseOrder,
+        success: true,
+        adapter: 'sequelize'
+      });
+    } else if (req.method === 'PATCH') {
+      // Update status purchase order
+      if (!req.query.id) {
+        return res.status(400).json({ error: 'Purchase order ID is required' });
+      }
+      
+      const { status } = req.body;
+      
+      if (!status) {
+        return res.status(400).json({ error: 'Status is required' });
+      }
+      
+      const purchaseOrder = await updatePurchaseOrderStatus(
+        req.query.id as string,
+        status,
+        tenantId
+      );
+      
+      return res.status(200).json({
+        purchaseOrder,
+        success: true,
+        adapter: 'sequelize'
       });
     } else {
-      // Arahkan ke implementasi Prisma (default)
-      console.log('[Purchase Orders API] Menggunakan Prisma');
-      const prismaHandler = require('../orders').default;
-      return prismaHandler(req, res);
+      return res.status(405).json({ error: 'Method not allowed' });
     }
   } catch (err: any) {
     console.error('Error handling purchase orders request:', err);
     return res.status(500).json({
       error: 'Internal Server Error',
       message: err.message,
-      success: false,
-      purchaseOrders: []
+      success: false
     });
   }
 }

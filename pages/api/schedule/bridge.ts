@@ -4,7 +4,7 @@ import { authOptions } from '../auth/[...nextauth]';
 
 /**
  * Bridge handler untuk API Schedule
- * Mengalihkan request ke implementasi Prisma atau Sequelize berdasarkan flag USE_SEQUELIZE
+ * Implementasi dengan Sequelize
  */
 
 // Tipe untuk handler API
@@ -17,23 +17,9 @@ export type ApiHandler = (req: NextApiRequest, res: NextApiResponse) => Promise<
 export function createBridge(handler: ApiHandler): ApiHandler {
   return async (req: NextApiRequest, res: NextApiResponse) => {
     try {
-      // Cek penggunaan Sequelize
-      const useSequelize = process.env.USE_SEQUELIZE === 'true';
-      
-      if (useSequelize) {
-        // Gunakan implementasi yang diberikan (Sequelize)
-        console.log('[Schedule API] Menggunakan Sequelize Adapter');
-        return handler(req, res);
-      } else {
-        // Gunakan implementasi default (Prisma)
-        console.log('[Schedule API] Menggunakan Prisma Adapter');
-        // Implementasi Prisma disini
-        // Catatan: Ini hanya placeholder, nantinya perlu diimplementasikan sesuai kebutuhan
-        return res.status(501).json({ 
-          error: 'Not Implemented', 
-          message: 'Prisma implementation for this endpoint is not yet available' 
-        });
-      }
+      // Selalu gunakan implementasi Sequelize
+      console.log('[Schedule API] Menggunakan Sequelize Adapter');
+      return handler(req, res);
     } catch (err: any) {
       console.error('Error in bridge handler:', err);
       return res.status(500).json({
@@ -61,19 +47,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Tenant ID is required' });
     }
 
-    // Cek penggunaan Sequelize
-    const useSequelize = process.env.USE_SEQUELIZE === 'true';
-    
-    if (useSequelize) {
-      // Arahkan ke implementasi Sequelize
-      console.log('[Schedule API] Menggunakan Sequelize Adapter');
-      return handleSequelizeRequest(req, res, tenantId, userId);
-    } else {
-      // Arahkan ke implementasi Prisma (default)
-      console.log('[Schedule API] Menggunakan Prisma');
-      const prismaHandler = require('./index').default;
-      return prismaHandler(req, res);
-    }
+    // Selalu menggunakan Sequelize
+    console.log('[Schedule API] Menggunakan Sequelize Adapter');
+    return handleSequelizeRequest(req, res, tenantId, userId);
   } catch (err: any) {
     console.error('Error handling schedule request:', err);
     return res.status(500).json({
@@ -82,6 +58,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       success: false
     });
   }
+}
+
+// Define types for the adapter functions
+interface ScheduleAdapter {
+  getSchedules: (tenantId: string, startDate: string, endDate: string, userId: string | null, type: string | null, limit: number, offset: number) => Promise<any>;
+  getScheduleById: (id: string, tenantId: string) => Promise<any>;
+  createSchedule: (scheduleData: any) => Promise<any>;
+  updateSchedule: (id: string, updateData: any, tenantId: string) => Promise<any>;
+  deleteSchedule: (id: string, tenantId: string) => Promise<any>;
+  getScheduleStatistics: (tenantId: string, period: string) => Promise<any>;
+  getUserSchedules: (userId: string, tenantId: string, startDate: string, endDate: string, limit: number, offset: number) => Promise<any>;
 }
 
 async function handleSequelizeRequest(
@@ -99,7 +86,7 @@ async function handleSequelizeRequest(
     deleteSchedule,
     getScheduleStatistics,
     getUserSchedules
-  } = require('../../../server/sequelize/adapters/schedule-adapter');
+  }: ScheduleAdapter = require('../../../server/sequelize/adapters/schedule-adapter');
 
   // Handle based on HTTP method
   if (req.method === 'GET') {
@@ -125,7 +112,7 @@ async function handleGetRequest(
   res: NextApiResponse, 
   tenantId: string,
   userId: string,
-  { getSchedules, getScheduleById, getScheduleStatistics, getUserSchedules }
+  { getSchedules, getScheduleById, getScheduleStatistics, getUserSchedules }: Pick<ScheduleAdapter, 'getSchedules' | 'getScheduleById' | 'getScheduleStatistics' | 'getUserSchedules'>
 ) {
   const { 
     id, 
@@ -214,7 +201,7 @@ async function handlePostRequest(
   res: NextApiResponse, 
   tenantId: string,
   userId: string,
-  { createSchedule }
+  { createSchedule }: Pick<ScheduleAdapter, 'createSchedule'>
 ) {
   const scheduleData = {
     ...req.body,
@@ -239,7 +226,7 @@ async function handlePutRequest(
   res: NextApiResponse, 
   tenantId: string,
   userId: string,
-  { updateSchedule }
+  { updateSchedule }: Pick<ScheduleAdapter, 'updateSchedule'>
 ) {
   const { id } = req.query;
   
@@ -264,7 +251,7 @@ async function handleDeleteRequest(
   res: NextApiResponse, 
   tenantId: string,
   userId: string,
-  { deleteSchedule }
+  { deleteSchedule }: Pick<ScheduleAdapter, 'deleteSchedule'>
 ) {
   const { id } = req.query;
   

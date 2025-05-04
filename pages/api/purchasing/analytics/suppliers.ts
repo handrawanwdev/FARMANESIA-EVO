@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import PurchasingService from '../../../../services/purchasingService';
 import { getServerSession } from 'next-auth';
+import { authOptions } from '../../auth/[...nextauth]';
 
 // Type definition sesuai dengan session Next-Auth di aplikasi
 interface SessionUser {
@@ -14,8 +14,6 @@ interface Session {
   user: SessionUser;
   expires: string;
 }
-
-const purchasingService = new PurchasingService();
 
 // Mock data sebagai fallback jika database query gagal
 const mockSupplierAnalytics = [
@@ -89,7 +87,7 @@ const mockSupplierAnalytics = [
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     // Authenticate
-    const session = await getServerSession({ req, res }) as Session | null;
+    const session = await getServerSession(req, res, authOptions) as Session | null;
     if (!session || !session.user) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
@@ -101,21 +99,36 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { supplierId } = req.query;
       
       try {
-        // Coba ambil data dari database terlebih dahulu
-        const analytics = await purchasingService.getSupplierAnalytics(
+        // Import adapter functions Sequelize
+        const { getSupplierAnalytics } = require('../../../../server/sequelize/adapters/purchasing-adapter');
+        
+        // Ambil data dari database menggunakan Sequelize
+        const analytics = await getSupplierAnalytics(
           tenantId, 
           typeof supplierId === 'string' ? supplierId : undefined
         );
         
         if (analytics && (Array.isArray(analytics) ? analytics.length > 0 : true)) {
-          return res.status(200).json(analytics);
+          return res.status(200).json({
+            success: true,
+            data: analytics,
+            adapter: 'sequelize'
+          });
         } else {
           // Jika tidak ada data dari database, gunakan data mock
           if (supplierId) {
             const mockData = mockSupplierAnalytics.find(s => s.supplierId === supplierId);
-            return res.status(200).json(mockData || null);
+            return res.status(200).json({
+              success: true,
+              data: mockData || null,
+              isMock: true
+            });
           } else {
-            return res.status(200).json(mockSupplierAnalytics);
+            return res.status(200).json({
+              success: true,
+              data: mockSupplierAnalytics,
+              isMock: true
+            });
           }
         }
       } catch (error: unknown) {
@@ -124,9 +137,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Jika terjadi error, gunakan data mock
         if (supplierId) {
           const mockData = mockSupplierAnalytics.find(s => s.supplierId === supplierId);
-          return res.status(200).json(mockData || null);
+          return res.status(200).json({
+            success: true,
+            data: mockData || null,
+            isMock: true,
+            error: error instanceof Error ? error.message : 'Unknown error'
+          });
         } else {
-          return res.status(200).json(mockSupplierAnalytics);
+          return res.status(200).json({
+            success: true,
+            data: mockSupplierAnalytics,
+            isMock: true,
+            error: error instanceof Error ? error.message : 'Unknown error'
+          });
         }
       }
     }

@@ -4,7 +4,7 @@ import { authOptions } from '../auth/[...nextauth]';
 
 /**
  * Bridge handler untuk modul revenue (pendapatan)
- * Dialihkan ke implementasi Prisma atau Sequelize berdasarkan flag USE_SEQUELIZE
+ * Implementasi dengan Sequelize
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -15,82 +15,62 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Unauthorized' });
     }
     
-    const tenantId = session?.user?.tenantId;
+    const tenantId = (session?.user as any)?.tenantId;
     
     if (!tenantId) {
       return res.status(400).json({ error: 'Tenant ID is required' });
     }
 
-    // Cek penggunaan Sequelize
-    const useSequelize = process.env.USE_SEQUELIZE === 'true';
+    // Selalu gunakan implementasi Sequelize
+    console.log('[Finance API] Menggunakan Sequelize Adapter untuk revenue');
+    // Gunakan adapter finance untuk revenues
+    const { getFinanceTransactions, getFinanceCategories } = require('../../../server/sequelize/adapters/finance-adapter');
     
-    if (useSequelize) {
-      // Arahkan ke implementasi Sequelize
-      console.log('[Finance API] Menggunakan Sequelize Adapter untuk revenue');
-      // Gunakan adapter finance untuk revenues
-      const { getFinanceTransactions, getFinanceCategories } = require('../../../server/sequelize/adapters/finance-adapter');
+    // Handle berdasarkan HTTP method
+    if (req.method === 'GET') {
+      // Proses query params
+      const { 
+        category, 
+        start_date, 
+        end_date, 
+        limit = 100, 
+        offset = 0 
+      } = req.query;
       
-      // Handle berbagai jenis request sesuai method
-      if (req.method === 'GET') {
-        const limit = parseInt(req.query.limit as string) || 100;
-        const offset = parseInt(req.query.offset as string) || 0;
-        const filters = {
-          type: 'INCOME',
-          startDate: req.query.startDate as string,
-          endDate: req.query.endDate as string,
-          category: req.query.category as string
-        };
+      try {
+        // Dapatkan transaksi pendapatan dengan filter
+        const revenues = await getFinanceTransactions(
+          tenantId,
+          'revenue',
+          category ? category as string : undefined,
+          start_date ? start_date as string : undefined,
+          end_date ? end_date as string : undefined,
+          Number(limit),
+          Number(offset)
+        );
         
-        // Get transactions dengan filter income
-        const transactions = await getFinanceTransactions(tenantId, limit, offset, filters);
-        // Get categories untuk income
-        const categories = await getFinanceCategories(tenantId, 'INCOME');
+        // Ambil kategori pendapatan
+        const categories = await getFinanceCategories(tenantId, 'revenue');
         
         return res.status(200).json({
-          transactions,
+          revenues,
           categories,
           success: true,
           adapter: 'sequelize'
         });
-      } else {
-        return res.status(405).json({ error: 'Method not allowed' });
+      } catch (dbError) {
+        console.error('Database error fetching revenues:', dbError);
+        throw new Error('Failed to fetch revenue data');
       }
     } else {
-      // Arahkan ke implementasi Prisma (default)
-      console.log('[Finance API] Menggunakan Prisma untuk revenue');
-      const prismaHandler = require('./revenue').default;
-      return prismaHandler(req, res);
+      return res.status(405).json({ error: 'Method Not Allowed' });
     }
   } catch (err: any) {
-    console.error('Error handling revenue request:', err);
+    console.error('Error handling revenue bridge request:', err);
     return res.status(500).json({
       error: 'Internal Server Error',
       message: err.message,
-      success: false,
-      // Fallback data dengan skema warna merah-oranye sesuai preferensi pengguna
-      fallback: {
-        summary: {
-          totalRevenue: 0,
-          previousPeriodRevenue: 0,
-          percentageChange: 0,
-          isIncrease: false,
-          largestCategory: '',
-          largestRevenue: ''
-        },
-        byPeriod: [
-          { period: 'Jan', revenue: 0, target: 0, color: '#f97316' }, 
-          { period: 'Feb', revenue: 0, target: 0, color: '#f97316' }, 
-          { period: 'Mar', revenue: 0, target: 0, color: '#f97316' }, 
-          { period: 'Apr', revenue: 0, target: 0, color: '#f97316' }, 
-          { period: 'Mei', revenue: 0, target: 0, color: '#f97316' }, 
-          { period: 'Jun', revenue: 0, target: 0, color: '#f97316' }
-        ],
-        byCategory: [
-          { name: 'Kategori 1', value: 0, percentage: 0, color: '#f97316' }, 
-          { name: 'Kategori 2', value: 0, percentage: 0, color: '#fb923c' }
-        ],
-        transactions: []
-      }
+      success: false
     });
   }
 }
