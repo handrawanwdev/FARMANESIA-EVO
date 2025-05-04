@@ -1,20 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import prisma from '@/lib/prismaClient';
-
-// Temporary auth options mock to avoid import issues
-const authOptions = {
-  callbacks: {
-    session: ({ session, token }: any) => ({
-      ...session,
-      user: {
-        ...session.user,
-        id: token?.sub,
-        tenantId: 'default-tenant'
-      }
-    })
-  }
-};
+import { authOptions } from '../../auth/[...nextauth]';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions);
@@ -24,7 +10,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // Extract tenant information from the session
-  const tenantId = session.user?.tenantId;
+  const tenantId = (session.user as any)?.tenantId;
   const { id } = req.query;
 
   // Validate ID
@@ -32,37 +18,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ error: 'Invalid integration ID' });
   }
 
+  // Import Sequelize adapter functions
+  const { 
+    getIntegrationById, 
+    updateIntegration, 
+    deleteIntegration 
+  } = require('../../../../server/sequelize/adapters/settings-adapter');
+
   try {
     // Check if integration exists and belongs to this tenant
-    const integration = await prisma.integration.findFirst({
-      where: {
-        id: id,
-        tenantId: tenantId
-      },
-      include: {
-        syncLogs: {
-          orderBy: {
-            syncTime: 'desc'
-          },
-          take: 3
-        }
-      }
-    });
+    const integration = await getIntegrationById(id, tenantId);
 
     if (!integration) {
       return res.status(404).json({ error: 'Integration not found' });
     }
 
-    // Sanitize the API key
-    const sanitizedIntegration = {
-      ...integration,
-      apiKey: '••••••••' + integration.apiKey.slice(-4)
-    };
-
     switch (req.method) {
       case 'GET':
         // Return the integration details
-        return res.status(200).json({ success: true, data: sanitizedIntegration });
+        return res.status(200).json({ 
+          success: true, 
+          data: integration,
+          adapter: 'sequelize'
+        });
 
       case 'PUT':
         try {
@@ -72,91 +50,84 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             description,
             apiEndpoint,
             apiKey,
+            webhookUrl,
             isActive,
-            syncFrequency
+            config
           } = req.body;
 
           // Validation
-          if (!name || !type || !apiEndpoint) {
-            return res.status(400).json({ error: 'Required fields missing' });
+          if (!name || !type) {
+            return res.status(400).json({ error: 'Name and type are required' });
+          }
+
+          // Prepare update data
+          const updateData: any = {
+            name,
+            type,
+            description,
+            apiEndpoint,
+            webhookUrl,
+            isActive,
+            config
+          };
+
+          // Only update API key if provided (to avoid overwriting with masked value)
+          if (apiKey && !apiKey.includes('••••')) {
+            updateData.apiKey = apiKey;
           }
 
           // Update the integration
-          const updatedIntegration = await prisma.integration.update({
-            where: {
-              id: id
-            },
-            data: {
-              name,
-              type,
-              description,
-              apiEndpoint,
-              // Only update API key if provided (to avoid overwriting with masked value)
-              ...(apiKey && !apiKey.includes('••••') ? { apiKey } : {}),
-              isActive,
-              syncFrequency,
-              lastUpdated: new Date()
-            },
-            include: {
-              syncLogs: {
-                orderBy: {
-                  syncTime: 'desc'
-                },
-                take: 3
-              }
-            }
-          });
-
-          // Sanitize the API key in the response
-          const sanitizedUpdatedIntegration = {
-            ...updatedIntegration,
-            apiKey: '••••••••' + updatedIntegration.apiKey.slice(-4)
-          };
-
-          return res.status(200).json({ success: true, data: sanitizedUpdatedIntegration });
-        } catch (error: any) {
-          console.error('Error updating integration:', error);
+          const updatedIntegration = await updateIntegration(id, updateData, tenantId);
           
-          // Handle duplicate integration name error
-          if (error.code === 'P2002') {
-            return res.status(409).json({ error: 'Integration with this name already exists' });
+          if (!updatedIntegration) {
+            return res.status(404).json({ error: 'Integration not found' });
           }
-          
-          return res.status(500).json({ error: 'Failed to update integration' });
+
+          return res.status(200).json({ 
+            success: true, 
+            data: updatedIntegration,
+            message: 'Integration updated successfully',
+            adapter: 'sequelize'
+          });
+        } catch (error) {
+          console.error('Error updating integration:', error);
+          return res.status(500).json({ 
+            error: 'Failed to update integration',
+            success: false
+          });
         }
 
       case 'DELETE':
-        // Check if integration has sync logs
-        const syncLogsCount = await prisma.integrationSyncLog.count({
-          where: {
-            integrationId: id
+        try {
+          // Delete the integration
+          const success = await deleteIntegration(id, tenantId);
+          
+          if (!success) {
+            return res.status(404).json({ error: 'Integration not found' });
           }
-        });
 
-        // Delete the sync logs if they exist
-        if (syncLogsCount > 0) {
-          await prisma.integrationSyncLog.deleteMany({
-            where: {
-              integrationId: id
-            }
+          return res.status(200).json({ 
+            success: true, 
+            message: 'Integration deleted successfully',
+            adapter: 'sequelize'
+          });
+        } catch (error) {
+          console.error('Error deleting integration:', error);
+          return res.status(500).json({ 
+            error: 'Failed to delete integration',
+            success: false
           });
         }
-
-        // Delete the integration
-        await prisma.integration.delete({
-          where: {
-            id: id
-          }
-        });
-
-        return res.status(200).json({ success: true, message: 'Integration deleted successfully' });
 
       default:
         res.setHeader('Allow', ['GET', 'PUT', 'DELETE']);
         return res.status(405).json({ error: `Method ${req.method} Not Allowed` });
     }
   } catch (error) {
-    console.error('Error handling integration request:', error);
-    return res.status(500).json({ error: 'Internal server error' });
+    console.error('Error processing integration request:', error);
+    return res.status(500).json({ 
+      error: 'Internal Server Error',
+      success: false
+    });
   }
 }

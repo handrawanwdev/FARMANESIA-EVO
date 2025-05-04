@@ -1,20 +1,17 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import prisma from '@/lib/prismaClient';
+import { authOptions } from '../../auth/[...nextauth]';
 
-// Temporary auth options mock to avoid import issues
-const authOptions = {
-  callbacks: {
-    session: ({ session, token }: any) => ({
-      ...session,
-      user: {
-        ...session.user,
-        id: token?.sub,
-        tenantId: 'default-tenant'
-      }
-    })
-  }
-};
+// Tipe untuk Integration
+interface Integration {
+  id: string;
+  name: string;
+  type: string;
+  apiEndpoint?: string;
+  apiKey?: string;
+  isActive: boolean;
+  config?: any;
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions);
@@ -24,12 +21,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // Extract tenant information from the session
-  const tenantId = session.user?.tenantId;
+  const tenantId = (session.user as any)?.tenantId;
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: `Method ${req.method} Not Allowed` });
   }
+
+  // Import Sequelize adapter functions
+  const { 
+    getIntegrationById, 
+    logSync 
+  } = require('../../../../server/sequelize/adapters/settings-adapter');
 
   try {
     const { id } = req.body;
@@ -40,94 +43,164 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Check if integration exists, is active, and belongs to this tenant
-    const integration = await prisma.integration.findFirst({
-      where: {
-        id: id,
-        tenantId: tenantId
-      }
-    });
+    const integration = await getIntegrationById(id, tenantId);
 
     if (!integration) {
       return res.status(404).json({ error: 'Integration not found' });
     }
 
     if (!integration.isActive) {
-      return res.status(400).json({ error: 'Cannot sync inactive integration. Please activate it first.' });
+      return res.status(400).json({ error: 'Integration is not active' });
     }
 
-    // In a real implementation, we would call the actual integration API here
-    // For demonstration purposes, we'll simulate a sync process with random success rate
+    // Perform synchronization based on integration type
+    let syncResult;
+    let syncStatus = 'success';
+    let syncDetails = {};
 
-    const syncSuccess = Math.random() > 0.2; // 80% success rate
-    const recordsProcessed = syncSuccess ? Math.floor(Math.random() * 100) + 1 : 0;
-    const syncStatus = syncSuccess ? 'Success' : 'Failed';
-    const syncMessage = syncSuccess 
-      ? `Successfully synced ${recordsProcessed} records` 
-      : 'Failed to connect to external service';
+    switch (integration.type) {
+      case 'erp':
+        // Simulate ERP synchronization
+        syncResult = await simulateERPSync(integration);
+        syncStatus = syncResult.status;
+        syncDetails = syncResult.details;
+        break;
+        
+      case 'accounting':
+        // Simulate accounting synchronization
+        syncResult = await simulateAccountingSync(integration);
+        syncStatus = syncResult.status;
+        syncDetails = syncResult.details;
+        break;
+        
+      case 'crm':
+        // Simulate CRM synchronization
+        syncResult = await simulateCRMSync(integration);
+        syncStatus = syncResult.status;
+        syncDetails = syncResult.details;
+        break;
+        
+      default:
+        // Generic synchronization for other types
+        syncResult = await simulateGenericSync(integration);
+        syncStatus = syncResult.status;
+        syncDetails = syncResult.details;
+    }
 
-    // Create a sync log entry
-    const syncLog = await prisma.integrationSyncLog.create({
+    // Log the synchronization with Sequelize adapter
+    const syncLog = await logSync(id, syncStatus, syncDetails, tenantId);
+
+    // Get the updated integration with the latest sync information
+    const updatedIntegration = await getIntegrationById(id, tenantId);
+
+    return res.status(200).json({
+      success: true,
       data: {
-        integration: {
-          connect: {
-            id: id
-          }
-        },
-        syncTime: new Date(),
-        status: syncStatus,
-        message: syncMessage,
-        recordsProcessed: recordsProcessed,
-        detailedLog: syncSuccess 
-          ? `Started sync at ${new Date().toISOString()}\nProcessed ${recordsProcessed} records\nSync completed successfully` 
-          : `Started sync at ${new Date().toISOString()}\nConnection error: Could not establish connection to ${integration.apiEndpoint}\nSync failed`,
-        tenant: {
-          connect: {
-            id: tenantId
-          }
-        }
-      }
-    });
-
-    // Update the integration's lastSync timestamp
-    const updatedIntegration = await prisma.integration.update({
-      where: {
-        id: id
+        integration: updatedIntegration,
+        syncLog
       },
-      data: {
-        lastSync: new Date(),
-        lastUpdated: new Date()
-      },
-      include: {
-        syncLogs: {
-          orderBy: {
-            syncTime: 'desc'
-          },
-          take: 5
-        }
-      }
-    });
-
-    // Sanitize the API key
-    const sanitizedIntegration = {
-      ...updatedIntegration,
-      apiKey: '••••••••' + updatedIntegration.apiKey.slice(-4)
-    };
-
-    return res.status(200).json({ 
-      success: syncSuccess, 
-      data: {
-        integration: sanitizedIntegration,
-        syncResult: {
-          status: syncStatus,
-          message: syncMessage,
-          recordsProcessed: recordsProcessed,
-          syncTime: syncLog.syncTime,
-          id: syncLog.id
-        }
-      }
+      message: `Synchronization ${syncStatus === 'success' ? 'completed' : 'completed with issues'}`,
+      adapter: 'sequelize'
     });
   } catch (error) {
     console.error('Error syncing integration:', error);
-    return res.status(500).json({ error: 'Failed to sync integration' });
+    return res.status(500).json({
+      error: 'Failed to synchronize integration',
+      success: false,
+      // Fallback data with red-orange color scheme consistent with user preferences
+      fallback: {
+        theme: {
+          primary: '#ef4444', // Red-500
+          secondary: '#f97316' // Orange-500
+        },
+        status: 'error',
+        message: 'Synchronization failed due to server error'
+      }
+    });
   }
+}
+
+// Simulated synchronization functions
+async function simulateERPSync(integration: Integration) {
+  // Simulate ERP sync with delay
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  
+  // 80% chance of success
+  const success = Math.random() < 0.8;
+  
+  return {
+    status: success ? 'success' : 'error',
+    details: {
+      timestamp: new Date().toISOString(),
+      items: {
+        products: success ? 246 : 0,
+        categories: success ? 18 : 0,
+        suppliers: success ? 37 : 0
+      },
+      errors: success ? [] : ['Network timeout', 'Authentication failed']
+    }
+  };
+}
+
+async function simulateAccountingSync(integration: Integration) {
+  // Simulate accounting sync with delay
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  
+  // 85% chance of success
+  const success = Math.random() < 0.85;
+  
+  return {
+    status: success ? 'success' : 'error',
+    details: {
+      timestamp: new Date().toISOString(),
+      items: {
+        invoices: success ? 128 : 0,
+        transactions: success ? 394 : 0,
+        accounts: success ? 26 : 0
+      },
+      errors: success ? [] : ['API rate limit exceeded']
+    }
+  };
+}
+
+async function simulateCRMSync(integration: Integration) {
+  // Simulate CRM sync with delay
+  await new Promise(resolve => setTimeout(resolve, 1800));
+  
+  // 75% chance of success, 15% chance of partial success
+  const rand = Math.random();
+  const success = rand < 0.75;
+  const partial = rand >= 0.75 && rand < 0.9;
+  
+  return {
+    status: success ? 'success' : (partial ? 'partial' : 'error'),
+    details: {
+      timestamp: new Date().toISOString(),
+      items: {
+        customers: success ? 532 : (partial ? 348 : 0),
+        orders: success ? 967 : (partial ? 621 : 0),
+        campaigns: success ? 12 : (partial ? 8 : 0)
+      },
+      errors: success ? [] : (partial ? ['Some customer data unavailable'] : ['Service unavailable'])
+    }
+  };
+}
+
+async function simulateGenericSync(integration: Integration) {
+  // Simulate generic sync with delay
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  
+  // 90% chance of success
+  const success = Math.random() < 0.9;
+  
+  return {
+    status: success ? 'success' : 'error',
+    details: {
+      timestamp: new Date().toISOString(),
+      items: {
+        records: success ? 156 : 0
+      },
+      errors: success ? [] : ['Unknown error occurred']
+    }
+  };
 }

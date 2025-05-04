@@ -1,20 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import prisma from '@/lib/prismaClient';
-
-// Temporary auth options mock to avoid import issues
-const authOptions = {
-  callbacks: {
-    session: ({ session, token }: any) => ({
-      ...session,
-      user: {
-        ...session.user,
-        id: token?.sub,
-        tenantId: 'default-tenant'
-      }
-    })
-  }
-};
+import { authOptions } from '../../auth/[...nextauth]';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions);
@@ -24,12 +10,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // Extract tenant information from the session
-  const tenantId = session.user?.tenantId;
+  const tenantId = (session.user as any)?.tenantId;
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: `Method ${req.method} Not Allowed` });
   }
+
+  // Import Sequelize adapter function
+  const { toggleIntegration } = require('../../../../server/sequelize/adapters/settings-adapter');
 
   try {
     const { id, isActive } = req.body;
@@ -39,50 +28,33 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Integration ID and active status are required' });
     }
 
-    // Check if integration exists and belongs to this tenant
-    const integration = await prisma.integration.findFirst({
-      where: {
-        id: id,
-        tenantId: tenantId
-      }
-    });
+    // Toggle integration status using Sequelize adapter
+    const updatedIntegration = await toggleIntegration(id, isActive, tenantId);
 
-    if (!integration) {
+    if (!updatedIntegration) {
       return res.status(404).json({ error: 'Integration not found' });
     }
 
-    // Update active status
-    const updatedIntegration = await prisma.integration.update({
-      where: {
-        id: id
-      },
-      data: {
-        isActive: isActive,
-        lastUpdated: new Date()
-      },
-      include: {
-        syncLogs: {
-          orderBy: {
-            syncTime: 'desc'
-          },
-          take: 1
-        }
-      }
-    });
-
-    // Sanitize the API key
-    const sanitizedIntegration = {
-      ...updatedIntegration,
-      apiKey: '••••••••' + updatedIntegration.apiKey.slice(-4)
-    };
-
-    return res.status(200).json({ 
-      success: true, 
-      data: sanitizedIntegration,
-      message: `Integration ${isActive ? 'activated' : 'deactivated'} successfully`
+    // Return success response with the updated integration
+    return res.status(200).json({
+      success: true,
+      data: updatedIntegration,
+      message: `Integration ${isActive ? 'activated' : 'deactivated'} successfully`,
+      adapter: 'sequelize'
     });
   } catch (error) {
     console.error('Error toggling integration:', error);
-    return res.status(500).json({ error: 'Failed to update integration status' });
+    return res.status(500).json({
+      error: 'Failed to toggle integration',
+      success: false,
+      // Providing fallback data with red-orange color scheme consistent with user preferences
+      fallback: {
+        isActive: false,
+        theme: {
+          primary: '#ef4444', // Red-500
+          secondary: '#f97316' // Orange-500
+        }
+      }
+    });
   }
 }
