@@ -215,23 +215,32 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
       
       // Create message text
       const message = `*STRUK PEMBAYARAN* - ${transactionData.receiptNumber}\n\n` +
-        `Transaksi Anda telah selesai. Silakan lihat PDF struk pembayaran terlampir.\n\n` +
-        `Terima kasih telah berbelanja di ${receiptSettings.headerText}!\n` +
-        `${receiptSettings.footerText}`;
+        `Tanggal: ${transactionData.date}\n` +
+        `Kasir: ${transactionData.cashier}\n` +
+        (customer ? `Pelanggan: ${customer.name}\n` : '') +
+        `\n*DETAIL PEMBELIAN*\n` +
+        transactionData.items.map(item => 
+          `${item.quantity}x ${item.name} @ ${item.price.toLocaleString('id-ID')} = ${item.subtotal.toLocaleString('id-ID')}`
+        ).join('\n') +
+        `\n\nSubtotal: ${transactionData.subtotal.toLocaleString('id-ID')}\n` +
+        `Diskon: ${transactionData.discount.toLocaleString('id-ID')}\n` +
+        `Pajak: ${transactionData.tax.toLocaleString('id-ID')}\n` +
+        `Total: ${transactionData.total.toLocaleString('id-ID')}\n` +
+        `\nMetode Pembayaran: ${transactionData.paymentMethod}\n` +
+        (paymentMethod === 'CASH' ? 
+          `Diterima: ${transactionData.amountPaid.toLocaleString('id-ID')}\n` +
+          `Kembalian: ${transactionData.change.toLocaleString('id-ID')}\n` : '') +
+        `\n${receiptSettings.footerText}`;
       
       // Generate the PDF
       const pdfBlob = await createReceiptPdf(transactionData);
       
-      // Create a link to download the PDF manually if needed
+      // Create a link to download the PDF
       const pdfUrl = URL.createObjectURL(pdfBlob);
       setPdfLink(pdfUrl);
       
       // Encode message for URL
       const encodedMessage = encodeURIComponent(message);
-      
-      // Create a form to send the file (WhatsApp Web doesn't directly support file attachments via URL)
-      const formData = new FormData();
-      formData.append('file', pdfBlob, `struk-${transactionData.receiptNumber}.pdf`);
       
       // Open WhatsApp with the text message
       window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
@@ -239,9 +248,6 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
       // Hide input after sending
       setShowWhatsAppInput(false);
       setIsGeneratingPdf(false);
-      
-      // Show instruction to the user
-      alert('Struk telah disiapkan sebagai PDF. Silakan download dan lampirkan file PDF struk secara manual ke WhatsApp Anda.');
     } catch (error) {
       console.error('Error in sendWhatsAppMessage:', error);
       setIsGeneratingPdf(false);
@@ -252,47 +258,167 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   // Function to create receipt PDF
   const createReceiptPdf = async (transactionData: any) => {
     try {
-      // Find the receipt component in the DOM
+      // Temukan elemen receipt preview
       const receiptElement = document.querySelector('.receipt-preview');
       
       if (!receiptElement) {
         throw new Error('Receipt element not found');
       }
       
-      // Use html2canvas to generate the receipt image
-      const canvas = await html2canvas(receiptElement as HTMLElement, {
-        scale: 2, // Higher scale for better quality
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff'
+      // Buat clone dari receipt element untuk diproses
+      const receiptClone = receiptElement.cloneNode(true) as HTMLElement;
+      
+      // Persiapkan container untuk menampung clone dengan ukuran yang sama persis
+      const containerDiv = document.createElement('div');
+      containerDiv.style.position = 'absolute';
+      containerDiv.style.top = '-9999px';
+      containerDiv.style.left = '0';
+      containerDiv.style.width = '265px'; // Lebar tetap sesuai struk preview
+      containerDiv.style.backgroundColor = 'white';
+      containerDiv.style.fontFamily = 'Courier New, monospace';
+      containerDiv.style.padding = '0';
+      containerDiv.style.margin = '0';
+      
+      // Tambahkan clone ke container
+      containerDiv.appendChild(receiptClone);
+      document.body.appendChild(containerDiv);
+      
+      // Pastikan gaya yang tepat pada elemen clone
+      Array.from(receiptClone.querySelectorAll('*')).forEach((el) => {
+        if (el instanceof HTMLElement) {
+          el.style.fontFamily = 'Courier New, monospace';
+          // Pastikan tidak ada overflow yang terpotong
+          el.style.overflow = 'visible';
+        }
       });
       
-      // Calculate dimensions to maintain aspect ratio
-      const imgWidth = 210; // A4 width in mm (standard PDF width)
-      const pageHeight = 297; // A4 height in mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      // Beri waktu untuk rendering yang tepat
+      await new Promise(resolve => setTimeout(resolve, 100));
       
-      // Create a new jsPDF instance
-      const pdf = new jsPDF('p', 'mm', 'a4');
+      // Ambil gambar dari elemen yang sudah disiapkan
+      const canvas = await html2canvas(receiptClone, {
+        scale: 2, // Skala lebih tinggi untuk kualitas lebih baik
+        logging: false,
+        backgroundColor: 'white',
+        windowWidth: 265, // Pastikan ukuran window sama
+        width: 265,
+        height: receiptClone.scrollHeight || receiptElement.scrollHeight,
+        useCORS: true,
+        allowTaint: true,
+        onclone: (document, element) => {
+          // Pastikan semua gaya terwarisi dengan benar
+          element.style.width = '265px';
+          element.style.height = 'auto';
+          element.style.maxHeight = 'none';
+        }
+      });
       
-      // Add the receipt image to the PDF
+      // Hitung dimensi untuk thermal printer 80mm
+      const paperWidthMm = 80; // Lebar standar printer thermal 80mm
+      const canvasAspectRatio = canvas.height / canvas.width;
+      const paperHeightMm = paperWidthMm * canvasAspectRatio;
+      
+      // Buat PDF dengan ukuran yang tepat
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: [paperWidthMm, paperHeightMm + 2] // Tambah 2mm untuk margin aman
+      });
+      
+      // Tambahkan gambar ke PDF
       pdf.addImage(
-        canvas.toDataURL('image/png'), 
-        'PNG', 
-        0, 
-        0, 
-        imgWidth, 
-        imgHeight
+        canvas.toDataURL('image/png', 1.0), // Kualitas maksimum
+        'PNG',
+        0, // X position
+        1, // Y position - sedikit margin atas
+        paperWidthMm,
+        paperHeightMm
       );
       
-      // Save the PDF as a blob
-      const pdfBlob = pdf.output('blob');
+      // Bersihkan elemen temporary
+      document.body.removeChild(containerDiv);
       
-      return pdfBlob;
+      // Simpan PDF
+      return pdf.output('blob');
+      
     } catch (error) {
       console.error('Error generating PDF:', error);
-      alert('Gagal membuat PDF struk. Silakan coba lagi.');
-      return new Blob(); // Empty blob as fallback
+      
+      try {
+        // Fallback method: gunakan pendekatan yang lebih sederhana
+        console.log('Trying fallback PDF generation method...');
+        
+        // Buat PDF dengan format A6 (mirip receipt)
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a6'
+        });
+        
+        // Buat text content berdasarkan data transaksi
+        let y = 10;
+        
+        // Header
+        pdf.setFontSize(12);
+        pdf.setFont('courier', 'bold');
+        pdf.text(receiptSettings.headerText || 'FARMANESIA APOTEK', 10, y);
+        y += 5;
+        
+        pdf.setFontSize(10);
+        pdf.setFont('courier', 'normal');
+        if (receiptSettings.storeAddress) {
+          pdf.text(receiptSettings.storeAddress, 10, y);
+          y += 5;
+        }
+        
+        pdf.text('-'.repeat(30), 10, y); y += 5;
+        
+        pdf.text(`No: ${transactionData.receiptNumber || generateReceiptNumber()}`, 10, y); y += 5;
+        pdf.text(`Tanggal: ${new Date().toLocaleString('id-ID')}`, 10, y); y += 5;
+        pdf.text(`Kasir: Admin`, 10, y); y += 5;
+        
+        if (transactionData.customer) {
+          pdf.text(`Pelanggan: ${transactionData.customer.name}`, 10, y); y += 5;
+        }
+        
+        pdf.text('-'.repeat(30), 10, y); y += 5;
+        pdf.text('DETAIL PEMBELIAN:', 10, y); y += 5;
+        
+        // Items
+        transactionData.items.forEach((item: any) => {
+          pdf.text(`${item.quantity}x ${item.name}`, 10, y); y += 4;
+          pdf.text(`     ${item.price.toLocaleString('id-ID')} = ${item.subtotal.toLocaleString('id-ID')}`, 10, y); y += 5;
+        });
+        
+        pdf.text('-'.repeat(30), 10, y); y += 5;
+        
+        // Summary
+        pdf.text(`Subtotal: ${transactionData.subtotal.toLocaleString('id-ID')}`, 10, y); y += 5;
+        pdf.text(`Diskon: ${transactionData.discount.toLocaleString('id-ID')}`, 10, y); y += 5;
+        pdf.text(`Pajak: ${transactionData.tax.toLocaleString('id-ID')}`, 10, y); y += 5;
+        pdf.text(`TOTAL: ${transactionData.total.toLocaleString('id-ID')}`, 10, y); y += 7;
+        
+        // Payment
+        const payMethod = transactionData.paymentMethod === 'CASH' ? 'Tunai' : 
+                        transactionData.paymentMethod === 'CARD' ? 'Kartu' : 
+                        transactionData.paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet';
+        
+        pdf.text(`Metode Pembayaran: ${payMethod}`, 10, y); y += 5;
+        
+        if (transactionData.paymentMethod === 'CASH') {
+          pdf.text(`Diterima: ${transactionData.amountPaid.toLocaleString('id-ID')}`, 10, y); y += 5;
+          pdf.text(`Kembalian: ${transactionData.change.toLocaleString('id-ID')}`, 10, y); y += 5;
+        }
+        
+        y += 5;
+        pdf.text(receiptSettings.footerText || 'Terima kasih telah berbelanja!', 10, y);
+        
+        return pdf.output('blob');
+      } catch (fallbackError) {
+        console.error('Even fallback PDF failed:', fallbackError);
+        alert('Gagal membuat PDF struk. Silakan gunakan fitur cetak langsung.');
+        return new Blob(['Error creating PDF'], { type: 'application/pdf' });
+      }
     }
   };
   
@@ -671,7 +797,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               </div>
               
               <div className="mt-auto">
-                <div className="flex space-x-3 mb-4">
+                <div className="flex space-x-4 mb-4">
                   <button 
                     className="flex-1 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center justify-center"
                     onClick={handlePrintReceipt}
@@ -684,14 +810,14 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                     <a 
                       href={pdfLink} 
                       download={`struk-${receiptNumber}.pdf`}
-                      className="flex-1 py-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium flex items-center justify-center"
+                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white font-medium flex items-center justify-center"
                     >
                       <FaFilePdf className="mr-2" />
                       Download PDF
                     </a>
                   ) : (
                     <button
-                      className="flex-1 py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center"
+                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white font-medium flex items-center justify-center"
                       onClick={handleWhatsAppSend}
                       disabled={isGeneratingPdf}
                     >
@@ -703,12 +829,58 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                       ) : (
                         <>
                           <FaWhatsapp className="mr-2" />
-                          Kirim ke WhatsApp
+                          Buat Struk PDF
                         </>
                       )}
                     </button>
                   )}
                 </div>
+                
+                {pdfLink && (
+                  <div className="mb-4">
+                    <div className="p-3 border border-red-100 rounded-lg bg-red-50 mb-3">
+                      <p className="text-sm text-gray-700">
+                        <span className="font-medium text-red-600">Petunjuk:</span> PDF struk telah siap. Silakan:
+                      </p>
+                      <ol className="ml-5 mt-1 text-sm text-gray-700 list-decimal">
+                        <li>Klik tombol "Download PDF" untuk menyimpan struk</li>
+                        <li>Buka WhatsApp dengan tombol di bawah</li>
+                        <li>Lampirkan PDF struk yang telah didownload ke chat WhatsApp</li>
+                      </ol>
+                    </div>
+                    
+                    <button
+                      className="w-full py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium flex items-center justify-center"
+                      onClick={() => {
+                        // Get the phone number
+                        let phoneNumber = '';
+                        if (customer && customer.phone) {
+                          phoneNumber = customer.phone;
+                        } else if (whatsappNumber) {
+                          // Clean and format phone number
+                          phoneNumber = whatsappNumber.replace(/\D/g, '');
+                          
+                          // Add country code if not present
+                          if (phoneNumber.startsWith('0')) {
+                            phoneNumber = '62' + phoneNumber.substring(1);
+                          } else if (!phoneNumber.startsWith('62')) {
+                            phoneNumber = '62' + phoneNumber;
+                          }
+                        }
+                        
+                        // Open WhatsApp
+                        if (phoneNumber) {
+                          window.open(`https://wa.me/${phoneNumber}`, '_blank');
+                        } else {
+                          window.open('https://web.whatsapp.com/', '_blank');
+                        }
+                      }}
+                    >
+                      <FaWhatsapp className="mr-2" />
+                      Buka WhatsApp
+                    </button>
+                  </div>
+                )}
                 
                 {/* WhatsApp Number Input */}
                 {showWhatsAppInput && (
