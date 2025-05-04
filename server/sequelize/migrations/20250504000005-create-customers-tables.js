@@ -150,21 +150,52 @@ module.exports = {
     });
 
     // Menambahkan indeks untuk pencarian yang lebih cepat
-    await queryInterface.addIndex('customers', ['name'], {
-      name: 'customers_name_idx'
-    });
+    try {
+      await queryInterface.addIndex('customers', ['name'], {
+        name: 'customers_name_idx',
+        ifNotExists: true
+      });
+    } catch (error) {
+      console.log('Index customers_name_idx might already exist, skipping...');
+    }
 
-    await queryInterface.addIndex('customers', ['phone'], {
-      name: 'customers_phone_idx'
-    });
+    try {
+      await queryInterface.addIndex('customers', ['phone'], {
+        name: 'customers_phone_idx',
+        ifNotExists: true
+      });
+    } catch (error) {
+      console.log('Index customers_phone_idx might already exist, skipping...');
+    }
 
-    await queryInterface.addIndex('customers', ['email'], {
-      name: 'customers_email_idx'
-    });
+    try {
+      await queryInterface.addIndex('customers', ['email'], {
+        name: 'customers_email_idx',
+        ifNotExists: true
+      });
+    } catch (error) {
+      console.log('Index customers_email_idx might already exist, skipping...');
+    }
 
-    await queryInterface.addIndex('customers', ['member_number'], {
-      name: 'customers_member_number_idx'
-    });
+    // Check if member_number column exists before creating index
+    const hasColumn = await queryInterface.sequelize.query(
+      `SELECT EXISTS (
+        SELECT FROM information_schema.columns 
+        WHERE table_name = 'customers' AND column_name = 'member_number'
+      )`,
+      { type: queryInterface.sequelize.QueryTypes.SELECT }
+    );
+
+    if (hasColumn[0].exists) {
+      try {
+        await queryInterface.addIndex('customers', ['member_number'], {
+          name: 'customers_member_number_idx',
+          ifNotExists: true
+        });
+      } catch (error) {
+        console.log('Index customers_member_number_idx might already exist, skipping...');
+      }
+    }
   },
 
   async down(queryInterface, Sequelize) {
