@@ -81,117 +81,118 @@ flowchart TD
 
 ### Level 0 DFD - Schedules Service
 
-```
-+----------------+       +---------------------+       +----------------+
-|                |       |                     |       |                |
-|     Admin      +------>+  Schedules Service  +------>+   Database     |
-|                |       |                     |       |                |
-+----------------+       +----------+----------+       +----------------+
-        ^                            |
-        |                            v
-        |                 +----------+----------+
-        |                 |                     |
-        +-----------------+  Customers Service  |
-                          |                     |
-                          +---------------------+
+```mermaid
+flowchart TD
+    Admin[Admin/Staff] <--> SchedulesService[Schedules Service]
+    SchedulesService <--> Database[(Schedules Database)]
+    SchedulesService <--> CustomersService[Customers Service]
+    
+    style SchedulesService fill:#f96,stroke:#f63
 ```
 
 ### Level 1 DFD - Schedules Service
 
-```
-                                  +----------------+
-                                  |                |
-                  +-------------->+  Employee DB   |
-                  |               |                |
-                  |               +----------------+
-                  |
-+----------------+|              +----------------+
-|                ||              |                |
-|  Admin/Staff   +-------------->+  Schedule DB   |
-|                |               |                |
-+-------+--------+               +----------------+
-        |
-        |                        +----------------+
-        |                        |                |
-        +----------------------->+  Service DB    |
-        |                        |                |
-        |                        +----------------+
-        |
-        |                        +----------------+
-        |                        |                |
-        +----------------------->+ Appointment DB |
-        |                        |                |
-        |                        +----------------+
-        |
-        |                        +---------------------+
-        |                        |                     |
-        +----------------------->+  Customers Service  |
-                                 |                     |
-                                 +---------------------+
+```mermaid
+flowchart TD
+    Admin[Admin/Staff] --> ManageEmployees[Manage Employees]
+    Admin --> ManageSchedules[Manage Schedules]
+    Admin --> ManageServices[Manage Services]
+    Admin --> ManageAppointments[Manage Appointments]
+    
+    ManageEmployees --> EmployeeDB[(Employee DB)]
+    ManageSchedules --> ScheduleDB[(Schedule DB)]
+    ManageServices --> ServiceDB[(Service DB)]
+    ManageAppointments --> AppointmentDB[(Appointment DB)]
+    
+    AppointmentDB <--> IntegrationAPI[Integration API]
+    IntegrationAPI <--> CustomersService[Customers Service]
+    
+    ManageAppointments --> AvailabilityCheck[Check Availability]
+    AvailabilityCheck --> ScheduleDB
+    AvailabilityCheck --> EmployeeDB
+    
+    style ManageAppointments fill:#f96,stroke:#f63
+    style IntegrationAPI fill:#f96,stroke:#f63
+    style AvailabilityCheck fill:#f96,stroke:#f63
 ```
 
 ## Entity Relationship Diagram (ERD)
 
-```
-+---------------+       +--------------------+
-|   Employee    |       |  EmployeeSchedule  |
-+---------------+       +--------------------+
-| id            |       | id                 |
-| tenant_id     |       | employee_id        |
-| name          |<----->| date               |
-| role          |       | shift              |
-| email         |       | start_time         |
-| phone         |       | end_time           |
-| address       |       | created_at         |
-| user_id       |       | updated_at         |
-| status        |       +--------------------+
-| created_at    |                ^
-| updated_at    |                |
-+---------------+                |
-                                 |
-+---------------+       +--------------------+
-|   Service     |       |  ScheduleExchange  |
-+---------------+       +--------------------+
-| id            |       | id                 |
-| tenant_id     |       | requested_by       |
-| name          |       | requested_to       |
-| description   |       | original_schedule  |
-| duration      |       | target_schedule    |
-| price         |<------| status             |
-| required_role |       | reason             |
-| is_active     |       | response_note      |
-| created_at    |       | created_at         |
-| updated_at    |       | updated_at         |
-+------^--------+       +--------------------+
-       |
-       |
-+------+---------+
-|   Appointment  |
-+----------------+
-| id             |
-| tenant_id      |
-| customer_id    |
-| employee_id    |
-| service_id     |
-| scheduled_date |
-| duration       |
-| status         |
-| notes          |
-| created_by     |
-| created_at     |
-| updated_at     |
-+----------------+
-        |
-        v
-+----------------+
-|    Customer    |
-+----------------+
-| id             |
-| name           |
-| email          |
-| phone          |
-| ...            |
-+----------------+
+```mermaid
+erDiagram
+    Employee ||--o{ EmployeeSchedule : has
+    Employee ||--o{ Appointment : assigned_to
+    Employee ||--o{ ScheduleExchange : requested_by
+    Employee ||--o{ ScheduleExchange : requested_to
+    Service ||--o{ Appointment : used_in
+    EmployeeSchedule ||--o{ ScheduleExchange : original
+    EmployeeSchedule ||--o{ ScheduleExchange : target
+    
+    Employee {
+        int id PK
+        int tenant_id
+        string name
+        enum role
+        string email UK
+        string phone
+        string address
+        int user_id FK
+        enum status
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    EmployeeSchedule {
+        int id PK
+        int employee_id FK
+        date date
+        enum shift
+        time start_time
+        time end_time
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    Service {
+        int id PK
+        int tenant_id
+        string name
+        string description
+        int duration
+        decimal price
+        enum required_role
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    Appointment {
+        int id PK
+        int tenant_id
+        int customer_id FK
+        int employee_id FK
+        int service_id FK
+        datetime scheduled_date
+        int duration
+        enum status
+        string notes
+        int created_by
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    ScheduleExchange {
+        int id PK
+        int requested_by FK
+        int requested_to FK
+        int original_schedule FK
+        int target_schedule FK
+        enum status
+        string reason
+        string response_note
+        timestamp created_at
+        timestamp updated_at
+    }
 ```
 
 ## Struktur Tabel Database

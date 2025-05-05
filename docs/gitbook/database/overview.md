@@ -20,6 +20,49 @@ Arsitektur database FARMANESIA-EVO mengikuti prinsip-prinsip berikut:
    - Eventual consistency untuk data yang dibagikan antar service
    - Saga pattern untuk transaksi yang melibatkan multiple service
 
+```mermaid
+flowchart TD
+    subgraph "Microservices"
+        CS[Customers Service]
+        SS[Schedules Service]
+        FS[Finance Service]
+        IS[Inventory Service]
+        PS[Purchasing Service]
+        POS[POS Service]
+    end
+    
+    subgraph "Databases"
+        CDB[(Customers DB)]
+        SDB[(Schedules DB)]
+        FDB[(Finance DB)]
+        IDB[(Inventory DB)]
+        PDB[(Purchasing DB)]
+        POSDB[(POS DB)]
+    end
+    
+    Redis[(Redis Cache)]
+    
+    CS --> CDB
+    SS --> SDB
+    FS --> FDB
+    IS --> IDB
+    PS --> PDB
+    POS --> POSDB
+    
+    CS -.-> Redis
+    SS -.-> Redis
+    FS -.-> Redis
+    IS -.-> Redis
+    PS -.-> Redis
+    POS -.-> Redis
+    
+    style CS fill:#f96,stroke:#f63
+    style SS fill:#f96,stroke:#f63
+    style Redis fill:#fc9,stroke:#f63
+    style CDB fill:#99f,stroke:#66f
+    style SDB fill:#99f,stroke:#66f
+```
+
 ![Database Architecture](../assets/database-architecture.png)
 
 ## Database Initialization

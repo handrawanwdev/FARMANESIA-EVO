@@ -88,92 +88,89 @@ flowchart TD
 
 ### Level 0 DFD - Customers Service
 
-```
-+----------------+       +---------------------+       +----------------+
-|                |       |                     |       |                |
-|     Admin      +------>+  Customers Service  +------>+   Database     |
-|                |       |                     |       |                |
-+----------------+       +----------+----------+       +----------------+
-                                    |
-                                    v
-                         +----------+----------+
-                         |                     |
-                         |  Schedules Service  |
-                         |                     |
-                         +---------------------+
+```mermaid
+flowchart TD
+    Admin[Admin/Staff] <--> CustomerService[Customers Service]
+    CustomerService <--> Database[(Customer Database)]
+    CustomerService <--> SchedulesService[Schedules Service]
+    
+    style CustomerService fill:#f96,stroke:#f63
 ```
 
 ### Level 1 DFD - Customers Service
 
-```
-                                  +----------------+
-                                  |                |
-                  +-------------->+  Customer DB   |
-                  |               |                |
-                  |               +----------------+
-                  |
-+----------------+|              +----------------+
-|                ||              |                |
-|  Admin/Staff   +-------------->+  Segment DB    |
-|                |               |                |
-+-------+--------+               +----------------+
-        |
-        |                        +----------------+
-        |                        |                |
-        +----------------------->+  Customer Note |
-        |                        |                |
-        |                        +----------------+
-        |
-        |                        +---------------------+
-        |                        |                     |
-        +----------------------->+  Schedules Service  |
-                                 |                     |
-                                 +---------------------+
+```mermaid
+flowchart TD
+    Admin[Admin/Staff] --> ManageCustomers[Manage Customers]
+    Admin --> ManageSegments[Manage Segments]
+    Admin --> ManageNotes[Manage Notes]
+    
+    ManageCustomers --> CustomerDB[(Customer DB)]
+    ManageSegments --> SegmentDB[(Segment DB)]
+    ManageNotes --> NoteDB[(Customer Notes)]
+    
+    CustomerDB <--> IntegrationAPI[Integration API]
+    IntegrationAPI <--> SchedulesService[Schedules Service]
+    
+    ManageCustomers --> SearchFilter[Search & Filter]
+    SearchFilter --> CustomerDB
+    
+    style ManageCustomers fill:#f96,stroke:#f63
+    style ManageSegments fill:#f96,stroke:#f63
+    style IntegrationAPI fill:#f96,stroke:#f63
 ```
 
 ## Entity Relationship Diagram (ERD)
 
-```
-+-------------+       +-------------------+       +-------------+
-|   Customer  |       |  CustomerSegment  |       |   Segment   |
-+-------------+       +-------------------+       +-------------+
-| id          |       | id                |       | id          |
-| tenant_id   |       | customer_id       |       | tenant_id   |
-| name        |       | segment_id        |       | name        |
-| email       |<----->| created_at        |<----->| description |
-| phone       |       | updated_at        |       | criteria    |
-| address     |       +-------------------+       | auto_assign |
-| birth_date  |                                   | created_at  |
-| gender      |                                   | updated_at  |
-| notes       |                                   +-------------+
-| credit_limit|                                           ^
-| created_at  |                                           |
-| updated_at  |       +-------------------+               |
-+-------------+       |   CustomerNote    |               |
-      ^               +-------------------+               |
-      |               | id                |               |
-      |               | customer_id       |               |
-      |               | note              |               |
-      +-------------->| created_by        |               |
-                      | created_at        |               |
-                      | updated_at        |               |
-                      +-------------------+               |
-                                                          |
-        +---------------------------------------------+   |
-        |                                             |   |
-+-------------+     +---------------+     +---------------+
-| Appointment |     | Employee      |     | Service       |
-+-------------+     +---------------+     +---------------+
-| id          |     | id            |     | id            |
-| customer_id |<--->| name          |<--->| name          |
-| employee_id |     | role          |     | description   |
-| service_id  |     | phone         |     | duration      |
-| date_time   |     | email         |     | price         |
-| status      |     | address       |     | required_role |
-| notes       |     | created_at    |     | is_active     |
-| created_at  |     | updated_at    |     | created_at    |
-| updated_at  |     +---------------+     | updated_at    |
-+-------------+                           +---------------+
+```mermaid
+erDiagram
+    Customer ||--o{ CustomerNote : has
+    Customer }o--o{ Segment : belongs_to
+    CustomerSegment }|--|| Customer : connects
+    CustomerSegment }|--|| Segment : connects
+    
+    Customer {
+        int id PK
+        int tenant_id
+        string name
+        string email UK
+        string phone UK
+        string address
+        date birth_date
+        enum gender
+        string notes
+        decimal credit_limit
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    CustomerNote {
+        int id PK
+        int customer_id FK
+        string note
+        int created_by
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    Segment {
+        int id PK
+        int tenant_id
+        string name
+        string description
+        string criteria
+        boolean auto_assign
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    CustomerSegment {
+        int id PK
+        int customer_id FK
+        int segment_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
 ```
 
 ## Struktur Tabel Database

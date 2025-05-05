@@ -45,39 +45,44 @@ FARMANESIA-EVO dibangun dengan arsitektur microservices untuk meningkatkan skala
 
 Berikut adalah topologi jaringan untuk FARMANESIA-EVO:
 
-```
-                   +----------------+
-                   |                |
-+----------+       |   API Gateway  |       +--------------+
-|          |       |                |       |              |
-|  Client  +------>+----------------+------>+  Front-end   |
-|          |       |                |       |              |
-+----------+       +-------+--------+       +--------------+
-                           |
-                           |
-                           v
-              +------------+-----------+
-              |                        |
-              |     Service Registry   |
-              |                        |
-              +------------+-----------+
-                           |
-                           |
-          +----------------+----------------+
-          |                |                |
-          v                v                v
-+------------------+ +---------------+ +---------------+
-|                  | |               | |               |
-|  Auth Service    | | Customers     | | Schedules     |
-|                  | | Service       | | Service       |
-+------------------+ +---------------+ +---------------+
-          |                |                |
-          v                v                v
-+------------------+ +---------------+ +---------------+
-|                  | |               | |               |
-|  Database        | | Database      | | Database      |
-|                  | |               | |               |
-+------------------+ +---------------+ +---------------+
+```mermaid
+flowchart TD
+    Client[Client Browser] -->|HTTPS| APIGateway[API Gateway]
+    
+    APIGateway -->|Proxy| Frontend[Frontend Next.js]
+    APIGateway -->|Route| AuthService[Auth Service]
+    APIGateway -->|Route| ServiceRegistry[Service Registry]
+    APIGateway -->|Route| CustomersService[Customers Service]
+    APIGateway -->|Route| SchedulesService[Schedules Service]
+    
+    ServiceRegistry -.->|Register| AuthService
+    ServiceRegistry -.->|Register| CustomersService
+    ServiceRegistry -.->|Register| SchedulesService
+    
+    CustomersService <-->|HTTP| SchedulesService
+    
+    CustomersService -->|Query| CustomersDB[(Customers DB)]
+    SchedulesService -->|Query| SchedulesDB[(Schedules DB)]
+    
+    CustomersService -->|Cache| Redis[(Redis Cache)]
+    SchedulesService -->|Cache| Redis
+    
+    subgraph "Docker Network"
+        APIGateway
+        Frontend
+        AuthService
+        ServiceRegistry
+        CustomersService
+        SchedulesService
+        CustomersDB
+        SchedulesDB
+        Redis
+    end
+    
+    style APIGateway fill:#f96,stroke:#f63
+    style CustomersService fill:#f96,stroke:#f63
+    style SchedulesService fill:#f96,stroke:#f63
+    style Redis fill:#fc9,stroke:#f63
 ```
 
 ## Data Flow
@@ -95,20 +100,40 @@ Berikut adalah topologi jaringan untuk FARMANESIA-EVO:
 
 ### Data Flow Integrasi Antar Service
 
-![Data Flow Integrasi](../assets/data-flow-integration.png)
-
-#### Contoh: Integrasi Customers dan Schedules
-
-1. **Customer Detail dengan Appointment**
-   - Client meminta `/api/integrations/customer/:id/with-appointments`
-   - Customers Service memproses permintaan data pelanggan
-   - Customers Service melakukan HTTP request ke Schedules Service untuk mendapatkan appointment pelanggan
-   - Data digabungkan dan dikembalikan ke client
-
-2. **Pembuatan Appointment**
-   - Client mengirim data appointment baru ke Schedules Service
-   - Schedules Service melakukan validasi data customer dengan HTTP request ke Customers Service
-   - Jika valid, appointment disimpan dan konfirmasi dikirim kembali ke client
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Gateway as API Gateway
+    participant Customers as Customers Service
+    participant Schedules as Schedules Service
+    participant CDB as Customers DB
+    participant SDB as Schedules DB
+    participant Cache as Redis Cache
+    
+    Client->>Gateway: Request customer details with appointments
+    Gateway->>Customers: Forward request
+    
+    Customers->>CDB: Query customer data
+    CDB-->>Customers: Return customer data
+    
+    Customers->>Cache: Check for cached appointments
+    
+    alt Cache hit
+        Cache-->>Customers: Return cached appointments
+    else Cache miss
+        Customers->>Schedules: Request appointments data
+        Schedules->>SDB: Query appointments
+        SDB-->>Schedules: Return appointments
+        Schedules-->>Customers: Return appointments data
+        Customers->>Cache: Store in cache (TTL: 15 min)
+    end
+    
+    Customers-->>Gateway: Return combined data
+    Gateway-->>Client: Response with customer & appointments
+    
+    Note over Customers,Schedules: Circuit breaker protects <br> from cascading failures
+```
 
 ## Keunggulan Arsitektur
 
