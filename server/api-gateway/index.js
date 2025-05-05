@@ -9,6 +9,7 @@ const cookieParser = require('cookie-parser');
 const jwt = require('jsonwebtoken');
 const axios = require('axios');
 const { createServiceLogger, requestLoggerMiddleware, metricsMiddleware } = require('../monitoring');
+const setupSwaggerUI = require('./swagger-config');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -284,6 +285,9 @@ async function setupProxies() {
   });
 }
 
+// Setup Swagger UI
+setupSwaggerUI(app);
+
 // Configure routes
 const setupRoutes = () => {
   // AUTH Service routes
@@ -339,17 +343,22 @@ const setupRoutes = () => {
     changeOrigin: true,
     pathRewrite: { '^/api/segments': '/api/segments' }
   }));
+  app.use('/api/integrations/customer', createProxyMiddleware({
+    target: 'http://customers-service:4006',
+    changeOrigin: true,
+    pathRewrite: { '^/api/integrations/customer': '/api/integrations/customer' }
+  }));
   
   // SCHEDULES Service routes
-  app.use('/api/schedules', createProxyMiddleware({
-    target: 'http://schedules-service:4007',
-    changeOrigin: true,
-    pathRewrite: { '^/api/schedules': '/api/schedules' }
-  }));
   app.use('/api/employees', createProxyMiddleware({
     target: 'http://schedules-service:4007',
     changeOrigin: true,
     pathRewrite: { '^/api/employees': '/api/employees' }
+  }));
+  app.use('/api/schedules', createProxyMiddleware({
+    target: 'http://schedules-service:4007',
+    changeOrigin: true,
+    pathRewrite: { '^/api/schedules': '/api/schedules' }
   }));
   app.use('/api/services', createProxyMiddleware({
     target: 'http://schedules-service:4007',
@@ -360,6 +369,11 @@ const setupRoutes = () => {
     target: 'http://schedules-service:4007',
     changeOrigin: true,
     pathRewrite: { '^/api/appointments': '/api/appointments' }
+  }));
+  app.use('/api/integrations/segment-appointment-stats', createProxyMiddleware({
+    target: 'http://schedules-service:4007',
+    changeOrigin: true,
+    pathRewrite: { '^/api/integrations/segment-appointment-stats': '/api/integrations/segment-appointment-stats' }
   }));
   
   // NOTIFICATIONS Service routes

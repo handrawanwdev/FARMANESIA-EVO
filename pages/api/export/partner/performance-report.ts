@@ -1,11 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
+import db from '@/models';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
 import { parse, format } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { logger } from '@/server/monitoring';
+import { Op, Sequelize } from 'sequelize';
 
-const prisma = new PrismaClient();
+const apiLogger = logger.child({ service: 'api-partner-performance-report' });
 
 interface Partner {
   id: string;
@@ -19,21 +21,21 @@ interface Partner {
     email: string;
     phone: string;
   };
-  orders: Array<Order>;
+  orders: Array<Transaction>;
 }
 
-interface Order {
+interface Transaction {
   id: string;
-  orderDate: Date;
+  createdAt: Date;
   status: string;
   total: number;
   subtotal: number;
   isPaid: boolean;
   paymentDelay: number;
-  items: Array<OrderItem>;
+  items: Array<TransactionItem>;
 }
 
-interface OrderItem {
+interface TransactionItem {
   productId: string;
   quantity: number;
   price: number;
@@ -224,7 +226,40 @@ async function getPartnerReportFromDatabase(params: ReportParams) {
   try {
     const start = params.startDate ? new Date(params.startDate) : new Date(new Date().setDate(1));
     const end = params.endDate ? new Date(params.endDate) : new Date();
-    
+
+    // Ganti implementasi dengan Sequelize
+    // Mendapatkan data partner dengan filter
+    const partners = await db.Partner.findAll({
+      where: {
+        ...(params.partnerTypes && params.partnerTypes.length > 0 && !params.partnerTypes.includes('ALL') 
+          ? { type: { [Op.in]: params.partnerTypes } } : {}),
+        ...(params.regions && params.regions.length > 0 && !params.regions.includes('ALL') 
+          ? { region: { [Op.in]: params.regions } } : {}),
+        ...(params.status && params.status.length > 0 && !params.status.includes('ALL') 
+          ? { status: { [Op.in]: params.status } } : {})
+      },
+      include: [{
+        model: db.Transaction,
+        as: 'orders',
+        where: {
+          createdAt: {
+            [Op.between]: [start, end]
+          }
+        },
+        required: false,
+        include: [{
+          model: db.TransactionItem,
+          as: 'items',
+          include: [{
+            model: db.Product
+          }]
+        }]
+      }],
+      limit: params.limit || 100
+    });
+
+    // Karena API ini masih dalam proses pengembangan, kita masih menggunakan mock data
+    // tetapi mengupdate dateRange dan filters sesuai dengan parameter
     const mockDataWithUpdatedDates = {
       ...mockPartnerReport,
       metadata: {
@@ -238,13 +273,14 @@ async function getPartnerReportFromDatabase(params: ReportParams) {
           regions: params.regions || ['ALL'],
           status: params.status || ['ALL']
         },
-        isLive: true
+        isLive: true,
+        totalPartners: partners.length // Menggunakan data jumlah partner sebenarnya
       }
     };
     
     return mockDataWithUpdatedDates;
   } catch (error) {
-    console.error('Error fetching partner report from database:', error);
+    apiLogger.error('Error fetching partner report from database:', error);
     throw error;
   }
 }
@@ -277,7 +313,7 @@ function generateCsv(reportData: any) {
     
     return csvContent;
   } catch (error) {
-    console.error('Error generating CSV:', error);
+    apiLogger.error('Error generating CSV:', error);
     throw error;
   }
 }
@@ -287,12 +323,13 @@ export default async function handler(
   res: NextApiResponse
 ) {
   const session = await getServerSession(req, res, authOptions);
-  if (!session) {
+  if (!session || !session.user) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
+  const userRole = session.user.role as string;
   const allowedRoles = ['ADMIN', 'MANAGER', 'PARTNER_ADMIN'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!allowedRoles.includes(userRole)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -304,45 +341,47 @@ export default async function handler(
     const { 
       startDate, 
       endDate, 
-      format = 'json',
+      format: outputFormat = 'json',
       partnerTypes,
       regions, 
       status,
       limit
     } = req.query;
     
-    const partnerTypesArray = typeof partnerTypes === 'string' ? [partnerTypes] : partnerTypes as string[];
-    const regionsArray = typeof regions === 'string' ? [regions] : regions as string[];
-    const statusArray = typeof status === 'string' ? [status] : status as string[];
+    // Memastikan format yang benar untuk parameter array
+    const partnerTypesArray = typeof partnerTypes === 'string' ? [partnerTypes] : Array.isArray(partnerTypes) ? partnerTypes : [];
+    const regionsArray = typeof regions === 'string' ? [regions] : Array.isArray(regions) ? regions : [];
+    const statusArray = typeof status === 'string' ? [status] : Array.isArray(status) ? status : [];
+    const formatString = typeof outputFormat === 'string' ? outputFormat : 'json';
     
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error('Database timeout')), 10000)
     );
     
     const dataPromise = getPartnerReportFromDatabase({
-      startDate,
-      endDate,
+      startDate: typeof startDate === 'string' ? startDate : undefined,
+      endDate: typeof endDate === 'string' ? endDate : undefined,
       partnerTypes: partnerTypesArray,
       regions: regionsArray,
       status: statusArray,
       limit: typeof limit === 'string' ? parseInt(limit) : 100
     });
     
-    let reportData;
+    let reportData: any;
     try {
       reportData = await Promise.race([dataPromise, timeoutPromise]);
       
-      reportData.metadata.exportFormat = format.toUpperCase();
-      reportData.metadata.generatedBy = session.user.name || session.user.email;
+      reportData.metadata.exportFormat = formatString.toUpperCase();
+      reportData.metadata.generatedBy = session.user.name || session.user.email || 'System';
     } catch (error) {
-      console.error('Error or timeout in getting partner report:', error);
+      apiLogger.error('Error or timeout in getting partner report:', error);
       
       reportData = mockPartnerReport;
       
-      reportData.metadata.exportFormat = format.toUpperCase();
+      reportData.metadata.exportFormat = formatString.toUpperCase();
     }
     
-    if (format.toLowerCase() === 'csv') {
+    if (formatString.toLowerCase() === 'csv') {
       const csvContent = generateCsv(reportData);
       
       res.setHeader('Content-Type', 'text/csv');
@@ -353,7 +392,11 @@ export default async function handler(
       return res.status(200).json(reportData);
     }
   } catch (error) {
-    console.error('Error generating partner report:', error);
-    return res.status(500).json({ message: 'Failed to generate partner report', error: error.message });
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    apiLogger.error('Error generating partner report:', { 
+      error: errorMessage,
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    return res.status(500).json({ message: 'Failed to generate partner report', error: errorMessage });
   }
 }

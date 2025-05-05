@@ -4,12 +4,44 @@ import {
   FaFileInvoiceDollar, FaSearch, FaFilter, FaPlus, 
   FaDownload, FaSortAmountDown, FaExclamationTriangle, 
   FaCheckCircle, FaTimesCircle, FaBell, FaCalendarAlt,
-  FaStore, FaEye
+  FaStore, FaEye, FaCreditCard, FaQrcode, FaUniversity,
+  FaMoneyBill, FaReceipt, FaArrowRight
 } from 'react-icons/fa';
 import Link from 'next/link';
+import { 
+  createSubscriptionInvoice, 
+  getPaymentLink, 
+  getSubscriptionPlans,
+  formatPlanName,
+  XenditSubscriptionPlan,
+  XenditInvoice,
+  PaymentLink
+} from '@/services/xendit-subscription-service';
+import { useRouter } from 'next/router';
+
+// Define invoice interface
+interface Invoice {
+  id: string;
+  partner: string;
+  amount: number;
+  status: string;
+  issueDate: string;
+  dueDate: string;
+  paidDate: string | null;
+  plan: string;
+  period: string;
+  partnerType: string;
+  paymentMethod: string;
+}
+
+// Define partner interface
+interface Partner {
+  id: string;
+  name: string;
+}
 
 // Status Badge Component
-const StatusBadge = ({ status }) => {
+const StatusBadge = ({ status }: { status: string }) => {
   const getStatusStyle = () => {
     switch(status) {
       case 'paid': 
@@ -33,14 +65,43 @@ const StatusBadge = ({ status }) => {
 };
 
 const BillingPage = () => {
-  const [invoices, setInvoices] = useState([]);
-  const [filteredInvoices, setFilteredInvoices] = useState([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterPeriod, setFilterPeriod] = useState('all');
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  
+  // Xendit integration states
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState('VIRTUAL_ACCOUNT');
+  const [paymentLink, setPaymentLink] = useState<PaymentLink | null>(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<XenditSubscriptionPlan[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<XenditSubscriptionPlan | null>(null);
+  const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
+  
+  const router = useRouter();
+  
+  // Fetch subscription plans
+  useEffect(() => {
+    const fetchSubscriptionPlans = async () => {
+      try {
+        const plans = await getSubscriptionPlans();
+        setSubscriptionPlans(plans);
+        if (plans.length > 0) {
+          setSelectedPlan(plans[0]);
+        }
+      } catch (error) {
+        console.error('Error fetching subscription plans:', error);
+      }
+    };
+    
+    fetchSubscriptionPlans();
+  }, []);
   
   // Fetch invoice data
   useEffect(() => {
@@ -51,7 +112,7 @@ const BillingPage = () => {
       await new Promise(resolve => setTimeout(resolve, 1000));
       
       // Mock invoice data
-      const mockInvoices = [
+      const mockInvoices: Invoice[] = [
         {
           id: 'INV-001-2025',
           partner: 'Apotek Sehat Selalu',
@@ -155,7 +216,7 @@ const BillingPage = () => {
   
   // Apply filters
   useEffect(() => {
-    let results = invoices;
+    let results: Invoice[] = invoices;
     
     // Apply search term filter
     if (searchTerm) {
@@ -185,10 +246,10 @@ const BillingPage = () => {
   const currentItems = filteredInvoices.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
   
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
+  const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
   
   // Format currency
-  const formatRupiah = (amount) => {
+  const formatRupiah = (amount: number) => {
     return new Intl.NumberFormat('id-ID', {
       style: 'currency',
       currency: 'IDR',
@@ -201,6 +262,63 @@ const BillingPage = () => {
     setSearchTerm('');
     setFilterStatus('all');
     setFilterPeriod('all');
+  };
+  
+  // Handle payment for an invoice
+  const handlePayInvoice = (invoice: Invoice) => {
+    setSelectedInvoice(invoice);
+    setSelectedPartner({
+      id: invoice.id.split('-')[1],
+      name: invoice.partner
+    });
+    setShowPaymentModal(true);
+  };
+  
+  // Process payment
+  const processPayment = async () => {
+    if (!selectedPartner || !selectedPlan) return;
+    
+    setIsProcessingPayment(true);
+    
+    try {
+      // Create a subscription invoice
+      const invoiceData = {
+        partner_id: selectedPartner.id,
+        partner_name: selectedPartner.name,
+        amount: selectedPlan.amount,
+        description: `${selectedPlan.name} Subscription Payment`,
+        payment_method: paymentMethod as 'VIRTUAL_ACCOUNT' | 'QRIS',
+        duration_days: 7 // 7 days expiry
+      };
+      
+      const response = await createSubscriptionInvoice(invoiceData);
+      
+      if (response) {
+        // Get payment link
+        const link = await getPaymentLink(response.id);
+        if (link) {
+          setPaymentLink(link);
+        } else {
+          alert('Failed to get payment details. Please try again.');
+        }
+      } else {
+        alert('Failed to create payment. Please try again.');
+      }
+    } catch (error) {
+      console.error('Payment processing error:', error);
+      alert('An error occurred while processing the payment. Please try again.');
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+  
+  // Reset payment modal
+  const resetPaymentModal = () => {
+    setShowPaymentModal(false);
+    setSelectedInvoice(null);
+    setPaymentLink(null);
+    setPaymentMethod('VIRTUAL_ACCOUNT');
+    setIsProcessingPayment(false);
   };
   
   // Calculate statistics
@@ -410,8 +528,11 @@ const BillingPage = () => {
                               <FaDownload className="mr-1" /> Download
                             </button>
                             {invoice.status === 'pending' && (
-                              <button className="text-red-600 hover:text-red-800 flex items-center">
-                                <FaBell className="mr-1" /> Ingatkan
+                              <button 
+                                onClick={() => handlePayInvoice(invoice)} 
+                                className="text-red-600 hover:text-red-800 flex items-center"
+                              >
+                                <FaBell className="mr-1" /> Bayar
                               </button>
                             )}
                           </div>
@@ -509,6 +630,184 @@ const BillingPage = () => {
             </>
           )}
         </div>
+        
+        {/* Payment Modal */}
+        {showPaymentModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold">
+                  {paymentLink ? 'Pembayaran Subscription' : 'Proses Pembayaran'}
+                </h3>
+                <button 
+                  onClick={resetPaymentModal}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+              
+              {!paymentLink ? (
+                <>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-sm text-gray-600 mb-1">Partner</p>
+                      <p className="font-medium">{selectedPartner?.name}</p>
+                    </div>
+                    
+                    <div>
+                      <p className="text-sm text-gray-600 mb-1">Paket Subscription</p>
+                      <select 
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500"
+                        value={selectedPlan?.id}
+                        onChange={(e) => {
+                          const plan = subscriptionPlans.find(p => p.id === e.target.value);
+                          if (plan) setSelectedPlan(plan);
+                        }}
+                      >
+                        {subscriptionPlans.map((plan) => (
+                          <option key={plan.id} value={plan.id}>
+                            {formatPlanName(plan)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    
+                    <div>
+                      <p className="text-sm text-gray-600 mb-1">Metode Pembayaran</p>
+                      <div className="space-y-2">
+                        <div className="flex items-center">
+                          <input 
+                            type="radio" 
+                            id="payment-va" 
+                            name="payment-method" 
+                            value="VIRTUAL_ACCOUNT"
+                            checked={paymentMethod === 'VIRTUAL_ACCOUNT'}
+                            onChange={() => setPaymentMethod('VIRTUAL_ACCOUNT')}
+                            className="mr-2"
+                          />
+                          <label htmlFor="payment-va" className="flex items-center">
+                            <FaUniversity className="text-blue-600 mr-2" />
+                            Virtual Account
+                          </label>
+                        </div>
+                        
+                        <div className="flex items-center">
+                          <input 
+                            type="radio" 
+                            id="payment-qris" 
+                            name="payment-method" 
+                            value="QRIS"
+                            checked={paymentMethod === 'QRIS'}
+                            onChange={() => setPaymentMethod('QRIS')}
+                            className="mr-2"
+                          />
+                          <label htmlFor="payment-qris" className="flex items-center">
+                            <FaQrcode className="text-green-600 mr-2" />
+                            QRIS
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-6 flex justify-end">
+                    <button
+                      onClick={resetPaymentModal}
+                      className="px-4 py-2 border border-gray-300 rounded-md mr-2 hover:bg-gray-50"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      onClick={processPayment}
+                      disabled={isProcessingPayment}
+                      className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-4 py-2 rounded-md hover:from-red-700 hover:to-orange-600 flex items-center"
+                    >
+                      {isProcessingPayment ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white mr-2"></div>
+                          Memproses...
+                        </>
+                      ) : (
+                        <>
+                          <FaMoneyBill className="mr-2" />
+                          Bayar Sekarang
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="bg-green-50 border border-green-100 rounded-md p-4 text-center">
+                    <FaCheckCircle className="text-green-500 text-2xl mx-auto mb-2" />
+                    <p className="text-green-800 font-medium">Pembayaran Siap Diproses</p>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Silakan lanjutkan pembayaran menggunakan metode yang dipilih.
+                    </p>
+                  </div>
+                  
+                  {paymentLink?.payment_method === 'QRIS' && (
+                    <div className="border border-gray-200 rounded-md p-4 text-center">
+                      <p className="text-sm text-gray-600 mb-2">Scan QR Code berikut:</p>
+                      <div className="bg-white p-2 inline-block border border-gray-200 rounded">
+                        {paymentLink.qr_string && (
+                          <img 
+                            src={paymentLink.qr_string} 
+                            alt="QRIS Payment QR Code" 
+                            className="w-48 h-48 mx-auto"
+                          />
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-500 mt-2">
+                        Harap bayar sebelum: {new Date(paymentLink.expiry_date).toLocaleString('id-ID')}
+                      </p>
+                    </div>
+                  )}
+                  
+                  {paymentLink?.payment_method === 'VIRTUAL_ACCOUNT' && (
+                    <div className="border border-gray-200 rounded-md p-4">
+                      <p className="text-sm text-gray-600 mb-2">Nomor Virtual Account:</p>
+                      <div className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                        <span className="font-mono text-lg">{paymentLink.payment_code}</span>
+                        <button 
+                          onClick={() => {
+                            navigator.clipboard.writeText(paymentLink.payment_code);
+                            alert('Kode pembayaran disalin!');
+                          }}
+                          className="text-red-600 hover:text-red-800 text-sm"
+                        >
+                          Salin
+                        </button>
+                      </div>
+                      <p className="text-sm text-gray-500 mt-2">
+                        Harap bayar sebelum: {new Date(paymentLink.expiry_date).toLocaleString('id-ID')}
+                      </p>
+                    </div>
+                  )}
+                  
+                  <div className="flex flex-col space-y-2">
+                    <a
+                      href={paymentLink.payment_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-4 py-2 rounded-md text-center hover:from-red-700 hover:to-orange-600 flex items-center justify-center"
+                    >
+                      <FaArrowRight className="mr-2" />
+                      Lanjutkan ke Halaman Pembayaran
+                    </a>
+                    <button
+                      onClick={resetPaymentModal}
+                      className="px-4 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

@@ -1,0 +1,101 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          # - alertmanager:9093
+
+rule_files:
+  # - "first_rules.yml"
+  # - "second_rules.yml"
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "api-gateway"
+    static_configs:
+      - targets: ["api-gateway:8080"]
+    metrics_path: /metrics
+
+  - job_name: "auth-service"
+    static_configs:
+      - targets: ["auth-service:4000"]
+    metrics_path: /metrics
+
+  - job_name: "finance-service"
+    static_configs:
+      - targets: ["finance-service:4001"]
+    metrics_path: /metrics
+
+  - job_name: "inventory-service"
+    static_configs:
+      - targets: ["inventory-service:4002"]
+    metrics_path: /metrics
+
+  - job_name: "purchasing-service"
+    static_configs:
+      - targets: ["purchasing-service:4003"]
+    metrics_path: /metrics
+
+  - job_name: "dashboard-service"
+    static_configs:
+      - targets: ["dashboard-service:4004"]
+    metrics_path: /metrics
+
+  - job_name: "pos-service"
+    static_configs:
+      - targets: ["pos-service:4005"]
+    metrics_path: /metrics
+
+  - job_name: "customers-service"
+    static_configs:
+      - targets: ["customers-service:4006"]
+    metrics_path: /metrics
+
+  - job_name: "schedules-service"
+    static_configs:
+      - targets: ["schedules-service:4007"]
+    metrics_path: /metrics
+
+  - job_name: "notifications-service"
+    static_configs:
+      - targets: ["notifications-service:4008"]
+    metrics_path: /metrics
+
+  - job_name: "approvals-service"
+    static_configs:
+      - targets: ["approvals-service:4009"]
+    metrics_path: /metrics
+
+  - job_name: "billing-service"
+    static_configs:
+      - targets: ["billing-service:4010"]
+    metrics_path: /metrics
+
+  - job_name: "settings-service"
+    static_configs:
+      - targets: ["settings-service:4011"]
+    metrics_path: /metrics
+
+  - job_name: "node"
+    static_configs:
+      - targets: 
+        - "api-gateway:8080"
+        - "auth-service:4000"
+        - "finance-service:4001"
+        - "inventory-service:4002"
+        - "purchasing-service:4003"
+        - "dashboard-service:4004"
+        - "pos-service:4005"
+        - "customers-service:4006"
+        - "schedules-service:4007"
+        - "notifications-service:4008"
+        - "approvals-service:4009"
+        - "billing-service:4010"
+        - "settings-service:4011"
+    metrics_path: /metrics

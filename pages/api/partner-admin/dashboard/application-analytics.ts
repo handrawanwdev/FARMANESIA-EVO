@@ -1,9 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
+import db from '@/models';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../../auth/[...nextauth]';
+import { logger } from '@/server/monitoring';
+import { Op, Sequelize } from 'sequelize';
 
-const prisma = new PrismaClient();
+const apiLogger = logger.child({ service: 'api-application-analytics' });
 
 // Mock data untuk fallback
 const mockPartnerApplicationAnalytics = {
@@ -50,207 +52,247 @@ const mockPartnerApplicationAnalytics = {
   isLive: false
 };
 
-async function getPartnerApplicationAnalyticsFromDatabase() {
+// Interface untuk tipe data yang dikembalikan oleh API
+interface ApplicationAnalyticsData {
+  applicationSummary: {
+    totalApplications: number;
+    pendingReview: number;
+    approved: number;
+    rejected: number;
+    thisMonthApplications: number;
+    growthRate: number;
+  };
+  applicationByRegion: Array<{
+    region: string;
+    count: number;
+    percentage: number;
+  }>;
+  applicationByType: Array<{
+    type: string;
+    count: number;
+    percentage: number;
+  }>;
+  applicationTrend: {
+    labels: string[];
+    applications: number[];
+    approvals: number[];
+  };
+  recentApplications: Array<{
+    id: string;
+    partnerName: string;
+    type: string;
+    location: string;
+    applyDate: string;
+    status: string;
+  }>;
+  topPerformingPartners: Array<{
+    id: string;
+    partnerName: string;
+    type: string;
+    joinDate: string;
+    totalTransaction: number;
+    totalValue: number;
+  }>;
+  isLive: boolean;
+}
+
+// Interface untuk region result dari Sequelize
+interface RegionResult {
+  region: string;
+  getDataValue(key: string): string;
+}
+
+// Interface untuk type result dari Sequelize
+interface TypeResult {
+  partnerType: string;
+  getDataValue(key: string): string;
+}
+
+// Interface untuk application result dari Sequelize
+interface ApplicationResult {
+  id: string;
+  partnerName: string;
+  partnerType: string;
+  region: string;
+  city: string;
+  applyDate: Date;
+  status: string;
+}
+
+// Interface untuk partner result dari Sequelize
+interface PartnerResult {
+  id: string;
+  name: string;
+  type: string;
+  joinDate: Date;
+  transactions?: TransactionResult[];
+}
+
+// Interface untuk transaction result dari Sequelize
+interface TransactionResult {
+  id: string;
+  totalAmount: number;
+}
+
+/**
+ * Mendapatkan data analytics aplikasi partner dari database
+ * @returns {Promise<ApplicationAnalyticsData>} Data analytics aplikasi partner
+ */
+async function getPartnerApplicationAnalyticsFromDatabase(): Promise<ApplicationAnalyticsData> {
   try {
-    // Ambil data bulan saat ini
+    // Menghitung total per bulan
     const currentDate = new Date();
-    const currentMonth = currentDate.getMonth();
     const currentYear = currentDate.getFullYear();
-    
+    const currentMonth = currentDate.getMonth();
     const startOfCurrentMonth = new Date(currentYear, currentMonth, 1);
     const startOfPreviousMonth = new Date(currentYear, currentMonth - 1, 1);
     const endOfPreviousMonth = new Date(currentYear, currentMonth, 0);
 
     // Mendapatkan application summary
-    const totalApplications = await prisma.partnerApplication.count();
+    const totalApplications = await db.PartnerApplication.count();
     
-    const pendingReview = await prisma.partnerApplication.count({
+    const pendingReview = await db.PartnerApplication.count({
       where: { status: 'PENDING' }
     });
     
-    const approved = await prisma.partnerApplication.count({
+    const approved = await db.PartnerApplication.count({
       where: { status: 'APPROVED' }
     });
     
-    const rejected = await prisma.partnerApplication.count({
+    const rejected = await db.PartnerApplication.count({
       where: { status: 'REJECTED' }
     });
     
-    const thisMonthApplications = await prisma.partnerApplication.count({
+    const thisMonthApplications = await db.PartnerApplication.count({
       where: {
-        applyDate: { gte: startOfCurrentMonth }
+        applyDate: { [Op.gte]: startOfCurrentMonth }
       }
     });
     
-    const previousMonthApplications = await prisma.partnerApplication.count({
+    const previousMonthApplications = await db.PartnerApplication.count({
       where: {
-        applyDate: { gte: startOfPreviousMonth, lt: startOfCurrentMonth }
+        applyDate: { [Op.gte]: startOfPreviousMonth, [Op.lt]: startOfCurrentMonth }
       }
     });
     
-    const growthRate = previousMonthApplications > 0 
-      ? ((thisMonthApplications - previousMonthApplications) / previousMonthApplications) * 100 
+    const growthRate = previousMonthApplications > 0
+      ? ((thisMonthApplications - previousMonthApplications) / previousMonthApplications) * 100
       : 0;
 
     // Mendapatkan application by region
-    const applicationByRegion = await prisma.partnerApplication.groupBy({
-      by: ['region'],
-      _count: true,
-      orderBy: {
-        _count: {
-          region: 'desc'
-        }
-      }
+    const applicationByRegion = await db.PartnerApplication.findAll({
+      attributes: ['region', [Sequelize.fn('COUNT', 'region'), 'count']],
+      group: ['region'],
+      order: [[Sequelize.fn('COUNT', 'region'), 'DESC']]
     });
     
-    const formattedRegionData = applicationByRegion.map(region => {
+    const formattedRegionData = applicationByRegion.map((region: RegionResult) => {
       return {
         region: region.region,
-        count: region._count,
-        percentage: totalApplications > 0 ? (region._count / totalApplications) * 100 : 0
+        count: parseInt(region.getDataValue('count')),
+        percentage: totalApplications > 0 ? (parseInt(region.getDataValue('count')) / totalApplications) * 100 : 0
       };
     });
     
-    // Pisahkan region utama (6 terbanyak) dan sisanya sebagai "Lainnya"
-    const topRegions = formattedRegionData.slice(0, 6);
-    const otherRegions = formattedRegionData.slice(6);
-    
-    const otherRegionsCount = otherRegions.reduce((total, region) => total + region.count, 0);
-    const otherRegionsPercentage = totalApplications > 0 ? (otherRegionsCount / totalApplications) * 100 : 0;
-    
-    if (otherRegionsCount > 0) {
-      topRegions.push({
-        region: 'Lainnya',
-        count: otherRegionsCount,
-        percentage: otherRegionsPercentage
-      });
+    // Jika ada region "lainnya", pastikan di akhir array
+    const otherRegionIndex = formattedRegionData.findIndex((item) => item.region.toLowerCase() === 'lainnya');
+    if (otherRegionIndex > -1) {
+      const otherRegion = formattedRegionData.splice(otherRegionIndex, 1)[0];
+      formattedRegionData.push(otherRegion);
     }
 
     // Mendapatkan application by type
-    const applicationByType = await prisma.partnerApplication.groupBy({
-      by: ['partnerType'],
-      _count: true,
-      orderBy: {
-        _count: {
-          partnerType: 'desc'
-        }
-      }
+    const applicationByType = await db.PartnerApplication.findAll({
+      attributes: ['partnerType', [Sequelize.fn('COUNT', 'partnerType'), 'count']],
+      group: ['partnerType'],
+      order: [[Sequelize.fn('COUNT', 'partnerType'), 'DESC']]
     });
     
-    const formattedTypeData = applicationByType.map(type => {
+    const formattedTypeData = applicationByType.map((type: TypeResult) => {
       return {
         type: type.partnerType,
-        count: type._count,
-        percentage: totalApplications > 0 ? (type._count / totalApplications) * 100 : 0
+        count: parseInt(type.getDataValue('count')),
+        percentage: totalApplications > 0 ? (parseInt(type.getDataValue('count')) / totalApplications) * 100 : 0
       };
     });
 
     // Mendapatkan application trend (5 bulan terakhir)
-    const months = Array.from({ length: 5 }, (_, i) => {
-      const monthIndex = currentDate.getMonth() - 4 + i;
-      // Mengatasi month index negative (tahun sebelumnya)
-      return monthIndex < 0 ? { month: monthIndex + 12, year: currentYear - 1 } : { month: monthIndex, year: currentYear };
-    });
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const labels: string[] = [];
+    const applications: number[] = [];
+    const approvals: number[] = [];
     
-    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const applicationTrend = {
-      labels: [],
-      applications: [],
-      approvals: []
-    };
-    
-    for (const { month, year } of months) {
+    for (let i = 4; i >= 0; i--) {
+      const month = (currentMonth - i + 12) % 12;
+      const year = currentMonth - i < 0 ? currentYear - 1 : currentYear;
+      labels.unshift(months[month]);
+      
       const startDate = new Date(year, month, 1);
       const endDate = new Date(year, month + 1, 0);
       
-      const monthlyApplications = await prisma.partnerApplication.count({
+      const monthlyApplications = await db.PartnerApplication.count({
         where: {
           applyDate: {
-            gte: startDate,
-            lte: endDate
+            [Op.gte]: startDate,
+            [Op.lte]: endDate
           }
         }
       });
       
-      const monthlyApprovals = await prisma.partnerApplication.count({
+      const monthlyApprovals = await db.PartnerApplication.count({
         where: {
           applyDate: {
-            gte: startDate,
-            lte: endDate
+            [Op.gte]: startDate,
+            [Op.lte]: endDate
           },
           status: 'APPROVED'
         }
       });
       
-      applicationTrend.labels.push(monthLabels[month]);
-      applicationTrend.applications.push(monthlyApplications);
-      applicationTrend.approvals.push(monthlyApprovals);
+      applications.unshift(monthlyApplications);
+      approvals.unshift(monthlyApprovals);
     }
 
     // Mendapatkan recent applications
-    const recentApplications = await prisma.partnerApplication.findMany({
-      select: {
-        id: true,
-        partnerName: true,
-        partnerType: true,
-        region: true,
-        city: true,
-        applyDate: true,
-        status: true
-      },
-      orderBy: {
-        applyDate: 'desc'
-      },
-      take: 5
+    const recentApplications = await db.PartnerApplication.findAll({
+      attributes: ['id', 'partnerName', 'partnerType', 'region', 'city', 'applyDate', 'status'],
+      order: [['applyDate', 'DESC']],
+      limit: 5
     });
     
-    const formattedRecentApplications = recentApplications.map(app => {
+    const formattedRecentApplications = recentApplications.map((app: ApplicationResult) => {
       return {
         id: app.id,
         partnerName: app.partnerName,
         type: app.partnerType,
         location: `${app.city}, ${app.region}`,
-        applyDate: app.applyDate.toISOString().substring(0, 10),
+        applyDate: app.applyDate.toISOString().split('T')[0],
         status: app.status
       };
     });
 
     // Mendapatkan top performing partners
-    const topPerformingPartners = await prisma.partner.findMany({
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        joinDate: true,
-        transactions: {
-          select: {
-            id: true,
-            totalAmount: true
-          }
-        }
-      },
+    const topPerformingPartners = await db.Partner.findAll({
+      attributes: ['id', 'name', 'type', 'joinDate'],
+      include: [{
+        model: db.Transaction,
+        attributes: ['id', 'totalAmount']
+      }],
       where: {
         status: 'ACTIVE'
       },
-      orderBy: {
-        transactions: {
-          _count: 'desc'
-        }
-      },
-      take: 3
+      order: [[db.Transaction, 'totalAmount', 'DESC']],
+      limit: 3
     });
     
-    const formattedTopPartners = topPerformingPartners.map(partner => {
-      const totalTransaction = partner.transactions.length;
-      const totalValue = partner.transactions.reduce((sum, tx) => sum + tx.totalAmount, 0);
-      
+    const formattedTopPartners = topPerformingPartners.map((partner: PartnerResult) => {
       return {
         id: partner.id,
         partnerName: partner.name,
         type: partner.type,
-        joinDate: partner.joinDate.toISOString().substring(0, 10),
-        totalTransaction,
-        totalValue
+        joinDate: partner.joinDate.toISOString().split('T')[0],
+        totalTransaction: partner.transactions ? partner.transactions.length : 0,
+        totalValue: partner.transactions ? partner.transactions.reduce((sum: number, tx: TransactionResult) => sum + (tx.totalAmount || 0), 0) : 0
       };
     });
 
@@ -263,54 +305,51 @@ async function getPartnerApplicationAnalyticsFromDatabase() {
         thisMonthApplications,
         growthRate
       },
-      applicationByRegion: topRegions,
+      applicationByRegion: formattedRegionData,
       applicationByType: formattedTypeData,
-      applicationTrend,
+      applicationTrend: {
+        labels,
+        applications,
+        approvals
+      },
       recentApplications: formattedRecentApplications,
       topPerformingPartners: formattedTopPartners,
       isLive: true
     };
   } catch (error) {
-    console.error('Error fetching partner application analytics:', error);
+    apiLogger.error('Error fetching partner application analytics:', error);
     throw error;
   }
 }
 
+/**
+ * API handler untuk mendapatkan data analytics aplikasi partner
+ */
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse
+  res: NextApiResponse<ApplicationAnalyticsData>
 ) {
-  // Verifikasi autentikasi dan otorisasi
-  const session = await getServerSession(req, res, authOptions);
-  if (!session) {
-    return res.status(401).json({ message: 'Unauthorized' });
+  if (req.method !== 'GET') {
+    return res.status(405).json(mockPartnerApplicationAnalytics);
   }
   
-  // Verifikasi role (hanya admin yang dapat mengakses)
-  if (session.user.role !== 'ADMIN' && session.user.role !== 'MANAGER') {
-    return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
-  }
-
-  if (req.method === 'GET') {
-    try {
-      // Coba ambil data dari database dengan timeout
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Database timeout')), 5000)
-      );
-      
-      const dataPromise = getPartnerApplicationAnalyticsFromDatabase();
-      
-      // Gunakan Promise.race untuk menerapkan timeout
-      const analyticsData = await Promise.race([dataPromise, timeoutPromise]);
-      
-      return res.status(200).json(analyticsData);
-    } catch (error) {
-      console.error('Error in partner application analytics:', error);
-      
-      // Fallback ke mock data
-      return res.status(200).json(mockPartnerApplicationAnalytics);
+  try {
+    // Verifikasi session
+    const session = await getServerSession(req, res, authOptions);
+    
+    if (!session || !session.user || (session.user.role !== 'ADMIN' && session.user.role !== 'SUPER_ADMIN')) {
+      return res.status(401).json(mockPartnerApplicationAnalytics);
     }
+    
+    // Mendapatkan data analytics dari database
+    const analyticsData = await getPartnerApplicationAnalyticsFromDatabase();
+    
+    // Kirim response dengan data yang didapat
+    return res.status(200).json(analyticsData);
+  } catch (error) {
+    apiLogger.error('Error in partner application analytics:', error);
+    
+    // Fallback ke mock data
+    return res.status(200).json(mockPartnerApplicationAnalytics);
   }
-  
-  return res.status(405).json({ message: 'Method not allowed' });
 }

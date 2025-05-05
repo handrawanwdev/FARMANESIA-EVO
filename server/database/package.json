@@ -1,0 +1,22 @@
+{
+  "name": "farmanesia-database",
+  "version": "1.0.0",
+  "description": "Database Utilities for FARMANESIA-EVO Microservices",
+  "main": "index.js",
+  "scripts": {
+    "migrate:sequelize": "node migrations/sequelize.js",
+    "migrate:prisma": "node migrations/prisma.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.0.3",
+    "sequelize": "^6.31.1",
+    "pg": "^8.10.0",
+    "pg-hstore": "^2.3.4",
+    "mysql2": "^3.3.0",
+    "@prisma/client": "^4.13.0"
+  },
+  "devDependencies": {
+    "sequelize-cli": "^6.6.0",
+    "prisma": "^4.13.0"
+  }
+}

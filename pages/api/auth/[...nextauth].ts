@@ -50,19 +50,25 @@ const users = [
     email: "perawat@farmanesia.com",
     password: "perawat123",
     role: "NURSE",
-    workLocation: "Klinik Utama"
+    workLocation: "Klinik Cabang 2"
+  },
+  {
+    id: "7",
+    name: "Super Admin",
+    email: "superadmin@farmanesia.com",
+    password: "superadmin123",
+    role: "SUPER_ADMIN",
+    workLocation: "Kantor Pusat"
   }
 ];
 
 export const authOptions: NextAuthOptions = {
+  // Providers untuk autentikasi
   providers: [
     CredentialsProvider({
-      // Nama yang akan ditampilkan pada tombol login
       name: "Credentials",
-      
-      // Konfigurasi credential fields yang dibutuhkan
       credentials: {
-        email: { label: "Email", type: "email", placeholder: "email@farmanesia.com" },
+        email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" }
       },
       
@@ -71,26 +77,19 @@ export const authOptions: NextAuthOptions = {
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
-
-        // Implementasi login sederhana untuk demo/development
-        // Di lingkungan produksi harus menggunakan database dan hash password
-        const user = users.find(user => 
-          user.email === credentials.email && 
-          user.password === credentials.password
-        );
-
-        if (!user) {
-          return null;
+        
+        // Cari user berdasarkan email
+        const user = users.find(user => user.email === credentials.email);
+        
+        // Verifikasi password
+        if (user && user.password === credentials.password) {
+          // Jangan kembalikan password ke client
+          const { password, ...userWithoutPassword } = user;
+          return userWithoutPassword;
         }
-
-        // Return objek user (kecuali password) jika login berhasil
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          workLocation: user.workLocation
-        };
+        
+        // Jika tidak ditemukan atau password salah, kembalikan null
+        return null;
       }
     })
   ],
