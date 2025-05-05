@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Popover,
   PopoverContent,
@@ -16,20 +16,53 @@ import {
   Info, 
   Settings, 
   CheckCircle, 
-  RefreshCw 
+  RefreshCw,
+  AlertCircle,
+  FileCheck,
+  ClipboardCheck
 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useNotifications, Notification } from '@/services/NotificationService';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function NotificationDropdown() {
   const router = useRouter();
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, fetchNotifications } = useNotifications();
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Memuat notifikasi saat dropdown dibuka
+  useEffect(() => {
+    if (open) {
+      setLoading(true);
+      fetchNotifications().finally(() => {
+        setLoading(false);
+      });
+    }
+  }, [open, fetchNotifications]);
 
   // Fungsi untuk menentukan icon berdasarkan tipe notifikasi
   const getNotificationIcon = (notification: Notification) => {
+    // Bila notification.icon tersedia, gunakan itu untuk menentukan icon
+    if (notification.icon) {
+      switch (notification.icon) {
+        case 'credit-card': return <CreditCard className="h-5 w-5 text-red-600" />;
+        case 'file-text': return <FileText className="h-5 w-5 text-red-600" />;
+        case 'package': return <Package className="h-5 w-5 text-amber-600" />;
+        case 'dollar-sign': return <DollarSign className="h-5 w-5 text-green-600" />;
+        case 'settings': return <Settings className="h-5 w-5 text-blue-600" />;
+        case 'alert-triangle': return <AlertTriangle className="h-5 w-5 text-red-600" />;
+        case 'alert-circle': return <AlertCircle className="h-5 w-5 text-red-600" />;
+        case 'check-circle': return <CheckCircle className="h-5 w-5 text-green-600" />;
+        case 'file-check': return <FileCheck className="h-5 w-5 text-blue-600" />;
+        case 'clipboard-check': return <ClipboardCheck className="h-5 w-5 text-green-600" />;
+        default: return <Info className="h-5 w-5 text-gray-600" />;
+      }
+    }
+
+    // Bila icon tidak tersedia, gunakan tipe untuk menentukan icon
     switch (notification.type) {
       case 'billing':
         return notification.subType === 'invoice_due' ? 
@@ -41,6 +74,10 @@ export function NotificationDropdown() {
         return <DollarSign className="h-5 w-5 text-green-600" />;
       case 'system':
         return <Settings className="h-5 w-5 text-blue-600" />;
+      case 'approvals':
+        return <ClipboardCheck className="h-5 w-5 text-orange-600" />;
+      case 'purchasing':
+        return <FileCheck className="h-5 w-5 text-amber-700" />;
       default:
         return <Info className="h-5 w-5 text-gray-600" />;
     }
@@ -87,6 +124,27 @@ export function NotificationDropdown() {
     markAllAsRead();
   };
 
+  // Fungsi untuk refresh notifikasi
+  const handleRefresh = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setLoading(true);
+    fetchNotifications().finally(() => {
+      setLoading(false);
+    });
+  };
+
+  // Komponen skeleton untuk loading state
+  const NotificationSkeleton = () => (
+    <div className="p-3 flex gap-3">
+      <Skeleton className="h-10 w-10 rounded-full" />
+      <div className="flex-1">
+        <Skeleton className="h-4 w-3/4 mb-2" />
+        <Skeleton className="h-3 w-full mb-1" />
+        <Skeleton className="h-3 w-1/3" />
+      </div>
+    </div>
+  );
+
   // Tidak ada notifikasi untuk ditampilkan
   const EmptyNotifications = () => (
     <div className="p-6 text-center text-gray-500">
@@ -118,21 +176,40 @@ export function NotificationDropdown() {
             <Bell className="h-4 w-4 text-red-600 mr-2" />
             Notifikasi
           </h4>
-          {unreadCount > 0 && (
+          <div className="flex gap-1">
             <Button 
               variant="ghost" 
               size="sm" 
-              onClick={handleMarkAllAsRead}
-              className="h-8 text-xs text-red-600 hover:bg-red-100 hover:text-red-700"
+              onClick={handleRefresh}
+              className="h-8 w-8 p-0 rounded-full text-gray-600 hover:bg-red-100 hover:text-red-700"
+              disabled={loading}
             >
-              <CheckCircle className="h-3 w-3 mr-1" />
-              Tandai Semua Dibaca
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
-          )}
+            {unreadCount > 0 && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleMarkAllAsRead}
+                className="h-8 text-xs text-red-600 hover:bg-red-100 hover:text-red-700"
+                disabled={loading}
+              >
+                <CheckCircle className="h-3 w-3 mr-1" />
+                Tandai Semua Dibaca
+              </Button>
+            )}
+          </div>
         </div>
         
         <div className="max-h-[350px] overflow-y-auto">
-          {notifications.length === 0 ? (
+          {loading ? (
+            // Tampilkan skeleton loaders saat memuat
+            <>
+              <NotificationSkeleton />
+              <NotificationSkeleton />
+              <NotificationSkeleton />
+            </>
+          ) : notifications.length === 0 ? (
             <EmptyNotifications />
           ) : (
             <div className="divide-y divide-gray-100">

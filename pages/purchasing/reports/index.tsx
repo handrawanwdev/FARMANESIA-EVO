@@ -5,11 +5,56 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { FaArrowLeft, FaFileExport, FaPrint, FaFilter, FaFileInvoice, FaClipboardList, FaChartBar, FaCalendarAlt } from 'react-icons/fa'
 import Link from 'next/link'
+import PurchasingReportCharts from '@/modules/purchasing/components/shared/PurchasingReportCharts'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import axios from 'axios'
+
+// Definisi tipe data untuk reports
+interface PurchaseOrder {
+  id: string;
+  reference?: string;
+  supplier: string;
+  date: string;
+  items: number;
+  total: number;
+  status: string;
+}
+
+interface Supplier {
+  id: string;
+  name: string;
+  totalOrders: number;
+  totalAmount: number;
+  onTimeDelivery: number;
+  qualityIssues: number;
+}
+
+interface Product {
+  id: string;
+  name: string;
+  totalOrdered: number;
+  totalCost: number;
+  averagePrice: number;
+  supplier: string;
+}
+
+interface AnalyticsData {
+  monthlyPurchases: number[];
+  supplierDistribution: {
+    name: string;
+    value: number;
+    color: string;
+  }[];
+  upcomingDeliveries: {
+    id: string;
+    date: string;
+    supplier: string;
+    status: string;
+  }[];
+}
 
 const PurchasingReportsPage = () => {
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
@@ -17,43 +62,33 @@ const PurchasingReportsPage = () => {
   const [activeTab, setActiveTab] = useState("purchases");
   
   // State untuk menyimpan data dari API
-  const [purchaseReports, setPurchaseReports] = useState([]);
-  const [supplierReports, setSupplierReports] = useState([]);
-  const [productReports, setProductReports] = useState([]);
-  const [analyticsData, setAnalyticsData] = useState({
-    monthlyPurchases: [],
-    supplierDistribution: [],
-    upcomingDeliveries: []
+  const [purchaseReports, setPurchaseReports] = useState<PurchaseOrder[]>([]);
+  const [supplierReports, setSupplierReports] = useState<Supplier[]>([]);
+  const [productReports, setProductReports] = useState<Product[]>([]);
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({
+    monthlyPurchases: [65, 48, 72, 81, 56, 93, 88, 45, 53, 92, 76, 84],
+    supplierDistribution: [
+      { name: 'PT Kimia Farma', value: 30, color: 'from-red-600 to-red-400' },
+      { name: 'PT Phapros', value: 25, color: 'from-orange-500 to-orange-300' },
+      { name: 'PT Kalbe Farma', value: 20, color: 'from-amber-500 to-amber-300' },
+      { name: 'PT Dexa Medica', value: 15, color: 'from-yellow-500 to-yellow-300' },
+      { name: 'PT Sanbe Farma', value: 10, color: 'from-lime-500 to-lime-300' }
+    ],
+    upcomingDeliveries: [
+      { id: 'PO-20250401-0001', date: '02/05/2025', supplier: 'PT Kimia Farma', status: 'on-time' },
+      { id: 'PO-20250405-0002', date: '05/05/2025', supplier: 'PT Phapros', status: 'delayed' },
+      { id: 'PO-20250410-0003', date: '08/05/2025', supplier: 'PT Kalbe Farma', status: 'on-time' },
+      { id: 'PO-20250412-0004', date: '10/05/2025', supplier: 'PT Dexa Medica', status: 'on-time' },
+      { id: 'PO-20250415-0005', date: '15/05/2025', supplier: 'PT Sanbe Farma', status: 'on-time' },
+      { id: 'PO-20250418-0006', date: '17/05/2025', supplier: 'PT Kimia Farma', status: 'on-time' }
+    ]
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Handle saat initializing data analytics
-  useEffect(() => {
-    // Set default analytics data awal saat component mount
-    setAnalyticsData({
-      monthlyPurchases: [65, 48, 72, 81, 56, 93, 88, 45, 53, 92, 76, 84],
-      supplierDistribution: [
-        { name: 'PT Kimia Farma', value: 30, color: 'from-red-600 to-red-400' },
-        { name: 'PT Phapros', value: 25, color: 'from-orange-500 to-orange-300' },
-        { name: 'PT Kalbe Farma', value: 20, color: 'from-amber-500 to-amber-300' },
-        { name: 'PT Dexa Medica', value: 15, color: 'from-yellow-500 to-yellow-300' },
-        { name: 'PT Sanbe Farma', value: 10, color: 'from-lime-500 to-lime-300' }
-      ],
-      upcomingDeliveries: [
-        { id: 'PO-20250401-0001', date: '02/05/2025', supplier: 'PT Kimia Farma', status: 'on-time' },
-        { id: 'PO-20250405-0002', date: '05/05/2025', supplier: 'PT Phapros', status: 'delayed' },
-        { id: 'PO-20250410-0003', date: '08/05/2025', supplier: 'PT Kalbe Farma', status: 'on-time' },
-        { id: 'PO-20250412-0004', date: '10/05/2025', supplier: 'PT Dexa Medica', status: 'on-time' },
-        { id: 'PO-20250415-0005', date: '15/05/2025', supplier: 'PT Sanbe Farma', status: 'on-time' },
-        { id: 'PO-20250418-0006', date: '17/05/2025', supplier: 'PT Kimia Farma', status: 'on-time' }
-      ]
-    });
-  }, []);
-
   // Fetch data berdasarkan tab yang aktif
   useEffect(() => {
-    const fetchReportData = async (reportType) => {
+    const fetchReportData = async (reportType: string) => {
       try {
         setIsLoading(true);
         setError(null);
@@ -103,7 +138,7 @@ const PurchasingReportsPage = () => {
   };
 
   // Handler untuk perubahan tab
-  const handleTabChange = (value) => {
+  const handleTabChange = (value: string) => {
     setActiveTab(value);
   };
 
@@ -152,7 +187,7 @@ const PurchasingReportsPage = () => {
                       placeholder="Filter laporan..."
                       className="pl-9 h-9 w-full text-sm border-red-100 focus-visible:ring-red-300"
                       value={filter}
-                      onChange={e => setFilter(e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFilter(e.target.value)}
                     />
                   </div>
                   <div className="flex space-x-2">
@@ -160,14 +195,14 @@ const PurchasingReportsPage = () => {
                       type="date"
                       placeholder="Tanggal Mulai"
                       value={dateRange.start}
-                      onChange={(e) => setDateRange({...dateRange, start: e.target.value})}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDateRange({...dateRange, start: e.target.value})}
                       className="h-9 text-sm border-red-100 w-36"
                     />
                     <Input
                       type="date"
                       placeholder="Tanggal Akhir"
                       value={dateRange.end}
-                      onChange={(e) => setDateRange({...dateRange, end: e.target.value})}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDateRange({...dateRange, end: e.target.value})}
                       className="h-9 text-sm border-red-100 w-36"
                     />
                   </div>
@@ -357,93 +392,12 @@ const PurchasingReportsPage = () => {
                   </TabsContent>
 
                   <TabsContent value="analytics" className="mt-0">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Card className="border-red-100">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-lg font-medium flex items-center text-red-700">
-                            <FaChartBar className="mr-2 h-5 w-5 text-red-600" />
-                            Total Pembelian Bulanan
-                          </CardTitle>
-                          <CardDescription>Ringkasan total pembelian per bulan</CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                          <div className="h-60 flex items-center justify-center">
-                            <div className="w-full h-full flex items-end space-x-2 pt-10">
-                              {analyticsData.monthlyPurchases.map((value, index) => (
-                                <div key={index} className="flex-1 flex flex-col items-center">
-                                  <div 
-                                    className="w-full bg-gradient-to-t from-red-600 to-orange-500 rounded-t-sm" 
-                                    style={{ height: `${value}%` }}
-                                  ></div>
-                                  <span className="text-xs mt-1">{['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'][index]}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-red-100">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-lg font-medium flex items-center text-red-700">
-                            <FaChartBar className="mr-2 h-5 w-5 text-red-600" />
-                            Distribusi Supplier
-                          </CardTitle>
-                          <CardDescription>Persentase pembelian per supplier</CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                          <div className="h-60 flex items-center justify-center">
-                            <div className="w-full h-full flex flex-col space-y-2">
-                              {analyticsData.supplierDistribution.map((item, index) => (
-                                <div key={index} className="flex items-center">
-                                  <div className="w-28 text-sm">{item.name}</div>
-                                  <div className="flex-1 h-6 bg-gray-100 rounded-full">
-                                    <div 
-                                      className={`h-full bg-gradient-to-r ${item.color} rounded-full`} 
-                                      style={{ width: `${item.value}%` }}
-                                    ></div>
-                                  </div>
-                                  <div className="w-10 text-right text-sm ml-2">{item.value}%</div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      <Card className="border-red-100">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-lg font-medium flex items-center text-red-700">
-                            <FaCalendarAlt className="mr-2 h-5 w-5 text-red-600" />
-                            Upcoming Deliveries
-                          </CardTitle>
-                          <CardDescription>Jadwal penerimaan barang</CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                          <div className="h-60 overflow-y-auto">
-                            <div className="space-y-3">
-                              {analyticsData.upcomingDeliveries && analyticsData.upcomingDeliveries.map((item, index) => (
-                                <div key={index} className="flex justify-between items-center p-2 rounded-md hover:bg-red-50 border border-red-50">
-                                  <div>
-                                    <div className="font-medium">{item.id}</div>
-                                    <div className="text-sm text-gray-500">{item.supplier}</div>
-                                  </div>
-                                  <div className="text-right">
-                                    <div>{item.date}</div>
-                                    <Badge className={
-                                      item.status === 'on-time' 
-                                        ? "bg-green-100 text-green-800 border-green-200" 
-                                        : "bg-amber-100 text-amber-800 border-amber-200"
-                                    }>
-                                      {item.status === 'on-time' ? 'Tepat Waktu' : 'Tertunda'}
-                                    </Badge>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
+                    <div className="space-y-6">
+                      <PurchasingReportCharts
+                        monthlyPurchases={analyticsData.monthlyPurchases}
+                        supplierDistribution={analyticsData.supplierDistribution}
+                        upcomingDeliveries={analyticsData.upcomingDeliveries}
+                      />
                     </div>
                   </TabsContent>
                 </>

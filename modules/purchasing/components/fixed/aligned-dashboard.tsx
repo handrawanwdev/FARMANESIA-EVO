@@ -23,6 +23,7 @@ import {
   CardTitle 
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import PurchasingReportCharts from '../shared/PurchasingReportCharts';
 import { 
   Table, 
   TableBody, 
@@ -590,12 +591,10 @@ export function AlignedPurchasingDashboard() {
         </form>
       </div>
       
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-red-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
-          
+      {/* Overview Cards */}
+      <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Card: Total Orders */}
+        <Card className="border-red-100">
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
               <div className="space-y-1">
@@ -609,10 +608,8 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="border-red-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
-          
+        {/* Card: In Transit */}
+        <Card className="border-red-100">
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
               <div className="space-y-1">
@@ -626,10 +623,8 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="border-red-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
-          
+        {/* Card: Total Value */}
+        <Card className="border-red-100">
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
               <div className="space-y-1">
@@ -643,10 +638,8 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="border-red-100 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
-          <div className="absolute -top-4 -right-4 h-20 w-20 rounded-full bg-gradient-to-bl from-red-500/10 to-orange-400/5 blur-xl"></div>
-          
+        {/* Card: Low Stock */}
+        <Card className="border-red-100">
           <CardContent className="pt-6 pb-4">
             <div className="flex justify-between items-center">
               <div className="space-y-1">
@@ -660,7 +653,24 @@ export function AlignedPurchasingDashboard() {
           </CardContent>
         </Card>
       </div>
-      
+
+      {/* Charts Section */}
+      <PurchasingReportCharts
+        monthlyPurchases={[65, 48, 72, 81, 56, 93, 88, 45, 53, 92, 76, 84]}
+        supplierDistribution={[
+          { name: 'PT Kimia Farma', value: 30, color: 'from-red-600 to-red-400' },
+          { name: 'PT Phapros', value: 25, color: 'from-orange-500 to-orange-300' },
+          { name: 'PT Kalbe Farma', value: 20, color: 'from-amber-500 to-amber-300' },
+          { name: 'PT Dexa Medica', value: 15, color: 'from-yellow-500 to-yellow-300' },
+          { name: 'PT Sanbe Farma', value: 10, color: 'from-lime-500 to-lime-300' }
+        ]}
+        upcomingDeliveries={[
+          { id: 'PO-20250401-0001', date: '02/05/2025', supplier: 'PT Kimia Farma', status: 'on-time' },
+          { id: 'PO-20250405-0002', date: '05/05/2025', supplier: 'PT Phapros', status: 'delayed' },
+          { id: 'PO-20250410-0003', date: '08/05/2025', supplier: 'PT Kalbe Farma', status: 'on-time' }
+        ]}
+      />
+
       {/* Main Content - Side by Side Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left column - Defecta List with drag & drop */}
@@ -895,7 +905,7 @@ export function AlignedPurchasingDashboard() {
 
                       <div>
                         <Table>
-                          <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
+                          <TableHeader className="bg-gradient-to-r from-orange-50 to-amber-50">
                             <TableRow>
                               <TableHead>Nama Produk</TableHead>
                               <TableHead>Jumlah</TableHead>

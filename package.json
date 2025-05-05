@@ -17,7 +17,9 @@
     "test:e2e": "start-server-and-test dev http://localhost:7071 cypress",
     "netlify:dev": "netlify dev",
     "netlify:deploy": "netlify deploy",
-    "netlify:deploy:prod": "netlify deploy --prod"
+    "netlify:deploy:prod": "netlify deploy --prod",
+    "detect:duplicates": "node scripts/detect-duplicates.js",
+    "prebuild": "npm run detect:duplicates"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.9",

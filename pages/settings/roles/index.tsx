@@ -229,6 +229,11 @@ const moduleCategories = [
     permissions: ['billing.view', 'billing.manage', 'billing.approve'] 
   },
   { 
+    id: 'approvals', 
+    name: 'Persetujuan & Otorisasi', 
+    permissions: ['approvals.view', 'approvals.create', 'approvals.approve', 'approvals.manage'] 
+  },
+  { 
     id: 'reports', 
     name: 'Laporan', 
     permissions: ['reports.view', 'reports.export'] 
