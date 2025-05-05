@@ -50,6 +50,9 @@ const Pie = dynamic(() => import('react-chartjs-2').then(mod => mod.Pie), {
   loading: () => <div className="h-48 w-48 flex items-center justify-center">Loading chart...</div>
 });
 
+// Import komponen BillingDashboardWidget
+import { BillingDashboardWidget } from '@/modules/finance/components/BillingDashboardWidget';
+
 // Definisi data chart
 interface ChartData {
   labels: string[];
@@ -252,13 +255,13 @@ const Finance = () => {
         data: [10, 5, 2],
         backgroundColor: [
           'rgba(16, 185, 129, 0.7)',  // Green
-          'rgba(249, 115, 22, 0.7)',  // Orange
           'rgba(239, 68, 68, 0.7)',   // Red
+          'rgba(249, 115, 22, 0.7)',  // Orange
         ],
         borderColor: [
           '#10b981',  // Green
-          '#f97316',  // Orange
           '#ef4444',  // Red
+          '#f97316',  // Orange
         ],
         borderWidth: 1,
       },
@@ -806,6 +809,11 @@ const Finance = () => {
                   </div>
                 </div>
               </div>
+            </div>
+            
+            {/* Billing Subscription Status Widget */}
+            <div className="mb-6">
+              <BillingDashboardWidget />
             </div>
             
             {/* Pendapatan vs Pengeluaran per bulan */}

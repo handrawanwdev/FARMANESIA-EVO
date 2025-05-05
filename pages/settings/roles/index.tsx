@@ -224,6 +224,11 @@ const moduleCategories = [
     permissions: ['finance.view', 'finance.edit', 'finance.approve'] 
   },
   { 
+    id: 'billing', 
+    name: 'Billing & Subscription', 
+    permissions: ['billing.view', 'billing.manage', 'billing.approve'] 
+  },
+  { 
     id: 'reports', 
     name: 'Laporan', 
     permissions: ['reports.view', 'reports.export'] 

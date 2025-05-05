@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Card, 
   CardContent, 
@@ -29,7 +29,10 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { FaFilePdf, FaFileInvoice, FaDownload, FaEye, FaSearch, FaCreditCard, FaHistory, FaCalendarAlt, FaFilter, FaPrint } from 'react-icons/fa';
-import { AlertCircle, ArrowDown, ArrowUp, Calendar, Check, CreditCard, ExternalLink, Eye, FileText, Filter, Printer, Receipt, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, Calendar, Check, CreditCard, ExternalLink, Eye, FileText, Filter, Printer, Receipt, X, RefreshCw } from 'lucide-react';
+import axios from 'axios';
+import LoadingSpinner from '@/components/LoadingSpinner';
+import { toast } from 'react-hot-toast';
 
 // Menambahkan interface untuk item details
 interface InvoiceItem {
@@ -46,174 +49,232 @@ interface InvoiceDetails {
 
 interface Invoice {
   id: string;
-  date: string;
+  tenantId?: string;
+  date?: string;
+  createdAt: string;
   dueDate: string;
   amount: number;
-  status: string;
-  type: string;
+  currency: string;
+  status: 'paid' | 'pending' | 'overdue' | 'canceled';
   description: string;
-  paidDate?: string;
-  paymentMethod?: string;
-  transactionId?: string;
-  details: InvoiceDetails;
+  paidAt?: string;
+  details?: InvoiceDetails;
+  invoiceNumber?: string;
 }
 
-// Sample invoice data
-const invoices: Invoice[] = [
-  {
-    id: 'INV-20251004-001',
-    date: '04 Apr 2025',
-    dueDate: '14 Apr 2025',
-    amount: 499000,
-    status: 'unpaid',
-    type: 'Subscription',
-    description: 'Premium Plan - May 2025',
-    details: {
-      items: [
-        { description: 'Premium Plan - Monthly Subscription', amount: 450000 },
-        { description: 'PPN 11%', amount: 49000 }
-      ],
-      subtotal: 450000,
-      tax: 49000,
-      total: 499000,
-    }
-  },
-  {
-    id: 'INV-20250304-001',
-    date: '04 Mar 2025',
-    dueDate: '14 Mar 2025',
-    amount: 499000,
-    status: 'paid',
-    paidDate: '05 Mar 2025',
-    type: 'Subscription',
-    description: 'Premium Plan - April 2025',
-    paymentMethod: 'Visa **** 4242',
-    transactionId: 'TRX12345678',
-    details: {
-      items: [
-        { description: 'Premium Plan - Monthly Subscription', amount: 450000 },
-        { description: 'PPN 11%', amount: 49000 }
-      ],
-      subtotal: 450000,
-      tax: 49000,
-      total: 499000,
-    }
-  },
-  {
-    id: 'INV-20250204-001',
-    date: '04 Feb 2025',
-    dueDate: '14 Feb 2025',
-    amount: 499000,
-    status: 'paid',
-    paidDate: '10 Feb 2025',
-    type: 'Subscription',
-    description: 'Premium Plan - March 2025',
-    paymentMethod: 'Visa **** 4242',
-    transactionId: 'TRX23456789',
-    details: {
-      items: [
-        { description: 'Premium Plan - Monthly Subscription', amount: 450000 },
-        { description: 'PPN 11%', amount: 49000 }
-      ],
-      subtotal: 450000,
-      tax: 49000,
-      total: 499000,
-    }
-  },
-  {
-    id: 'INV-20250104-001',
-    date: '04 Jan 2025',
-    dueDate: '14 Jan 2025',
-    amount: 499000,
-    status: 'paid',
-    paidDate: '05 Jan 2025',
-    type: 'Subscription',
-    description: 'Premium Plan - February 2025',
-    paymentMethod: 'Visa **** 4242',
-    transactionId: 'TRX34567890',
-    details: {
-      items: [
-        { description: 'Premium Plan - Monthly Subscription', amount: 450000 },
-        { description: 'PPN 11%', amount: 49000 }
-      ],
-      subtotal: 450000,
-      tax: 49000,
-      total: 499000,
-    }
-  }
-];
+// Interface untuk filter state
+interface FilterState {
+  status: string;
+  dateRange: string;
+  search: string;
+}
 
 export function InvoiceManagement() {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState('all');
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [showInvoiceDetail, setShowInvoiceDetail] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [activeTab, setActiveTab] = useState('all');
   
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
-  };
-  
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'paid':
-        return <Badge className="bg-green-500 hover:bg-green-600 flex items-center gap-1"><Check className="h-3 w-3" /> Lunas</Badge>;
-      case 'unpaid':
-        return <Badge className="bg-yellow-500 hover:bg-yellow-600 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Belum Lunas</Badge>;
-      case 'overdue':
-        return <Badge className="bg-red-500 hover:bg-red-600 flex items-center gap-1"><X className="h-3 w-3" /> Terlambat</Badge>;
-      default:
-        return <Badge className="bg-gray-500 hover:bg-gray-600">{status}</Badge>;
+  // Filter state
+  const [filters, setFilters] = useState<FilterState>({
+    status: 'all',
+    dateRange: 'all',
+    search: '',
+  });
+
+  // Fetch invoices from API
+  useEffect(() => {
+    const fetchInvoices = async () => {
+      setIsLoading(true);
+      setError(null);
+      
+      try {
+        const response = await axios.get('/api/billing/invoices', {
+          withCredentials: true,
+          headers: {
+            'Content-Type': 'application/json',
+          }
+        });
+        
+        if (response.data.success) {
+          // Transform API data to match our interface
+          const formattedInvoices = response.data.data.map((invoice: any) => ({
+            ...invoice,
+            date: invoice.createdAt,
+            invoiceNumber: invoice.id.toUpperCase(),
+            // Add mock details for demonstration
+            details: {
+              items: [
+                {
+                  description: invoice.description,
+                  amount: invoice.amount,
+                }
+              ],
+              subtotal: invoice.amount - (invoice.amount * 0.11),
+              tax: invoice.amount * 0.11,
+              total: invoice.amount
+            }
+          }));
+          
+          setInvoices(formattedInvoices);
+          setFilteredInvoices(formattedInvoices);
+        } else {
+          throw new Error('Failed to fetch invoices');
+        }
+      } catch (error) {
+        console.error('Error fetching invoices:', error);
+        setError('Gagal memuat data faktur. Silakan coba lagi nanti.');
+        // Keep using default or previously loaded data
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchInvoices();
+  }, []);
+
+  // Filter invoices based on filters
+  useEffect(() => {
+    let result = [...invoices];
+    
+    // Filter by status
+    if (filters.status !== 'all') {
+      result = result.filter(invoice => invoice.status === filters.status);
     }
+    
+    // Filter by date range
+    if (filters.dateRange !== 'all') {
+      const now = new Date();
+      const startDate = new Date();
+      
+      switch (filters.dateRange) {
+        case 'month':
+          startDate.setMonth(now.getMonth() - 1);
+          break;
+        case '3months':
+          startDate.setMonth(now.getMonth() - 3);
+          break;
+        case '6months':
+          startDate.setMonth(now.getMonth() - 6);
+          break;
+        case 'year':
+          startDate.setFullYear(now.getFullYear() - 1);
+          break;
+      }
+      
+      result = result.filter(invoice => new Date(invoice.date || invoice.createdAt) >= startDate);
+    }
+    
+    // Filter by search term
+    if (filters.search) {
+      const searchTerm = filters.search.toLowerCase();
+      result = result.filter(invoice => 
+        invoice.id.toLowerCase().includes(searchTerm) || 
+        invoice.description.toLowerCase().includes(searchTerm)
+      );
+    }
+    
+    setFilteredInvoices(result);
+  }, [filters, invoices]);
+
+  // Handle filter changes
+  const handleFilterChange = (key: keyof FilterState, value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
   };
 
-  // Handle invoice selection for detail view
+  // Handle viewing invoice details
   const handleViewInvoice = (invoice: Invoice) => {
     setSelectedInvoice(invoice);
     setShowInvoiceDetail(true);
   };
 
-  // Handle payment initiation
-  const handlePayInvoice = (invoice: Invoice) => {
-    setSelectedInvoice(invoice);
-    setShowPaymentModal(true);
+  // Get badge style based on status
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'paid':
+        return (
+          <Badge className="bg-green-100 text-green-800 hover:bg-green-200">
+            <Check className="h-3 w-3 mr-1" /> Lunas
+          </Badge>
+        );
+      case 'pending':
+        return (
+          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-200">
+            <Clock className="h-3 w-3 mr-1" /> Menunggu
+          </Badge>
+        );
+      case 'overdue':
+        return (
+          <Badge className="bg-red-100 text-red-800 hover:bg-red-200">
+            <AlertCircle className="h-3 w-3 mr-1" /> Terlambat
+          </Badge>
+        );
+      case 'canceled':
+        return (
+          <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-200">
+            <X className="h-3 w-3 mr-1" /> Dibatalkan
+          </Badge>
+        );
+      default:
+        return null;
+    }
   };
 
-  // Apply filters to invoices
-  const applyFilters = () => {
-    return invoices.filter(invoice => {
-      const matchesSearch = 
-        invoice.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        invoice.description.toLowerCase().includes(searchTerm.toLowerCase());
-        
-      const matchesStatus = 
-        statusFilter === 'all' || 
-        invoice.status === statusFilter;
-        
-      // Simple date filtering - actual implementation would be more nuanced
-      const matchesDate = dateFilter === 'all' || (
-        dateFilter === 'thisMonth' && invoice.date.includes('Apr') ||
-        dateFilter === 'lastMonth' && invoice.date.includes('Mar') ||
-        dateFilter === 'last3Months' && (
-          invoice.date.includes('Apr') || 
-          invoice.date.includes('Mar') || 
-          invoice.date.includes('Feb')
-        )
-      );
-        
-      return matchesSearch && matchesStatus && matchesDate;
+  // Format currency
+  const formatCurrency = (amount: number, currency = 'IDR') => {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  // Format date
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
     });
   };
-  
-  const filteredInvoices = applyFilters();
-  const outstandingInvoices = filteredInvoices.filter(inv => inv.status === 'unpaid' || inv.status === 'overdue');
-  const paidInvoices = filteredInvoices.filter(inv => inv.status === 'paid');
+
+  // If loading, show a loading spinner
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <LoadingSpinner size="large" text="Memuat data faktur..." />
+      </div>
+    );
+  }
+
+  // If there's an error, show error message
+  if (error) {
+    return (
+      <Card className="border-red-100 shadow-md">
+        <CardHeader className="bg-red-50">
+          <CardTitle className="text-red-600">
+            <AlertCircle className="inline-block mr-2 h-5 w-5" />
+            Terjadi Kesalahan
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-6">
+          <p className="text-gray-700">{error}</p>
+          <Button 
+            onClick={() => window.location.reload()} 
+            variant="outline" 
+            className="mt-4"
+          >
+            <RefreshCw className="h-4 w-4 mr-2" /> Coba Lagi
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -230,9 +291,9 @@ export function InvoiceManagement() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {outstandingInvoices.length > 0 ? (
+          {filteredInvoices.length > 0 ? (
             <div className="space-y-4">
-              {outstandingInvoices.map(invoice => (
+              {filteredInvoices.map(invoice => (
                 <Card key={invoice.id} className="border-yellow-100 overflow-hidden shadow-sm hover:shadow-md transition-all">
                   <div className="h-1 bg-gradient-to-r from-yellow-400 to-orange-400"></div>
                   <CardContent className="p-4">
@@ -248,12 +309,12 @@ export function InvoiceManagement() {
                       <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
                         <div className="text-right">
                           <p className="text-xs text-gray-500">Jumlah</p>
-                          <p className="font-semibold">{formatPrice(invoice.amount)}</p>
+                          <p className="font-semibold">{formatCurrency(invoice.amount)}</p>
                         </div>
                         
                         <div className="text-right">
                           <p className="text-xs text-gray-500">Jatuh Tempo</p>
-                          <p className="font-semibold text-orange-700">{invoice.dueDate}</p>
+                          <p className="font-semibold text-orange-700">{formatDate(invoice.dueDate)}</p>
                         </div>
                         
                         <div className="text-right md:ml-2">
@@ -272,7 +333,7 @@ export function InvoiceManagement() {
                           <Button 
                             size="sm"
                             className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600"
-                            onClick={() => handlePayInvoice(invoice)}
+                            onClick={() => handleViewInvoice(invoice)}
                           >
                             <CreditCard className="h-4 w-4 mr-1" /> Bayar
                           </Button>
@@ -315,14 +376,14 @@ export function InvoiceManagement() {
                   <FaSearch className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
                   <Input
                     placeholder="Cari invoice..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
+                    value={filters.search}
+                    onChange={(e) => handleFilterChange('search', e.target.value)}
                     className="pl-9"
                   />
                 </div>
               </div>
               
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={filters.status} onValueChange={(value) => handleFilterChange('status', value)}>
                 <SelectTrigger className="w-[140px]">
                   <div className="flex items-center">
                     <Filter className="h-4 w-4 mr-2" />
@@ -332,12 +393,13 @@ export function InvoiceManagement() {
                 <SelectContent>
                   <SelectItem value="all">Semua Status</SelectItem>
                   <SelectItem value="paid">Lunas</SelectItem>
-                  <SelectItem value="unpaid">Belum Lunas</SelectItem>
+                  <SelectItem value="pending">Belum Lunas</SelectItem>
                   <SelectItem value="overdue">Terlambat</SelectItem>
+                  <SelectItem value="canceled">Dibatalkan</SelectItem>
                 </SelectContent>
               </Select>
               
-              <Select value={dateFilter} onValueChange={setDateFilter}>
+              <Select value={filters.dateRange} onValueChange={(value) => handleFilterChange('dateRange', value)}>
                 <SelectTrigger className="w-[160px]">
                   <div className="flex items-center">
                     <Calendar className="h-4 w-4 mr-2" />
@@ -346,9 +408,10 @@ export function InvoiceManagement() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Waktu</SelectItem>
-                  <SelectItem value="thisMonth">Bulan Ini</SelectItem>
-                  <SelectItem value="lastMonth">Bulan Lalu</SelectItem>
-                  <SelectItem value="last3Months">3 Bulan Terakhir</SelectItem>
+                  <SelectItem value="month">Bulan Ini</SelectItem>
+                  <SelectItem value="3months">3 Bulan Terakhir</SelectItem>
+                  <SelectItem value="6months">6 Bulan Terakhir</SelectItem>
+                  <SelectItem value="year">Tahun Ini</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -376,7 +439,7 @@ export function InvoiceManagement() {
                 <Check className="h-4 w-4" />
                 <span>Lunas</span>
               </TabsTrigger>
-              <TabsTrigger value="unpaid" className="flex items-center justify-center gap-1">
+              <TabsTrigger value="pending" className="flex items-center justify-center gap-1">
                 <AlertCircle className="h-4 w-4" />
                 <span>Belum Lunas</span>
               </TabsTrigger>
@@ -401,9 +464,9 @@ export function InvoiceManagement() {
                       filteredInvoices.map((invoice) => (
                         <TableRow key={invoice.id}>
                           <TableCell className="font-medium">{invoice.id}</TableCell>
-                          <TableCell>{invoice.date}</TableCell>
-                          <TableCell>{invoice.dueDate}</TableCell>
-                          <TableCell>{formatPrice(invoice.amount)}</TableCell>
+                          <TableCell>{formatDate(invoice.date || invoice.createdAt)}</TableCell>
+                          <TableCell>{formatDate(invoice.dueDate)}</TableCell>
+                          <TableCell>{formatCurrency(invoice.amount)}</TableCell>
                           <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                           <TableCell>{invoice.description}</TableCell>
                           <TableCell className="text-right">
@@ -416,11 +479,11 @@ export function InvoiceManagement() {
                               >
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              {invoice.status === 'unpaid' && (
+                              {invoice.status === 'pending' && (
                                 <Button 
                                   variant="ghost" 
                                   size="icon"
-                                  onClick={() => handlePayInvoice(invoice)}
+                                  onClick={() => handleViewInvoice(invoice)}
                                   className="h-8 w-8 text-orange-600"
                                 >
                                   <CreditCard className="h-4 w-4" />
@@ -460,13 +523,13 @@ export function InvoiceManagement() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {paidInvoices.length > 0 ? (
-                      paidInvoices.map((invoice) => (
+                    {filteredInvoices.filter(invoice => invoice.status === 'paid').length > 0 ? (
+                      filteredInvoices.filter(invoice => invoice.status === 'paid').map((invoice) => (
                         <TableRow key={invoice.id}>
                           <TableCell className="font-medium">{invoice.id}</TableCell>
-                          <TableCell>{invoice.date}</TableCell>
-                          <TableCell className="text-green-700">{invoice.paidDate}</TableCell>
-                          <TableCell>{formatPrice(invoice.amount)}</TableCell>
+                          <TableCell>{formatDate(invoice.date || invoice.createdAt)}</TableCell>
+                          <TableCell className="text-green-700">{formatDate(invoice.paidAt || '')}</TableCell>
+                          <TableCell>{formatCurrency(invoice.amount)}</TableCell>
                           <TableCell>{invoice.paymentMethod || '-'}</TableCell>
                           <TableCell>{invoice.description}</TableCell>
                           <TableCell className="text-right">
@@ -498,7 +561,7 @@ export function InvoiceManagement() {
               </div>
             </TabsContent>
             
-            <TabsContent value="unpaid" className="mt-0">
+            <TabsContent value="pending" className="mt-0">
               <div className="rounded-md border overflow-hidden">
                 <Table>
                   <TableHeader className="bg-orange-50">
@@ -513,13 +576,13 @@ export function InvoiceManagement() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {outstandingInvoices.length > 0 ? (
-                      outstandingInvoices.map((invoice) => (
+                    {filteredInvoices.filter(invoice => invoice.status === 'pending').length > 0 ? (
+                      filteredInvoices.filter(invoice => invoice.status === 'pending').map((invoice) => (
                         <TableRow key={invoice.id}>
                           <TableCell className="font-medium">{invoice.id}</TableCell>
-                          <TableCell>{invoice.date}</TableCell>
-                          <TableCell className="text-orange-700">{invoice.dueDate}</TableCell>
-                          <TableCell>{formatPrice(invoice.amount)}</TableCell>
+                          <TableCell>{formatDate(invoice.date || invoice.createdAt)}</TableCell>
+                          <TableCell className="text-orange-700">{formatDate(invoice.dueDate)}</TableCell>
+                          <TableCell>{formatCurrency(invoice.amount)}</TableCell>
                           <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                           <TableCell>{invoice.description}</TableCell>
                           <TableCell className="text-right">
@@ -535,7 +598,7 @@ export function InvoiceManagement() {
                               <Button 
                                 variant="ghost" 
                                 size="icon"
-                                onClick={() => handlePayInvoice(invoice)}
+                                onClick={() => handleViewInvoice(invoice)}
                                 className="h-8 w-8 text-orange-600"
                               >
                                 <CreditCard className="h-4 w-4" />
@@ -597,8 +660,8 @@ export function InvoiceManagement() {
                     )}
                   </div>
                   <p className="text-sm text-gray-600">Invoice #{selectedInvoice.id}</p>
-                  <p className="text-sm text-gray-600">Tanggal Terbit: {selectedInvoice.date}</p>
-                  <p className="text-sm text-gray-600">Jatuh Tempo: {selectedInvoice.dueDate}</p>
+                  <p className="text-sm text-gray-600">Tanggal Terbit: {formatDate(selectedInvoice.date || selectedInvoice.createdAt)}</p>
+                  <p className="text-sm text-gray-600">Jatuh Tempo: {formatDate(selectedInvoice.dueDate)}</p>
                 </div>
               </div>
               
@@ -621,23 +684,23 @@ export function InvoiceManagement() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {selectedInvoice.details.items.map((item, index) => (
+                    {selectedInvoice.details?.items.map((item, index) => (
                       <TableRow key={index}>
                         <TableCell>{item.description}</TableCell>
-                        <TableCell className="text-right">{formatPrice(item.amount)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(item.amount)}</TableCell>
                       </TableRow>
                     ))}
                     <TableRow>
                       <TableCell className="font-medium">Subtotal</TableCell>
-                      <TableCell className="text-right">{formatPrice(selectedInvoice.details.subtotal)}</TableCell>
+                      <TableCell className="text-right">{formatCurrency(selectedInvoice.details?.subtotal || 0)}</TableCell>
                     </TableRow>
                     <TableRow>
                       <TableCell className="font-medium">Pajak (PPN 11%)</TableCell>
-                      <TableCell className="text-right">{formatPrice(selectedInvoice.details.tax)}</TableCell>
+                      <TableCell className="text-right">{formatCurrency(selectedInvoice.details?.tax || 0)}</TableCell>
                     </TableRow>
                     <TableRow className="bg-orange-50">
                       <TableCell className="font-bold text-lg">Total</TableCell>
-                      <TableCell className="text-right font-bold text-lg">{formatPrice(selectedInvoice.details.total)}</TableCell>
+                      <TableCell className="text-right font-bold text-lg">{formatCurrency(selectedInvoice.amount)}</TableCell>
                     </TableRow>
                   </TableBody>
                 </Table>
@@ -651,15 +714,15 @@ export function InvoiceManagement() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-sm text-gray-600">Tanggal Pembayaran</p>
-                      <p className="font-medium">{selectedInvoice.paidDate}</p>
+                      <p className="font-medium">{formatDate(selectedInvoice.paidAt || '')}</p>
                     </div>
                     <div>
                       <p className="text-sm text-gray-600">Metode Pembayaran</p>
-                      <p className="font-medium">{selectedInvoice.paymentMethod}</p>
+                      <p className="font-medium">{selectedInvoice.paymentMethod || '-'}</p>
                     </div>
                     <div>
                       <p className="text-sm text-gray-600">ID Transaksi</p>
-                      <p className="font-medium">{selectedInvoice.transactionId}</p>
+                      <p className="font-medium">{selectedInvoice.transactionId || '-'}</p>
                     </div>
                     <div>
                       <p className="text-sm text-gray-600">Status</p>
@@ -683,98 +746,18 @@ export function InvoiceManagement() {
             <Button variant="outline" className="flex items-center gap-2">
               <FaDownload className="h-4 w-4" /> Download PDF
             </Button>
-            {selectedInvoice?.status === 'unpaid' && (
+            {selectedInvoice?.status === 'pending' && (
               <Button 
                 className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 flex items-center gap-2"
                 onClick={() => {
                   setShowInvoiceDetail(false);
-                  setShowPaymentModal(true);
+                  // setShowPaymentModal(true);
                 }}
               >
                 <CreditCard className="h-4 w-4" /> Bayar Sekarang
               </Button>
             )}
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      
-      {/* Payment Dialog */}
-      <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-orange-500" />
-              Bayar Invoice
-            </DialogTitle>
-            <DialogDescription>
-              Pilih metode pembayaran untuk menyelesaikan transaksi
-            </DialogDescription>
-          </DialogHeader>
-          
-          {selectedInvoice && (
-            <div className="py-4">
-              <div className="mb-6 p-4 rounded-md bg-orange-50 border border-orange-100">
-                <div className="flex justify-between mb-2">
-                  <span className="text-sm text-gray-600">Invoice ID:</span>
-                  <span className="font-medium">{selectedInvoice.id}</span>
-                </div>
-                <div className="flex justify-between mb-2">
-                  <span className="text-sm text-gray-600">Deskripsi:</span>
-                  <span className="font-medium">{selectedInvoice.description}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-gray-600">Total:</span>
-                  <span className="font-bold text-orange-700">{formatPrice(selectedInvoice.amount)}</span>
-                </div>
-              </div>
-              
-              <h3 className="text-sm font-medium text-gray-700 mb-2">Pilih Metode Pembayaran</h3>
-              
-              <div className="space-y-2">
-                <div className="flex items-center p-3 border rounded-md hover:bg-gray-50 cursor-pointer">
-                  <input type="radio" id="cc" name="payment-method" className="mr-3" defaultChecked />
-                  <label htmlFor="cc" className="flex items-center cursor-pointer">
-                    <div className="h-8 w-12 bg-gradient-to-r from-blue-800 to-blue-600 rounded mr-3"></div>
-                    <div>
-                      <p className="font-medium">Kartu Kredit / Debit</p>
-                      <p className="text-xs text-gray-500">Visa, Mastercard, JCB</p>
-                    </div>
-                  </label>
-                </div>
-                
-                <div className="flex items-center p-3 border rounded-md hover:bg-gray-50 cursor-pointer">
-                  <input type="radio" id="va" name="payment-method" className="mr-3" />
-                  <label htmlFor="va" className="flex items-center cursor-pointer">
-                    <div className="h-8 w-12 bg-gradient-to-r from-green-600 to-green-400 rounded mr-3"></div>
-                    <div>
-                      <p className="font-medium">Virtual Account</p>
-                      <p className="text-xs text-gray-500">BCA, Mandiri, BNI, BRI</p>
-                    </div>
-                  </label>
-                </div>
-                
-                <div className="flex items-center p-3 border rounded-md hover:bg-gray-50 cursor-pointer">
-                  <input type="radio" id="qris" name="payment-method" className="mr-3" />
-                  <label htmlFor="qris" className="flex items-center cursor-pointer">
-                    <div className="h-8 w-12 bg-gradient-to-r from-red-600 to-red-400 rounded mr-3 flex items-center justify-center text-white font-bold text-xs">QRIS</div>
-                    <div>
-                      <p className="font-medium">QRIS</p>
-                      <p className="text-xs text-gray-500">Gopay, OVO, Dana, LinkAja, ShopeePay</p>
-                    </div>
-                  </label>
-                </div>
-              </div>
-              
-              <div className="mt-6">
-                <Button 
-                  className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600"
-                  onClick={() => setShowPaymentModal(false)}
-                >
-                  Lanjutkan Pembayaran
-                </Button>
-              </div>
-            </div>
-          )}
         </DialogContent>
       </Dialog>
     </div>

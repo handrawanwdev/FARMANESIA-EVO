@@ -48,8 +48,12 @@ import {
   FaFileExcel,
   FaFileCsv,
   FaSortAmountUp,
-  FaSortAmountDown
+  FaSortAmountDown,
+  FaCreditCard
 } from "react-icons/fa";
+
+// Import BillingTransactions component
+import { BillingTransactions } from "@/modules/finance/components/BillingTransactions";
 
 // Define types for the general ledger functionality
 interface LedgerEntry {
@@ -527,6 +531,12 @@ const LedgerPage: NextPage = () => {
                     className="data-[state=active]:bg-white data-[state=active]:text-amber-700"
                   >
                     <FaExclamationTriangle className="h-3 w-3 mr-1" /> Pending
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="billing" 
+                    className="data-[state=active]:bg-white data-[state=active]:text-orange-700"
+                  >
+                    <FaCreditCard className="h-3 w-3 mr-1" /> Transaksi Billing
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -1276,6 +1286,13 @@ const LedgerPage: NextPage = () => {
                 <FaChevronRight className="h-4 w-4" />
               </Button>
             </div>
+          </div>
+        )}
+        
+        {/* Billing Transactions Tab */}
+        {currentTab === "billing" && (
+          <div className="mt-6">
+            <BillingTransactions />
           </div>
         )}
       </div>
