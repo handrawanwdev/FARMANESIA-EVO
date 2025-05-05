@@ -442,6 +442,18 @@ services:
       - PORT=9090
       - ELASTICSEARCH_URL=http://elasticsearch:9200
 
+  # Redis service for caching
+  redis:
+    image: redis:alpine
+    container_name: farmanesia_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - farmanesia_network
+
   # PostgreSQL Database
   postgres-db:
     image: postgres:13
@@ -541,3 +553,4 @@ volumes:
   elasticsearch_data:
   prometheus_data:
   grafana_data:
+  redis_data:
