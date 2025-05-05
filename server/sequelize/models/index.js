@@ -1,5 +1,3 @@
-'use strict';
-
 const fs = require('fs');
 const path = require('path');
 const { Sequelize } = require('sequelize');
@@ -15,6 +13,11 @@ if (config.use_env_variable) {
   sequelize = new Sequelize(config.database, config.username, config.password, config);
 }
 
+// Mencoba koneksi database dan log status
+sequelize.authenticate()
+  .then(() => console.log('Sequelize connection established successfully.'))
+  .catch(err => console.error('Unable to connect to the database:', err));
+
 // Dynamically import all model files
 fs
   .readdirSync(__dirname)
@@ -28,9 +31,37 @@ fs
     );
   })
   .forEach(file => {
-    const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
-    db[model.name] = model;
+    try {
+      // Load model file
+      const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
+      
+      // Gunakan model.name jika tersedia, jika tidak gunakan filename (tanpa ekstensi)
+      const modelName = model.name || file.split('.')[0];
+      
+      // Log model yang berhasil dimuat
+      console.log(`Loading model: ${modelName} from ${file}`);
+      
+      // Simpan model di db object
+      db[modelName] = model;
+      
+      // Juga simpan dengan key lowercase untuk kompatibilitas
+      const lowercaseModelName = modelName.toLowerCase();
+      if (!db[lowercaseModelName]) {
+        db[lowercaseModelName] = model;
+      }
+      
+      // Jika file menggunakan kebab-case, simpan juga dengan kebab-case
+      const kebabCaseName = file.split('.')[0];
+      if (kebabCaseName !== modelName && !db[kebabCaseName]) {
+        db[kebabCaseName] = model;
+      }
+    } catch (err) {
+      console.error(`Error loading model from ${file}:`, err);
+    }
   });
+
+// Log model apa saja yang telah dimuat
+console.log('Loaded models:', Object.keys(db));
 
 // Set up associations between models
 Object.keys(db).forEach(modelName => {
