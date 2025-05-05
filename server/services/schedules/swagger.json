@@ -1,0 +1,904 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Schedules Service API",
+    "description": "API documentation for Farmanesia-EVO Schedules Service",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Farmanesia Development Team"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "API Gateway routing prefix"
+    }
+  ],
+  "tags": [
+    {
+      "name": "employees",
+      "description": "Employee management endpoints"
+    },
+    {
+      "name": "schedules",
+      "description": "Employee scheduling endpoints"
+    },
+    {
+      "name": "services",
+      "description": "Service offering management endpoints"
+    },
+    {
+      "name": "appointments",
+      "description": "Customer appointment management endpoints"
+    }
+  ],
+  "paths": {
+    "/employees": {
+      "get": {
+        "tags": ["employees"],
+        "summary": "Get all employees",
+        "description": "Retrieves a list of employees with optional filtering",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "description": "Search term for filtering employees by name, email, or phone",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "description": "Filter employees by role",
+            "schema": {
+              "type": "string",
+              "enum": ["PHARMACIST", "CASHIER", "ADMIN", "MANAGER", "STAFF"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "Filter employees by status",
+            "schema": {
+              "type": "string",
+              "enum": ["active", "inactive", "on_leave"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Maximum number of results to return",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "description": "Number of records to skip for pagination",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Employee"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "example": 10
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "example": 50
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "example": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["employees"],
+        "summary": "Create a new employee",
+        "description": "Creates a new employee record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Employee created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Karyawan berhasil ditambahkan"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Employee"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schedules": {
+      "get": {
+        "tags": ["schedules"],
+        "summary": "Get employee schedules",
+        "description": "Retrieves employee schedules with optional filtering",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "description": "Start date for schedule range (YYYY-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "description": "End date for schedule range (YYYY-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "employee_id",
+            "description": "Filter schedules by employee ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "description": "Filter schedules by employee role",
+            "schema": {
+              "type": "string",
+              "enum": ["PHARMACIST", "CASHIER", "ADMIN", "MANAGER", "STAFF"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "shift",
+            "description": "Filter schedules by shift",
+            "schema": {
+              "type": "string",
+              "enum": ["Pagi", "Siang", "Malam", "Libur"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EmployeeWithSchedules"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "start_date": {
+                          "type": "string",
+                          "format": "date",
+                          "example": "2025-05-01"
+                        },
+                        "end_date": {
+                          "type": "string",
+                          "format": "date",
+                          "example": "2025-05-31"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["schedules"],
+        "summary": "Create employee schedule",
+        "description": "Creates a new schedule for an employee",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Schedule created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Jadwal berhasil ditambahkan"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Schedule"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services": {
+      "get": {
+        "tags": ["services"],
+        "summary": "Get available services",
+        "description": "Retrieves a list of services with optional filtering",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "description": "Search term for filtering services by name or description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "description": "Filter services by active status",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "required_role",
+            "description": "Filter services by required role",
+            "schema": {
+              "type": "string",
+              "enum": ["PHARMACIST", "CASHIER", "ADMIN", "MANAGER", "STAFF", "ANY"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Maximum number of results to return",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "description": "Number of records to skip for pagination",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Service"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "example": 5
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "example": 50
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "example": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments": {
+      "get": {
+        "tags": ["appointments"],
+        "summary": "Get appointments",
+        "description": "Retrieves a list of appointments with optional filtering",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "description": "Start date for appointments (YYYY-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "description": "End date for appointments (YYYY-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "employee_id",
+            "description": "Filter appointments by employee ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customer_id",
+            "description": "Filter appointments by customer ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service_id",
+            "description": "Filter appointments by service ID",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "Filter appointments by status",
+            "schema": {
+              "type": "string",
+              "enum": ["pending", "confirmed", "cancelled", "completed"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Appointment"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "example": 50
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "start_date": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end_date": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Employee": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "tenant_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Dr. Anisa Wijaya"
+          },
+          "role": {
+            "type": "string",
+            "example": "PHARMACIST",
+            "enum": ["PHARMACIST", "CASHIER", "ADMIN", "MANAGER", "STAFF"]
+          },
+          "email": {
+            "type": "string",
+            "example": "anisa.wijaya@farmanesia.com"
+          },
+          "phone": {
+            "type": "string",
+            "example": "081234567800"
+          },
+          "address": {
+            "type": "string",
+            "example": "Jl. Kesehatan No. 10, Jakarta"
+          },
+          "user_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "status": {
+            "type": "string",
+            "example": "active",
+            "enum": ["active", "inactive", "on_leave"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EmployeeInput": {
+        "type": "object",
+        "required": ["name", "role", "phone"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Dr. Anisa Wijaya"
+          },
+          "role": {
+            "type": "string",
+            "example": "PHARMACIST",
+            "enum": ["PHARMACIST", "CASHIER", "ADMIN", "MANAGER", "STAFF"]
+          },
+          "email": {
+            "type": "string",
+            "example": "anisa.wijaya@farmanesia.com"
+          },
+          "phone": {
+            "type": "string",
+            "example": "081234567800"
+          },
+          "address": {
+            "type": "string",
+            "example": "Jl. Kesehatan No. 10, Jakarta"
+          },
+          "user_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "status": {
+            "type": "string",
+            "example": "active",
+            "enum": ["active", "inactive", "on_leave"]
+          }
+        }
+      },
+      "EmployeeWithSchedules": {
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Employee"
+          },
+          {
+            "properties": {
+              "schedules": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "employee_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2025-05-01"
+          },
+          "shift": {
+            "type": "string",
+            "example": "Pagi",
+            "enum": ["Pagi", "Siang", "Malam", "Libur"]
+          },
+          "start_time": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "end_time": {
+            "type": "string",
+            "example": "14:00"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScheduleInput": {
+        "type": "object",
+        "required": ["employee_id", "date", "shift"],
+        "properties": {
+          "employee_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2025-05-01"
+          },
+          "shift": {
+            "type": "string",
+            "example": "Pagi",
+            "enum": ["Pagi", "Siang", "Malam", "Libur"]
+          },
+          "start_time": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "end_time": {
+            "type": "string",
+            "example": "14:00"
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "tenant_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Konsultasi Obat"
+          },
+          "description": {
+            "type": "string",
+            "example": "Konsultasi mengenai obat dan dosis"
+          },
+          "duration": {
+            "type": "integer",
+            "example": 30
+          },
+          "price": {
+            "type": "number",
+            "format": "float",
+            "example": 50000
+          },
+          "required_role": {
+            "type": "string",
+            "example": "PHARMACIST",
+            "enum": ["PHARMACIST", "CASHIER", "ADMIN", "MANAGER", "STAFF", "ANY"]
+          },
+          "is_active": {
+            "type": "boolean",
+            "example": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Appointment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "tenant_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "customer_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "employee_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "service_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "scheduled_date": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2025-05-01T10:00:00Z"
+          },
+          "duration": {
+            "type": "integer",
+            "example": 30
+          },
+          "status": {
+            "type": "string",
+            "example": "confirmed",
+            "enum": ["pending", "confirmed", "cancelled", "completed"]
+          },
+          "notes": {
+            "type": "string",
+            "example": "Konsultasi obat diabetes"
+          },
+          "created_by": {
+            "type": "integer",
+            "example": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/Employee"
+          },
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string",
+            "example": "Terjadi kesalahan pada server"
+          },
+          "error": {
+            "type": "string",
+            "example": "Error details here"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

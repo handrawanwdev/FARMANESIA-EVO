@@ -5,7 +5,7 @@ networks:
     name: farmanesia_network
 
 services:
-  # Frontend service
+  # Frontend service - Next.js dengan skema warna merah-oranye konsisten
   farmanesia-frontend:
     image: farmanesia-frontend:1.0
     build:
@@ -16,54 +16,528 @@ services:
     networks:
       - farmanesia_network
     ports:
-      - "7000:7000"
+      - "7072:7072"
     expose:
-      - "7000"
+      - "7072"
     depends_on:
-      - farmanesia-backend
-      - farmanesia-db
+      - api-gateway
+      - postgres-db
     environment:
-      - NEXT_PUBLIC_API_URL=http://farmanesia-backend:3001/api
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://api-gateway:8080/api
+      # Menggunakan skema warna merah-oranye yang konsisten
+      - NEXT_PUBLIC_COLOR_SCHEME=red-orange
+      - NEXT_PUBLIC_GRADIENT_FROM=red-600
+      - NEXT_PUBLIC_GRADIENT_TO=orange-500
+      - PORT=7072
 
-  # Backend service
-  farmanesia-backend:
-    image: farmanesia-backend:1.0
+  # API Gateway - Entry point untuk semua microservices
+  api-gateway:
+    image: farmanesia-api-gateway:1.0
     build:
-      context: ./server
+      context: ./server/api-gateway
       dockerfile: Dockerfile
-    container_name: farmanesia-backend
+    container_name: farmanesia-api-gateway
     restart: always
     networks:
       - farmanesia_network
     ports:
-      - "3001:3001"
+      - "8080:8080"
     expose:
-      - "3001"
+      - "8080"
     depends_on:
-      - farmanesia-db
+      - service-registry
+      - auth-service
+      - finance-service
+      - inventory-service
+      - purchasing-service
+      - dashboard-service
+      - pos-service
+      - customers-service
+      - schedules-service
+      - settings-service
     environment:
       - NODE_ENV=production
-      - PORT=3001
-      - DATABASE_URL=postgresql://farmax:farmax123@farmanesia-db:5432/farmaxdb?schema=public
+      - PORT=8080
       - JWT_SECRET=farmanesia-secret-jwt-multi-tenant
+      - FINANCE_SERVICE_URL=http://finance-service:4001
+      - INVENTORY_SERVICE_URL=http://inventory-service:4002
+      - PURCHASING_SERVICE_URL=http://purchasing-service:4003
+      - DASHBOARD_SERVICE_URL=http://dashboard-service:4004
+      - POS_SERVICE_URL=http://pos-service:4005
+      - CUSTOMERS_SERVICE_URL=http://customers-service:4006
+      - SCHEDULES_SERVICE_URL=http://schedules-service:4007
+      - NOTIFICATIONS_SERVICE_URL=http://notifications-service:4008
+      - APPROVALS_SERVICE_URL=http://approvals-service:4009
+      - BILLING_SERVICE_URL=http://billing-service:4010
+      - SETTINGS_SERVICE_URL=http://settings-service:4011
+
+  # Service Registry dengan Consul
+  service-registry:
+    image: farmanesia-service-registry:1.0
+    build:
+      context: ./server/service-registry
+      dockerfile: Dockerfile
+    container_name: farmanesia-service-registry
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "8500:8500"
+    environment:
+      - NODE_ENV=production
+      - PORT=8500
+
+  # Auth Service - Autentikasi dan otorisasi terpusat
+  auth-service:
+    image: farmanesia-auth-service:1.0
+    build:
+      context: ./server/auth
+      dockerfile: Dockerfile
+    container_name: farmanesia-auth-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4000:4000"
+    expose:
+      - "4000"
+    depends_on:
+      - postgres-db
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - DATABASE_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=public
+      - JWT_SECRET=farmanesia-secret-jwt-multi-tenant
+      - JWT_EXPIRES_IN=8h
+
+  # Finance Service - Terintegrasi penuh dengan database
+  finance-service:
+    image: farmanesia-finance-service:1.0
+    build:
+      context: ./server/services/finance
+      dockerfile: Dockerfile
+    container_name: farmanesia-finance-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4001:4001"
+    expose:
+      - "4001"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4001
+      - FINANCE_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=finance
+      - SERVICE_NAME=finance
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+
+  # Inventory Service - Dengan skema warna merah-oranye
+  inventory-service:
+    image: farmanesia-inventory-service:1.0
+    build:
+      context: ./server/services/inventory
+      dockerfile: Dockerfile
+    container_name: farmanesia-inventory-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4002:4002"
+    expose:
+      - "4002"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4002
+      - INVENTORY_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=inventory
+      - SERVICE_NAME=inventory
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+      # Skema warna merah-oranye sesuai preferensi USER
+      - COLOR_SCHEME=red-orange
+      - GRADIENT_FROM=red-600
+      - GRADIENT_TO=orange-500
+
+  # Purchasing Service - Terintegrasi dengan backend
+  purchasing-service:
+    image: farmanesia-purchasing-service:1.0
+    build:
+      context: ./server/services/purchasing
+      dockerfile: Dockerfile
+    container_name: farmanesia-purchasing-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4003:4003"
+    expose:
+      - "4003"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4003
+      - PURCHASING_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=purchasing
+      - SERVICE_NAME=purchasing
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+      # Skema warna merah-oranye
+      - COLOR_SCHEME=red-orange
+
+  # Dashboard BI Service - Baru terintegrasi
+  dashboard-service:
+    image: farmanesia-dashboard-service:1.0
+    build:
+      context: ./server/services/dashboard
+      dockerfile: Dockerfile
+    container_name: farmanesia-dashboard-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4004:4004"
+    expose:
+      - "4004"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4004
+      - DASHBOARD_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=dashboard
+      - SERVICE_NAME=dashboard
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+
+  # POS Service - Dengan UI Kasir Kustom
+  pos-service:
+    image: farmanesia-pos-service:1.0
+    build:
+      context: ./server/services/pos
+      dockerfile: Dockerfile
+    container_name: farmanesia-pos-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4005:4005"
+    expose:
+      - "4005"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4005
+      - POS_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=pos
+      - SERVICE_NAME=pos
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+      # Skema warna merah-oranye
+      - COLOR_SCHEME=red-orange
+      - GRADIENT_FROM=red-600
+      - GRADIENT_TO=orange-500
+
+  # Customers Service - Manajemen Pelanggan dan Segmentasi
+  customers-service:
+    image: farmanesia-customers-service:1.0
+    build:
+      context: .
+      dockerfile: ./server/services/customers/Dockerfile
+    container_name: farmanesia-customers-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4006:4006"
+    expose:
+      - "4006"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4006
+      - CUSTOMERS_SERVICE_PORT=4006
+      - CUSTOMERS_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=customers
+      - DATABASE_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb
+      - DB_USERNAME=farmax
+      - DB_PASSWORD=farmax123
+      - DB_NAME=farmaxdb
+      - DB_HOST=postgres-db
+      - DB_PORT=5432
+      - SERVICE_NAME=customers
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+      # UI environment - red-orange color scheme
+      - COLOR_SCHEME_NAME=red-orange
+      - COLOR_GRADIENT_FROM=red-600
+      - COLOR_GRADIENT_TO=orange-500
+      - COLOR_BORDER=border-red-100
+
+  # Schedules Service - Appointment dan Jadwal Karyawan
+  schedules-service:
+    image: farmanesia-schedules-service:1.0
+    build:
+      context: .
+      dockerfile: ./server/services/schedules/Dockerfile
+    container_name: farmanesia-schedules-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4007:4007"
+    expose:
+      - "4007"
+    depends_on:
+      - postgres-db
+      - auth-service
+      - customers-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4007
+      - SCHEDULES_SERVICE_PORT=4007
+      - SCHEDULES_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=schedules
+      - DATABASE_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb
+      - DB_USERNAME=farmax
+      - DB_PASSWORD=farmax123
+      - DB_NAME=farmaxdb
+      - DB_HOST=postgres-db
+      - DB_PORT=5432
+      - SERVICE_NAME=schedules
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+      # UI environment - red-orange color scheme
+      - COLOR_SCHEME_NAME=red-orange
+      - COLOR_GRADIENT_FROM=red-600
+      - COLOR_GRADIENT_TO=orange-500
+      - COLOR_BORDER=border-red-100
+
+  # Notifications Service
+  notifications-service:
+    image: farmanesia-notifications-service:1.0
+    build:
+      context: ./server/services/notifications
+      dockerfile: Dockerfile
+    container_name: farmanesia-notifications-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4008:4008"
+    expose:
+      - "4008"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4008
+      - NOTIFICATIONS_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=notifications
+      - SERVICE_NAME=notifications
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+
+  # Approvals Service (MySQL)
+  approvals-service:
+    image: farmanesia-approvals-service:1.0
+    build:
+      context: ./server/services/approvals
+      dockerfile: Dockerfile
+    container_name: farmanesia-approvals-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4009:4009"
+    expose:
+      - "4009"
+    depends_on:
+      - mysql-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4009
+      - APPROVALS_DB_URL=mysql://user:password@mysql-db:3306/farmanesia_approvals
+      - SERVICE_NAME=approvals
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+
+  # Billing Service (MySQL)
+  billing-service:
+    image: farmanesia-billing-service:1.0
+    build:
+      context: ./server/services/billing
+      dockerfile: Dockerfile
+    container_name: farmanesia-billing-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4010:4010"
+    expose:
+      - "4010"
+    depends_on:
+      - mysql-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4010
+      - BILLING_DB_URL=mysql://user:password@mysql-db:3306/farmanesia_billing
+      - SERVICE_NAME=billing
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+
+  # Settings Service
+  settings-service:
+    image: farmanesia-settings-service:1.0
+    build:
+      context: ./server/services/settings
+      dockerfile: Dockerfile
+    container_name: farmanesia-settings-service
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "4011:4011"
+    expose:
+      - "4011"
+    depends_on:
+      - postgres-db
+      - auth-service
+    environment:
+      - NODE_ENV=production
+      - PORT=4011
+      - SETTINGS_DB_URL=postgresql://farmax:farmax123@postgres-db:5432/farmaxdb?schema=settings
+      - SERVICE_NAME=settings
+      - AUTH_SERVICE_URL=http://auth-service:4000
+      - SERVICE_REGISTRY_URL=http://service-registry:8500
+
+  # Monitoring Service (ELK & Prometheus)
+  monitoring-service:
+    image: farmanesia-monitoring-service:1.0
+    build:
+      context: ./server/monitoring
+      dockerfile: Dockerfile
+    container_name: farmanesia-monitoring
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "9090:9090"
+    expose:
+      - "9090"
+    depends_on:
+      - elasticsearch
+    environment:
+      - NODE_ENV=production
+      - PORT=9090
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
 
   # PostgreSQL Database
-  farmanesia-db:
-    image: postgres:14-alpine
-    container_name: farmanesia-db
+  postgres-db:
+    image: postgres:13
+    container_name: farmanesia-postgres
     restart: always
     networks:
       - farmanesia_network
     ports:
       - "5432:5432"
-    expose:
-      - "5432"
     environment:
       - POSTGRES_USER=farmax
       - POSTGRES_PASSWORD=farmax123
       - POSTGRES_DB=farmaxdb
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./server/database/init-schemas.sh:/docker-entrypoint-initdb.d/init-schemas.sh
+
+  # MySQL Database for Approvals and Billing
+  mysql-db:
+    image: mysql:8
+    container_name: farmanesia-mysql
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_USER=user
+      - MYSQL_PASSWORD=password
+      - MYSQL_DATABASE=farmanesia_approvals
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./server/database/init-mysql.sql:/docker-entrypoint-initdb.d/init-mysql.sql
+
+  # Elasticsearch for centralized logging
+  elasticsearch:
+    image: elasticsearch:7.17.0
+    container_name: farmanesia-elasticsearch
+    restart: always
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    networks:
+      - farmanesia_network
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+
+  # Kibana for log visualization
+  kibana:
+    image: kibana:7.17.0
+    container_name: farmanesia-kibana
+    restart: always
+    depends_on:
+      - elasticsearch
+    networks:
+      - farmanesia_network
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+
+  # Prometheus for metrics collection
+  prometheus:
+    image: prom/prometheus
+    container_name: farmanesia-prometheus
+    restart: always
+    networks:
+      - farmanesia_network
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./server/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+
+  # Grafana for metrics visualization
+  grafana:
+    image: grafana/grafana
+    container_name: farmanesia-grafana
+    restart: always
+    depends_on:
+      - prometheus
+    networks:
+      - farmanesia_network
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=farmanesia
+    volumes:
+      - grafana_data:/var/lib/grafana
 
 volumes:
   postgres_data:
+  mysql_data:
+  elasticsearch_data:
+  prometheus_data:
+  grafana_data:

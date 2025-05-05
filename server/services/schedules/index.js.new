@@ -1,0 +1,113 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const cookieParser = require('cookie-parser');
+const { createServiceLogger, setupPrometheusMetrics, createMetricsMiddleware } = require('../../monitoring');
+
+// Import routes
+const employeesRoutes = require('./routes/employees');
+const schedulesRoutes = require('./routes/schedules');
+const servicesRoutes = require('./routes/services');
+const appointmentsRoutes = require('./routes/appointments');
+
+// Initialize express app
+const app = express();
+const PORT = process.env.SCHEDULES_SERVICE_PORT || 4007;
+const serviceName = 'schedules-service';
+
+// Setup logger
+const logger = createServiceLogger(serviceName);
+
+// Setup Prometheus metrics
+const { metricsMiddleware, prometheusRegistry } = setupPrometheusMetrics('schedules_service');
+
+// Middleware
+app.use(cors({
+  origin: ['http://localhost:7072', 'http://localhost:3000', process.env.FRONTEND_URL || 'http://farmanesia-frontend:7072'],
+  credentials: true
+}));
+app.use(helmet());
+app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+app.use(metricsMiddleware);
+app.use(createMetricsMiddleware(prometheusRegistry));
+
+// Root endpoint - health check
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    service: serviceName,
+    status: 'active',
+    version: '1.0.0',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Metrics endpoint
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', prometheusRegistry.contentType);
+  res.end(await prometheusRegistry.metrics());
+});
+
+// UI Configuration endpoint - provides UI customization info with red-orange color scheme
+app.get('/api/schedules/ui-config', (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      colorScheme: {
+        name: 'red-orange',
+        gradientFrom: 'red-600',
+        gradientTo: 'orange-500',
+        borderColor: 'border-red-100',
+        activeBg: 'bg-gradient-to-r from-red-600 to-orange-500',
+        hoverBg: 'bg-red-50',
+        hoverText: 'text-red-600'
+      },
+      layout: {
+        useFarmanesiaOrnaments: true,
+        cardBasedLayout: true,
+        borderColor: 'border-red-100',
+        backgroundWhite: true,
+        shadowSm: true
+      },
+      navigation: {
+        horizontal: true,
+        activePage: {
+          gradient: true,
+          from: 'red-600',
+          to: 'orange-500'
+        },
+        hoverEffect: {
+          background: 'bg-red-50',
+          text: 'text-red-600'
+        }
+      }
+    }
+  });
+});
+
+// Register routes
+app.use('/api/employees', employeesRoutes);
+app.use('/api/schedules', schedulesRoutes);
+app.use('/api/services', servicesRoutes);
+app.use('/api/appointments', appointmentsRoutes);
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  logger.error(err.stack);
+  res.status(500).json({
+    success: false,
+    message: 'Terjadi kesalahan pada server',
+    error: process.env.NODE_ENV === 'development' ? err.message : undefined
+  });
+});
+
+// Start server
+app.listen(PORT, () => {
+  logger.info(`${serviceName} running on port ${PORT}`);
+});
+
+module.exports = app;
