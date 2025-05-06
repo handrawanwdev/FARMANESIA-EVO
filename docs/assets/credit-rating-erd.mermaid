@@ -1,0 +1,59 @@
+erDiagram
+    Pharmacy ||--o{ PharmacyCreditRating : has
+    PharmacyCreditRating ||--o{ CreditMetric : contains
+    PharmacyCreditRating ||--o{ CreditRatingHistory : tracks
+
+    Pharmacy {
+        string id PK
+        string name
+        string type
+        string status
+        decimal monthlyRevenue
+        float profitMargin
+        float inventoryTurnover
+        decimal totalAssets
+        decimal totalLiabilities
+        decimal cashFlow
+        float businessAge
+        float paymentHistoryScore
+        boolean hasDefaulted
+    }
+
+    PharmacyCreditRating {
+        string id PK
+        string pharmacyId FK
+        float overallScore
+        string grade
+        string riskLevel
+        decimal maxLoanAmount
+        float interestRateMin
+        float interestRateMax
+        string recommendation
+        date lastUpdated
+        date nextReviewDate
+        string status
+    }
+
+    CreditMetric {
+        string id PK
+        string creditRatingId FK
+        string name
+        string value
+        float numericValue
+        float weight
+        float score
+        float maxScore
+        string description
+        string trend
+        string status
+    }
+
+    CreditRatingHistory {
+        string id PK
+        string creditRatingId FK
+        date date
+        float score
+        string grade
+        string riskLevel
+        string reason
+    }

@@ -11,6 +11,7 @@ FARMANESIA EVO adalah aplikasi manajemen apotek terpadu yang menyediakan berbaga
 - **Finance** - Pembayaran, faktur, dan laporan keuangan
 - **Purchasing** - Pembelian dan manajemen supplier
 - **Reports** - Laporan dan analitik bisnis
+- **Credit Rating System** - Penilaian kredit apotek untuk P2P lending dan pembiayaan inventaris
 - **Users** - Manajemen pengguna dan hak akses
 
 ## Panduan Penggunaan

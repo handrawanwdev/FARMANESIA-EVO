@@ -1,0 +1,28 @@
+flowchart TD
+    A[Admin/Manager] -->|Access Partner Detail| B[Partner Detail Page]
+    B -->|Select Keuangan Tab| C[PharmacyCreditRating Component]
+    C -->|Request Data| D[Credit Rating API]
+    D -->|Authenticate| E[next-auth]
+    E -->|Authorize| D
+    D -->|Get Data| F[Database]
+    D -->|Calculate Score| G[calculateCreditScore Function]
+    G -->|Use Metrics| H[Financial Metrics]
+    H -->|Store Results| F
+    F -->|Return Data| D
+    D -->|Response| C
+    C -->|Display| I[Visual Credit Score]
+    C -->|Display| J[Financial Metrics]
+    C -->|Display| K[Loan Recommendation]
+    C -->|Display| L[Historical Scores]
+    C -->|User Action| M[Recalculate Button]
+    M -->|POST Request| D
+    
+    classDef redOrange fill:#ff5722,stroke:#ff3d00,color:white;
+    classDef component fill:#fff3e0,stroke:#ffccbc,color:black;
+    classDef api fill:#fff8e1,stroke:#ffecb3,color:black;
+    classDef database fill:#e8f5e9,stroke:#c8e6c9,color:black;
+    
+    class A,M redOrange;
+    class B,C,I,J,K,L component;
+    class D,E,G,H api;
+    class F database;

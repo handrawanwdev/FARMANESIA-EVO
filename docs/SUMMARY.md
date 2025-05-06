@@ -18,6 +18,12 @@
 
 * [Manajemen Staff & Lokasi Kerja](admin/staff-management.md)
 
+## Sistem Peringkat Kredit
+
+* [Overview Sistem Peringkat Kredit](credit-rating-system.md)
+* [API Peringkat Kredit](api/credit-rating.md)
+* [Alur Data & Database](credit-rating/data-flow.md)
+
 ## API Reference
 
 * [Inventory API](api/inventory.md)
