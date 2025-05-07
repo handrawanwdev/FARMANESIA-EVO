@@ -33,7 +33,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   }
 
   // Periksa jika user tidak memiliki akses admin
-  if (session && !['ADMIN', 'MANAGER'].includes(session.user.role)) {
+  if (session?.user && session.user.role && !['ADMIN', 'MANAGER'].includes(session.user.role)) {
     router.push('/dashboard');
     return null;
   }
@@ -43,8 +43,8 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     { 
       name: 'Dashboard', 
       icon: <FaHome className="text-xl" />, 
-      href: '/admins/dashboard',
-      active: router.pathname === '/admins/dashboard' || router.pathname === '/admin/dashboard'
+      href: '/partner-admin/dashboard',
+      active: router.pathname === '/partner-admin/dashboard' || router.pathname === '/admin/dashboard'
     },
     { 
       name: 'Pengaturan Bisnis', 

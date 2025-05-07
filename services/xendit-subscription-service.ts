@@ -219,13 +219,28 @@ export const mockPaymentLinks: Record<string, PaymentLink> = {
  */
 export async function getSubscriptionPlans(): Promise<XenditSubscriptionPlan[]> {
   try {
-    const response = await fetch('/api/payment-gateway/subscriptions?type=plans');
+    const response = await fetch('/api/payment-gateway/subscriptions?type=plans', {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include' // Include cookies for authentication
+    });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
       return mockSubscriptionPlans;
     }
     
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return mockSubscriptionPlans;
+    }
+    
+    // Parse the response as JSON
     const result: ApiResponse<XenditSubscriptionPlan[]> = await response.json();
     
     if (result.success && result.data) {
@@ -250,12 +265,25 @@ export async function getSubscriptionPlans(): Promise<XenditSubscriptionPlan[]> 
  */
 export async function getSubscriptionPlan(id: string): Promise<XenditSubscriptionPlan | null> {
   try {
-    const response = await fetch(`/api/payment-gateway/subscriptions?type=plan&id=${id}`);
+    const response = await fetch(`/api/payment-gateway/subscriptions?type=plan&id=${id}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include' // Include cookies for authentication
+    });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
-      const plan = mockSubscriptionPlans.find(p => p.id === id);
-      return plan || null;
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return mockSubscriptionPlans.find(p => p.id === id) || null;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return mockSubscriptionPlans.find(p => p.id === id) || null;
     }
     
     const result: ApiResponse<XenditSubscriptionPlan> = await response.json();
@@ -270,12 +298,10 @@ export async function getSubscriptionPlan(id: string): Promise<XenditSubscriptio
     }
     
     console.warn('No fallback data in response, using local mock data');
-    const plan = mockSubscriptionPlans.find(p => p.id === id);
-    return plan || null;
+    return mockSubscriptionPlans.find(p => p.id === id) || null;
   } catch (error) {
     console.error(`Error fetching subscription plan ${id}:`, error);
-    const plan = mockSubscriptionPlans.find(p => p.id === id);
-    return plan || null;
+    return mockSubscriptionPlans.find(p => p.id === id) || null;
   }
 }
 
@@ -293,14 +319,24 @@ export async function createSubscription(data: {
     const response = await fetch('/api/payment-gateway/subscriptions', {
       method: 'POST',
       headers: {
+        'Accept': 'application/json',
         'Content-Type': 'application/json',
       },
+      credentials: 'include', // Include cookies for authentication
       body: JSON.stringify(data),
     });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
-      return mockSubscriptions[0];
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return null;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return null;
     }
     
     const result: ApiResponse<XenditSubscription> = await response.json();
@@ -309,11 +345,14 @@ export async function createSubscription(data: {
       return result.data;
     }
     
-    console.error('Failed to create subscription:', result.error || 'Unknown error');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    
     return null;
   } catch (error) {
     console.error('Error creating subscription:', error);
-    return null;
+    throw error;
   }
 }
 
@@ -322,10 +361,24 @@ export async function createSubscription(data: {
  */
 export async function getSubscriptionInvoices(subscriptionId: string): Promise<XenditInvoice[]> {
   try {
-    const response = await fetch(`/api/payment-gateway/subscriptions?type=invoices&subscription_id=${subscriptionId}`);
+    const response = await fetch(`/api/payment-gateway/subscriptions?type=invoices&subscription_id=${subscriptionId}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include' // Include cookies for authentication
+    });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return mockInvoices.filter(inv => inv.subscription_id === subscriptionId);
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
       return mockInvoices.filter(inv => inv.subscription_id === subscriptionId);
     }
     
@@ -364,30 +417,24 @@ export async function createSubscriptionInvoice(data: {
     const response = await fetch('/api/payment-gateway/invoices', {
       method: 'POST',
       headers: {
+        'Accept': 'application/json',
         'Content-Type': 'application/json',
       },
+      credentials: 'include', // Include cookies for authentication
       body: JSON.stringify(data),
     });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
-      // Return a mock invoice with the provided data
-      return {
-        id: `inv_${Date.now()}`,
-        external_id: `FARM-INV-${Date.now()}`,
-        subscription_id: data.subscription_id,
-        status: 'pending',
-        amount: data.amount,
-        currency: 'IDR',
-        payment_method: data.payment_method,
-        payment_url: `https://checkout-staging.xendit.co/web/${Date.now()}`,
-        expiry_date: new Date(Date.now() + (data.duration_days || 7) * 24 * 60 * 60 * 1000).toISOString(),
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        description: data.description,
-        partner_id: data.partner_id,
-        partner_name: data.partner_name
-      };
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return null;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return null;
     }
     
     const result: ApiResponse<XenditInvoice> = await response.json();
@@ -396,11 +443,14 @@ export async function createSubscriptionInvoice(data: {
       return result.data;
     }
     
-    console.error('Failed to create invoice:', result.error || 'Unknown error');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    
     return null;
   } catch (error) {
-    console.error('Error creating invoice:', error);
-    return null;
+    console.error('Error creating subscription invoice:', error);
+    throw error;
   }
 }
 
@@ -409,41 +459,25 @@ export async function createSubscriptionInvoice(data: {
  */
 export async function getPaymentLink(invoiceId: string): Promise<PaymentLink | null> {
   try {
-    const response = await fetch(`/api/payment-gateway/invoices?id=${invoiceId}&type=payment_link`);
+    const response = await fetch(`/api/payment-gateway/invoices?type=payment-link&id=${invoiceId}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include' // Include cookies for authentication
+    });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
-      
-      // Return a mock payment link based on the invoice ID
-      // In development environment, create a mock payment link that matches the payment method
-      const mockInvoice = mockInvoices.find(inv => inv.id === invoiceId);
-      
-      if (mockInvoice?.payment_method === 'VIRTUAL_ACCOUNT') {
-        return {
-          invoice_id: invoiceId,
-          payment_url: `https://checkout-staging.xendit.co/web/${invoiceId.split('_')[1]}`,
-          expiry_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          payment_method: 'VIRTUAL_ACCOUNT',
-          payment_code: Math.floor(1000000000 + Math.random() * 9000000000).toString()
-        };
-      } else if (mockInvoice?.payment_method === 'QRIS') {
-        return {
-          invoice_id: invoiceId,
-          payment_url: `https://checkout-staging.xendit.co/web/${invoiceId.split('_')[1]}`,
-          expiry_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          payment_method: 'QRIS',
-          qr_string: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEAAQMAAABmvDolAAAABlBMVEX///8AAABVwtN+AAABJ0lEQVR42uyYMY6DMBBFx5HClpuLPUdI5TuwQE5ARXuPHHEljl1lzlBQ0myfBSxkSzQbeGj9Rf+bsWVN0zRvSJEpBIxxFjzYZHp4wBhK8OtAqiYWgMUEuMJBYREgZiQgZ7jKPWDJSWAsAfZHwYOxRbx/RkCi9W8AmxRw1P4GpQTsSoApAlxiiQBAFYCVRQA+CsBKIsDeqQAIJECmBGxSAOAhwDoCPAVgNxGAnwhYRoBHAOAfgZUMCIsM8A4BxhEQ9BoAsiPARgIIpgLABQLWMcATAtY1AuYRA0ByBBhsowDQpON0wEv9KKrtGwBYQID1BFhDgDWzAdBiAqx1BFhnCDB3AWAbAbYdAexNAiyjAJhHgLVOAbCQBP/+AE3TNB/SL3waYTbRuR8iAAAAAElFTkSuQmCC'
-        };
-      } else {
-        // Default to VA if method is not specified
-        return {
-          invoice_id: invoiceId,
-          payment_url: `https://checkout-staging.xendit.co/web/${invoiceId.split('_')[1]}`,
-          expiry_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          payment_method: 'VIRTUAL_ACCOUNT',
-          payment_code: Math.floor(1000000000 + Math.random() * 9000000000).toString()
-        };
-      }
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return mockPaymentLinks[invoiceId] || null;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return mockPaymentLinks[invoiceId] || null;
     }
     
     const result: ApiResponse<PaymentLink> = await response.json();
@@ -470,10 +504,24 @@ export async function getPaymentLink(invoiceId: string): Promise<PaymentLink | n
  */
 export async function getPartnerSubscriptions(partnerId: string): Promise<XenditSubscription[]> {
   try {
-    const response = await fetch(`/api/payment-gateway/subscriptions?type=partner&partner_id=${partnerId}`);
+    const response = await fetch(`/api/payment-gateway/subscriptions?type=partner&partner_id=${partnerId}`, {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include' // Include cookies for authentication
+    });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, using mock data');
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return mockSubscriptions;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
       return mockSubscriptions;
     }
     
@@ -501,13 +549,27 @@ export async function getPartnerSubscriptions(partnerId: string): Promise<Xendit
  */
 export async function cancelSubscription(subscriptionId: string): Promise<boolean> {
   try {
-    const response = await fetch(`/api/payment-gateway/subscriptions/${subscriptionId}`, {
+    const response = await fetch(`/api/payment-gateway/subscriptions`, {
       method: 'DELETE',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include', // Include cookies for authentication
+      body: JSON.stringify({ subscription_id: subscriptionId }),
     });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, returning mock response');
-      return true;
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return false;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return false;
     }
     
     const result: ApiResponse<{ success: boolean }> = await response.json();
@@ -519,7 +581,7 @@ export async function cancelSubscription(subscriptionId: string): Promise<boolea
     console.error('Failed to cancel subscription:', result.error || 'Unknown error');
     return false;
   } catch (error) {
-    console.error(`Error canceling subscription ${subscriptionId}:`, error);
+    console.error('Error canceling subscription:', error);
     return false;
   }
 }
@@ -529,13 +591,26 @@ export async function cancelSubscription(subscriptionId: string): Promise<boolea
  */
 export async function pauseSubscription(subscriptionId: string): Promise<boolean> {
   try {
-    const response = await fetch(`/api/payment-gateway/subscriptions/${subscriptionId}/pause`, {
+    const response = await fetch(`/api/payment-gateway/subscriptions/path=subscriptions/${subscriptionId}/pause`, {
       method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include', // Include cookies for authentication
     });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, returning mock response');
-      return true;
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return false;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return false;
     }
     
     const result: ApiResponse<{ success: boolean }> = await response.json();
@@ -547,7 +622,7 @@ export async function pauseSubscription(subscriptionId: string): Promise<boolean
     console.error('Failed to pause subscription:', result.error || 'Unknown error');
     return false;
   } catch (error) {
-    console.error(`Error pausing subscription ${subscriptionId}:`, error);
+    console.error('Error pausing subscription:', error);
     return false;
   }
 }
@@ -557,13 +632,26 @@ export async function pauseSubscription(subscriptionId: string): Promise<boolean
  */
 export async function resumeSubscription(subscriptionId: string): Promise<boolean> {
   try {
-    const response = await fetch(`/api/payment-gateway/subscriptions/${subscriptionId}/resume`, {
+    const response = await fetch(`/api/payment-gateway/subscriptions/path=subscriptions/${subscriptionId}/resume`, {
       method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include', // Include cookies for authentication
     });
     
-    if (response.status === 401) {
-      console.warn('Unauthorized access to Xendit API, returning mock response');
-      return true;
+    // Handle unauthorized or bad responses
+    if (!response.ok) {
+      console.warn(`Error response from API: ${response.status} ${response.statusText}`);
+      return false;
+    }
+    
+    // Check if response is actually JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      console.error('API returned non-JSON response');
+      return false;
     }
     
     const result: ApiResponse<{ success: boolean }> = await response.json();
@@ -575,7 +663,7 @@ export async function resumeSubscription(subscriptionId: string): Promise<boolea
     console.error('Failed to resume subscription:', result.error || 'Unknown error');
     return false;
   } catch (error) {
-    console.error(`Error resuming subscription ${subscriptionId}:`, error);
+    console.error('Error resuming subscription:', error);
     return false;
   }
 }

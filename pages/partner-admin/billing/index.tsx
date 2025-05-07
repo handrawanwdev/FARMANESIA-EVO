@@ -40,6 +40,20 @@ interface Partner {
   name: string;
 }
 
+// Define free trial pharmacy interface
+interface FreeTrialPharmacy {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  daysLeft: number;
+  planType: string;
+  modules: string[];
+  location: string;
+  contactPerson: string;
+  phoneNumber: string;
+}
+
 // Status Badge Component
 const StatusBadge = ({ status }: { status: string }) => {
   const getStatusStyle = () => {
@@ -73,6 +87,11 @@ const BillingPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  
+  // Free Trial pharmacies state
+  const [freeTrialPharmacies, setFreeTrialPharmacies] = useState<FreeTrialPharmacy[]>([]);
+  const [filteredFreeTrialPharmacies, setFilteredFreeTrialPharmacies] = useState<FreeTrialPharmacy[]>([]);
+  const [showFreeTrialSection, setShowFreeTrialSection] = useState(true);
   
   // Xendit integration states
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -214,6 +233,71 @@ const BillingPage = () => {
     fetchInvoices();
   }, []);
   
+  // Fetch free trial pharmacies
+  useEffect(() => {
+    const fetchFreeTrialPharmacies = async () => {
+      // Simulate API call delay
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      // Mock free trial pharmacy data
+      const mockFreeTrialPharmacies: FreeTrialPharmacy[] = [
+        {
+          id: 'TRIAL-001',
+          name: 'Apotek Sehat Sentosa',
+          startDate: '20 Apr 2025',
+          endDate: '20 May 2025',
+          daysLeft: 14,
+          planType: 'Premium',
+          modules: ['Inventory', 'POS', 'Finance', 'CRM'],
+          location: 'Jakarta Selatan',
+          contactPerson: 'Budi Santoso',
+          phoneNumber: '08123456789'
+        },
+        {
+          id: 'TRIAL-002',
+          name: 'Apotek Farma Utama',
+          startDate: '25 Apr 2025',
+          endDate: '25 May 2025',
+          daysLeft: 19,
+          planType: 'Basic',
+          modules: ['Inventory', 'POS'],
+          location: 'Bandung',
+          contactPerson: 'Siti Aminah',
+          phoneNumber: '08765432100'
+        },
+        {
+          id: 'TRIAL-003',
+          name: 'Apotek Medika Jaya',
+          startDate: '01 May 2025',
+          endDate: '01 Jun 2025',
+          daysLeft: 25,
+          planType: 'Pro',
+          modules: ['Inventory', 'POS', 'Finance'],
+          location: 'Surabaya',
+          contactPerson: 'Ahmad Junaedi',
+          phoneNumber: '08234567891'
+        },
+        {
+          id: 'TRIAL-004',
+          name: 'Apotek Delta Farma',
+          startDate: '05 May 2025',
+          endDate: '05 Jun 2025',
+          daysLeft: 29,
+          planType: 'Enterprise',
+          modules: ['Inventory', 'POS', 'Finance', 'CRM', 'HRM'],
+          location: 'Medan',
+          contactPerson: 'Diana Kusuma',
+          phoneNumber: '08345678912'
+        }
+      ];
+      
+      setFreeTrialPharmacies(mockFreeTrialPharmacies);
+      setFilteredFreeTrialPharmacies(mockFreeTrialPharmacies);
+    };
+    
+    fetchFreeTrialPharmacies();
+  }, []);
+  
   // Apply filters
   useEffect(() => {
     let results: Invoice[] = invoices;
@@ -240,6 +324,20 @@ const BillingPage = () => {
     setCurrentPage(1); // Reset to first page on filter change
   }, [searchTerm, filterStatus, filterPeriod, invoices]);
   
+  // Apply filters to free trial pharmacies
+  useEffect(() => {
+    if (searchTerm) {
+      const filtered = freeTrialPharmacies.filter(pharmacy => 
+        pharmacy.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        pharmacy.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        pharmacy.location.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+      setFilteredFreeTrialPharmacies(filtered);
+    } else {
+      setFilteredFreeTrialPharmacies(freeTrialPharmacies);
+    }
+  }, [searchTerm, freeTrialPharmacies]);
+
   // Pagination logic
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
@@ -328,6 +426,30 @@ const BillingPage = () => {
     totalOverdue: invoices.filter(inv => inv.status === 'overdue').reduce((sum, inv) => sum + inv.amount, 0),
     countPending: invoices.filter(inv => inv.status === 'pending').length,
     countOverdue: invoices.filter(inv => inv.status === 'overdue').length
+  };
+  
+  // Create conversion function to convert trial to paid customer
+  const convertTrialToPaid = (pharmacyId: string) => {
+    // In a real app, this would call an API to start the conversion process
+    alert(`Memulai proses konversi untuk Apotek ID: ${pharmacyId}`);
+    
+    // This would navigate to a conversion flow
+    router.push(`/partner-admin/billing/convert-trial/${pharmacyId}`);
+  };
+
+  // Extend free trial period
+  const extendFreeTrial = (pharmacyId: string) => {
+    // In a real app, this would call an API to extend the trial
+    alert(`Masa trial untuk Apotek ID: ${pharmacyId} diperpanjang 14 hari`);
+    
+    // Update the local state to reflect the change
+    setFreeTrialPharmacies(prevPharmacies => 
+      prevPharmacies.map(pharmacy => 
+        pharmacy.id === pharmacyId 
+          ? {...pharmacy, daysLeft: pharmacy.daysLeft + 14, endDate: '05 Jun 2025'} 
+          : pharmacy
+      )
+    );
   };
   
   return (
@@ -438,6 +560,160 @@ const BillingPage = () => {
           >
             <FaFilter className="mr-2" /> Reset Filter
           </button>
+        </div>
+        
+        {/* Free Trial Pharmacies Section */}
+        <div className="bg-white rounded-lg shadow-sm p-4">
+          <div className="flex justify-between items-center mb-4">
+            <div className="flex items-center">
+              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-red-600 to-orange-500 flex items-center justify-center text-white mr-3">
+                <FaStore className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold">Apotek dalam Masa Trial</h2>
+                <p className="text-sm text-gray-500">Daftar apotek yang sedang menggunakan masa uji coba gratis</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => setShowFreeTrialSection(!showFreeTrialSection)}
+              className="text-gray-500 hover:text-gray-700"
+            >
+              {showFreeTrialSection ? (
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                </svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              )}
+            </button>
+          </div>
+          
+          {showFreeTrialSection && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="bg-gradient-to-r from-red-600 to-orange-500 rounded-lg p-4 text-white">
+                  <div className="text-2xl font-bold">{freeTrialPharmacies.length}</div>
+                  <div className="text-sm">Total Apotek Trial</div>
+                </div>
+                <div className="bg-gradient-to-r from-yellow-500 to-orange-400 rounded-lg p-4 text-white">
+                  <div className="text-2xl font-bold">
+                    {freeTrialPharmacies.filter(p => p.daysLeft <= 7).length}
+                  </div>
+                  <div className="text-sm">Segera Berakhir (≤ 7 hari)</div>
+                </div>
+                <div className="bg-gradient-to-r from-green-500 to-teal-400 rounded-lg p-4 text-white">
+                  <div className="text-2xl font-bold">
+                    {Math.round((freeTrialPharmacies.filter(p => p.daysLeft <= 7).length / freeTrialPharmacies.length) * 100)}%
+                  </div>
+                  <div className="text-sm">Perlu Difollow Up</div>
+                </div>
+              </div>
+              
+              {filteredFreeTrialPharmacies.length === 0 ? (
+                <div className="text-center py-8">
+                  <div className="mx-auto h-16 w-16 rounded-full bg-red-100 flex items-center justify-center text-red-500 mb-3">
+                    <FaStore className="h-8 w-8" />
+                  </div>
+                  <h3 className="text-lg font-medium">Tidak ada apotek trial ditemukan</h3>
+                  <p className="text-gray-500 mt-1">Tidak ada apotek yang sedang dalam masa trial saat ini.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-red-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Apotek
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Tanggal Mulai
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Berakhir
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Paket
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Lokasi
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Aksi
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {filteredFreeTrialPharmacies.map((pharmacy) => (
+                        <tr key={pharmacy.id} className="hover:bg-red-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <div className="flex-shrink-0 h-10 w-10 rounded-full bg-red-100 flex items-center justify-center text-red-600">
+                                <FaStore className="h-5 w-5" />
+                              </div>
+                              <div className="ml-4">
+                                <div className="text-sm font-medium text-gray-900">
+                                  {pharmacy.name}
+                                </div>
+                                <div className="text-sm text-gray-500">
+                                  ID: {pharmacy.id}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {pharmacy.startDate}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex flex-col">
+                              <span className="text-sm text-gray-900">{pharmacy.endDate}</span>
+                              <div className={`text-xs font-medium ${
+                                pharmacy.daysLeft <= 7 
+                                  ? 'text-red-600' 
+                                  : pharmacy.daysLeft <= 14 
+                                  ? 'text-yellow-600' 
+                                  : 'text-green-600'
+                              }`}>
+                                {pharmacy.daysLeft} hari tersisa
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex flex-col">
+                              <span className="text-sm text-gray-900">{pharmacy.planType}</span>
+                              <div className="text-xs text-gray-500">
+                                {pharmacy.modules.join(', ')}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {pharmacy.location}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div className="flex space-x-3">
+                              <button 
+                                onClick={() => convertTrialToPaid(pharmacy.id)}
+                                className="px-3 py-1 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-md text-xs hover:opacity-90 transition-opacity"
+                              >
+                                Konversi ke Berbayar
+                              </button>
+                              <button 
+                                onClick={() => extendFreeTrial(pharmacy.id)} 
+                                className="px-3 py-1 border border-red-600 text-red-600 rounded-md text-xs hover:bg-red-50 transition-colors"
+                              >
+                                Perpanjang Trial
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
         </div>
         
         {/* Invoices Table */}

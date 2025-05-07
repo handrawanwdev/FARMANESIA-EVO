@@ -38,8 +38,8 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/pos/kasir', req.url));
   }
   
-  if ((pathname === '/admin' || pathname === '/admin/') && userRole === 'ADMIN') {
-    return NextResponse.redirect(new URL('/admins/dashboard', req.url));
+  if (userRole === 'ADMIN' && !req.nextUrl.pathname.startsWith('/partner-admin')) {
+    return NextResponse.redirect(new URL('/partner-admin/dashboard', req.url));
   }
   
   // Continue with the request if no redirects are needed

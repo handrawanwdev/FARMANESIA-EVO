@@ -6,7 +6,7 @@ export type UserRole = 'ADMIN' | 'MANAGER' | 'PHARMACIST' | 'CASHIER' | 'STAFF';
 
 // Define role-based redirect paths
 export const roleRedirectPaths: Record<UserRole, string> = {
-  ADMIN: '/admins/dashboard',
+  ADMIN: '/partner-admin/dashboard',
   MANAGER: '/admin/dashboard',
   PHARMACIST: '/inventory',
   CASHIER: '/pos/kasir',

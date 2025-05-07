@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import Head from 'next/head';
-import Link from 'next/link';
 
 export default function SimpleLogin() {
   const [email, setEmail] = useState('');
@@ -8,7 +7,6 @@ export default function SimpleLogin() {
   
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    // Alert untuk menunjukkan halaman berfungsi
     alert(`Login dengan: ${email}\nHalaman ini hanya untuk mendiagnosis masalah white blank`);
   };
   

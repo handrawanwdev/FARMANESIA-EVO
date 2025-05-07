@@ -67,7 +67,7 @@ export function hasPermission(user: User, permission: string): boolean {
 export function getRedirectPathByRole(role: UserRole): string {
   switch (role) {
     case 'ADMIN':
-      return '/admins/dashboard';
+      return '/partner-admin/dashboard';
     case 'MANAGER':
       return '/admin/dashboard';
     case 'PHARMACIST':

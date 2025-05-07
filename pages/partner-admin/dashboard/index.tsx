@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import AdminLayout from '../../../components/layouts/AdminLayout';
+import AdminLayout from '@/modules/partner-admin/components/layout/AdminLayout';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -27,7 +27,12 @@ import {
   FaListUl,
   FaEdit,
   FaCheck,
-  FaExclamationTriangle
+  FaExclamationTriangle,
+  FaFileInvoiceDollar,
+  FaClipboardList, 
+  FaCalendarCheck, 
+  FaWarehouse, 
+  FaShoppingCart
 } from 'react-icons/fa';
 import { 
   MdInventory, 
@@ -42,6 +47,9 @@ import {
   MdSchedule
 } from 'react-icons/md';
 import { getSubscriptionFeatures, getModuleDisplayName } from '../../../utils/subscriptionUtils';
+
+// Import komponen recharts yang dibutuhkan untuk dashboard Super Admin
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 
 // Define interfaces for our types
 interface StatsCardProps {
@@ -237,6 +245,11 @@ function PartnerAdminDashboard() {
   const [selectedPackage, setSelectedPackage] = useState('standard');
   const [editingPackage, setEditingPackage] = useState(false);
   const [editPackageData, setEditPackageData] = useState<SubscriptionPackage | null>(null);
+  
+  // State untuk data dari SuperAdminDashboard
+  const [financialData, setFinancialData] = useState<any>(null);
+  const [tenants, setTenants] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
   
   // Function to update real-time user count (simulated)
   const updateRealTimeUsers = () => {
@@ -614,6 +627,47 @@ function PartnerAdminDashboard() {
     }
   }, [isLoading]);
   
+  // Mengambil data statistik tenant dan cabang untuk Admin
+  useEffect(() => {
+    // Hanya memuat data jika pengguna adalah Super Admin (ADMIN)
+    if (session?.user?.role === 'ADMIN') {
+      const fetchFinancialData = async () => {
+        try {
+          const response = await fetch('/api/finance/analytics/dashboard');
+          if (response.ok) {
+            const data = await response.json();
+            setFinancialData(data);
+          }
+        } catch (error) {
+          console.error('Error fetching financial data:', error);
+        }
+      };
+
+      const fetchTenantsAndBranches = async () => {
+        try {
+          // Fetch tenants data
+          const tenantsResponse = await fetch('/api/partner-admin/tenants');
+          if (tenantsResponse.ok) {
+            const tenantsData = await tenantsResponse.json();
+            setTenants(tenantsData.tenants || []);
+          }
+          
+          // Fetch branches data
+          const branchesResponse = await fetch('/api/partner-admin/branches');
+          if (branchesResponse.ok) {
+            const branchesData = await branchesResponse.json();
+            setBranches(branchesData.branches || []);
+          }
+        } catch (error) {
+          console.error('Error fetching tenants/branches data:', error);
+        }
+      };
+
+      fetchFinancialData();
+      fetchTenantsAndBranches();
+    }
+  }, [session]);
+  
   // Format currency
   const formatRupiah = (amount: number): string => {
     return new Intl.NumberFormat('id-ID', {
@@ -793,6 +847,191 @@ function PartnerAdminDashboard() {
     setEditPackageData(null);
   };
   
+  // Render bagian Admin-specific content
+  const renderAdminDashboardContent = () => {
+    if (session?.user?.role !== 'ADMIN') return null;
+    
+    return (
+      <div className="mt-10 mb-12">
+        <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6">
+          <h2 className="text-xl font-bold text-gray-800 mb-6">Dashboard Super Admin</h2>
+          
+          {/* Financial Overview & Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+            <div className="lg:col-span-2">
+              <div className="p-5 shadow-md rounded-lg border border-orange-100 h-full">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4">Ikhtisar Keuangan</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-gradient-to-br from-red-500 to-orange-500 text-white rounded-lg p-4">
+                    <div className="text-sm opacity-80">Total Pendapatan</div>
+                    <div className="text-2xl font-bold">
+                      {formatRupiah(financialData?.totalRevenue || 0)}
+                    </div>
+                  </div>
+                  <div className="bg-gradient-to-br from-orange-500 to-amber-500 text-white rounded-lg p-4">
+                    <div className="text-sm opacity-80">Total Pengeluaran</div>
+                    <div className="text-2xl font-bold">
+                      {formatRupiah(financialData?.totalExpenses || 0)}
+                    </div>
+                  </div>
+                  <div className="bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-lg p-4">
+                    <div className="text-sm opacity-80">Untung Bersih</div>
+                    <div className="text-2xl font-bold">
+                      {formatRupiah(financialData?.netProfit || 0)}
+                    </div>
+                  </div>
+                  <div className="bg-gradient-to-br from-orange-600 to-red-500 text-white rounded-lg p-4">
+                    <div className="text-sm opacity-80">Total Aset</div>
+                    <div className="text-2xl font-bold">
+                      {formatRupiah(financialData?.totalAssets || 0)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div className="p-5 shadow-md rounded-lg border border-orange-100 h-full">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4">Distribusi Pendapatan</h3>
+                {financialData ? (
+                  <div className="h-48">
+                    {typeof window !== 'undefined' && (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: 'Obat Resep', value: financialData.revenueByCategory?.prescription || 0 },
+                              { name: 'OTC', value: financialData.revenueByCategory?.otc || 0 },
+                              { name: 'Konsultasi', value: financialData.revenueByCategory?.consultation || 0 },
+                              { name: 'Lainnya', value: financialData.revenueByCategory?.other || 0 }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={false}
+                            outerRadius={80}
+                            fill="#8884d8"
+                            dataKey="value"
+                          >
+                            {[
+                              { name: 'Obat Resep', color: '#FF5A5F' },
+                              { name: 'OTC', color: '#FFA726' },
+                              { name: 'Konsultasi', color: '#FF8A65' },
+                              { name: 'Lainnya', color: '#FF7043' }
+                            ].map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value: number) => formatRupiah(value)} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex justify-center items-center h-48">
+                    <div className="text-gray-400">Loading data...</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          
+          {/* Tenants & Branches Overview */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
+            <div className="p-5 shadow-md rounded-lg border border-orange-100">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold text-gray-800">Daftar Tenant</h3>
+                <Link href="/partner-admin/tenants" className="text-red-600 hover:text-red-800 text-sm">
+                  Lihat Semua
+                </Link>
+              </div>
+              {tenants.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full">
+                    <thead>
+                      <tr className="bg-orange-50">
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Nama</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Status</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Cabang</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Tindakan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tenants.slice(0, 5).map((tenant) => (
+                        <tr key={tenant.id} className="border-b border-orange-100 hover:bg-orange-50">
+                          <td className="px-4 py-3 text-sm">{tenant.name}</td>
+                          <td className="px-4 py-3 text-sm">
+                            <span className={`px-2 py-1 rounded-full text-xs ${
+                              tenant.status === 'active' ? 'bg-green-100 text-green-800' : 
+                              tenant.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 
+                              'bg-red-100 text-red-800'
+                            }`}>
+                              {tenant.status === 'active' ? 'Aktif' : 
+                               tenant.status === 'pending' ? 'Tertunda' : 'Nonaktif'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm">{tenant.branchCount}</td>
+                          <td className="px-4 py-3 text-sm">
+                            <Link href={`/partner-admin/tenants/${tenant.id}`} className="text-red-600 hover:text-red-800">
+                              Detail
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="flex justify-center items-center h-48">
+                  <div className="text-gray-400">Tidak ada data tenant</div>
+                </div>
+              )}
+            </div>
+            
+            <div className="p-5 shadow-md rounded-lg border border-orange-100">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold text-gray-800">Daftar Cabang</h3>
+                <Link href="/partner-admin/branches" className="text-red-600 hover:text-red-800 text-sm">
+                  Lihat Semua
+                </Link>
+              </div>
+              {branches.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full">
+                    <thead>
+                      <tr className="bg-orange-50">
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Nama</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Alamat</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Tenant</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Tindakan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {branches.slice(0, 5).map((branch) => (
+                        <tr key={branch.id} className="border-b border-orange-100 hover:bg-orange-50">
+                          <td className="px-4 py-3 text-sm">{branch.name}</td>
+                          <td className="px-4 py-3 text-sm">{branch.address}</td>
+                          <td className="px-4 py-3 text-sm">{branch.tenantName}</td>
+                          <td className="px-4 py-3 text-sm">
+                            <Link href={`/partner-admin/branches/${branch.id}`} className="text-red-600 hover:text-red-800">
+                              Detail
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="flex justify-center items-center h-48">
+                  <div className="text-gray-400">Tidak ada data cabang</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+  
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -857,146 +1096,22 @@ function PartnerAdminDashboard() {
               />
             </div>
             
-            {/* Subscription Packages Section */}
+            {/* Link to Subscription Management */}
             <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-lg font-semibold flex items-center">
-                  <FaCubes className="text-red-500 mr-2" />
-                  Paket Subscription untuk Partner
-                </h2>
-                <div className="flex space-x-2">
-                  {editingPackage ? (
-                    <>
-                      <button 
-                        onClick={handleSavePackage}
-                        className="px-4 py-2 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-md text-sm hover:from-red-700 hover:to-orange-600"
-                      >
-                        Simpan Perubahan
-                      </button>
-                      <button 
-                        onClick={handleCancelEdit}
-                        className="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50"
-                      >
-                        Batal
-                      </button>
-                    </>
-                  ) : (
-                    <Link 
-                      href="/partner-admin/billing"
-                      className="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50 flex items-center"
-                    >
-                      <FaListUl className="mr-2" /> Lihat Semua Billing
-                    </Link>
-                  )}
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-lg font-semibold flex items-center">
+                    <FaCubes className="text-red-500 mr-2" />
+                    Manajemen Produk & Subscription
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">Kelola paket subscription, modul, dan opsi kustomisasi untuk partners</p>
                 </div>
-              </div>
-              {editingPackage && editPackageData ? (
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
-                  <h3 className="font-medium mb-4">Edit Paket {editPackageData.name}</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Nama Paket
-                      </label>
-                      <input 
-                        type="text" 
-                        value={editPackageData.name}
-                        onChange={(e) => setEditPackageData({...editPackageData, name: e.target.value})}
-                        className="w-full border border-gray-300 rounded-md px-3 py-2"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Harga (Rp)
-                      </label>
-                      <input 
-                        type="number" 
-                        value={editPackageData.price}
-                        onChange={(e) => setEditPackageData({...editPackageData, price: parseInt(e.target.value)})}
-                        className="w-full border border-gray-300 rounded-md px-3 py-2"
-                      />
-                    </div>
-                  </div>
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Deskripsi
-                    </label>
-                    <input 
-                      type="text" 
-                      value={editPackageData.description}
-                      onChange={(e) => setEditPackageData({...editPackageData, description: e.target.value})}
-                      className="w-full border border-gray-300 rounded-md px-3 py-2"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Fitur (satu per baris)
-                    </label>
-                    <textarea 
-                      value={editPackageData.features.join('\n')}
-                      onChange={(e) => setEditPackageData({
-                        ...editPackageData, 
-                        features: e.target.value.split('\n').filter(f => f.trim())
-                      })}
-                      rows={6}
-                      className="w-full border border-gray-300 rounded-md px-3 py-2"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {subscriptionPackages.map((pkg) => (
-                    <PackageCard key={pkg.id} pkg={pkg} />
-                  ))}
-                </div>
-              )}
-            </div>
-            
-            {/* Available Modules Section */}
-            <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-lg font-semibold flex items-center">
-                  <FaPuzzlePiece className="text-red-500 mr-2" />
-                  Modul & Services Tersedia
-                  <span className="ml-2 bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">
-                    Berdasarkan Paket: {selectedPackage.charAt(0).toUpperCase() + selectedPackage.slice(1)}
-                  </span>
-                </h2>
                 <Link 
-                  href="/partner-admin/modules"
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50 flex items-center"
+                  href="/partner-admin/settings"
+                  className="px-4 py-2 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-md text-sm hover:from-red-700 hover:to-orange-600 flex items-center"
                 >
-                  <FaPuzzlePiece className="mr-2" /> Kelola Modul
+                  <FaCog className="mr-2" /> Kelola Subscription
                 </Link>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {availableModules.map((module) => (
-                  <ModuleCard key={module.id} module={module} />
-                ))}
-              </div>
-            </div>
-            
-            {/* Customization Options Section */}
-            <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-lg font-semibold flex items-center">
-                  <FaCog className="text-red-500 mr-2" />
-                  Opsi Kustomisasi
-                  <span className="ml-2 bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">
-                    Berdasarkan Paket: {selectedPackage.charAt(0).toUpperCase() + selectedPackage.slice(1)}
-                  </span>
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {customizationOptions.map((customization) => (
-                  <CustomizationCard key={customization.id} customization={customization} />
-                ))}
-              </div>
-              <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-sm text-yellow-700 flex items-center">
-                  <FaExclamationTriangle className="mr-2 text-yellow-600" />
-                  Opsi kustomisasi tambahan tersedia untuk paket Premium dan Enterprise. Upgrade paket untuk mengakses fitur kustomisasi lebih lanjut.
-                </p>
               </div>
             </div>
             
@@ -1426,6 +1541,8 @@ function PartnerAdminDashboard() {
                 </table>
               </div>
             </div>
+            
+            {renderAdminDashboardContent()}
           </>
         )}
       </div>

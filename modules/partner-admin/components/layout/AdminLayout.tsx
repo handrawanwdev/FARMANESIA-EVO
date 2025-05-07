@@ -185,9 +185,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 </div>
                 <div className="ml-2">
                   <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-orange-500">
-                    Farmanesia Admin
+                    FARMANESIA
                   </h1>
-                  <p className="text-[10px] text-gray-500 -mt-1">Partner Management System</p>
+                  <p className="text-[10px] text-gray-500 -mt-1">Admin Operasional</p>
                 </div>
               </Link>
             </div>
@@ -244,7 +244,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 </div>
                 <div className="hidden md:block">
                   <p className="text-sm font-medium text-gray-900">Admin</p>
-                  <p className="text-xs text-gray-500">Super Admin</p>
+                  <p className="text-xs text-gray-500">Admin Operasional</p>
                 </div>
               </div>
             </div>
@@ -263,12 +263,12 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           <div className={`p-4 border-b border-gray-200 ${sidebarCollapsed ? 'text-center' : ''}`}>
             {!sidebarCollapsed ? (
               <>
-                <h2 className="text-lg font-semibold text-gray-900">Partner Dashboard</h2>
-                <p className="text-sm text-gray-500">Manage pharmacy partners</p>
+                <h2 className="text-lg font-semibold text-gray-900">Dashboard</h2>
+                <p className="text-sm text-gray-500">Admin Operasional</p>
               </>
             ) : (
               <div className="flex justify-center">
-                <FaStore className="h-6 w-6 text-red-600" />
+                <FaTachometerAlt className="h-6 w-6 text-red-600" />
               </div>
             )}
           </div>

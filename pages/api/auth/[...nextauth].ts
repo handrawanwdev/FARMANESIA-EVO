@@ -59,6 +59,22 @@ const users = [
     password: "superadmin123",
     role: "SUPER_ADMIN",
     workLocation: "Kantor Pusat"
+  },
+  {
+    id: "8",
+    name: "Admin Operasional",
+    email: "partner@farmanesia.com",
+    password: "partner123",
+    role: "ADMIN_OPERASIONAL",
+    workLocation: "Partner Office"
+  },
+  {
+    id: "9",
+    name: "Admin",
+    email: "admin@farmanesia.co.id",
+    password: "password123",
+    role: "ADMIN",
+    workLocation: "HQ Office"
   }
 ];
 

@@ -1,0 +1,134 @@
+flowchart TD
+    %% Main User Flow
+    User([User/Client]) --> |Login| Auth[Authentication]
+    Auth --> |Role Check| RoleRouter[Role-based Router]
+    
+    %% Role-based routing
+    RoleRouter --> |ADMIN| AdminDash[/partner-admin/dashboard]
+    RoleRouter --> |MANAGER| ManagerDash[/admin/dashboard]
+    RoleRouter --> |PHARMACIST| InventoryDash[/inventory]
+    RoleRouter --> |CASHIER| POSDash[/pos/kasir]
+    RoleRouter --> |Default| ClientDash[/dashboard]
+    
+    %% Admin Dashboard Components & Data Flow
+    AdminDash --> AdminComponents{Partner Admin Components}
+    AdminComponents --> TenantMgmt[Tenant Management]
+    AdminComponents --> FinanceMgmt[Finance Overview]
+    AdminComponents --> CreditRating[Credit Rating System]
+    AdminComponents --> Subscriptions[Subscription Management]
+    AdminComponents --> PaymentGateway[Payment Gateway Config]
+    
+    %% Data Services Layer
+    TenantMgmt --> |API Calls| TenantAPI[/api/partner-admin/tenants]
+    FinanceMgmt --> |API Calls| FinanceAPI[/api/finance/summary]
+    CreditRating --> |API Calls| CreditAPI[/api/partner-admin/pharmacy-credit-rating]
+    Subscriptions --> |API Calls| SubsAPI[/api/partner-admin/subscriptions]
+    PaymentGateway --> |API Calls| PaymentAPI[/api/partner-admin/payment-gateway]
+    
+    %% Backend Data Flow
+    TenantAPI --> |Adapter| DB[(Database)]
+    FinanceAPI --> |Adapter| DB
+    CreditAPI --> |Adapter| DB
+    SubsAPI --> |Adapter| DB
+    PaymentAPI --> |Adapter| DB
+    
+    %% Database Adapter Pattern
+    DB --> |Mock Fallback| MockData[Mock Data Store]
+    DB --> |Sequelize Models| Models[Data Models]
+    
+    %% Client Dashboard Components & Data Flow
+    ClientDash --> ClientComponents{Client Components}
+    ClientComponents --> InventoryComp[Inventory Management]
+    ClientComponents --> POSComp[POS System]
+    ClientComponents --> ReportsComp[Reports]
+    ClientComponents --> PurchasingComp[Purchasing]
+    
+    %% Credit Rating System Detailed Flow
+    CreditRating --> PharmacyCreditUI[Pharmacy Credit Rating UI]
+    PharmacyCreditUI --> |Visualize Score| CreditScore[Credit Score Display]
+    PharmacyCreditUI --> |Tab Finance| FinanceMetrics[Finance Metrics]
+    PharmacyCreditUI --> |Recalculate| RecalcButton[Recalculation Button]
+    
+    CreditAPI --> CreditRatingEngine[Credit Rating Engine]
+    CreditRatingEngine --> |Calculate Scores| CreditMetrics[7 Financial Metrics]
+    CreditMetrics --> |Store History| CreditHistory[Credit History]
+    
+    %% Database Migration Details
+    subgraph DBMigration [Database Migration]
+        PrismaAdapter[Prisma Adapter] --> |Migration Path| SequelizeModels[Sequelize Models]
+        SequelizeModels --> Product[Product Model]
+        SequelizeModels --> Transaction[Transaction Model]
+        SequelizeModels --> TransactionItem[TransactionItem Model]
+        SequelizeModels --> BankAccount[BankAccount Model]
+        SequelizeModels --> CreditRatingModel[CreditRating Model]
+    end
+    
+    DB --> DBMigration
+    
+    %% Inventory Module Flow
+    InventoryComp --> InventoryTabs{Inventory Navigation}
+    InventoryTabs --> InvHome[Beranda]
+    InventoryTabs --> Products[Produk]
+    InventoryTabs --> StockOpname[Stock Opname]
+    InventoryTabs --> Expiry[Kadaluarsa]
+    InventoryTabs --> InvReports[Laporan]
+    InventoryTabs --> GoodsReceive[Penerimaan Barang]
+    InventoryTabs --> Adjustments[Penyesuaian]
+    InventoryTabs --> StockChart[Grafik Stok]
+    
+    GoodsReceive --> |Integration| PurchasingComp
+    GoodsReceive --> |Integration| FinanceMgmt
+    
+    %% POS System Flow
+    POSComp --> POSComponents{POS Components}
+    POSComponents --> ProductSearch[Product Search]
+    POSComponents --> ShoppingCart[Shopping Cart]
+    POSComponents --> Checkout[Checkout Process]
+    POSComponents --> CategoryFilter[Category Filter]
+    
+    %% Finance Module Integration
+    FinanceMgmt --> FinanceComponents{Finance Components}
+    FinanceComponents --> Dashboard[Finance Dashboard]
+    FinanceComponents --> Income[Income Management]
+    FinanceComponents --> Expenses[Expenses Management]
+    FinanceComponents --> Transfers[Transfers Management]
+    FinanceComponents --> Ledger[Ledger Management]
+    
+    Dashboard --> IncomeVsExpense[Income vs Expense Chart]
+    
+    %% Purchasing Module Integration
+    PurchasingComp --> PurchasingComponents{Purchasing Components}
+    PurchasingComponents --> SupplierAnalysis[Supplier Analysis]
+    PurchasingComponents --> PurchaseOrderForm[Purchase Order Form]
+    PurchasingComponents --> PurchDashboard[Purchasing Dashboard]
+    PurchasingComponents --> PurchReports[Purchasing Reports]
+    
+    %% Data Mock First Pattern
+    MockData --> |Fallback| FinanceComponents
+    MockData --> |Fallback| PurchasingComponents
+    MockData --> |Fallback| InventoryTabs
+    MockData --> |Fallback| POSComponents
+    
+    %% Shared Component Style Pattern
+    style AdminComponents fill:#fff,stroke:#ff5722,color:#333
+    style ClientComponents fill:#fff,stroke:#ff5722,color:#333
+    style AdminDash fill:#fff3e0,stroke:#ff5722,color:#333,stroke-width:2px
+    style ClientDash fill:#fff3e0,stroke:#ff5722,color:#333,stroke-width:2px
+    style InventoryTabs fill:#fff,stroke:#ff5722,color:#333
+    style POSComponents fill:#fff,stroke:#ff5722,color:#333
+    style FinanceComponents fill:#fff,stroke:#ff5722,color:#333
+    style PurchasingComponents fill:#fff,stroke:#ff5722,color:#333
+    style PharmacyCreditUI fill:#fff,stroke:#ff5722,color:#333
+    
+    %% Data Flow Patterns
+    classDef apiNode fill:#ffecb3,stroke:#ff9800,color:#333
+    class TenantAPI,FinanceAPI,CreditAPI,SubsAPI,PaymentAPI apiNode
+    
+    classDef dbNode fill:#e8f5e9,stroke:#4caf50,color:#333
+    class DB,MockData,Models,DBMigration dbNode
+    
+    classDef componentNode fill:#fff,stroke:#ff5722,color:#333
+    class TenantMgmt,FinanceMgmt,CreditRating,Subscriptions,PaymentGateway,InventoryComp,POSComp,ReportsComp,PurchasingComp componentNode
+    
+    classDef creditNode fill:#ffe0b2,stroke:#ff5722,color:#333
+    class CreditRatingEngine,CreditMetrics,CreditHistory,CreditScore,FinanceMetrics,RecalcButton creditNode

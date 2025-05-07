@@ -328,7 +328,7 @@ export default async function handler(
   }
 
   const userRole = session.user.role as string;
-  const allowedRoles = ['ADMIN', 'MANAGER', 'PARTNER_ADMIN'];
+  const allowedRoles = ['ADMIN', 'MANAGER', 'ADMIN_OPERASIONAL'];
   if (!allowedRoles.includes(userRole)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }

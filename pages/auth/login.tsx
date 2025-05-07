@@ -17,7 +17,7 @@ export default function Login() {
   if (session) {
     // Redirect berdasarkan role
     if (session.user?.role === 'ADMIN') {
-      router.push('/admins/dashboard');
+      router.push('/partner-admin/dashboard');
     } else if (session.user?.role === 'MANAGER') {
       router.push('/admin/dashboard');
     } else if (session.user?.role === 'PHARMACIST') {

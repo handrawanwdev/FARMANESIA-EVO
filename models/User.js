@@ -28,7 +28,7 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: 'USER',
       validate: {
-        isIn: [['USER', 'ADMIN', 'SUPER_ADMIN', 'PARTNER_ADMIN', 'PHARMACIST', 'DOCTOR', 'CASHIER', 'MANAGER']]
+        isIn: [['USER', 'ADMIN', 'SUPER_ADMIN', 'ADMIN_OPERASIONAL', 'PHARMACIST', 'DOCTOR', 'CASHIER', 'MANAGER']]
       }
     },
     status: {

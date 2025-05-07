@@ -84,6 +84,13 @@ const SuperAdminDashboard: NextPage = () => {
     fetchTenantsAndBranches();
   }, [user, loading, router]);
   
+  useEffect(() => {
+    // Redirect to unified dashboard
+    if (!loading) {
+      router.replace('/partner-admin/dashboard');
+    }
+  }, [router, loading]);
+  
   if (loading) {
     return <div className="flex justify-center items-center h-screen">Loading...</div>;
   }

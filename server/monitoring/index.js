@@ -13,29 +13,48 @@ const register = new prom.Registry();
 prom.collectDefaultMetrics({ register });
 
 // Custom metrics
-const httpRequestDurationMicroseconds = new prom.Histogram({
-  name: 'http_request_duration_ms',
-  help: 'Duration of HTTP requests in ms',
-  labelNames: ['service', 'method', 'route', 'status_code'],
-  buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]
-});
+let httpRequestDurationMicroseconds;
+let httpRequestTotal;
+let databaseQueryDurationMs;
 
-const httpRequestTotal = new prom.Counter({
-  name: 'http_requests_total',
-  help: 'Total number of HTTP requests',
-  labelNames: ['service', 'method', 'route', 'status_code']
-});
+try {
+  httpRequestDurationMicroseconds = new prom.Histogram({
+    name: 'http_request_duration_ms',
+    help: 'Duration of HTTP requests in ms',
+    labelNames: ['service', 'method', 'route', 'status_code'],
+    buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]
+  });
 
-const databaseQueryDurationMs = new prom.Histogram({
-  name: 'database_query_duration_ms',
-  help: 'Duration of database queries in ms',
-  labelNames: ['service', 'operation', 'success'],
-  buckets: [1, 5, 15, 50, 100, 200, 500, 1000]
-});
+  httpRequestTotal = new prom.Counter({
+    name: 'http_requests_total',
+    help: 'Total number of HTTP requests',
+    labelNames: ['service', 'method', 'route', 'status_code']
+  });
 
-register.registerMetric(httpRequestDurationMicroseconds);
-register.registerMetric(httpRequestTotal);
-register.registerMetric(databaseQueryDurationMs);
+  databaseQueryDurationMs = new prom.Histogram({
+    name: 'database_query_duration_ms',
+    help: 'Duration of database queries in ms',
+    labelNames: ['service', 'operation', 'success'],
+    buckets: [1, 5, 15, 50, 100, 200, 500, 1000]
+  });
+
+  // Only register if not already registered
+  if (!register.getSingleMetric('http_request_duration_ms')) {
+    register.registerMetric(httpRequestDurationMicroseconds);
+  }
+  if (!register.getSingleMetric('http_requests_total')) {
+    register.registerMetric(httpRequestTotal);
+  }
+  if (!register.getSingleMetric('database_query_duration_ms')) {
+    register.registerMetric(databaseQueryDurationMs);
+  }
+} catch (error) {
+  console.error('Error registering Prometheus metrics:', error.message);
+  // If metrics are already registered, get them
+  httpRequestDurationMicroseconds = register.getSingleMetric('http_request_duration_ms') || httpRequestDurationMicroseconds;
+  httpRequestTotal = register.getSingleMetric('http_requests_total') || httpRequestTotal;
+  databaseQueryDurationMs = register.getSingleMetric('database_query_duration_ms') || databaseQueryDurationMs;
+}
 
 // Winston logger configuration
 const loggerOptions = {

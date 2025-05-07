@@ -287,6 +287,28 @@ export interface TransactionInstance extends Model<TransactionAttributes>, Trans
   items?: TransactionItemInstance[];
 }
 
+export interface BankAccountAttributes {
+  id: string;
+  partnerId: string;
+  branchId?: string;
+  tenantId: string;
+  name: string;
+  accountNumber?: string;
+  bankName?: string;
+  type: 'cash' | 'bank';
+  balance: number;
+  currency: string;
+  isActive: boolean;
+  notes?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface BankAccountInstance extends Model<BankAccountAttributes>, BankAccountAttributes {
+  partner?: PartnerInstance;
+  branch?: any;
+}
+
 export interface TransactionItemAttributes {
   id: string;
   transactionId: string;
@@ -324,6 +346,7 @@ export interface DBInterface {
   Product: ModelStatic<ProductInstance>;
   Transaction: ModelStatic<TransactionInstance>;
   TransactionItem: ModelStatic<TransactionItemInstance>;
+  BankAccount: ModelStatic<BankAccountInstance>;
 }
 
 declare const db: DBInterface;

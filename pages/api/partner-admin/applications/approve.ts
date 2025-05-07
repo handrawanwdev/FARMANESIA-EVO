@@ -54,7 +54,7 @@ export default async function handler(
       name: application.ownerName,
       email: application.ownerEmail,
       password: hashedPassword,
-      role: 'PARTNER_ADMIN',
+      role: 'ADMIN_OPERASIONAL',
       status: 'active',
       emailVerified: new Date(),
       createdAt: new Date(),

@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/router';
-import { FaEdit, FaTrash, FaPlus, FaCheck, FaTimes, FaSearch } from 'react-icons/fa';
+import { useSubscriptions, SubscriptionPackage } from '@/hooks/useSubscriptions';
+import SubscriptionPackageCard from '@/components/subscriptions/SubscriptionPackageCard';
+import { FaPlus, FaSearch } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 import AdminLayout from '@/components/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
@@ -8,19 +10,10 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -29,134 +22,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// Dummy data untuk paket langganan
-const MOCK_SUBSCRIPTION_PACKAGES = [
-  {
-    id: '1',
-    name: 'Basic',
-    description: 'Paket dasar untuk apotek kecil',
-    price: 499000,
-    billingCycle: 'monthly',
-    features: [
-      { id: '1', name: 'Manajemen Kasir', included: true },
-      { id: '2', name: 'Manajemen Persediaan', included: true },
-      { id: '3', name: 'Laporan Keuangan Basic', included: true },
-      { id: '4', name: 'Manajemen Karyawan', included: false },
-      { id: '5', name: 'Modul Pembelian', included: false },
-      { id: '6', name: 'Modul Resep', included: false },
-      { id: '7', name: 'Analisis Bisnis', included: false },
-      { id: '8', name: 'Integrasi e-Commerce', included: false },
-    ],
-    isPopular: false,
-    maxUsers: 3,
-    maxBranches: 1,
-    active: true,
-    createdAt: '2025-01-01T00:00:00Z',
-  },
-  {
-    id: '2',
-    name: 'Pro',
-    description: 'Paket untuk apotek menengah dengan fitur tambahan',
-    price: 899000,
-    billingCycle: 'monthly',
-    features: [
-      { id: '1', name: 'Manajemen Kasir', included: true },
-      { id: '2', name: 'Manajemen Persediaan', included: true },
-      { id: '3', name: 'Laporan Keuangan Basic', included: true },
-      { id: '4', name: 'Manajemen Karyawan', included: true },
-      { id: '5', name: 'Modul Pembelian', included: true },
-      { id: '6', name: 'Modul Resep', included: true },
-      { id: '7', name: 'Analisis Bisnis', included: false },
-      { id: '8', name: 'Integrasi e-Commerce', included: false },
-    ],
-    isPopular: true,
-    maxUsers: 10,
-    maxBranches: 3,
-    active: true,
-    createdAt: '2025-01-05T00:00:00Z',
-  },
-  {
-    id: '3',
-    name: 'Enterprise',
-    description: 'Paket lengkap untuk jaringan apotek',
-    price: 1999000,
-    billingCycle: 'monthly',
-    features: [
-      { id: '1', name: 'Manajemen Kasir', included: true },
-      { id: '2', name: 'Manajemen Persediaan', included: true },
-      { id: '3', name: 'Laporan Keuangan Basic', included: true },
-      { id: '4', name: 'Manajemen Karyawan', included: true },
-      { id: '5', name: 'Modul Pembelian', included: true },
-      { id: '6', name: 'Modul Resep', included: true },
-      { id: '7', name: 'Analisis Bisnis', included: true },
-      { id: '8', name: 'Integrasi e-Commerce', included: true },
-    ],
-    isPopular: false,
-    maxUsers: 50,
-    maxBranches: 10,
-    active: true,
-    createdAt: '2025-01-10T00:00:00Z',
-  },
-  {
-    id: '4',
-    name: 'Basic Annual',
-    description: 'Paket dasar dengan pembayaran tahunan, hemat 10%',
-    price: 5390000,
-    billingCycle: 'annual',
-    features: [
-      { id: '1', name: 'Manajemen Kasir', included: true },
-      { id: '2', name: 'Manajemen Persediaan', included: true },
-      { id: '3', name: 'Laporan Keuangan Basic', included: true },
-      { id: '4', name: 'Manajemen Karyawan', included: false },
-      { id: '5', name: 'Modul Pembelian', included: false },
-      { id: '6', name: 'Modul Resep', included: false },
-      { id: '7', name: 'Analisis Bisnis', included: false },
-      { id: '8', name: 'Integrasi e-Commerce', included: false },
-    ],
-    isPopular: false,
-    maxUsers: 3,
-    maxBranches: 1,
-    active: true,
-    createdAt: '2025-02-01T00:00:00Z',
-  },
-];
-
-// Dummy data untuk modul
-const AVAILABLE_MODULES = [
-  { id: '1', name: 'Manajemen Kasir', description: 'Modul untuk transaksi kasir dan pembayaran' },
-  { id: '2', name: 'Manajemen Persediaan', description: 'Modul untuk mengelola stok barang apotek' },
-  { id: '3', name: 'Laporan Keuangan Basic', description: 'Laporan keuangan dasar untuk apotek' },
-  { id: '4', name: 'Manajemen Karyawan', description: 'Modul untuk mengelola karyawan dan shift' },
-  { id: '5', name: 'Modul Pembelian', description: 'Modul untuk manajemen order dan pembelian' },
-  { id: '6', name: 'Modul Resep', description: 'Modul untuk mengelola resep dokter' },
-  { id: '7', name: 'Analisis Bisnis', description: 'Analisis dan dashboard bisnis advanced' },
-  { id: '8', name: 'Integrasi e-Commerce', description: 'Integrasi dengan platform e-commerce' },
-];
-
-const SubscriptionPackagesPage = () => {
+const SubscriptionPackagesPage: React.FC = () => {
   const router = useRouter();
-  const [packages, setPackages] = useState(MOCK_SUBSCRIPTION_PACKAGES);
   const [searchTerm, setSearchTerm] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [packageToDelete, setPackageToDelete] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
-  const [modules, setModules] = useState(AVAILABLE_MODULES);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [packageToDelete, setPackageToDelete] = useState<SubscriptionPackage | null>(null);
+  
+  // Use our custom hook for subscription data
+  const { 
+    packages, 
+    isLoading, 
+    error, 
+    refetch, 
+    deletePackage: apiDeletePackage 
+  } = useSubscriptions();
 
-  useEffect(() => {
-    // Simulasi loading data
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-    }, 1000);
-  }, []);
-
-  const formatPrice = (price) => {
+  const formatPrice = (price: number) => {
     return new Intl.NumberFormat('id-ID', {
       style: 'currency',
       currency: 'IDR',
@@ -168,20 +53,24 @@ const SubscriptionPackagesPage = () => {
     router.push('/partner-admin/subscriptions/create');
   };
 
-  const handleEditPackage = (id) => {
-    router.push(`/partner-admin/subscriptions/edit/${id}`);
+  const handleEditPackage = (pkg: SubscriptionPackage) => {
+    router.push(`/partner-admin/subscriptions/edit/${pkg.id}`);
   };
 
-  const confirmDeletePackage = (pkg) => {
+  const confirmDeletePackage = (pkg: SubscriptionPackage) => {
     setPackageToDelete(pkg);
     setShowDeleteDialog(true);
   };
 
-  const deletePackage = () => {
-    // Simulasi penghapusan paket
-    const updatedPackages = packages.filter(pkg => pkg.id !== packageToDelete.id);
-    setPackages(updatedPackages);
-    toast.success(`Paket ${packageToDelete.name} berhasil dihapus`);
+  const deletePackage = async () => {
+    if (!packageToDelete) return;
+    
+    const success = await apiDeletePackage(packageToDelete.id);
+    
+    if (success) {
+      toast.success(`Paket ${packageToDelete.name} berhasil dihapus`);
+    }
+    
     setShowDeleteDialog(false);
     setPackageToDelete(null);
   };
@@ -200,341 +89,201 @@ const SubscriptionPackagesPage = () => {
     return matchesSearch;
   });
 
-  const handleManageModules = () => {
-    router.push('/partner-admin/subscriptions/modules');
-  };
-
   return (
     <AdminLayout>
       <div className="container mx-auto py-6">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-bold">Manajemen Paket Langganan</h1>
-            <p className="text-gray-500 mt-1">Kelola paket langganan dan modul yang tersedia</p>
+            <h1 className="text-3xl font-bold">Paket Langganan</h1>
+            <p className="text-gray-500 mt-1">Kelola paket langganan untuk partner apotek</p>
           </div>
-          <div className="flex gap-2">
-            <Button onClick={handleManageModules} variant="outline">
-              Kelola Modul
-            </Button>
-            <Button onClick={handleCreatePackage}>
-              <FaPlus className="mr-2" /> Tambah Paket Baru
+          <div className="mt-4 md:mt-0">
+            <Button 
+              onClick={handleCreatePackage} 
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+            >
+              <FaPlus className="mr-2" /> Buat Paket Baru
             </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-center">
-                <div>
-                  <CardTitle>Paket Langganan</CardTitle>
-                  <CardDescription>
-                    Daftar semua paket langganan yang tersedia untuk partner
-                  </CardDescription>
-                </div>
-                <div className="relative w-64">
-                  <FaSearch className="absolute left-3 top-3 text-gray-400" />
+        <Card className="mb-6 border-red-100 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle>Filter & Pencarian</CardTitle>
+            <CardDescription>Cari dan filter paket berdasarkan nama atau status</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col md:flex-row gap-4">
+              <div className="flex-1">
+                <div className="relative">
+                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                   <Input
-                    placeholder="Cari paket..."
-                    className="pl-9"
+                    placeholder="Cari paket langganan..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 border-red-100 focus-visible:ring-red-500"
                   />
                 </div>
               </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Tabs defaultValue="all" className="w-full" onValueChange={setActiveTab}>
-                <div className="px-6">
-                  <TabsList className="grid grid-cols-5 w-[600px]">
-                    <TabsTrigger value="all">Semua</TabsTrigger>
-                    <TabsTrigger value="active">Aktif</TabsTrigger>
-                    <TabsTrigger value="inactive">Tidak Aktif</TabsTrigger>
-                    <TabsTrigger value="monthly">Bulanan</TabsTrigger>
-                    <TabsTrigger value="annual">Tahunan</TabsTrigger>
+              <div>
+                <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="w-full">
+                  <TabsList className="grid grid-cols-5 w-full">
+                    <TabsTrigger value="all" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                      Semua
+                    </TabsTrigger>
+                    <TabsTrigger value="active" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                      Aktif
+                    </TabsTrigger>
+                    <TabsTrigger value="inactive" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                      Nonaktif
+                    </TabsTrigger>
+                    <TabsTrigger value="monthly" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                      Bulanan
+                    </TabsTrigger>
+                    <TabsTrigger value="annual" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                      Tahunan
+                    </TabsTrigger>
                   </TabsList>
-                </div>
+                </Tabs>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-                <TabsContent value="all" className="m-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Nama Paket</TableHead>
-                        <TableHead>Harga</TableHead>
-                        <TableHead>Durasi</TableHead>
-                        <TableHead>Jumlah Modul</TableHead>
-                        <TableHead>Max. User</TableHead>
-                        <TableHead>Max. Cabang</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Aksi</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {isLoading ? (
-                        Array(4)
-                          .fill(0)
-                          .map((_, index) => (
-                            <TableRow key={index}>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[200px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[100px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[80px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[40px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[40px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[40px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[60px]" />
-                              </TableCell>
-                              <TableCell>
-                                <Skeleton className="h-6 w-[80px]" />
-                              </TableCell>
-                            </TableRow>
-                          ))
-                      ) : filteredPackages.length > 0 ? (
-                        filteredPackages.map((pkg) => (
-                          <TableRow key={pkg.id}>
-                            <TableCell className="font-medium">
-                              <div className="flex flex-col">
-                                {pkg.name}
-                                {pkg.isPopular && (
-                                  <Badge className="mt-1 w-fit bg-amber-500">
-                                    Populer
-                                  </Badge>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell>{formatPrice(pkg.price)}</TableCell>
-                            <TableCell>
-                              {pkg.billingCycle === 'monthly' ? 'Bulanan' : 'Tahunan'}
-                            </TableCell>
-                            <TableCell>
-                              {pkg.features.filter(f => f.included).length} / {pkg.features.length}
-                            </TableCell>
-                            <TableCell>{pkg.maxUsers}</TableCell>
-                            <TableCell>{pkg.maxBranches}</TableCell>
-                            <TableCell>
-                              <Badge
-                                className={
-                                  pkg.active
-                                    ? 'bg-green-100 text-green-800'
-                                    : 'bg-red-100 text-red-800'
-                                }
-                              >
-                                {pkg.active ? 'Aktif' : 'Tidak Aktif'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" className="h-8 w-8 p-0">
-                                    <span className="sr-only">Buka menu</span>
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      className="h-4 w-4"
-                                    >
-                                      <circle cx="12" cy="12" r="1" />
-                                      <circle cx="12" cy="5" r="1" />
-                                      <circle cx="12" cy="19" r="1" />
-                                    </svg>
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => handleEditPackage(pkg.id)}>
-                                    <FaEdit className="mr-2" /> Edit
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem 
-                                    className="text-red-600"
-                                    onClick={() => confirmDeletePackage(pkg)}
-                                  >
-                                    <FaTrash className="mr-2" /> Hapus
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={8} className="text-center py-4">
-                            Tidak ada paket yang ditemukan
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TabsContent>
+        {/* Integration with Credit Rating System */}
+        <Card className="mb-6 border-red-100 shadow-sm bg-gradient-to-r from-red-50 to-orange-50">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center text-red-700">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+              Persyaratan Skor Kredit
+            </CardTitle>
+            <CardDescription>Beberapa paket memiliki persyaratan skor kredit minimum untuk apotek</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-gray-600">
+              Untuk paket yang memiliki persyaratan skor kredit, apotek partner harus memenuhi skor minimum tersebut sebelum
+              dapat berlanggan. Sistem akan otomatis melakukan pengecekan kredit saat apotek mencoba untuk berlangganan.
+            </p>
+          </CardContent>
+        </Card>
 
-                {/* Tabs lainnya menggunakan konten yang sama */}
-                <TabsContent value="active" className="m-0">
-                  {/* Konten sama dengan tab "all" */}
-                  <Table>{/* ... */}</Table>
-                </TabsContent>
-                <TabsContent value="inactive" className="m-0">
-                  {/* Konten sama dengan tab "all" */}
-                  <Table>{/* ... */}</Table>
-                </TabsContent>
-                <TabsContent value="monthly" className="m-0">
-                  {/* Konten sama dengan tab "all" */}
-                  <Table>{/* ... */}</Table>
-                </TabsContent>
-                <TabsContent value="annual" className="m-0">
-                  {/* Konten sama dengan tab "all" */}
-                  <Table>{/* ... */}</Table>
-                </TabsContent>
-              </Tabs>
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <Card key={i} className="border-red-100 shadow-sm">
+                <CardHeader>
+                  <Skeleton className="h-6 w-32 mb-2" />
+                  <Skeleton className="h-4 w-full" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-10 w-24 mb-4" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : error ? (
+          <Card className="border-red-100 shadow-sm">
+            <CardContent className="pt-6">
+              <div className="text-center py-10">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-red-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Terjadi Kesalahan</h3>
+                <p className="text-gray-500 mb-6">{error}</p>
+                <Button 
+                  onClick={() => refetch()} 
+                  className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                >
+                  Coba Lagi
+                </Button>
+              </div>
             </CardContent>
           </Card>
-
-          <div className="grid md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Perbandingan Fitur Paket</CardTitle>
-                <CardDescription>
-                  Fitur yang tersedia pada setiap paket langganan
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left py-3 px-4">Fitur</th>
-                        {packages
-                          .filter(pkg => pkg.active && pkg.billingCycle === 'monthly')
-                          .map(pkg => (
-                            <th key={pkg.id} className="text-center py-3 px-4">
-                              <div className="font-semibold">{pkg.name}</div>
-                              <div className="text-sm text-gray-500">{formatPrice(pkg.price)}/bulan</div>
-                            </th>
-                          ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {modules.map(module => (
-                        <tr key={module.id} className="border-b">
-                          <td className="text-left py-3 px-4">{module.name}</td>
-                          {packages
-                            .filter(pkg => pkg.active && pkg.billingCycle === 'monthly')
-                            .map(pkg => {
-                              const feature = pkg.features.find(f => f.id === module.id);
-                              return (
-                                <td key={pkg.id} className="text-center py-3 px-4">
-                                  {feature?.included ? (
-                                    <FaCheck className="inline text-green-500" />
-                                  ) : (
-                                    <FaTimes className="inline text-red-500" />
-                                  )}
-                                </td>
-                              );
-                            })}
-                        </tr>
-                      ))}
-                      <tr className="border-b">
-                        <td className="text-left py-3 px-4 font-medium">Max User</td>
-                        {packages
-                          .filter(pkg => pkg.active && pkg.billingCycle === 'monthly')
-                          .map(pkg => (
-                            <td key={pkg.id} className="text-center py-3 px-4">
-                              {pkg.maxUsers}
-                            </td>
-                          ))}
-                      </tr>
-                      <tr className="border-b">
-                        <td className="text-left py-3 px-4 font-medium">Max Cabang</td>
-                        {packages
-                          .filter(pkg => pkg.active && pkg.billingCycle === 'monthly')
-                          .map(pkg => (
-                            <td key={pkg.id} className="text-center py-3 px-4">
-                              {pkg.maxBranches}
-                            </td>
-                          ))}
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Statistik Penggunaan Paket</CardTitle>
-                <CardDescription>
-                  Jumlah partner yang menggunakan setiap paket
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {packages
-                    .filter(pkg => pkg.active)
-                    .map(pkg => {
-                      // Simulasi penggunaan paket
-                      const usage = Math.floor(Math.random() * 100) + 1;
-                      return (
-                        <div key={pkg.id} className="space-y-2">
-                          <div className="flex justify-between">
-                            <span className="font-medium">{pkg.name}</span>
-                            <span className="text-gray-500">{usage} partner</span>
-                          </div>
-                          <div className="w-full bg-gray-200 rounded-full h-2.5">
-                            <div
-                              className="bg-blue-600 h-2.5 rounded-full"
-                              style={{ width: `${(usage / 100) * 100}%` }}
-                            ></div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </CardContent>
-            </Card>
+        ) : filteredPackages.length === 0 ? (
+          <Card className="border-red-100 shadow-sm">
+            <CardContent className="pt-6">
+              <div className="text-center py-10">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-orange-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                </svg>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Tidak Ada Paket Langganan</h3>
+                <p className="text-gray-500 mb-6">Tidak ada paket langganan yang sesuai dengan filter pencarian.</p>
+                <Button 
+                  onClick={() => {
+                    setSearchTerm('');
+                    setActiveTab('all');
+                  }} 
+                  variant="outline" 
+                  className="border-red-200 text-red-600 hover:bg-red-50 mr-2"
+                >
+                  Reset Filter
+                </Button>
+                <Button 
+                  onClick={handleCreatePackage} 
+                  className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                >
+                  Buat Paket Baru
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredPackages.map((pkg) => (
+              <SubscriptionPackageCard
+                key={pkg.id}
+                package={pkg}
+                onEdit={handleEditPackage}
+                onDelete={confirmDeletePackage}
+              />
+            ))}
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* Dialog konfirmasi hapus */}
-      {showDeleteDialog && (
         <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-          <DialogContent>
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Konfirmasi Hapus</DialogTitle>
+              <DialogTitle>Konfirmasi Hapus Paket</DialogTitle>
               <DialogDescription>
-                Apakah Anda yakin ingin menghapus paket "{packageToDelete?.name}"? Tindakan ini tidak dapat dibatalkan.
+                Apakah Anda yakin ingin menghapus paket langganan ini? Tindakan ini tidak dapat dibatalkan.
               </DialogDescription>
             </DialogHeader>
-            <DialogFooter className="flex space-x-2 justify-end">
-              <Button
-                variant="outline"
+            <div className="py-4">
+              {packageToDelete && (
+                <div className="bg-red-50 p-4 rounded-md">
+                  <p className="font-medium text-red-800 mb-1">{packageToDelete.name}</p>
+                  <p className="text-sm text-red-600">{packageToDelete.description}</p>
+                  <p className="text-sm text-red-600 mt-1">{formatPrice(packageToDelete.price)} / {packageToDelete.billingCycle === 'monthly' ? 'bulan' : 'tahun'}</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="flex justify-end space-x-2">
+              <Button 
+                variant="outline" 
                 onClick={() => setShowDeleteDialog(false)}
+                className="border-red-200 text-gray-700 hover:bg-gray-50"
               >
                 Batal
               </Button>
-              <Button
-                variant="destructive"
-                onClick={deletePackage}
+              <Button 
+                onClick={deletePackage} 
+                className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
               >
-                Hapus
+                Hapus Paket
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      )}
+      </div>
     </AdminLayout>
   );
 };
