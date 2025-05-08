@@ -14,6 +14,13 @@
 
 * [Laporan Keuangan](finance/financial-reports.md)
 
+## Modul Billing dan Subscription
+
+* [Overview Billing dan Subscription](billing/billing-module.md)
+* [Data Flow Diagram Billing](billing/billing-data-flow.md)
+* [UI Component Guide](billing/component-guide.md)
+* [Implementation Guide](billing/implementation-guide.md)
+
 ## Modul Admin
 
 * [Manajemen Staff & Lokasi Kerja](admin/staff-management.md)
@@ -29,6 +36,7 @@
 * [Inventory API](api/inventory.md)
 * [Purchasing API](api/purchasing.md)
 * [Finance API](api/finance.md)
+* [Billing API](api/billing.md)
 * [Daftar Lengkap Endpoint API](api-reference/endpoints.md)
 * [Serverless Functions](api-reference/serverless-functions.md)
 
