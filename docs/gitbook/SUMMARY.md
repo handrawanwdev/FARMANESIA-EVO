@@ -31,6 +31,13 @@
 
 * [Overview](ui/overview.md)
 
+## Billing Module
+
+* [Overview](billing/README.md)
+* [Data Flows](billing/data-flows.md)
+* [UI Components](billing/ui-components.md)
+* [Implementation Guide](billing/implementation.md)
+
 ## Deployment
 
 * [Guide](deployment/guide.md)
