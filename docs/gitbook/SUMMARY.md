@@ -38,6 +38,12 @@
 * [UI Components](billing/ui-components.md)
 * [Implementation Guide](billing/implementation.md)
 
+## Finance Module
+
+* [Currency API Migration](finance/currency-api-migration.md)
+* [Finance Ledger Migration](finance/finance-ledger-migration.md)
+* [Payment Methods Migration](finance/payment-methods-migration.md)
+
 ## Deployment
 
 * [Guide](deployment/guide.md)
