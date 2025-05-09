@@ -23,6 +23,7 @@
 
 * [Overview](api/overview.md)
 * [Finance API Endpoints](api/finance-api-endpoints.md)
+* [Customers API Endpoints](api/customers-api-endpoints.md)
 
 ## Database Schemas
 
