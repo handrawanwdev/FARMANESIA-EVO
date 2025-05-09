@@ -22,6 +22,7 @@ export interface UserData {
   role?: string;
   department?: string;
   image?: string;
+  phone?: string;
 }
 
 export interface UserListResponse {
@@ -29,6 +30,40 @@ export interface UserListResponse {
   total: number;
   hasMore: boolean;
 }
+
+/**
+ * Update user profile by ID
+ * @param id - User ID
+ * @param tenantId - Tenant ID
+ * @param data - Fields to update (name, email, phone, image)
+ * @returns Updated user data or null if not found
+ */
+export async function updateUserById(
+  id: string,
+  tenantId: string,
+  data: Partial<{ name: string; email: string; phone?: string; image?: string }>
+): Promise<UserData | null> {
+  try {
+    if (!User) {
+      logger.error('User model not available for updateUserById');
+      return null;
+    }
+    // Find the user
+    const user = await User.findOne({ where: { id, tenantId } });
+    if (!user) return null;
+    // Update fields
+    if (data.name !== undefined) user.name = data.name;
+    if (data.email !== undefined) user.email = data.email;
+    if (data.phone !== undefined) user.phone = data.phone;
+    if (data.image !== undefined) user.image = data.image;
+    await user.save();
+    return user.toJSON();
+  } catch (error) {
+    logger.error('Error updating user by ID:', error);
+    return null;
+  }
+}
+
 
 /**
  * Mengambil daftar user berdasarkan kriteria
@@ -212,5 +247,6 @@ function mockUserResponse(limit: number, offset: number): UserListResponse {
 export default {
   getUsers,
   getUserById,
-  getUserByEmail
+  getUserByEmail,
+  updateUserById
 };
