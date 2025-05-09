@@ -1,0 +1,674 @@
+{
+  "info": {
+    "name": "FARMANESIA-EVO Finance API",
+    "description": "Dokumentasi API untuk modul Finance FARMANESIA-EVO yang telah dimigrasi dari Prisma ke Sequelize",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Currency",
+      "description": "Endpoints untuk manajemen mata uang (Migrasi Sequelize selesai)",
+      "item": [
+        {
+          "name": "Get All Currencies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/currency?limit=20&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "currency"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Mendapatkan daftar semua mata uang yang tersedia dengan implementasi Sequelize"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"curr_001\",\n      \"code\": \"IDR\",\n      \"name\": \"Indonesian Rupiah\",\n      \"symbol\": \"Rp\",\n      \"rate\": 1,\n      \"isDefault\": true\n    },\n    {\n      \"id\": \"curr_002\",\n      \"code\": \"USD\",\n      \"name\": \"US Dollar\",\n      \"symbol\": \"$\",\n      \"rate\": 15500,\n      \"isDefault\": false\n    }\n  ],\n  \"isFromMock\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Currency",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"EUR\",\n  \"name\": \"Euro\",\n  \"symbol\": \"€\",\n  \"rate\": 17000,\n  \"isDefault\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/finance/currency",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "currency"]
+            },
+            "description": "Membuat data mata uang baru menggunakan implementasi Sequelize"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"curr_003\",\n    \"code\": \"EUR\",\n    \"name\": \"Euro\",\n    \"symbol\": \"€\",\n    \"rate\": 17000,\n    \"isDefault\": false,\n    \"updatedAt\": \"2025-05-09T07:41:23.000Z\",\n    \"createdAt\": \"2025-05-09T07:41:23.000Z\"\n  },\n  \"message\": \"Currency created successfully\",\n  \"isFromMock\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Currency by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/currency/{{currency_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "currency", "{{currency_id}}"]
+            },
+            "description": "Mendapatkan detail mata uang berdasarkan ID dengan implementasi Sequelize"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency/{{currency_id}}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"curr_001\",\n    \"code\": \"IDR\",\n    \"name\": \"Indonesian Rupiah\",\n    \"symbol\": \"Rp\",\n    \"rate\": 1,\n    \"isDefault\": true,\n    \"createdAt\": \"2025-01-01T00:00:00.000Z\",\n    \"updatedAt\": \"2025-01-01T00:00:00.000Z\"\n  },\n  \"isFromMock\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Currency",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"EUR\",\n  \"name\": \"Euro\",\n  \"symbol\": \"€\",\n  \"rate\": 17500,\n  \"isDefault\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/finance/currency/{{currency_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "currency", "{{currency_id}}"]
+            },
+            "description": "Memperbarui data mata uang yang sudah ada menggunakan implementasi Sequelize"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"EUR\",\n  \"name\": \"Euro\",\n  \"symbol\": \"€\",\n  \"rate\": 17500,\n  \"isDefault\": false\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency/{{currency_id}}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"curr_003\",\n    \"code\": \"EUR\",\n    \"name\": \"Euro\",\n    \"symbol\": \"€\",\n    \"rate\": 17500,\n    \"isDefault\": false,\n    \"createdAt\": \"2025-05-09T07:41:23.000Z\",\n    \"updatedAt\": \"2025-05-09T07:45:10.000Z\"\n  },\n  \"message\": \"Currency updated successfully\",\n  \"isFromMock\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Currency",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/currency/{{currency_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "currency", "{{currency_id}}"]
+            },
+            "description": "Menghapus data mata uang berdasarkan ID menggunakan implementasi Sequelize"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency/{{currency_id}}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Currency deleted successfully\",\n  \"isFromMock\": false\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tax",
+      "description": "Endpoints untuk manajemen pajak (Migrasi Sequelize selesai)",
+      "item": [
+        {
+          "name": "Tax Employees",
+          "item": [
+            {
+              "name": "Get Tax Employees",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/tax/employees?limit=10&offset=0&startDate=2025-05-01&endDate=2025-05-31&status=PENDING",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "tax", "employees"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "startDate",
+                      "value": "2025-05-01"
+                    },
+                    {
+                      "key": "endDate",
+                      "value": "2025-05-31"
+                    },
+                    {
+                      "key": "status",
+                      "value": "PENDING"
+                    }
+                  ]
+                },
+                "description": "Mendapatkan daftar pajak karyawan menggunakan implementasi Sequelize dengan filter opsional"
+              }
+            },
+            {
+              "name": "Create Tax Employee",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"employeeId\": \"emp_123\",\n  \"employeeName\": \"Budi Santoso\",\n  \"taxId\": \"tax001\",\n  \"amount\": 500000,\n  \"period\": \"2025-05\",\n  \"dueDate\": \"2025-06-10\",\n  \"notes\": \"Pajak penghasilan karyawan bulan Mei 2025\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/tax/employees",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "tax", "employees"]
+                },
+                "description": "Membuat data pajak karyawan baru menggunakan implementasi Sequelize"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tax Payments",
+          "item": [
+            {
+              "name": "Get Tax Payments",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/tax/payments?limit=10&offset=0&startDate=2025-05-01&endDate=2025-05-31",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "tax", "payments"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "startDate",
+                      "value": "2025-05-01"
+                    },
+                    {
+                      "key": "endDate",
+                      "value": "2025-05-31"
+                    }
+                  ]
+                },
+                "description": "Mendapatkan daftar pembayaran pajak menggunakan implementasi Sequelize dengan filter opsional"
+              }
+            },
+            {
+              "name": "Create Tax Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"taxId\": \"tax001\",\n  \"amount\": 1100000,\n  \"paymentDate\": \"2025-05-15\",\n  \"period\": \"2025-04\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"paymentReference\": \"TRF/25/05/0123\",\n  \"notes\": \"Pembayaran PPN April 2025\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/tax/payments",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "tax", "payments"]
+                },
+                "description": "Membuat data pembayaran pajak baru menggunakan implementasi Sequelize"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tax Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/tax/summary?year=2025&month=5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "tax", "summary"],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2025"
+                },
+                {
+                  "key": "month",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Mendapatkan ringkasan pajak menggunakan implementasi Sequelize dengan filter opsional (tahun, bulan, atau kuartal)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Expenses",
+      "description": "Endpoints untuk manajemen pengeluaran (Migrasi Sequelize selesai)",
+      "item": [
+        {
+          "name": "Get Expenses",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses?limit=10&offset=0&startDate=2025-05-01&endDate=2025-05-31&categoryId=cat_utilities&status=PAID&q=listrik",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "startDate",
+                  "value": "2025-05-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2025-05-31"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "cat_utilities"
+                },
+                {
+                  "key": "status",
+                  "value": "PAID"
+                },
+                {
+                  "key": "q",
+                  "value": "listrik"
+                }
+              ]
+            },
+            "description": "Mendapatkan daftar pengeluaran menggunakan implementasi Sequelize dengan filter opsional"
+          }
+        },
+        {
+          "name": "Create Expense",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Tagihan listrik bulanan\",\n  \"amount\": 1500000,\n  \"date\": \"2025-05-05\",\n  \"categoryId\": \"cat_utilities\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"status\": \"PAID\",\n  \"note\": \"Pembayaran listrik untuk bulan Mei 2025\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses"]
+            },
+            "description": "Membuat data pengeluaran baru menggunakan implementasi Sequelize"
+          }
+        },
+        {
+          "name": "Get Expense Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses?categories=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses"],
+              "query": [
+                {
+                  "key": "categories",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Mendapatkan daftar kategori pengeluaran menggunakan implementasi Sequelize"
+          }
+        },
+        {
+          "name": "Create Expense Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Donasi\",\n  \"description\": \"Pengeluaran untuk donasi dan kegiatan sosial\",\n  \"isGlobal\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses?categories=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses"],
+              "query": [
+                {
+                  "key": "categories",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Membuat kategori pengeluaran baru menggunakan implementasi Sequelize"
+          }
+        },
+        {
+          "name": "Get Expense by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses/{{expense_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses", "{{expense_id}}"]
+            },
+            "description": "Mendapatkan detail pengeluaran berdasarkan ID menggunakan implementasi Sequelize"
+          }
+        },
+        {
+          "name": "Update Expense",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Tagihan listrik bulanan\",\n  \"amount\": 1550000,\n  \"date\": \"2025-05-05\",\n  \"categoryId\": \"cat_utilities\",\n  \"status\": \"PAID\",\n  \"note\": \"Pembayaran listrik untuk bulan Mei 2025 (sudah termasuk denda)\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses/{{expense_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses", "{{expense_id}}"]
+            },
+            "description": "Memperbarui data pengeluaran yang sudah ada menggunakan implementasi Sequelize"
+          }
+        },
+        {
+          "name": "Delete Expense",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/finance/expenses/{{expense_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "finance", "expenses", "{{expense_id}}"]
+            },
+            "description": "Menghapus data pengeluaran berdasarkan ID menggunakan implementasi Sequelize"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "currency_id",
+      "value": "curr_001",
+      "type": "string"
+    },
+    {
+      "key": "expense_id",
+      "value": "exp_001",
+      "type": "string"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
