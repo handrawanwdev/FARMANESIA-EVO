@@ -13,7 +13,8 @@ import {
   FaTruck,
   FaBell,
   FaBars,
-  FaCalendarAlt
+  FaCalendarAlt,
+  FaStethoscope
 } from 'react-icons/fa';
 import useSidebar from '@/hooks/use-sidebar';
 
@@ -28,6 +29,7 @@ const CollapsedSidebar = () => {
     { icon: FaTruck, label: 'Purchasing', path: '/purchasing' },
     { icon: FaMoneyBillWave, label: 'Finance', path: '/finance' },
     { icon: FaUsers, label: 'Customers', path: '/customers' },
+    { icon: FaStethoscope, label: 'Klinik', path: '/klinik' },
     { icon: FaChartLine, label: 'Reports', path: '/reports' },
     { icon: FaCalendarAlt, label: 'Schedule', path: '/schedule' },
     { icon: FaBell, label: 'Notifications', path: '/notifications' },

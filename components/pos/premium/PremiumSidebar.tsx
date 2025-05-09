@@ -17,7 +17,8 @@ import {
   FaUserShield,
   FaChevronRight,
   FaChevronLeft,
-  FaBars
+  FaBars,
+  FaStethoscope
 } from 'react-icons/fa';
 
 interface MenuItem {
@@ -71,6 +72,18 @@ const PremiumSidebar: React.FC = () => {
       name: 'Pelanggan',
       icon: <FaUsers />,
       href: '/customers',
+    },
+    {
+      name: 'Klinik',
+      icon: <FaStethoscope />,
+      href: '/klinik',
+      subitems: [
+        { name: 'Dashboard Klinik', href: '/klinik' },
+        { name: 'Antrian', href: '/klinik/antrian-dashboard' },
+        { name: 'Sistem Panggilan', href: '/klinik/antrian-dashboard/sound-system' },
+        { name: 'Antrian Mobile', href: '/klinik/mobile-queue' },
+        { name: 'Laporan', href: '/klinik/reports' },
+      ]
     },
     {
       name: 'Transaksi',
