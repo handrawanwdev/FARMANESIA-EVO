@@ -54,6 +54,7 @@ const CustomerReportsPage: React.FC = () => {
   const newCustomersOptions = {
     chart: {
       id: 'new-customers',
+      type: 'area' as const,
       toolbar: {
         show: true,
         tools: {
@@ -80,7 +81,7 @@ const CustomerReportsPage: React.FC = () => {
       enabled: false,
     },
     stroke: {
-      curve: 'smooth',
+      curve: 'smooth' as const,
       width: 3,
     },
     fill: {
@@ -113,7 +114,7 @@ const CustomerReportsPage: React.FC = () => {
   const purchaseFrequencyOptions = {
     chart: {
       id: 'purchase-frequency',
-      type: 'bar',
+      type: 'bar' as const,
       toolbar: {
         show: true,
         tools: {
@@ -169,7 +170,7 @@ const CustomerReportsPage: React.FC = () => {
   const membershipOptions = {
     chart: {
       id: 'membership-distribution',
-      type: 'pie',
+      type: 'pie' as const,
       toolbar: {
         show: true,
         tools: {
@@ -186,7 +187,9 @@ const CustomerReportsPage: React.FC = () => {
     colors: ['#f59e0b', '#ef4444', '#fbbf24', '#b91c1c'], // Amber, Red, Yellow, Dark Red
     labels: chartData?.membershipDistributionChart?.labels || [],
     legend: {
-      position: 'bottom',
+      position: 'bottom' as const,
+      horizontalAlign: 'center' as const,
+      fontSize: '14px',
     },
     dataLabels: {
       enabled: true,
@@ -207,7 +210,7 @@ const CustomerReportsPage: React.FC = () => {
   const spendingOptions = {
     chart: {
       id: 'spending-distribution',
-      type: 'bar',
+      type: 'bar' as const,
       toolbar: {
         show: true,
         tools: {
@@ -403,7 +406,7 @@ const CustomerReportsPage: React.FC = () => {
                   <Chart
                     options={newCustomersOptions}
                     series={[{ name: 'Pelanggan Baru', data: chartData?.newCustomersChart?.data || [] }]}
-                    type="area"
+                    type="area" 
                     height="100%"
                   />
                 )}
@@ -428,7 +431,7 @@ const CustomerReportsPage: React.FC = () => {
                   <Chart
                     options={purchaseFrequencyOptions}
                     series={[{ name: 'Pelanggan', data: chartData?.purchaseFrequencyChart?.data || [] }]}
-                    type="bar"
+                    type="bar" 
                     height="100%"
                   />
                 )}
@@ -453,7 +456,7 @@ const CustomerReportsPage: React.FC = () => {
                   <Chart
                     options={spendingOptions}
                     series={[{ name: 'Pelanggan', data: chartData?.spendingDistributionChart?.data || [] }]}
-                    type="bar"
+                    type="bar" 
                     height="100%"
                   />
                 )}
@@ -478,7 +481,7 @@ const CustomerReportsPage: React.FC = () => {
                   <Chart
                     options={membershipOptions}
                     series={chartData?.membershipDistributionChart?.data || []}
-                    type="pie"
+                    type="pie" 
                     height="100%"
                   />
                 )}
