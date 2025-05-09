@@ -101,11 +101,9 @@ const InvoicesTable: React.FC<InvoicesTableProps> = ({
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <div className="flex space-x-3">
-                    <Link href={`/partner-admin/billing/detail/${invoice.id}`}>
-                      <a className="p-1 text-blue-600 hover:text-blue-900" title="Lihat Detail">
+                    <Link href={`/partner-admin/billing/detail/${invoice.id}`} className="p-1 text-blue-600 hover:text-blue-900" title="Lihat Detail">
                         <FaEye />
-                      </a>
-                    </Link>
+                      </Link>
                     <button className="p-1 text-green-600 hover:text-green-900" title="Download Invoice">
                       <FaDownload />
                     </button>

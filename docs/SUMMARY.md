@@ -4,6 +4,12 @@
 
 * [Tentang FARMANESIA EVO](README.md)
 
+## Arsitektur Sistem
+
+* [Arsitektur Sistem](gitbook/architecture/system-architecture.md)
+* [Data Flow Diagram](gitbook/architecture/data-flow-diagrams.md)
+* [Struktur Database](gitbook/database/database-structure.md)
+
 ## Modul Inventory
 
 * [Overview Inventory](inventory/README.md)

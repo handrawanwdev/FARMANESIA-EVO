@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import { Button } from '../../components/ui/button';
 import {
   Card,
   CardContent,
@@ -8,11 +8,11 @@ import {
   CardTitle,
   CardFooter,
   CardDescription,
-} from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+} from '../../components/ui/card';
+import { Progress } from '../../components/ui/progress';
 import { Pie } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '../../components/ui/badge';
 
 // Icons
 import {
@@ -41,9 +41,9 @@ import {
 } from 'react-icons/fa';
 
 // Componentes del módulo inventory
-import InventoryPageLayout from '@/modules/inventory/components/InventoryPageLayout';
-import InventoryPageHeader from '@/modules/inventory/components/InventoryPageHeader';
-import InventoryStatCard from '@/modules/inventory/components/InventoryStatCard';
+import InventoryPageLayout from '../../modules/inventory/components/InventoryPageLayout';
+import InventoryPageHeader from '../../modules/inventory/components/InventoryPageHeader';
+import InventoryStatCard from '../../modules/inventory/components/InventoryStatCard';
 
 // Datos de ejemplo
 const mockCategories = [

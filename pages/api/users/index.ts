@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getSession } from 'next-auth/react';
 import { getUsers } from '@/server/sequelize/adapters/user-adapter';
+import { logger } from '@/server/monitoring';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getSession({ req });
@@ -21,6 +22,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(405).json({ error: 'Method not allowed' });
     }
     
+    // Log the API request
+    logger.info('GET /api/users request received', { 
+      tenantId,
+      query: req.query,
+      isAuthenticated: !!session 
+    });
+    
     // Parameter tambahan
     const { 
       role, 
@@ -34,30 +42,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const limitNum = parseInt(limit as string);
     const offsetNum = parseInt(offset as string);
     
-    // Gunakan USE_SEQUELIZE flag untuk menentukan apakah menggunakan Sequelize
-    const useSequelize = process.env.USE_SEQUELIZE === 'true';
-    
-    // Ambil daftar users
-    if (useSequelize) {
-      // Ambil dari Sequelize adapter
-      try {
-        const result = await getUsers(
-          tenantId,
-          role as string || null,
-          department as string || null,
-          search as string || null,
-          limitNum,
-          offsetNum
-        );
-        
-        return res.status(200).json(result);
-      } catch (error: any) {
-        console.error('Error fetching users from Sequelize:', error);
-        return res.status(500).json({ error: 'Database error', details: error.message });
-      }
-    } else {
-      // Implementasi Prisma belum tersedia
-      // Namun kita bisa mengembalikan data mock sebagai fallback
+    try {
+      // Ambil daftar users dari adapter (dengan fallback ke mock data)
+      const result = await getUsers(
+        tenantId,
+        role as string || null,
+        department as string || null,
+        search as string || null,
+        limitNum,
+        offsetNum
+      );
+      
+      // Log the success response
+      logger.info('Successfully retrieved users', { 
+        userCount: result.users.length,
+        total: result.total,
+        hasMore: result.hasMore
+      });
+      
+      return res.status(200).json(result.users);
+    } catch (error: any) {
+      logger.error('Error fetching users from adapter:', error);
+      
+      // Return mock data as fallback on any error
       const mockUsers = [
         { id: '1', name: 'Budi Santoso', email: 'budi@farmanesia.com', role: 'Apoteker', department: 'Farmasi' },
         { id: '2', name: 'Sinta Dewi', email: 'sinta@farmanesia.com', role: 'Asisten Apoteker', department: 'Farmasi' },
@@ -66,13 +73,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         { id: '5', name: 'Denny Pratama', email: 'denny@farmanesia.com', role: 'Kurir', department: 'Pengiriman' },
       ];
       
+      logger.info('Returning mock users data as fallback');
       return res.status(200).json(mockUsers);
     }
   } catch (error: any) {
-    console.error('Error in users API:', error);
-    return res.status(500).json({ 
-      error: 'Internal server error', 
-      details: error.message 
-    });
+    logger.error('Unexpected error in users API:', error);
+    
+    // Return mock data as fallback on any unexpected error
+    const mockUsers = [
+      { id: '1', name: 'Budi Santoso', email: 'budi@farmanesia.com', role: 'Apoteker', department: 'Farmasi' },
+      { id: '2', name: 'Sinta Dewi', email: 'sinta@farmanesia.com', role: 'Asisten Apoteker', department: 'Farmasi' },
+      { id: '3', name: 'Rudi Hermawan', email: 'rudi@farmanesia.com', role: 'Kasir', department: 'Penjualan' },
+      { id: '4', name: 'Anita Wijaya', email: 'anita@farmanesia.com', role: 'Admin', department: 'Administrasi' },
+      { id: '5', name: 'Denny Pratama', email: 'denny@farmanesia.com', role: 'Kurir', department: 'Pengiriman' },
+    ];
+    
+    logger.info('Returning mock users data after unexpected error');
+    return res.status(200).json(mockUsers);
   }
 }

@@ -70,18 +70,14 @@ const PurchasingNavigation: React.FC = () => {
           {navItems.map((item) => {
             const active = isActive(item.href);
             return (
-              <Link href={item.href} key={item.name}>
-                <a
-                  className={`flex items-center px-4 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors ${
+              <Link href={item.href} key={item.name} className={`flex items-center px-4 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
                       : 'text-gray-600 hover:bg-red-50 hover:text-red-600'
-                  }`}
-                >
+                  }`}>
                   <item.icon className={`mr-2 h-5 w-5 ${active ? 'text-white' : 'text-gray-400'}`} />
                   {item.name}
-                </a>
-              </Link>
+                </Link>
             );
           })}
         </nav>
