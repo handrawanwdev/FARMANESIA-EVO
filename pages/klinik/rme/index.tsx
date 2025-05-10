@@ -18,8 +18,14 @@ import {
 // Buat komponen dashboard statis terpisah nanti
 import PatientHistoryTimeline from '@/components/clinic/rme/PatientHistoryTimeline';
 
-// Import standard layout
-import Layout from '@/components/shared/layout';
+// Import custom klinik layout
+import dynamic from 'next/dynamic';
+
+// Gunakan dynamic import untuk hindari masalah SSR
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
+  { ssr: false }
+);
 
 interface PatientRecord {
   id: string;
@@ -180,63 +186,64 @@ const RMEListPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [search]);
 
-  // Get mock history for selected patient
-  const mockVisitHistory = [
-    {
-      id: '125',
-      date: '2025-02-15',
-      doctor: 'dr. Anisa Wijaya, Sp.PD',
-      diagnosis: 'Faringitis akut',
-      diagnosisCode: 'J02.9',
-      medications: [
-        { name: 'Paracetamol 500mg', dose: '3x1 tab' },
-        { name: 'Amoxicillin 500mg', dose: '3x1 cap' }
-      ],
-      labResults: [
-        { name: 'Darah Lengkap', result: 'Leukosit meningkat', isAbnormal: true }
-      ],
-      vitalSigns: {
-        bloodPressure: '120/80 mmHg',
-        heartRate: '88 bpm',
-        temperature: '38.2°C'
-      },
-      notes: 'Pasien dianjurkan istirahat dan minum banyak cairan.'
-    },
-    {
-      id: '118',
-      date: '2024-11-22',
-      doctor: 'dr. Budi Rahardjo',
-      diagnosis: 'Gastritis',
-      diagnosisCode: 'K29.7',
-      medications: [
-        { name: 'Omeprazole 20mg', dose: '1x1 cap' },
-        { name: 'Antasida', dose: '3x1 tab' }
-      ],
-      vitalSigns: {
-        bloodPressure: '110/70 mmHg',
-        heartRate: '76 bpm',
-        temperature: '36.8°C'
-      },
-      notes: 'Hindari makanan pedas dan asam.'
-    },
-    {
-      id: '94',
-      date: '2024-08-05',
-      doctor: 'dr. Citra Dewi',
-      diagnosis: 'Artritis',
-      diagnosisCode: 'M13.9',
-      medications: [
-        { name: 'Ibuprofen 400mg', dose: '3x1 tab' },
-        { name: 'Paracetamol 500mg', dose: '3x1 tab' }
-      ],
-      vitalSigns: {
-        bloodPressure: '130/85 mmHg',
-        heartRate: '82 bpm',
-        temperature: '37.1°C'
-      },
-      notes: 'Rujuk ke Spesialis Ortopedi jika tidak membaik.'
-    }
-  ];
+  // State untuk menyimpan riwayat kunjungan pasien dari API
+  const [patientHistory, setPatientHistory] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+  const [dashboardStats, setDashboardStats] = useState<any>(null);
+  const [loadingStats, setLoadingStats] = useState<boolean>(false);
+
+  // Fetch dashboard stats dari API
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoadingStats(true);
+        const response = await fetch('/api/klinik/dashboard');
+        const data = await response.json();
+        
+        if (data.success) {
+          setDashboardStats(data.data);
+        } else {
+          console.error('Error fetching dashboard data:', data.message);
+        }
+      } catch (error) {
+        console.error('Failed to fetch dashboard data:', error);
+      } finally {
+        setLoadingStats(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, []);
+
+  // Fetch riwayat pasien dari API ketika pasien dipilih
+  useEffect(() => {
+    const fetchPatientHistory = async () => {
+      if (!selectedPatient) {
+        setPatientHistory([]);
+        return;
+      }
+
+      try {
+        setLoadingHistory(true);
+        const response = await fetch(`/api/klinik/patient/history?patientId=${selectedPatient}`);
+        const data = await response.json();
+        
+        if (data.success) {
+          setPatientHistory(data.data);
+        } else {
+          console.error('Error fetching patient history:', data.message);
+          setPatientHistory([]);
+        }
+      } catch (error) {
+        console.error('Failed to fetch patient history:', error);
+        setPatientHistory([]);
+      } finally {
+        setLoadingHistory(false);
+      }
+    };
+
+    fetchPatientHistory();
+  }, [selectedPatient]);
 
   // Filter patients based on active tab
   const filteredRecords = records.filter(patient => {
@@ -246,8 +253,38 @@ const RMEListPage: React.FC = () => {
     return true;
   });
 
+  // Update rmeStats dari dashboardStats jika ada
+  const rmeStats = dashboardStats ? [
+    { 
+      title: 'Total Pasien',
+      value: dashboardStats.totalPatients.toLocaleString(), 
+      icon: <FaUserMd className="h-8 w-8 text-red-500" />,
+      change: `+${dashboardStats.recentVisits.changePercentage}%`,
+      trend: 'up'
+    },
+    { 
+      title: 'Kunjungan Bulan Ini',
+      value: dashboardStats.totalVisitsCurrentMonth.toLocaleString(), 
+      icon: <FaCalendarAlt className="h-8 w-8 text-orange-500" />,
+      change: '+8%',
+      trend: 'up'
+    },
+    { 
+      title: 'Poli Terbanyak',
+      value: dashboardStats.polyclinicDistribution[0].name, 
+      icon: <FaHospital className="h-8 w-8 text-red-500" />,
+      subvalue: `${dashboardStats.polyclinicDistribution[0].percentage}% kunjungan`
+    },
+    { 
+      title: 'Diagnosa Tersering',
+      value: dashboardStats.topDiagnoses[0].name, 
+      icon: <FaStethoscope className="h-8 w-8 text-orange-500" />,
+      subvalue: `${Math.round((dashboardStats.topDiagnoses[0].count / dashboardStats.totalVisitsCurrentMonth) * 100)}% kasus`
+    }
+  ] : rmeStats;
+
   return (
-    <Layout>
+    <KlinikLayout>
       <div className="container mx-auto px-4 py-6 max-w-7xl">
         <Head>
           <title>Rekam Medis Elektronik | FARMANESIA-EVO</title>
@@ -383,12 +420,24 @@ const RMEListPage: React.FC = () => {
               </CardHeader>
               <CardContent className="pt-0">
                 {selectedPatient ? (
-                  <div className="animate-fadeIn">
-                    <PatientHistoryTimeline 
-                      history={mockVisitHistory} 
-                      patientId={selectedPatient} 
-                    />
-                  </div>
+                  loadingHistory ? (
+                    <div className="py-12 text-center text-gray-500">
+                      <div className="animate-spin h-8 w-8 border-4 border-t-transparent border-red-500 rounded-full mx-auto mb-4"></div>
+                      <p>Memuat riwayat pasien...</p>
+                    </div>
+                  ) : patientHistory.length === 0 ? (
+                    <div className="py-12 text-center text-gray-500">
+                      <FaUserMd className="h-12 w-12 text-red-200 mx-auto mb-3" />
+                      <p>Tidak ada riwayat kunjungan</p>
+                    </div>
+                  ) : (
+                    <div className="animate-fadeIn">
+                      <PatientHistoryTimeline 
+                        history={patientHistory} 
+                        patientId={selectedPatient} 
+                      />
+                    </div>
+                  )
                 ) : (
                   <div className="py-12 text-center text-gray-500">
                     <FaUserMd className="h-12 w-12 text-red-200 mx-auto mb-3" />
@@ -400,7 +449,7 @@ const RMEListPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </Layout>
+    </KlinikLayout>
   );
 };
 
