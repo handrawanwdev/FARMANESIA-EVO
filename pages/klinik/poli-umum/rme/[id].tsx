@@ -1,18 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FaArrowLeft, FaPrint, FaFilePdf, FaHistory, FaPen, FaSpinner } from 'react-icons/fa';
+import { FaArrowLeft, FaPrint, FaFilePdf, FaHistory, FaPen, FaSpinner, FaExclamationCircle, FaInfoCircle } from 'react-icons/fa';
+import { toast } from '@/components/ui/use-toast';
+
+// Import scheduler component
+import PatientAppointmentScheduler from '@/components/clinic/schedule/PatientAppointmentScheduler';
 
 // Import custom components
 import RMEBasicInfo from '@/components/clinic/rme/RMEBasicInfo';
 import RMEMedicalDetails from '@/components/clinic/rme/RMEMedicalDetails';
 import AnatomyViewer from '@/components/clinic/anatomy/AnatomyViewer';
 import PatientHistoryTimeline, { PatientVisitHistory } from '@/components/clinic/rme/PatientHistoryTimeline';
+import { patientService } from '@/services/clinic/patientService';
+import { 
+  convertDiagnosesToAnnotations, 
+  DiagnosisData, 
+  AnatomyAnnotation,
+  getDominantView
+} from '@/components/clinic/rme/DiagnosisToAnatomyMapper';
 
 // Import layout
 const FarmanesiaDashboardLayout = dynamic(
@@ -128,42 +140,99 @@ const RMEViewer = () => {
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
-  // Fetch RME and patient history data when ID is available
+  // State tambahan untuk anotasi anatomi dari diagnosis
+  const [anatomyAnnotations, setAnatomyAnnotations] = useState<AnatomyAnnotation[]>([]);
+  const [dominantView, setDominantView] = useState<'front' | 'back'>('front');
+  const [isAnnotationsLoading, setIsAnnotationsLoading] = useState<boolean>(false);
+  const [isFromMockData, setIsFromMockData] = useState<boolean>(false);
+
+  // Fungsi untuk mengambil riwayat kunjungan pasien dan mengkonversinya ke anotasi anatomi
+  const fetchPatientHistoryAndCreateAnnotations = async (patientId: string) => {
+    setIsHistoryLoading(true);
+    setIsAnnotationsLoading(true);
+    
+    try {
+      // Menggunakan patientService untuk mendapatkan data kunjungan
+      const visitsResponse = await patientService.getPatientVisits(patientId);
+      
+      if (visitsResponse.success) {
+        // Simpan riwayat kunjungan
+        const visits = visitsResponse.data;
+        setPatientHistory(visits);
+        setIsFromMockData(visitsResponse.isFromMock);
+        
+        if (visitsResponse.isFromMock) {
+          console.log('Using mock patient visits data');
+        }
+        
+        // Konversi diagnosis dari semua kunjungan ke anotasi anatomi
+        const allDiagnoses: DiagnosisData[] = [];
+        
+        visits.forEach(visit => {
+          if (visit.diagnoses && Array.isArray(visit.diagnoses)) {
+            // Map diagnoses dari riwayat kunjungan ke format DiagnosisData
+            const visitDiagnoses = visit.diagnoses.map(diag => ({
+              id: diag.id || `diag-${Math.random().toString(36).substring(2, 9)}`,
+              code: diag.code || 'default',
+              description: diag.description || 'Diagnosis tidak spesifik',
+              type: diag.type as 'primary' | 'secondary' || 'primary',
+              notes: diag.notes,
+              date: visit.visitDate,
+              doctor: visit.doctor
+            }));
+            
+            allDiagnoses.push(...visitDiagnoses);
+          }
+        });
+        
+        // Konversi ke anotasi anatomi
+        if (allDiagnoses.length > 0) {
+          const annotations = convertDiagnosesToAnnotations(
+            allDiagnoses, 
+            new Date().toISOString(), // default date jika tidak ada
+            'Dokter' // default doctor jika tidak ada
+          );
+          
+          setAnatomyAnnotations(annotations);
+          
+          // Tentukan dominant view berdasarkan anotasi
+          const dominantView = getDominantView(annotations);
+          setDominantView(dominantView);
+        } else {
+          setAnatomyAnnotations([]);
+        }
+        
+        setHistoryError(null);
+      } else {
+        throw new Error('Gagal mengambil data kunjungan pasien');
+      }
+    } catch (error) {
+      console.error('Failed to fetch patient history or create annotations:', error);
+      setHistoryError('Gagal memuat riwayat pasien');
+      setPatientHistory([]);
+      setAnatomyAnnotations([]);
+      toast({
+        title: "Gagal memuat data",
+        description: "Terjadi kesalahan saat memuat data pasien dan anotasi anatomi.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsHistoryLoading(false);
+      setIsAnnotationsLoading(false);
+    }
+  };
+  
+  // Fetch RME dan riwayat pasien ketika ID tersedia
   useEffect(() => {
     if (id) {
-      // In a real app, fetch data from API
+      // Dalam aplikasi nyata, ambil data dari API
       // Example: fetchRMEData(id).then(data => setRMEData(data));
       
-      // For now, we'll use our mock data for RME
+      // Untuk saat ini, gunakan mock data untuk RME
       setRMEData(mockRMEData);
       
-      // Fetch patient history from our API
-      const fetchPatientHistory = async () => {
-        setIsHistoryLoading(true);
-        try {
-          const response = await fetch(`/api/klinik/patient/${mockRMEData.patient.id}/history`);
-          
-          if (!response.ok) {
-            throw new Error(`Error: ${response.status}`);
-          }
-          
-          const data = await response.json();
-          if (data && data.success && data.data) {
-            setPatientHistory(data.data);
-          } else {
-            setPatientHistory([]);
-          }
-          setHistoryError(null);
-        } catch (error) {
-          console.error('Failed to fetch patient history:', error);
-          setHistoryError('Gagal memuat riwayat pasien');
-          setPatientHistory([]);
-        } finally {
-          setIsHistoryLoading(false);
-        }
-      };
-      
-      fetchPatientHistory();
+      // Ambil riwayat pasien dan buat anotasi anatomi
+      fetchPatientHistoryAndCreateAnnotations(mockRMEData.patient.id);
     }
   }, [id]);
 
@@ -265,14 +334,80 @@ const RMEViewer = () => {
           {/* Anatomy Tab */}
           <TabsContent value="anatomy" className="mt-0">
             <Card className="border-red-100">
+              <CardHeader className="pb-0">
+                <div className="flex justify-between items-center">
+                  <CardTitle className="text-xl font-semibold">Viewer Anatomi Pasien</CardTitle>
+                  {isFromMockData && (
+                    <Badge variant="outline" className="text-xs text-amber-600 bg-amber-50 border-amber-200">
+                      <FaInfoCircle className="mr-1" size={10} /> 
+                      Data contoh
+                    </Badge>
+                  )}
+                </div>
+              </CardHeader>
               <CardContent className="p-6">
-                <AnatomyViewer patientId={rmeData.patient.id} readOnly={true} />
+                {isAnnotationsLoading ? (
+                  <div className="flex justify-center items-center min-h-[400px]">
+                    <div className="flex flex-col items-center">
+                      <FaSpinner className="text-red-500 animate-spin text-2xl" />
+                      <p className="mt-4 text-gray-600">Memuat anotasi anatomi...</p>
+                    </div>
+                  </div>
+                ) : anatomyAnnotations.length > 0 ? (
+                  <>
+                    <div className="mb-4 p-3 bg-blue-50 rounded-md">
+                      <div className="flex items-start">
+                        <FaInfoCircle className="text-blue-500 mt-1 mr-2" />
+                        <div>
+                          <h4 className="font-medium text-blue-700">Informasi Anotasi Anatomi</h4>
+                          <p className="text-sm text-blue-600">Diagram anatomi menunjukkan titik-titik yang sesuai dengan diagnosis pasien. Titik-titik ini ditempatkan secara otomatis berdasarkan kode ICD-10 dari diagnosis.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <AnatomyViewer 
+                      patientId={rmeData.patient.id} 
+                      readOnly={true} 
+                      annotations={anatomyAnnotations}
+                      initialView={dominantView}
+                    />
+                  </>
+                ) : (
+                  <div className="p-4 border border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center min-h-[400px]">
+                    <FaExclamationCircle className="text-gray-400 text-4xl mb-4" />
+                    <p className="text-gray-500 text-center mb-2">Tidak ada anotasi anatomi yang tersedia</p>
+                    <p className="text-gray-400 text-sm text-center">Anotasi akan dibuat otomatis berdasarkan diagnosis pasien</p>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
         
         {/* Patient Visit History Section */}
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold text-gray-800">Riwayat Kunjungan Pasien</h2>
+          {!isHistoryLoading && !historyError && (
+            <PatientAppointmentScheduler 
+              patient={{
+                id: rmeData.patient.id,
+                name: rmeData.patient.name,
+                gender: rmeData.patient.gender,
+                age: rmeData.patient.age,
+                mrNumber: rmeData.patient.mrNumber,
+                phone: rmeData.patient.phone,
+                insurance: rmeData.patient.insurance
+              }}
+              onAppointmentCreated={(data) => {
+                toast({
+                  title: "Janji Temu Berhasil Dibuat",
+                  description: `Pasien ${data.patientName} dijadwalkan pada ${data.date}, pukul ${data.time}`,
+                  variant: "default",
+                });
+              }}
+            />
+          )}
+        </div>
+        
         {isHistoryLoading ? (
           <Card className="border-red-100">
             <CardContent className="p-6 flex justify-center items-center min-h-[200px]">
