@@ -12,7 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import {
   FaSearch, FaUserMd, FaNotesMedical, FaArrowRight, FaCalendarAlt, FaHospital,
   FaFileMedical, FaChartBar, FaFilter, FaMale, FaFemale, FaClock, FaStethoscope, 
-  FaPrescriptionBottleAlt, FaIdCard, FaHeartbeat, FaProcedures, FaEye
+  FaPrescriptionBottleAlt, FaIdCard, FaHeartbeat, FaProcedures, FaEye, FaHistory
 } from 'react-icons/fa';
 
 // Buat komponen dashboard statis terpisah nanti
