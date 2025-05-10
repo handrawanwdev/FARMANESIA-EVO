@@ -29,9 +29,9 @@ import PatientHistorySearch, { PatientData, PatientHistoryItem } from '@/compone
 import PatientQueueList, { PatientQueueItem } from '@/components/clinic/PatientQueueList';
 import PatientRegistrationForm from '@/components/clinic/PatientRegistrationForm';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
   { ssr: false }
 );
 
@@ -218,7 +218,7 @@ const KlinikPendaftaranPage = () => {
   };
 
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Pendaftaran Pasien Klinik | FARMANESIA-EVO</title>
       </Head>
@@ -455,7 +455,7 @@ const KlinikPendaftaranPage = () => {
           </TabsContent>
         </Tabs>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 

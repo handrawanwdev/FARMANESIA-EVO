@@ -16,9 +16,9 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
   { ssr: false }
 );
 
@@ -103,7 +103,7 @@ const KlinikLaporanPage = () => {
   ];
 
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Laporan Klinik | FARMANESIA-EVO</title>
       </Head>
@@ -579,7 +579,7 @@ const KlinikLaporanPage = () => {
           </TabsContent>
         </Tabs>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 

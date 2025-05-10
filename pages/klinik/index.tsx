@@ -26,9 +26,9 @@ import DiagnosisChart from '@/components/clinic/DiagnosisChart';
 // Import data mockup klinik
 import { patientStatistics, mockPatients } from '@/data/mockup/clinic-patients';
 
-// Import layout if available
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import("@/components/clinic/layout/KlinikLayout"),
   { ssr: false }
 );
 
@@ -106,7 +106,7 @@ const KlinikDashboard = () => {
   ];
 
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Dashboard Klinik | FARMANESIA-EVO</title>
       </Head>
@@ -405,7 +405,7 @@ const KlinikDashboard = () => {
           </CardContent>
         </Card>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 

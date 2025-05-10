@@ -24,9 +24,9 @@ import {
   CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
   { ssr: false }
 );
 
@@ -98,7 +98,7 @@ const PoliUmumDashboard = () => {
   };
   
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Dashboard Poli Umum | FARMANESIA-EVO</title>
       </Head>
@@ -503,7 +503,7 @@ const PoliUmumDashboard = () => {
           </div>
         </div>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 

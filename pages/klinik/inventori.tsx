@@ -19,9 +19,9 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
   { ssr: false }
 );
 
@@ -94,7 +94,7 @@ const KlinikInventoriPage = () => {
   }, []);
 
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Inventori Obat & Alkes Klinik | FARMANESIA-EVO</title>
       </Head>
@@ -512,7 +512,7 @@ const KlinikInventoriPage = () => {
           </TabsContent>
         </Tabs>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 

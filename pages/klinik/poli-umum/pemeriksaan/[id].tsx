@@ -30,9 +30,9 @@ import MedicalProcedureForm from '@/components/clinic/examination/MedicalProcedu
 import PrescriptionForm from '@/components/clinic/examination/PrescriptionForm';
 import FollowUpForm from '@/components/clinic/examination/FollowUpForm';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
   { ssr: false }
 );
 
@@ -317,7 +317,7 @@ const PatientExamination = () => {
   };
 
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Pemeriksaan Pasien | FARMANESIA-EVO</title>
       </Head>
@@ -619,7 +619,7 @@ const PatientExamination = () => {
           </DialogContent>
         </Dialog>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 

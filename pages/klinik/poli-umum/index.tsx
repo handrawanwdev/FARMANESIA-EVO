@@ -14,9 +14,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 // Sample Data
 import { mockPatients } from '@/data/mockup/clinic-patients';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
+// Import KlinikLayout untuk konsistensi antar halaman klinik
+const KlinikLayout = dynamic(
+  () => import('@/components/clinic/layout/KlinikLayout'),
   { ssr: false }
 );
 
@@ -97,7 +97,7 @@ const PoliUmumDashboard = () => {
   ];
 
   return (
-    <FarmanesiaDashboardLayout>
+    <KlinikLayout>
       <Head>
         <title>Poli Umum | FARMANESIA-EVO</title>
       </Head>
@@ -406,7 +406,7 @@ const PoliUmumDashboard = () => {
           </TabsContent>
         </Tabs>
       </div>
-    </FarmanesiaDashboardLayout>
+    </KlinikLayout>
   );
 };
 
