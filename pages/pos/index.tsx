@@ -14,6 +14,8 @@ import ShiftLog from '@/components/pos/premium/ShiftLog';
 import { mockShiftLogs } from '@/data/mockShiftLogs';
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import PharmacyAIAssistant from '@/components/pos/ai/PharmacyAIAssistant';
+import AIAssistantDialog from '@/components/pos/ai/AIAssistantDialog';
 
 import { 
   FaCashRegister, FaArrowRight, FaStar, FaHistory, FaChartBar, FaUserFriends, 
@@ -22,7 +24,7 @@ import {
   FaFileInvoiceDollar, FaExchangeAlt, FaChartLine, FaSyncAlt, FaCog, FaUsers, 
   FaClipboardCheck, FaTicketAlt, FaShieldAlt, FaQrcode, FaBell, FaCheckCircle, 
   FaPlus, FaExclamationTriangle, FaLock, FaChevronRight, FaInfoCircle, FaPrint,
-  FaClock, FaUserClock, FaHandshake, FaMoneyBill, FaUnlock, FaSignOutAlt
+  FaClock, FaUserClock, FaHandshake, FaMoneyBill, FaUnlock, FaSignOutAlt, FaRobot
 } from 'react-icons/fa';
 
 const PosPage = () => {
@@ -388,6 +390,7 @@ const PosPage = () => {
                     Kelola Promo
                   </Button>
                 </Link>
+                <AIAssistantDialog />
                 <Button 
                   variant="outline" 
                   className="bg-red-700/20 text-white border-red-400/30 hover:bg-red-700/30 hover:text-white gap-1" 
@@ -488,6 +491,10 @@ const PosPage = () => {
             <TabsTrigger value="shift_log" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
               <FaHistory className="h-4 w-4 mr-2" />
               Riwayat Shift
+            </TabsTrigger>
+            <TabsTrigger value="ai_assistant" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+              <FaRobot className="h-4 w-4 mr-2" />
+              Asisten AI
             </TabsTrigger>
           </TabsList>
           
@@ -719,14 +726,12 @@ const PosPage = () => {
           </TabsContent>
           
           <TabsContent value="shift_log" className="space-y-4">
-            <Card>
+            <Card className="border-red-100 shadow-sm overflow-hidden">
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg font-bold text-gray-800">Riwayat Serah Terima Kas</CardTitle>
-                  <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">
-                    <FaPrint className="mr-2 h-4 w-4" /> Cetak Laporan
-                  </Button>
-                </div>
+                <CardTitle className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                  <FaHistory className="h-5 w-5 text-red-500" />
+                  Riwayat Serah Terima Kas
+                </CardTitle>
                 <CardDescription>
                   Informasi lengkap aktivitas buka dan tutup shift serta serah terima kas
                 </CardDescription>
@@ -736,9 +741,12 @@ const PosPage = () => {
               </CardContent>
             </Card>
             
-            <Card>
+            <Card className="border-orange-100 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg font-bold text-gray-800">Status Kas Saat Ini</CardTitle>
+                <CardTitle className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                  <FaMoneyBill className="h-5 w-5 text-orange-500" />
+                  Status Kas Saat Ini
+                </CardTitle>
                 <CardDescription>
                   Informasi status dan kondisi kas pada shift aktif
                 </CardDescription>
@@ -827,6 +835,11 @@ const PosPage = () => {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* AI Assistant Tab */}
+          <TabsContent value="ai_assistant" className="space-y-4">
+            <PharmacyAIAssistant />
           </TabsContent>
         </Tabs>
       </div>
