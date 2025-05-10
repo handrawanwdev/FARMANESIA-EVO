@@ -497,7 +497,16 @@ const PatientExamination = () => {
             </TabsContent>
             
             <TabsContent value="prescription" className="mt-0">
-              <PrescriptionForm form={form} />
+              <PrescriptionForm 
+                form={form} 
+                diagnoses={form.watch('diagnoses')?.map(d => ({
+                  id: d.id,
+                  code: d.code,
+                  name: d.description, // Map description to name for compatibility
+                  type: d.type
+                })) || []} 
+                chiefComplaint={form.watch('chiefComplaint')} 
+              />
             </TabsContent>
             
             <TabsContent value="followup" className="mt-0">
