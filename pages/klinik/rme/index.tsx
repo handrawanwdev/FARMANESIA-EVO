@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,9 +18,7 @@ import {
 // Buat komponen dashboard statis terpisah nanti
 import PatientHistoryTimeline from '@/components/clinic/rme/PatientHistoryTimeline';
 
-// Import custom klinik layout
-import dynamic from 'next/dynamic';
-
+// Import custom klinik layout menggunakan dynamic import yang sudah ada
 // Gunakan dynamic import untuk hindari masalah SSR
 const KlinikLayout = dynamic(
   () => import('@/components/clinic/layout/KlinikLayout'),
@@ -47,8 +45,18 @@ interface PatientRecord {
   doctor: string;
 }
 
+// Definisi tipe untuk statistik RME
+interface StatItem {
+  title: string;
+  value: string;
+  icon: React.ReactNode;
+  change?: string;
+  trend?: 'up' | 'down';
+  subvalue?: string;
+}
+
 // Statistik ringkasan RME untuk dashboard
-const rmeStats = [
+const defaultRmeStats: StatItem[] = [
   { 
     title: 'Total Pasien',
     value: '1,450', 
@@ -254,7 +262,7 @@ const RMEListPage: React.FC = () => {
   });
 
   // Update rmeStats dari dashboardStats jika ada
-  const rmeStats = dashboardStats ? [
+  const rmeStats: StatItem[] = dashboardStats ? [
     { 
       title: 'Total Pasien',
       value: dashboardStats.totalPatients.toLocaleString(), 
@@ -281,7 +289,7 @@ const RMEListPage: React.FC = () => {
       icon: <FaStethoscope className="h-8 w-8 text-orange-500" />,
       subvalue: `${Math.round((dashboardStats.topDiagnoses[0].count / dashboardStats.totalVisitsCurrentMonth) * 100)}% kasus`
     }
-  ] : rmeStats;
+  ] : defaultRmeStats;
 
   return (
     <KlinikLayout>
@@ -301,7 +309,7 @@ const RMEListPage: React.FC = () => {
 
         {/* Dashboard Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {rmeStats.map((stat, index) => (
+          {rmeStats.map((stat: StatItem, index: number) => (
             <Card key={index} className="border-red-100 hover:shadow-md transition-all">
               <CardContent className="p-4">
                 <div className="flex justify-between items-center">
