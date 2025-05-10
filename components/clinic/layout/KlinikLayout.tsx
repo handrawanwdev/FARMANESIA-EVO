@@ -1,8 +1,9 @@
 import React, { useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
-import KlinikSidebar from '../sidebar/KlinikSidebar';
+import Sidebar from '@/components/shared/sidebar';
 import KlinikHeader from '../header/KlinikHeader';
+import KlinikSubMenu from '../submenu/KlinikSubMenu';
 
 interface KlinikLayoutProps {
   children: ReactNode;
@@ -41,28 +42,24 @@ const KlinikLayout: React.FC<KlinikLayoutProps> = ({ children }) => {
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">
-      {/* Sidebar */}
-      <div 
-        className={`fixed inset-y-0 left-0 z-40 transition-transform duration-300 ease-in-out lg:relative ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 lg:w-0'
-        }`}
-      >
-        <KlinikSidebar />
+      {/* Sidebar - menggunakan sidebar standard */}
+      <div className="h-full">
+        <Sidebar />
       </div>
 
-      {/* Backdrop for mobile */}
-      {isMobile && sidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black/30 z-30 lg:hidden"
-          onClick={toggleSidebar}
-        ></div>
-      )}
-
-      {/* Main content */}
-      <div className="flex flex-col flex-1 w-full overflow-hidden">
-        <KlinikHeader toggleSidebar={toggleSidebar} />
+      {/* Main Content */}
+      <div className="relative flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
+        {/* Header */}
+        <KlinikHeader
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={toggleSidebar}
+        />
         
-        <main className="flex-1 overflow-y-auto">
+        {/* Submenu Klinik - ditempatkan di bawah header */}
+        <KlinikSubMenu />
+
+        {/* Main content */}
+        <main className="flex-grow p-4 sm:p-6">
           {children}
         </main>
       </div>

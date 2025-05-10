@@ -18,13 +18,15 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
 interface KlinikHeaderProps {
-  toggleSidebar?: () => void;
+  sidebarOpen?: boolean;
+  setSidebarOpen?: (open: boolean) => void;
   title?: string;
   subTitle?: string;
 }
 
 const KlinikHeader: React.FC<KlinikHeaderProps> = ({ 
-  toggleSidebar, 
+  sidebarOpen, 
+  setSidebarOpen, 
   title = "Rekam Medis Elektronik", 
   subTitle = "Pusat manajemen rekam medis dan data pasien" 
 }) => {
@@ -49,84 +51,94 @@ const KlinikHeader: React.FC<KlinikHeaderProps> = ({
     {
       id: 2,
       title: 'Rujukan baru dari Poli Umum',
-      time: '30 menit yang lalu',
+      time: '1 jam yang lalu',
       read: false
     },
     {
       id: 3,
-      title: 'Jadwal dokter diperbarui',
-      time: '2 jam yang lalu',
+      title: 'Permintaan konsultasi dari dr. Sari',
+      time: '3 jam yang lalu',
       read: true
     }
   ];
 
-  // Get page title based on route
+  const unreadCount = notifications.filter(notification => !notification.read).length;
+
   const getPageTitle = () => {
     const path = router.pathname;
-    
-    if (path.includes('/klinik/rme')) {
+
+    if (path.includes('rme')) {
       return "Rekam Medis Elektronik";
-    } else if (path.includes('/klinik/poli-umum')) {
+    } else if (path.includes('poli-umum')) {
       return "Poli Umum";
-    } else if (path.includes('/klinik/dashboard')) {
-      return "Dashboard Klinik";
+    } else if (path.includes('poli-gigi')) {
+      return "Poli Gigi";
+    } else if (path.includes('poli-anak')) {
+      return "Poli Anak";
+    } else if (path.includes('jadwal')) {
+      return "Jadwal Dokter";
+    } else {
+      return title;
     }
-    
-    return title;
   };
 
-  // Get page subtitle based on route
   const getPageSubtitle = () => {
     const path = router.pathname;
-    
-    if (path.includes('/klinik/rme')) {
-      return "Manajemen rekam medis dan riwayat pasien";
-    } else if (path.includes('/klinik/poli-umum')) {
-      return "Pelayanan pemeriksaan umum";
-    } else if (path.includes('/klinik/dashboard')) {
-      return "Informasi dan statistik klinik";
+
+    if (path.includes('rme')) {
+      return "Rekam medis dan riwayat pasien";
+    } else if (path.includes('poli-umum')) {
+      return "Pelayanan kesehatan umum";
+    } else if (path.includes('poli-gigi')) {
+      return "Pelayanan kesehatan gigi";
+    } else if (path.includes('poli-anak')) {
+      return "Pelayanan kesehatan anak";
+    } else if (path.includes('jadwal')) {
+      return "Jadwal dokter dan petugas klinik";
+    } else {
+      return subTitle;
     }
-    
-    return subTitle;
   };
 
   return (
-    <header className="bg-white border-b border-red-100 py-2 px-4 sticky top-0 z-30">
-      <div className="flex justify-between items-center">
-        {/* Left side (hamburger + title) */}
-        <div className="flex items-center">
-          <button 
-            onClick={toggleSidebar}
-            className="p-2 mr-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors"
-          >
-            <FaBars />
-          </button>
-          
-          <div className="hidden md:block">
-            <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-orange-500">
-              {getPageTitle()}
-            </h1>
-            <p className="text-xs text-gray-500">{getPageSubtitle()}</p>
-          </div>
-        </div>
-
-        {/* Center (Search) */}
-        <div className="hidden lg:block max-w-md w-full">
-          <Input
-            placeholder="Cari pasien, dokter, atau diagnosa..."
-            className="border-red-100 focus:ring-red-500 focus:border-red-500"
-            prefix={<FaSearch className="text-red-400" />}
-          />
-        </div>
-
-        {/* Right side (notifications, date, user menu) */}
-        <div className="flex items-center space-x-4">
-          {/* Date */}
-          <div className="hidden md:flex items-center text-gray-600 text-sm">
-            <FaCalendarAlt className="mr-2 text-red-500" />
-            <span>{currentDate}</span>
+    <header className="sticky top-0 z-30 bg-white border-b border-gray-200">
+      <div className="px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
+          {/* Left: Title and breadcrumb */}
+          <div className="flex items-center">
+            <div className="flex items-center">
+              <FaHospital className="text-red-500 h-7 w-7" />
+              <span className="ml-2 text-xl font-bold bg-gradient-to-r from-red-500 to-orange-400 bg-clip-text text-transparent">KLINIK</span>
+            </div>
+            
+            {/* Breadcrumb */}
+            <div className="hidden md:flex items-center ml-4">
+              <span className="text-gray-400 mx-2">/</span>
+              <span className="text-gray-600 font-medium">{getPageTitle()}</span>
+            </div>
           </div>
           
+          {/* Center: Search */}
+          <div className="hidden lg:block max-w-md w-full">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                <FaSearch className="text-red-400" />
+              </div>
+              <Input
+                placeholder="Cari pasien, dokter, atau diagnosa..."
+                className="border-red-100 focus:ring-red-500 focus:border-red-500 pl-10"
+              />
+            </div>
+          </div>
+          
+          {/* Right side */}
+          <div className="flex items-center space-x-2">
+            {/* Date */}
+            <div className="hidden md:flex items-center text-gray-600 text-sm mr-4">
+              <FaCalendarAlt className="mr-2 text-red-500" />
+              <span>{currentDate}</span>
+            </div>
+            
           {/* Notifications */}
           <div className="relative">
             <button 
@@ -135,7 +147,7 @@ const KlinikHeader: React.FC<KlinikHeaderProps> = ({
             >
               <FaBell />
               <Badge className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500">
-                {notifications.filter(n => !n.read).length}
+                {notifications.filter(n => !n.read).length.toString()}
               </Badge>
             </button>
             
@@ -217,6 +229,7 @@ const KlinikHeader: React.FC<KlinikHeaderProps> = ({
                 </div>
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>
