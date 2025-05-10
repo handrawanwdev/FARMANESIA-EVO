@@ -1,7 +1,7 @@
 import React, { useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
-import Sidebar from '@/components/shared/sidebar';
+import VerticalSidebar from '@/components/shared/vertical-sidebar';
 import KlinikHeader from '../header/KlinikHeader';
 import KlinikSubMenu from '../submenu/KlinikSubMenu';
 
@@ -41,27 +41,27 @@ const KlinikLayout: React.FC<KlinikLayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
-      {/* Sidebar - menggunakan sidebar standard */}
-      <div className="h-full">
-        <Sidebar />
-      </div>
+    <div className="flex flex-col h-screen overflow-hidden bg-gray-50">
+      {/* Header */}
+      <KlinikHeader
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={toggleSidebar}
+      />
+      
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar - menggunakan VerticalSidebar seperti dashboard */}
+        <VerticalSidebar />
 
-      {/* Main Content */}
-      <div className="relative flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
-        {/* Header */}
-        <KlinikHeader
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={toggleSidebar}
-        />
-        
-        {/* Submenu Klinik - ditempatkan di bawah header */}
-        <KlinikSubMenu />
-
-        {/* Main content */}
-        <main className="flex-grow p-4 sm:p-6">
-          {children}
-        </main>
+        {/* Main Content */}
+        <div className="relative flex flex-col flex-1 overflow-y-auto overflow-x-hidden ml-16">
+          {/* Submenu Klinik - ditempatkan di bawah header */}
+          <KlinikSubMenu />
+          
+          {/* Main content */}
+          <main className="flex-grow p-4 sm:p-6">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
