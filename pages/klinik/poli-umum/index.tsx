@@ -103,42 +103,68 @@ const PoliUmumDashboard = () => {
       </Head>
       
       <div className="container mx-auto px-4 py-6 max-w-7xl mb-24 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center">
-            <div className="mr-3 h-10 w-10 rounded-full bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center">
-              <FaUserMd className="text-white text-lg" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-800">Poli Umum</h1>
-              <p className="text-gray-600 text-sm">
-                Dashboard & Manajemen Pasien
-              </p>
+        {/* Header Card dengan Ornamen Farmasi */}
+        <div className="relative overflow-hidden rounded-xl bg-white shadow-md border border-red-100 mb-6">
+          {/* Ornamen farmasi - background pattern */}
+          <div className="absolute top-0 right-0 w-32 h-32 md:w-48 md:h-48 opacity-5">
+            <div className="w-full h-full bg-red-600 rounded-full transform translate-x-1/3 -translate-y-1/3"></div>
+          </div>
+          <div className="absolute bottom-0 left-0 w-24 h-24 opacity-5">
+            <div className="w-full h-full bg-orange-500 rounded-full transform -translate-x-1/3 translate-y-1/3"></div>
+          </div>
+          
+          {/* Ornamen obat dan simbol farmasi */}
+          <div className="absolute top-6 right-6 opacity-10 hidden md:block">
+            <div className="flex space-x-2">
+              <div className="w-6 h-8 rounded-md border-2 border-red-600 transform rotate-12"></div>
+              <div className="w-4 h-6 rounded-md border-2 border-orange-500 transform -rotate-6"></div>
+              <div className="w-5 h-7 rounded-md border-2 border-red-700 transform rotate-3"></div>
             </div>
           </div>
           
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative">
-              <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={14} />
-              <Input 
-                className="pl-9 border-red-100 w-full sm:w-60" 
-                placeholder="Cari pasien, nomor antrian..." 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+          {/* Simbol farmasi (Rod of Asclepius) */}
+          <div className="absolute left-1/2 -bottom-5 opacity-5 transform -translate-x-1/2 scale-150">
+            <div className="h-24 w-24 border-4 border-red-500 rounded-full"></div>
+            <div className="absolute top-1/2 left-1/2 h-32 w-2 bg-red-500 transform -translate-x-1/2 -translate-y-1/2"></div>
+            <div className="absolute top-1/2 left-1/2 h-20 w-20 border-4 border-red-500 rounded-full transform -translate-x-1/2 -translate-y-1/2 scale-75"></div>
+          </div>
+          
+          <div className="px-6 py-6 flex flex-col md:flex-row items-start md:items-center justify-between relative z-10">
+            <div className="flex items-center">
+              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-red-600 to-orange-500 shadow-md">
+                <FaUserMd className="text-white text-xl" />
+              </div>
+              <div className="ml-4">
+                <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-orange-500">Poli Umum</h1>
+                <p className="text-gray-600">
+                  Dashboard & Manajemen Pasien
+                </p>
+              </div>
             </div>
-            <div className="flex gap-2">
+            
+            <div className="flex flex-col sm:flex-row gap-2 mt-4 md:mt-0">
               <div className="relative">
+                <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={14} />
                 <Input 
-                  type="date" 
-                  className="border-red-100 w-full" 
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="pl-9 border-red-100 w-full sm:w-60" 
+                  placeholder="Cari pasien, nomor antrian..." 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white">
-                Jadwal Dokter
-              </Button>
+              <div className="flex gap-2">
+                <div className="relative">
+                  <Input 
+                    type="date" 
+                    className="border-red-100 w-full" 
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                  />
+                </div>
+                <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white">
+                  Jadwal Dokter
+                </Button>
+              </div>
             </div>
           </div>
         </div>
