@@ -3,20 +3,25 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import axios from 'axios';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
+import { toast } from '@/components/ui/use-toast';
 import {
   FaSearch, FaUserMd, FaNotesMedical, FaArrowRight, FaCalendarAlt, FaHospital,
   FaFileMedical, FaChartBar, FaFilter, FaMale, FaFemale, FaClock, FaStethoscope, 
-  FaPrescriptionBottleAlt, FaIdCard, FaHeartbeat, FaProcedures, FaEye, FaHistory
+  FaPrescriptionBottleAlt, FaIdCard, FaHeartbeat, FaProcedures, FaEye, FaHistory,
+  FaUserPlus, FaSyncAlt
 } from 'react-icons/fa';
 
-// Buat komponen dashboard statis terpisah nanti
+// Komponen dan service
 import PatientHistoryTimeline from '@/components/clinic/rme/PatientHistoryTimeline';
+import { patientService } from '@/services/clinic/patientService';
+import { Patient, PatientVisit } from '@/services/clinic/patientService';
 
 // Import custom klinik layout menggunakan dynamic import yang sudah ada
 // Gunakan dynamic import untuk hindari masalah SSR
@@ -181,17 +186,38 @@ const RMEListPage: React.FC = () => {
   const [selectedPatient, setSelectedPatient] = useState<string | null>(null);
   const router = useRouter();
 
+  // Fetch data pasien menggunakan patientService
   useEffect(() => {
-    setLoading(true);
-    fetch(`/api/klinik/rme/list?q=${encodeURIComponent(search)}`)
-      .then(res => res.json())
-      .then(data => {
-        if (data.success) setRecords(data.data);
-        else setRecords([]);
-        setError(null);
-      })
-      .catch(() => setError('Gagal memuat data rekam medis'))
-      .finally(() => setLoading(false));
+    const fetchPatients = async () => {
+      setLoading(true);
+      try {
+        // Menggunakan service untuk mendapatkan data pasien
+        const patientsResponse = await patientService.getAllPatients({
+          search: search || undefined
+        });
+        
+        if (patientsResponse.success) {
+          setRecords(patientsResponse.data);
+          setFromMockData(prev => ({ ...prev, patients: patientsResponse.isFromMock }));
+          
+          if (patientsResponse.isFromMock) {
+            console.log('Using mock patient data');
+          }
+          
+          setError(null);
+        } else {
+          setRecords([]);
+          setError('Gagal memuat data rekam medis');
+        }
+      } catch (error) {
+        console.error('Error fetching patients:', error);
+        setError('Gagal memuat data rekam medis');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchPatients();
   }, [search]);
 
   // State untuk menyimpan riwayat kunjungan pasien dari API
@@ -199,19 +225,29 @@ const RMEListPage: React.FC = () => {
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [dashboardStats, setDashboardStats] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState<boolean>(false);
+  const [fromMockData, setFromMockData] = useState<{
+    patients: boolean;
+    history: boolean;
+    stats: boolean;
+  }>({ patients: false, history: false, stats: false });
 
   // Fetch dashboard stats dari API
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoadingStats(true);
-        const response = await fetch('/api/klinik/dashboard');
-        const data = await response.json();
+        // Menggunakan patientService untuk mendapatkan statistik
+        const statsResponse = await patientService.getPatientStatistics();
         
-        if (data.success) {
-          setDashboardStats(data.data);
+        if (statsResponse.success) {
+          setDashboardStats(statsResponse);
+          setFromMockData(prev => ({ ...prev, stats: statsResponse.isFromMock }));
+          
+          if (statsResponse.isFromMock) {
+            console.log('Using mock dashboard statistics data');
+          }
         } else {
-          console.error('Error fetching dashboard data:', data.message);
+          console.error('Error fetching dashboard data');
         }
       } catch (error) {
         console.error('Failed to fetch dashboard data:', error);
@@ -223,7 +259,7 @@ const RMEListPage: React.FC = () => {
     fetchDashboardData();
   }, []);
 
-  // Fetch riwayat pasien dari API ketika pasien dipilih
+  // Fetch riwayat pasien menggunakan patientService ketika pasien dipilih
   useEffect(() => {
     const fetchPatientHistory = async () => {
       if (!selectedPatient) {
@@ -233,13 +269,18 @@ const RMEListPage: React.FC = () => {
 
       try {
         setLoadingHistory(true);
-        const response = await fetch(`/api/klinik/patient/history?patientId=${selectedPatient}`);
-        const data = await response.json();
+        // Menggunakan service untuk mendapatkan riwayat kunjungan pasien
+        const historyResponse = await patientService.getPatientVisits(selectedPatient);
         
-        if (data.success) {
-          setPatientHistory(data.data);
+        if (historyResponse.success) {
+          setPatientHistory(historyResponse.data);
+          setFromMockData(prev => ({ ...prev, history: historyResponse.isFromMock }));
+          
+          if (historyResponse.isFromMock) {
+            console.log('Using mock patient history data');
+          }
         } else {
-          console.error('Error fetching patient history:', data.message);
+          console.error('Error fetching patient history');
           setPatientHistory([]);
         }
       } catch (error) {
@@ -252,6 +293,21 @@ const RMEListPage: React.FC = () => {
 
     fetchPatientHistory();
   }, [selectedPatient]);
+  
+  // Fungsi untuk mendaftarkan pasien ke poli
+  const registerPatientVisit = async (patientId: string) => {
+    try {
+      // Navigasi ke halaman pendaftaran dengan ID pasien
+      router.push(`/klinik/pendaftaran?patientId=${patientId}`);
+    } catch (error) {
+      console.error('Error navigating to registration page:', error);
+      toast({
+        title: "Gagal menuju halaman pendaftaran",
+        description: "Terjadi kesalahan saat mencoba menuju halaman pendaftaran.",
+        variant: "destructive"
+      });
+    }
+  };
 
   // Filter patients based on active tab
   const filteredRecords = records.filter(patient => {
@@ -265,29 +321,29 @@ const RMEListPage: React.FC = () => {
   const rmeStats: StatItem[] = dashboardStats ? [
     { 
       title: 'Total Pasien',
-      value: dashboardStats.totalPatients.toLocaleString(), 
+      value: dashboardStats?.totalPatients?.toLocaleString() || '0', 
       icon: <FaUserMd className="h-8 w-8 text-red-500" />,
-      change: `+${dashboardStats.recentVisits.changePercentage}%`,
+      change: dashboardStats?.recentVisits?.changePercentage ? `+${dashboardStats.recentVisits.changePercentage}%` : '+5%',
       trend: 'up'
     },
     { 
       title: 'Kunjungan Bulan Ini',
-      value: dashboardStats.totalVisitsCurrentMonth.toLocaleString(), 
+      value: dashboardStats?.visitsTotalCurrentMonth?.toLocaleString() || '0', 
       icon: <FaCalendarAlt className="h-8 w-8 text-orange-500" />,
       change: '+8%',
       trend: 'up'
     },
     { 
       title: 'Poli Terbanyak',
-      value: dashboardStats.polyclinicDistribution[0].name, 
+      value: dashboardStats?.polyclinicDistribution?.[0]?.name || 'Umum', 
       icon: <FaHospital className="h-8 w-8 text-red-500" />,
-      subvalue: `${dashboardStats.polyclinicDistribution[0].percentage}% kunjungan`
+      subvalue: dashboardStats?.polyclinicDistribution?.[0]?.percentage ? `${dashboardStats.polyclinicDistribution[0].percentage}% kunjungan` : '45% kunjungan'
     },
     { 
       title: 'Diagnosa Tersering',
-      value: dashboardStats.topDiagnoses[0].name, 
+      value: dashboardStats?.topDiagnoses?.[0]?.name || 'ISPA', 
       icon: <FaStethoscope className="h-8 w-8 text-orange-500" />,
-      subvalue: `${Math.round((dashboardStats.topDiagnoses[0].count / dashboardStats.totalVisitsCurrentMonth) * 100)}% kasus`
+      subvalue: dashboardStats?.topDiagnoses?.[0]?.count && dashboardStats?.visitsTotalCurrentMonth ? `${Math.round((dashboardStats.topDiagnoses[0].count / dashboardStats.visitsTotalCurrentMonth) * 100)}% kasus` : '23% kasus'
     }
   ] : defaultRmeStats;
 
