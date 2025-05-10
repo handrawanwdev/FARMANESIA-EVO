@@ -3,15 +3,16 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FaArrowLeft, FaPrint, FaFilePdf, FaHistory, FaPen } from 'react-icons/fa';
+import { FaArrowLeft, FaPrint, FaFilePdf, FaHistory, FaPen, FaSpinner } from 'react-icons/fa';
 
 // Import custom components
 import RMEBasicInfo from '@/components/clinic/rme/RMEBasicInfo';
 import RMEMedicalDetails from '@/components/clinic/rme/RMEMedicalDetails';
 import AnatomyViewer from '@/components/clinic/anatomy/AnatomyViewer';
+import PatientHistoryTimeline, { PatientVisitHistory } from '@/components/clinic/rme/PatientHistoryTimeline';
 
 // Import layout
 const FarmanesiaDashboardLayout = dynamic(
@@ -115,21 +116,7 @@ const mockRMEData = {
   }
 };
 
-// Other visits by patient for history section
-const otherVisits = [
-  {
-    id: '118',
-    date: '2024-11-22',
-    doctor: 'dr. Budi Rahardjo',
-    diagnosis: 'Gastritis (K29.7)'
-  },
-  {
-    id: '94',
-    date: '2024-08-05',
-    doctor: 'dr. Citra Dewi',
-    diagnosis: 'Artritis (M13.9)'
-  }
-];
+// Patient history will be loaded from API
 
 const RMEViewer = () => {
   const router = useRouter();
@@ -137,15 +124,46 @@ const RMEViewer = () => {
   
   const [rmeData, setRMEData] = useState(mockRMEData);
   const [currentTab, setCurrentTab] = useState('details');
+  const [patientHistory, setPatientHistory] = useState<PatientVisitHistory[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
-  // In a real app, we would fetch the RME data when ID is available
+  // Fetch RME and patient history data when ID is available
   useEffect(() => {
     if (id) {
       // In a real app, fetch data from API
       // Example: fetchRMEData(id).then(data => setRMEData(data));
       
-      // For now, we'll use our mock data
+      // For now, we'll use our mock data for RME
       setRMEData(mockRMEData);
+      
+      // Fetch patient history from our API
+      const fetchPatientHistory = async () => {
+        setIsHistoryLoading(true);
+        try {
+          const response = await fetch(`/api/klinik/patient/${mockRMEData.patient.id}/history`);
+          
+          if (!response.ok) {
+            throw new Error(`Error: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          if (data && data.success && data.data) {
+            setPatientHistory(data.data);
+          } else {
+            setPatientHistory([]);
+          }
+          setHistoryError(null);
+        } catch (error) {
+          console.error('Failed to fetch patient history:', error);
+          setHistoryError('Gagal memuat riwayat pasien');
+          setPatientHistory([]);
+        } finally {
+          setIsHistoryLoading(false);
+        }
+      };
+      
+      fetchPatientHistory();
     }
   }, [id]);
 
@@ -254,44 +272,47 @@ const RMEViewer = () => {
           </TabsContent>
         </Tabs>
         
-        {/* Patient Visit History Card */}
-        <Card className="border-red-100">
-          <CardContent className="p-6">
-            <h2 className="text-lg font-bold text-gray-800 flex items-center mb-4">
-              <FaHistory className="mr-2 text-red-500" />
-              Riwayat Kunjungan Lainnya
-            </h2>
-            
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="py-3 px-4 text-left font-medium text-gray-600">Tanggal</th>
-                    <th className="py-3 px-4 text-left font-medium text-gray-600">Dokter</th>
-                    <th className="py-3 px-4 text-left font-medium text-gray-600">Diagnosis</th>
-                    <th className="py-3 px-4 text-left font-medium text-gray-600">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {otherVisits.map((visit) => (
-                    <tr key={visit.id} className="border-b border-gray-200 hover:bg-gray-50">
-                      <td className="py-3 px-4">{visit.date}</td>
-                      <td className="py-3 px-4">{visit.doctor}</td>
-                      <td className="py-3 px-4">{visit.diagnosis}</td>
-                      <td className="py-3 px-4">
-                        <Link href={`/klinik/poli-umum/rme/${visit.id}`} passHref>
-                          <Button size="sm" variant="outline" className="border-blue-100 hover:bg-blue-50 text-blue-600">
-                            Lihat Detail
-                          </Button>
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Patient Visit History Section */}
+        {isHistoryLoading ? (
+          <Card className="border-red-100">
+            <CardContent className="p-6 flex justify-center items-center min-h-[200px]">
+              <div className="flex flex-col items-center">
+                <FaSpinner className="text-red-500 animate-spin text-2xl" />
+                <p className="mt-4 text-gray-600">Memuat riwayat pasien...</p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : historyError ? (
+          <Card className="border-red-100">
+            <CardContent className="p-6 text-center">
+              <p className="text-red-500">{historyError}</p>
+              <Button 
+                onClick={() => {
+                  setIsHistoryLoading(true);
+                  fetch(`/api/klinik/patient/${mockRMEData.patient.id}/history`)
+                    .then(res => res.json())
+                    .then(data => {
+                      if (data && data.success) {
+                        setPatientHistory(data.data);
+                        setHistoryError(null);
+                      }
+                    })
+                    .catch(err => console.error(err))
+                    .finally(() => setIsHistoryLoading(false));
+                }}
+                variant="outline"
+                className="mt-4 border-red-100 hover:bg-red-50 text-red-600"
+              >
+                Coba Lagi
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <PatientHistoryTimeline 
+            history={patientHistory} 
+            patientId={rmeData.patient.id} 
+          />
+        )}
       </div>
       
       {/* Print Styles - Only applied when printing */}
