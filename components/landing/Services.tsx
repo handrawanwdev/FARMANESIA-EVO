@@ -132,35 +132,37 @@ const Services = () => {
           ))}
         </StaggerContainer>
       </div>
-      {/* Modal popup detail modul */}
-      <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
-        <DialogContent className="max-w-lg">
-          {selected && (
-            <>
-              <DialogHeader>
-                <div className="flex items-center gap-4 mb-2">
-                  <span className="text-3xl text-red-600">{selected.icon}</span>
-                  <DialogTitle className="text-2xl">{selected.title}</DialogTitle>
-                </div>
-                <DialogDescription className="mb-2 text-base text-gray-700">
-                  {selected.details || selected.description}
-                </DialogDescription>
-              </DialogHeader>
-              {selected.advantages && (
-                <div className="mb-2">
-                  <div className="font-semibold text-red-600 mb-1">Kelebihan:</div>
-                  <ul className="list-disc ml-6 text-gray-700">
-                    {selected.advantages.map((adv: string, i: number) => (
-                      <li key={i}>{adv}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {/* Bisa tambahkan info lain di sini */}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Modal popup detail modul - hanya dirender pada client-side */}
+      {typeof window !== 'undefined' && (
+        <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
+          <DialogContent className="max-w-lg">
+            {selected && (
+              <>
+                <DialogHeader>
+                  <div className="flex items-center gap-4 mb-2">
+                    <span className="text-3xl text-red-600">{selected.icon}</span>
+                    <DialogTitle className="text-2xl">{selected.title}</DialogTitle>
+                  </div>
+                  <DialogDescription className="mb-2 text-base text-gray-700">
+                    {selected.details || selected.description}
+                  </DialogDescription>
+                </DialogHeader>
+                {selected.advantages && (
+                  <div className="mb-2">
+                    <div className="font-semibold text-red-600 mb-1">Kelebihan:</div>
+                    <ul className="list-disc ml-6 text-gray-700">
+                      {selected.advantages.map((adv: string, i: number) => (
+                        <li key={i}>{adv}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {/* Bisa tambahkan info lain di sini */}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   );
 };
