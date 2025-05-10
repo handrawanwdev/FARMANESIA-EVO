@@ -1,16 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from '@/components/ui/form';
-import { FaPlus, FaTimes, FaPills, FaEdit } from 'react-icons/fa';
+import { FaPlus, FaTimes, FaPills, FaEdit, FaMagic } from 'react-icons/fa';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import AIDrugRecommendation from './AIDrugRecommendation';
+import DrugInteractionAlert from './DrugInteractionAlert';
 
 interface PrescriptionFormProps {
   form: UseFormReturn<any>;
   readOnly?: boolean;
+  diagnoses?: Array<{
+    id: string;
+    code: string;
+    name: string;
+    type: string;
+  }>;
+  chiefComplaint?: string;
 }
 
 interface MedicationItem {
@@ -73,7 +82,7 @@ const commonMedications = [
   { value: 'allopurinol', label: 'Allopurinol 100mg' },
 ];
 
-const PrescriptionForm: React.FC<PrescriptionFormProps> = ({ form, readOnly = false }) => {
+const PrescriptionForm: React.FC<PrescriptionFormProps> = ({ form, readOnly = false, diagnoses = [], chiefComplaint = '' }) => {
   const [medicationForm, setMedicationForm] = useState({
     name: '',
     dose: '',
@@ -84,6 +93,7 @@ const PrescriptionForm: React.FC<PrescriptionFormProps> = ({ form, readOnly = fa
     note: ''
   });
   const [isEditing, setIsEditing] = useState<string | null>(null);
+  const [showRecommendations, setShowRecommendations] = useState<boolean>(true);
   
   // Get medications from form
   const medications: MedicationItem[] = form.watch('medications') || [];
@@ -161,17 +171,77 @@ const PrescriptionForm: React.FC<PrescriptionFormProps> = ({ form, readOnly = fa
     });
     setIsEditing(null);
   };
+  
+  // Handle AI medication recommendation
+  const handleMedicationRecommendation = (medication: {
+    name: string;
+    dose: string;
+    route: string;
+    frequency: string;
+    quantity: number;
+    instructions: string;
+  }) => {
+    setMedicationForm({
+      name: medication.name,
+      dose: medication.dose,
+      route: medication.route,
+      frequency: medication.frequency,
+      quantity: medication.quantity,
+      instructions: medication.instructions,
+      note: ''
+    });
+    
+    // Automatically add the recommended medication
+    const newMedication: MedicationItem = {
+      id: `med-${Date.now()}`,
+      name: medication.name,
+      dose: medication.dose,
+      route: medication.route,
+      frequency: medication.frequency,
+      quantity: medication.quantity,
+      instructions: medication.instructions,
+    };
+    
+    form.setValue('medications', [...medications, newMedication]);
+  };
 
   return (
     <div className="space-y-6">
+      {/* Display drug interaction alert if there are medications */}
+      {medications.length > 1 && !readOnly && (
+        <DrugInteractionAlert medications={medications} />
+      )}
+      
+      {/* AI Drug recommendations */}
+      {showRecommendations && !readOnly && diagnoses && diagnoses.length > 0 && (
+        <AIDrugRecommendation
+          diagnoses={diagnoses}
+          chiefComplaint={chiefComplaint}
+          onAddMedication={handleMedicationRecommendation}
+        />
+      )}
+    
       <Card className="border-red-100">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg font-bold text-gray-800">
-            Resep Obat
-          </CardTitle>
-          <CardDescription>
-            Tambahkan obat-obatan yang diresepkan untuk pasien
-          </CardDescription>
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-lg font-bold text-gray-800">
+              Resep Obat
+            </CardTitle>
+            <CardDescription>
+              Tambahkan obat-obatan yang diresepkan untuk pasien
+            </CardDescription>
+          </div>
+          
+          {!readOnly && diagnoses && diagnoses.length > 0 && (
+            <Button
+              variant="outline"
+              className="h-8 gap-1 text-xs border-red-100 hover:bg-red-50 hover:text-red-600"
+              onClick={() => setShowRecommendations(!showRecommendations)}
+            >
+              <FaMagic className="text-red-500" size={12} />
+              {showRecommendations ? 'Sembunyikan Rekomendasi' : 'Tampilkan Rekomendasi AI'}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {!readOnly && (
