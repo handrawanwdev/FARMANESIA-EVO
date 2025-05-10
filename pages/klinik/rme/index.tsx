@@ -18,11 +18,8 @@ import {
 // Buat komponen dashboard statis terpisah nanti
 import PatientHistoryTimeline from '@/components/clinic/rme/PatientHistoryTimeline';
 
-// Import layout
-const FarmanesiaDashboardLayout = dynamic(
-  () => import('@/components/layouts/farmanesia-dashboard-layout'),
-  { ssr: false }
-);
+// Import standard layout
+import Layout from '@/components/shared/layout';
 
 interface PatientRecord {
   id: string;
@@ -250,7 +247,7 @@ const RMEListPage: React.FC = () => {
   });
 
   return (
-    <FarmanesiaDashboardLayout>
+    <Layout>
       <div className="container mx-auto px-4 py-6 max-w-7xl">
         <Head>
           <title>Rekam Medis Elektronik | FARMANESIA-EVO</title>
@@ -403,7 +400,7 @@ const RMEListPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </FarmanesiaDashboardLayout>
+    </Layout>
   );
 };
 
