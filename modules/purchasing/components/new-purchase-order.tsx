@@ -473,27 +473,38 @@ export function NewPurchaseOrder() {
 
   return (
     <div className="space-y-6">
-      <Card className="relative overflow-hidden">
+      <Card className="relative overflow-hidden border-red-100 shadow-md">
         {/* Decorative header element */}
-        <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-orange-500 to-amber-400"></div>
+        <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-red-600 to-orange-500"></div>
         
-        {/* Decorative blurred circles */}
-        <div className="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-orange-500/20 blur-xl"></div>
-        <div className="absolute -bottom-8 -left-8 h-32 w-32 rounded-full bg-amber-500/20 blur-xl"></div>
+        {/* Decorative elements */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-red-600/5 to-orange-500/20 rounded-bl-full blur-xl"></div>
+        <div className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-gradient-to-tr from-red-500/10 to-orange-400/5 blur-xl"></div>
+        <div className="absolute bottom-0 right-1/4 w-24 h-24 rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/5 blur-lg"></div>
         
-        <CardHeader>
-          <CardTitle className="text-2xl flex items-center">
-            <FaBoxes className="mr-2 h-6 w-6 text-orange-500" />
-            {isPrecursorPO ? "Pemesanan Produk Prekursor" : "Pemesanan Produk Baru"}
-          </CardTitle>
-          <CardDescription>
+        <CardHeader className="pb-2 relative z-10">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-xl md:text-2xl font-bold flex items-center text-gray-800">
+              <div className="flex items-center justify-center h-9 w-9 rounded-lg mr-3 bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-sm">
+                <FaBoxes className="h-5 w-5" />
+              </div>
+              {isPrecursorPO ? "Pemesanan Produk Prekursor" : "Pemesanan Produk Baru"}
+            </CardTitle>
+            <Badge className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-3 py-1 text-xs font-medium">
+              New Order
+            </Badge>
+          </div>
+          <CardDescription className="text-gray-600 ml-12 mt-0.5">
             {isPrecursorPO ? 
               "Buat pesanan pembelian untuk produk prekursor/narkotika" : 
               "Buat pesanan pembelian baru ke supplier"}
           </CardDescription>
           {isPrecursorPO && (
-            <div className="mt-2 px-3 py-2 bg-red-50 border border-red-100 rounded-md text-sm text-red-700">
-              <strong>Perhatian:</strong> Pesanan produk prekursor memerlukan persetujuan khusus dan dokumentasi tambahan sesuai peraturan BPOM.
+            <div className="mt-3 px-4 py-3 bg-red-50 border-l-4 border-red-500 rounded-md text-sm text-red-700 flex items-start space-x-3">
+              <FaExclamationTriangle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <strong className="font-medium">Perhatian:</strong> Pesanan produk prekursor memerlukan persetujuan khusus dan dokumentasi tambahan sesuai peraturan BPOM.
+              </div>
             </div>
           )}
         </CardHeader>

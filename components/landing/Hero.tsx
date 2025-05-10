@@ -164,7 +164,7 @@ const Hero = () => {
                 </motion.div>
               </Link>
               
-              <Link href="/pos/kasir">
+              <Link href="/register">
                 <motion.div
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -173,7 +173,7 @@ const Hero = () => {
                   whileTap={{ scale: 0.98 }}
                   className="px-8 py-4 border border-white/70 text-white rounded-lg font-medium hover:bg-white/10 transition-all duration-300 inline-block"
                 >
-                  Akses POS
+                  Daftar
                 </motion.div>
               </Link>
             </div>

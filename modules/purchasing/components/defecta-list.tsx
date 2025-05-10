@@ -194,179 +194,155 @@ export default function DefectaList({ onDragStart, onAddItemToPO }: DefectaListP
   };
 
   return (
-    <Card className="shadow-md border-orange-100 overflow-hidden">
-      <CardHeader className="bg-gradient-to-r from-red-50 to-orange-50 border-b border-red-100 py-4">
+    <Card className="shadow-md border-red-100 overflow-hidden relative">
+      {/* Decorative elements */}
+      <div className="absolute top-0 right-0 w-20 h-20 bg-red-50 rounded-bl-full opacity-70"></div>
+      <div className="absolute bottom-0 left-0 w-16 h-16 bg-gradient-to-tr from-red-100 to-transparent rounded-tr-full opacity-70"></div>
+      
+      {/* Card header with gradient */}
+      <CardHeader className="relative z-10 py-4 border-b border-red-100 bg-white">
         <div className="flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <FaExclamationTriangle className="text-orange-500" />
-            <CardTitle className="text-lg font-semibold text-orange-800">Daftar Defecta</CardTitle>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-sm">
+              <FaExclamationTriangle className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-lg font-semibold text-gray-800">Daftar Defecta</CardTitle>
+              <p className="text-xs text-gray-500 mt-0.5">Item yang perlu dipesan kembali</p>
+            </div>
           </div>
-          <Badge variant="outline" className="bg-orange-50 text-orange-700">
+          <Badge className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-3 py-1">
             {defectaItems.length} Item
           </Badge>
         </div>
       </CardHeader>
-      <CardContent className="p-0">
-        {/* Search bar */}
-        <div className="p-3 border-b border-red-100/50">
+      <CardContent className="p-0 relative z-10">
+        {/* Search bar - redesigned with red-orange scheme */}
+        <div className="p-4 border-b border-red-100">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <FaSearch className="h-4 w-4 text-gray-400" />
+              <FaSearch className="h-4 w-4 text-red-400" />
             </div>
             <input
               type="text"
-              placeholder="Cari item defecta..."
-              className="block w-full pl-10 pr-3 py-2 border border-red-100 rounded-md text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500/30"
+              placeholder="Cari item defecta berdasarkan nama atau SKU..."
+              className="block w-full pl-10 pr-3 py-2.5 border border-red-100 rounded-lg text-sm placeholder-gray-400 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-400 transition-all duration-200"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+            {searchTerm && (
+              <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="h-6 w-6 p-0 rounded-full text-gray-400 hover:text-red-500"
+                  onClick={() => setSearchTerm('')}
+                >
+                  <span className="sr-only">Clear search</span>
+                  &#10005;
+                </Button>
+              </div>
+            )}
           </div>
         </div>
         
-        {/* Table of defect items */}
-        <div className="overflow-auto max-h-[360px] custom-scrollbar">
+        {/* Table of defect items - enhanced styling */}
+        <div className="overflow-auto max-h-[360px] scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-red-50">
           <Table>
             <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50 sticky top-0 z-10">
-              <TableRow>
-                <TableHead className="w-[180px] text-red-600">Nama Produk</TableHead>
-                <TableHead className="text-red-600">SKU</TableHead>
-                <TableHead className="text-red-600">Prioritas</TableHead>
-                <TableHead className="text-red-600">Tanggal</TableHead>
-                <TableHead className="text-red-600">Status</TableHead>
-                <TableHead className="text-red-600 text-right">Aksi</TableHead>
+              <TableRow className="border-b-0">
+                <TableHead className="w-[180px] text-red-700 font-semibold">Nama Produk</TableHead>
+                <TableHead className="text-red-700 font-semibold">SKU</TableHead>
+                <TableHead className="text-red-700 font-semibold">Prioritas</TableHead>
+                <TableHead className="text-red-700 font-semibold">Tanggal</TableHead>
+                <TableHead className="text-red-700 font-semibold">Status</TableHead>
+                <TableHead className="text-red-700 font-semibold text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-32 text-center">
                     <div className="flex flex-col items-center justify-center text-gray-500">
-                      <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-2">
-                        <FaExclamationTriangle className="h-4 w-4 text-red-500" />
+                      <div className="h-12 w-12 rounded-full bg-gradient-to-r from-red-500/10 to-orange-500/10 flex items-center justify-center mb-3 animate-pulse">
+                        <div className="h-5 w-5 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
                       </div>
-                      <p>Mengambil data...</p>
+                      <p className="text-sm text-gray-600">Memuat data defecta...</p>
                     </div>
                   </TableCell>
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-32 text-center">
                     <div className="flex flex-col items-center justify-center text-gray-500">
-                      <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-2">
-                        <FaExclamationTriangle className="h-4 w-4 text-red-500" />
+                      <div className="h-12 w-12 rounded-full bg-red-100 flex items-center justify-center mb-3 shadow-sm">
+                        <FaExclamationTriangle className="h-5 w-5 text-red-500" />
                       </div>
-                      <p>{error}</p>
+                      <p className="text-sm font-medium text-red-700 mb-1">{error}</p>
+                      <p className="text-xs text-gray-500">Silakan coba muat ulang halaman</p>
                     </div>
                   </TableCell>
                 </TableRow>
-              ) : filteredItems.length > 0 ? (
+              ) : filteredItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-32 text-center">
+                    <div className="flex flex-col items-center justify-center text-gray-500">
+                      <div className="h-12 w-12 rounded-full bg-gradient-to-r from-red-100 to-orange-100 flex items-center justify-center mb-3 shadow-sm">
+                        <FaInfoCircle className="h-5 w-5 text-red-500" />
+                      </div>
+                      <p className="text-sm font-medium text-gray-700 mb-1">{searchTerm ? 'Tidak ada item defecta yang sesuai dengan pencarian' : 'Tidak ada item defecta saat ini'}</p>
+                      {searchTerm && <p className="text-xs text-gray-500">Coba gunakan kata kunci yang berbeda</p>}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
                 filteredItems.map((item) => (
                   <TableRow 
-                    key={item.id} 
-                    draggable={true}
-                    onDragStart={(e) => {
-                      console.log('Drag started in DefectaList for item:', item.name);
-                      
-                      // Set the drag effect to copy
-                      e.dataTransfer.effectAllowed = 'copy';
-                      
-                      // Create a very simple data structure
-                      const dragData = {
-                        id: item.id,
-                        name: item.name,
-                        sku: item.sku,
-                        price: item.purchasePrice,
-                        unit: item.unit || 'pcs'
-                      };
-                      
-                      // Log the data we're setting
-                      console.log('Setting drag data:', JSON.stringify(dragData));
-                      
-                      // Set both formats
-                      e.dataTransfer.setData('text/plain', JSON.stringify(dragData));
-                      e.dataTransfer.setData('application/json', JSON.stringify(dragData));
-                      
-                      // Provide visual feedback
-                      e.currentTarget.style.opacity = '0.5';
-                      e.currentTarget.style.backgroundColor = '#FFF7ED'; // orange-50
-                      
-                      // Call parent handler if provided
-                      if (onDragStart) {
-                        onDragStart(e, item);
-                      }
-                    }}
-                    onDragEnd={(e) => {
-                      // Reset visual feedback
-                      e.currentTarget.style.opacity = '1';
-                      e.currentTarget.style.backgroundColor = '';
-                      console.log('Drag ended in DefectaList');
-                    }}
-                    className="cursor-grab hover:bg-orange-50/50 transition-colors group border-b border-red-100/30"
+                    key={item.id}
+                    draggable={!!onDragStart}
+                    onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
+                    className={`hover:bg-red-50 cursor-pointer transition-colors duration-150 ${onDragStart ? 'hover:shadow-md group' : ''}`}
                   >
                     <TableCell className="font-medium">
-                      <div>
-                        <div className="font-medium text-gray-900">{item.name}</div>
-                        <div className="text-xs text-gray-500 mt-0.5">SKU: {item.sku}</div>
+                      <div className="flex items-center">
+                        <span className="text-red-800">{item.name}</span>
+                        {item.priority === 'high' && <span className="ml-2 w-1.5 h-1.5 rounded-full bg-red-500"></span>}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="text-sm text-gray-500 truncate max-w-[200px]">
-                        {item.sku}
-                      </div>
-                    </TableCell>
+                    <TableCell className="text-gray-600 text-sm">{item.sku}</TableCell>
                     <TableCell>
                       <Badge 
-                        className={`${priorityColors[item.priority].bg} ${priorityColors[item.priority].text} ${priorityColors[item.priority].border}`}
+                        className={`${priorityColors[item.priority].bg} ${priorityColors[item.priority].text} border ${priorityColors[item.priority].border} px-2.5 py-0.5 text-xs font-medium rounded-full`}
                       >
-                        {item.priority === 'high' 
-                          ? 'Tinggi' 
-                          : item.priority === 'medium' 
-                            ? 'Sedang' 
-                            : 'Rendah'
-                        }
+                        {item.priority === 'high' ? 'Tinggi' : item.priority === 'medium' ? 'Sedang' : 'Rendah'}
                       </Badge>
                     </TableCell>
+                    <TableCell className="text-sm text-gray-600">{formatDate(item.requestDate)}</TableCell>
                     <TableCell>
-                      {formatDate(item.requestDate)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
-                        {item.status === 'pending' 
-                          ? 'Menunggu' 
-                          : item.status === 'approved' 
-                            ? 'Disetujui' 
-                            : 'Ditolak'
-                        }
+                      <Badge 
+                        variant="outline" 
+                        className={`px-2.5 py-0.5 text-xs font-medium rounded-full ${item.status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-200' : 
+                                 item.status === 'approved' ? 'bg-green-50 text-green-700 border-green-200' : 
+                                 'bg-red-50 text-red-700 border-red-200'}`}
+                      >
+                        {item.status === 'pending' ? 'Menunggu' : 
+                         item.status === 'approved' ? 'Disetujui' : 'Ditolak'}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end">
+                    <TableCell className="text-right">
+                      {onAddItemToPO && (
                         <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          className="h-8 w-8 p-0 text-orange-500 hover:text-orange-700 hover:bg-orange-100 transition-all hover:scale-110"
-                          onClick={() => onAddItemToPO?.(item)}
-                          title="Tambahkan ke PO"
+                          variant="outline" 
+                          size="sm"
+                          className="text-xs h-8 bg-gradient-to-r from-red-50 to-orange-50 text-red-700 border-red-200 hover:from-red-100 hover:to-orange-100 hover:border-red-300 group-hover:shadow-sm transition-all duration-200"
+                          onClick={() => onAddItemToPO(item)}
                         >
-                          <FaPlus size={14} />
-                          <span className="sr-only">Tambahkan ke PO</span>
+                          <FaPlus className="h-3 w-3 mr-1" /> Tambahkan ke PO
                         </Button>
-                      </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
-                    <div className="flex flex-col items-center justify-center text-gray-500">
-                      <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-2">
-                        <FaExclamationTriangle className="h-4 w-4 text-red-500" />
-                      </div>
-                      <p>Tidak ada item defecta yang ditemukan</p>
-                      <p className="text-sm text-gray-400 mt-1">Coba dengan kata kunci lain</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
               )}
             </TableBody>
           </Table>
