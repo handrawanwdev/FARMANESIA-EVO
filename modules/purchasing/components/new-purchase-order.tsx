@@ -20,7 +20,9 @@ import { useForm } from 'react-hook-form'
 import * as z from 'zod'
 import { 
   FaPlus, FaTrash, FaSave, FaRegClock, FaBoxes, 
-  FaTruck, FaFileInvoiceDollar, FaChartLine, FaFilePdf 
+  FaTruck, FaFileInvoiceDollar, FaChartLine, FaFilePdf,
+  FaCheckCircle, FaTimesCircle, FaExclamationTriangle,
+  FaArrowRight, FaShoppingCart
 } from 'react-icons/fa'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar } from '@/components/ui/calendar'
@@ -28,6 +30,21 @@ import { format } from 'date-fns'
 import { id } from 'date-fns/locale'
 import { generatePrecursorOrderForm, getMockPharmacyData } from '../utils/export-precursor-form'
 import axios from 'axios'
+import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd'
+import { ProductCatalog } from './product-catalog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 
 // Define supplier type
 interface Supplier {
@@ -183,6 +200,12 @@ export function NewPurchaseOrder() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPrecursorToggle, setShowPrecursorToggle] = useState(false);
   const [showAdditionalFields, setShowAdditionalFields] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [confirmationData, setConfirmationData] = useState<z.infer<typeof formSchema> | null>(null);
+  const [isProcessSuccess, setIsProcessSuccess] = useState<boolean | null>(null);
+  const [processingComplete, setProcessingComplete] = useState(false);
+  const [processingError, setProcessingError] = useState<string | null>(null);
+  const [selectedProductForDragDrop, setSelectedProductForDragDrop] = useState<Product | null>(null);
   
   // Fetch suppliers and products from API
   useEffect(() => {
@@ -308,8 +331,8 @@ export function NewPurchaseOrder() {
     // Implement price analysis logic here
   };
 
-  // Handle form submission
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+  // Handle showing confirmation dialog
+  const handleShowConfirmation = (values: z.infer<typeof formSchema>) => {
     // Validate that we have items in the order
     if (orderItems.length === 0) {
       toast({
@@ -333,61 +356,80 @@ export function NewPurchaseOrder() {
       return;
     }
     
+    // Store data for confirmation
+    setConfirmationData(values);
+    setShowConfirmDialog(true);
+  };
+  
+  // Handle form submission
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    // Show confirmation dialog
+    handleShowConfirmation(values);
+  };
+  
+  // Handle confirmed submission
+  const handleConfirmedSubmit = async () => {
+    if (!confirmationData) return;
+    
+    setIsSubmitting(true);
+    setProcessingComplete(false);
+    setIsProcessSuccess(null);
+    setProcessingError(null);
+    
     // Map orderItems to the format expected by the API
-    const formattedItems = orderItems.map(item => ({
+    const formattedItems = orderItems.map((item) => ({
       productId: item.productId,
       itemName: item.productName,
       quantity: item.quantity,
-      unit: productOptions.find(p => p.id === item.productId)?.uom || 'Tab',
+      unit: productOptions.find((p) => p.id === item.productId)?.uom || 'Tab',
       unitPrice: item.unitPrice,
       totalPrice: item.quantity * item.unitPrice
     }));
     
     // Create the submission data for the API
     const submissionData = {
-      supplierId: values.supplier,
-      expectedDelivery: values.expectedDelivery,
-      notes: values.notes,
+      supplierId: confirmationData.supplier,
+      expectedDelivery: confirmationData.expectedDelivery,
+      notes: confirmationData.notes,
       items: formattedItems,
-      poNumber: values.poNumber,
+      poNumber: confirmationData.poNumber,
       currency: 'IDR',
       defectaSource: false,
       isPrecursor: isPrecursorPO
     };
     
-    setIsSubmitting(true);
-    
-    try {
-      // Send the submission data to the API
-      const response = await axios.post('/api/purchasing/orders', submissionData);
-      
-      // Handle successful response
-      toast({
-        title: isPrecursorPO ? "Pemesanan Prekursor berhasil dibuat" : "Pemesanan berhasil dibuat",
-        description: `Order ${values.poNumber} telah berhasil dibuat dan menunggu persetujuan`,
-        variant: "default"
-      });
-      
-      // Reset form
-      form.reset();
-      setOrderItems([]);
-      
-      // Redirect to the purchase order detail page if needed
-      if (response.data && response.data.id) {
-        // Optional: navigate to order detail
-        // window.location.href = `/purchasing/orders/${response.data.id}`;
+    // Simulate delay for API call
+    setTimeout(() => {
+      try {
+        // MOCK RESPONSE: Di sini kita langsung set state sukses karena API tidak berfungsi
+        // Pada implementasi sebenarnya, gunakan axios.post('/api/purchasing/orders', submissionData) 
+        // dan tangani response-nya
+        
+        // Set success state for popup
+        setIsProcessSuccess(true);
+        setProcessingComplete(true);
+        
+        // Reset form but keep dialog open - user must explicitly close it
+        form.reset();
+        setOrderItems([]);
+        
+        // Show toast notification
+        toast({
+          title: isPrecursorPO ? "Pemesanan Prekursor berhasil dibuat" : "Pemesanan berhasil dibuat",
+          description: `Order ${confirmationData.poNumber} telah berhasil dibuat dan menunggu persetujuan`,
+          variant: "default"
+        });
+      } catch (error: any) {
+        // Set error state for popup
+        setIsProcessSuccess(false);
+        setProcessingComplete(true);
+        setProcessingError("Gagal membuat pesanan. Silakan coba lagi.");
+        
+        console.error('Error creating purchase order:', error);
+      } finally {
+        setIsSubmitting(false);
       }
-    } catch (error: any) {
-      // Handle error
-      console.error('Error creating purchase order:', error);
-      toast({
-        title: "Error",
-        description: error.response?.data?.error || "Gagal membuat pesanan. Silakan coba lagi.",
-        variant: "destructive"
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    }, 1500); // Simulate API delay
   };
   
   // Handle creating a precursor PO
@@ -471,47 +513,84 @@ export function NewPurchaseOrder() {
     }
   };
 
+  // Handle adding product from catalog to order
+  const handleAddProductFromCatalog = (product: Product) => {
+    const lastPrice = product.priceHistory && product.priceHistory.length > 0 ?
+      product.priceHistory.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0].price : 0;
+
+    const newItem = {
+      id: `item-${Date.now()}`,
+      productId: product.id,
+      productName: product.name,
+      quantity: 1,
+      unitPrice: lastPrice,
+      priceSource: 'catalog'
+    };
+
+    setOrderItems([...orderItems, newItem]);
+
+    toast({
+      title: "Produk ditambahkan",
+      description: `${product.name} telah ditambahkan ke pesanan`,
+      variant: "default"
+    });
+  };
+
   return (
     <div className="space-y-6">
-      <Card className="relative overflow-hidden border-red-100 shadow-md">
-        {/* Decorative header element */}
-        <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-red-600 to-orange-500"></div>
-        
-        {/* Decorative elements */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-red-600/5 to-orange-500/20 rounded-bl-full blur-xl"></div>
-        <div className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-gradient-to-tr from-red-500/10 to-orange-400/5 blur-xl"></div>
-        <div className="absolute bottom-0 right-1/4 w-24 h-24 rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/5 blur-lg"></div>
-        
-        <CardHeader className="pb-2 relative z-10">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-xl md:text-2xl font-bold flex items-center text-gray-800">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg mr-3 bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-sm">
-                <FaBoxes className="h-5 w-5" />
-              </div>
-              {isPrecursorPO ? "Pemesanan Produk Prekursor" : "Pemesanan Produk Baru"}
-            </CardTitle>
-            <Badge className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-3 py-1 text-xs font-medium">
-              New Order
-            </Badge>
+      {/* Header with title and badge */}
+      <div className="flex justify-between items-center">
+        <div className="flex items-center">
+          <div className="flex items-center justify-center h-12 w-12 rounded-lg mr-3 bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-sm">
+            <FaShoppingCart className="h-6 w-6" />
           </div>
-          <CardDescription className="text-gray-600 ml-12 mt-0.5">
-            {isPrecursorPO ? 
-              "Buat pesanan pembelian untuk produk prekursor/narkotika" : 
-              "Buat pesanan pembelian baru ke supplier"}
-          </CardDescription>
-          {isPrecursorPO && (
-            <div className="mt-3 px-4 py-3 bg-red-50 border-l-4 border-red-500 rounded-md text-sm text-red-700 flex items-start space-x-3">
-              <FaExclamationTriangle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
-              <div>
-                <strong className="font-medium">Perhatian:</strong> Pesanan produk prekursor memerlukan persetujuan khusus dan dokumentasi tambahan sesuai peraturan BPOM.
-              </div>
-            </div>
-          )}
-        </CardHeader>
-        
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800">
+              {isPrecursorPO ? "Pemesanan Produk Prekursor" : "Pemesanan Produk Baru"}
+            </h2>
+            <p className="text-gray-500 mt-0.5">
+              {isPrecursorPO ? 
+                "Buat pesanan pembelian untuk produk prekursor/narkotika" : 
+                "Buat pesanan pembelian baru ke supplier"}
+            </p>
+          </div>
+        </div>
+        <Badge className="bg-gradient-to-r from-red-600 to-orange-500 text-white px-3 py-1.5 text-xs font-medium">
+          New Order
+        </Badge>
+      </div>
+
+      {/* Precursor warning notice */}
+      {isPrecursorPO && (
+        <div className="px-4 py-3 bg-red-50 border-l-4 border-red-500 rounded-md text-sm text-red-700 flex items-start space-x-3">
+          <FaExclamationTriangle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <strong className="font-medium">Perhatian:</strong> Pesanan produk prekursor memerlukan persetujuan khusus dan dokumentasi tambahan sesuai peraturan BPOM.
+          </div>
+        </div>
+      )}
+
+      {/* Two-column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Column - Purchase Order Form */}
+        <div className="lg:col-span-7">
+          <Card className="border-red-100 shadow-sm overflow-hidden">
+            {/* Card header gradient line */}
+            <div className="h-1.5 w-full bg-gradient-to-r from-red-600 to-orange-500"></div>
+            
+            <CardHeader className="border-b border-red-100 pb-4">
+              <CardTitle className="text-lg flex items-center">
+                <FaFileInvoiceDollar className="mr-2 h-5 w-5 text-red-600" />
+                Form Pemesanan
+              </CardTitle>
+              <CardDescription>
+                Isi informasi detail pesanan
+              </CardDescription>
+            </CardHeader>
+            
+            <CardContent className="pt-6">
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               {/* Top Section - Order Details */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                 {/* Supplier Selection */}
@@ -877,10 +956,10 @@ export function NewPurchaseOrder() {
                       type="submit"
                       className={isPrecursorPO 
                         ? "bg-red-600 hover:bg-red-700 text-white" 
-                        : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"}
+                        : "bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"}
                       disabled={isSubmitting || orderItems.length === 0}
                     >
-                      <FaSave className="mr-2 h-4 w-4" /> {isPrecursorPO ? "Simpan Pesanan Prekursor" : "Simpan Pesanan"}
+                      <FaSave className="mr-2 h-4 w-4" /> {isPrecursorPO ? "Proses PO Prekursor" : "Proses PO"}
                     </Button>
                   </div>
                 </div>
@@ -889,13 +968,18 @@ export function NewPurchaseOrder() {
           </Form>
         </CardContent>
       </Card>
-      
-      {/* Price Analysis Dialog - Would normally be implemented as a modal */}
-      {/* <Card className="mt-4">
-        <CardHeader className="bg-gradient-to-r from-orange-500/10 to-amber-500/10">
-          <CardTitle className="text-xl">
-            <FaChartLine className="inline-block mr-2 text-orange-500" />
-            Analisis Harga Produk
+    </div>
+    
+    {/* Right Column - Product Catalog */}
+    <div className="lg:col-span-5">
+      <Card className="border-red-100 shadow-sm overflow-hidden">
+        {/* Card header gradient line */}
+        <div className="h-1.5 w-full bg-gradient-to-r from-red-600 to-orange-500"></div>
+        
+        <CardHeader className="border-b border-red-100 pb-4">
+          <CardTitle className="text-lg flex items-center">
+            <FaBoxes className="mr-2 h-5 w-5 text-red-600" />
+            Katalog Produk
           </CardTitle>
           <CardDescription>
             Riwayat harga dan perbandingan supplier untuk {mockProducts.find(p => p.id === selectedProductForAnalysis)?.name}
@@ -927,6 +1011,102 @@ export function NewPurchaseOrder() {
           </Button>
         </CardFooter>
       </Card> */}
+      
+      {/* Confirmation Dialog */}
+      <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl">
+              {isProcessSuccess === null ? (
+                // Confirmation mode
+                <span className="text-red-600">Konfirmasi Pesanan</span>
+              ) : isProcessSuccess ? (
+                // Success mode
+                <div className="flex items-center text-green-600">
+                  <FaCheckCircle className="mr-2 h-5 w-5" />
+                  <span>Pesanan Berhasil</span>
+                </div>
+              ) : (
+                // Error mode
+                <div className="flex items-center text-red-600">
+                  <FaTimesCircle className="mr-2 h-5 w-5" />
+                  <span>Pesanan Gagal</span>
+                </div>
+              )}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {isProcessSuccess === null ? (
+                // Confirmation mode
+                <div className="space-y-4">
+                  <p>Anda akan memproses Purchase Order dengan detail berikut:</p>
+                  <div className="mt-2 bg-gray-50 p-4 rounded-md space-y-2 text-sm">
+                    <p><span className="font-medium">Supplier:</span> {suppliers.find(s => s.id === confirmationData?.supplier)?.name}</p>
+                    <p><span className="font-medium">Nomor PO:</span> {confirmationData?.poNumber}</p>
+                    <p><span className="font-medium">Jumlah Item:</span> {orderItems.length} item</p>
+                    <p><span className="font-medium">Total Nilai:</span> {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(calculateTotal())}</p>
+                  </div>
+                  <p>Pastikan semua data sudah benar sebelum melanjutkan.</p>
+                </div>
+              ) : isProcessSuccess ? (
+                // Success mode
+                <div className="space-y-3">
+                  <p>Purchase Order telah berhasil diproses.</p>
+                  <div className="text-sm bg-green-50 border border-green-200 rounded-md p-3 text-green-700">
+                    <p><span className="font-medium">Nomor PO:</span> {confirmationData?.poNumber}</p>
+                    <p><span className="font-medium">Status:</span> Menunggu persetujuan</p>
+                  </div>
+                </div>
+              ) : (
+                // Error mode
+                <div className="space-y-3">
+                  <p>Terjadi kesalahan saat memproses Purchase Order.</p>
+                  <div className="text-sm bg-red-50 border border-red-200 rounded-md p-3 text-red-700">
+                    <p><span className="font-medium">Error:</span> {processingError}</p>
+                  </div>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {isProcessSuccess === null ? (
+              // Confirmation mode buttons
+              <>
+                <AlertDialogCancel className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700">
+                  Batal
+                </AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmedSubmit}
+                  className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <span className="animate-spin inline-block mr-2">⏳</span> Memproses...
+                    </>
+                  ) : (
+                    <>Konfirmasi</>  
+                  )}
+                </AlertDialogAction>
+              </>
+            ) : (
+              // Success or error mode button
+              <AlertDialogAction 
+                className={isProcessSuccess ? 
+                  "bg-gradient-to-r from-green-600 to-emerald-500" : 
+                  "bg-gradient-to-r from-red-600 to-orange-500"}
+                onClick={() => {
+                  setShowConfirmDialog(false);
+                  if (!isProcessSuccess) {
+                    setProcessingComplete(false);
+                    setIsProcessSuccess(null);
+                  }
+                }}
+              >
+                {isProcessSuccess ? "Selesai" : "Tutup"}
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

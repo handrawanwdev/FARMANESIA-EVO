@@ -67,7 +67,10 @@ import {
   FaExchangeAlt,
   FaChartBar,
   FaArrowRight,
-  FaFileAlt
+  FaFileAlt,
+  FaCapsules,
+  FaFlask,
+  FaMicroscope
 } from "react-icons/fa";
 import {
   Dialog,
@@ -411,26 +414,26 @@ const ExpiryPage: NextPage = () => {
     switch (status) {
       case "expired":
         return (
-          <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-            Kadaluarsa
+          <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 px-2 py-1 font-medium">
+            <FaExclamationCircle className="mr-1 inline-block" size={12} /> Kadaluarsa
           </Badge>
         );
       case "critical":
         return (
-          <Badge variant="outline" className="bg-orange-50 text-red-700 border-orange-200">
-            Kritis ({daysRemaining} hari)
+          <Badge variant="outline" className="bg-orange-50 text-orange-600 border-orange-200 px-2 py-1 font-medium">
+            <FaExclamationTriangle className="mr-1 inline-block" size={12} /> Kritis ({daysRemaining} hari)
           </Badge>
         );
       case "warning":
         return (
-          <Badge variant="outline" className="bg-red-50 text-red-700 border-red-300">
-            Perhatian ({daysRemaining} hari)
+          <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200 px-2 py-1 font-medium">
+            <FaBell className="mr-1 inline-block" size={12} /> Perhatian ({daysRemaining} hari)
           </Badge>
         );
       case "good":
         return (
-          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-            Aman ({daysRemaining} hari)
+          <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200 px-2 py-1 font-medium">
+            <FaCheckCircle className="mr-1 inline-block" size={12} /> Aman ({daysRemaining} hari)
           </Badge>
         );
       default:
@@ -445,36 +448,32 @@ const ExpiryPage: NextPage = () => {
       </Head>
       <div className="flex flex-col min-h-screen">
         {/* Decorative header dengan gradien red-orange sesuai tema */}
-        <div className="relative rounded-xl bg-gradient-to-r from-red-500 to-orange-400 p-4 mx-6 mt-6 mb-4 shadow-md overflow-hidden">
+        <div className="relative rounded-xl bg-gradient-to-r from-red-600 to-orange-500 p-5 mx-6 mt-6 mb-4 shadow-md overflow-hidden">
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full bg-white/10 blur-2xl"></div>
           <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 rounded-full bg-white/10 blur-xl"></div>
           
           {/* Pharmacy ornaments */}
-          <div className="absolute top-3 right-12 w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-            </svg>
+          <div className="absolute top-3 right-12 w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm">
+            <FaCapsules className="text-white text-lg" />
           </div>
           
-          <div className="absolute bottom-2 right-28 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
+          <div className="absolute bottom-3 right-28 w-8 h-8 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm">
+            <FaFlask className="text-white text-sm" />
           </div>
           
-          <div className="absolute top-10 right-32 w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          <div className="absolute top-10 right-32 w-9 h-9 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm">
+            <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 4v16m8-8H4" />
             </svg>
           </div>
           
           <div className="relative flex items-center">
-            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-white/20 mr-4 backdrop-blur-sm">
-              <FaCalendarTimes className="text-white text-xl" />
+            <div className="flex items-center justify-center w-14 h-14 rounded-full bg-white/20 mr-4 backdrop-blur-sm shadow-inner">
+              <FaCalendarTimes className="text-white text-2xl" />
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-white">Pelacakan Kadaluarsa</h1>
-              <p className="text-sm text-white/80">Pantau produk yang akan kadaluarsa dan atur notifikasi pengingat</p>
+              <p className="text-sm text-white/90">Pantau produk yang akan kadaluarsa dan atur notifikasi pengingat</p>
             </div>
           </div>
         </div>
@@ -554,7 +553,7 @@ const ExpiryPage: NextPage = () => {
           <div className="flex items-center space-x-3">
             <Button
               variant="outline"
-              className="border-red-200 text-red-700 hover:bg-red-50"
+              className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-400 font-medium"
             >
               <FaBell className="mr-2 h-4 w-4" /> Atur Notifikasi
             </Button>
@@ -563,14 +562,14 @@ const ExpiryPage: NextPage = () => {
                 <TabsList className="grid w-full grid-cols-1">
                   <TabsTrigger
                     value="dropdown"
-                    className="flex items-center justify-center rounded-full bg-gradient-to-r from-red-50 to-orange-50 text-red-700 border-red-200 hover:bg-gradient-to-r hover:from-red-100 hover:to-orange-100 hover:text-red-700"
+                    className="flex items-center justify-center rounded-md bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500 border-none hover:shadow-md transition-all duration-200 gap-1.5 px-3 py-2"
                   >
                     <FaFileExport className="h-4 w-4" />
                     <span>Export</span>
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="dropdown" className="absolute top-full left-0 mt-1 w-full z-10">
-                  <Card className="border border-red-200 shadow-lg">
+                  <Card className="border border-red-100 bg-white shadow-md rounded-md overflow-hidden">
                     <CardContent className="p-0">
                       <div className="flex flex-col">
                         <Button 
@@ -637,7 +636,7 @@ const ExpiryPage: NextPage = () => {
                             }
                           }}
                         >
-                          <FaFileExport className="mr-2 h-4 w-4 text-blue-600" /> Word (.docx)
+                          <FaFileExport className="mr-2 h-4 w-4 text-red-600" /> Word (.docx)
                         </Button>
                       </div>
                     </CardContent>
@@ -649,16 +648,16 @@ const ExpiryPage: NextPage = () => {
         </div>
         
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-6">
-          <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 p-6">
+          <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-100 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-red-700 text-sm font-medium">Produk Kadaluarsa</p>
-                  <p className="text-3xl font-bold text-red-700 mt-1">{stats.expired}</p>
+                  <p className="text-red-600 text-sm font-medium">Produk Kadaluarsa</p>
+                  <p className="text-3xl font-bold text-red-600 mt-1">{stats.expired}</p>
                 </div>
-                <div className="bg-red-200 p-3 rounded-full">
-                  <FaCalendarTimes className="h-6 w-6 text-red-700" />
+                <div className="bg-red-100 p-3 rounded-full shadow-inner">
+                  <FaCalendarTimes className="h-6 w-6 text-red-600" />
                 </div>
               </div>
               <p className="text-red-700 text-sm mt-4">
@@ -705,14 +704,14 @@ const ExpiryPage: NextPage = () => {
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-red-700 text-sm font-medium">Total Produk</p>
-                  <p className="text-3xl font-bold text-red-700 mt-1">{stats.total}</p>
+                  <p className="text-red-600 text-sm font-medium">Total Produk</p>
+                  <p className="text-3xl font-bold text-red-600 mt-1">{stats.total}</p>
                 </div>
-                <div className="bg-red-200 p-3 rounded-full">
-                  <FaFileAlt className="h-6 w-6 text-red-700" />
+                <div className="bg-red-100 p-3 rounded-full shadow-inner">
+                  <FaFileAlt className="h-6 w-6 text-red-600" />
                 </div>
               </div>
-              <p className="text-red-700 text-sm mt-4">
+              <p className="text-red-600 text-sm mt-4">
                 Nilai: {formatRupiah(stats.totalValue)}
               </p>
             </CardHeader>
@@ -720,16 +719,16 @@ const ExpiryPage: NextPage = () => {
         </div>
         
         {/* Filter Section */}
-        <Card className="border-red-200 shadow-md p-6">
-          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-100 to-orange-50">
+        <Card className="border-red-100 bg-white shadow-sm mx-6 mb-5">
+          <CardHeader className="pb-4 border-b border-red-100 bg-gradient-to-r from-red-50 to-orange-50">
             <CardTitle className="text-lg flex items-center">
-              <FaFilter className="mr-2 text-red-700" /> Filter & Pencarian
+              <FaFilter className="mr-2 text-red-600" /> Filter & Pencarian
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
-                <p className="text-sm font-medium text-red-700">Status Kadaluarsa</p>
+                <p className="text-sm font-medium text-red-600">Status Kadaluarsa</p>
                 <Select value={filterStatus} onValueChange={setFilterStatus}>
                   <SelectTrigger>
                     <SelectValue placeholder="Filter status" />
@@ -745,7 +744,7 @@ const ExpiryPage: NextPage = () => {
               </div>
               
               <div className="space-y-2">
-                <p className="text-sm font-medium text-red-700">Urutkan Berdasarkan</p>
+                <p className="text-sm font-medium text-red-600">Urutkan Berdasarkan</p>
                 <Select value={sortBy} onValueChange={setSortBy}>
                   <SelectTrigger>
                     <SelectValue placeholder="Urutan" />
@@ -760,7 +759,7 @@ const ExpiryPage: NextPage = () => {
               </div>
               
               <div className="space-y-2">
-                <p className="text-sm font-medium text-red-700">Cari Produk</p>
+                <p className="text-sm font-medium text-red-600">Cari Produk</p>
                 <div className="relative">
                   <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-red-400" />
                   <Input
@@ -776,22 +775,22 @@ const ExpiryPage: NextPage = () => {
         </Card>
         
         {/* Data Table */}
-        <Card className="border-red-200 shadow-md p-6">
-          <CardHeader className="pb-4 border-b border-red-200 bg-gradient-to-r from-red-100 to-orange-50">
+        <Card className="border-red-100 bg-white shadow-sm mx-6 mb-5">
+          <CardHeader className="pb-4 border-b border-red-100 bg-gradient-to-r from-red-50 to-orange-50">
             <div className="flex justify-between items-center">
-              <CardTitle className="text-red-700">Daftar Produk</CardTitle>
+              <CardTitle className="text-red-600">Daftar Produk</CardTitle>
               <div className="flex space-x-2">
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                  Kadaluarsa
+                <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 px-2 py-1">
+                  <FaExclamationCircle className="mr-1 inline-block" size={10} /> Kadaluarsa
                 </Badge>
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                  Kritis
+                <Badge variant="outline" className="bg-orange-50 text-orange-600 border-orange-200 px-2 py-1">
+                  <FaExclamationTriangle className="mr-1 inline-block" size={10} /> Kritis
                 </Badge>
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                  Perhatian
+                <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200 px-2 py-1">
+                  <FaBell className="mr-1 inline-block" size={10} /> Perhatian
                 </Badge>
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                  Aman
+                <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200 px-2 py-1">
+                  <FaCheckCircle className="mr-1 inline-block" size={10} /> Aman
                 </Badge>
               </div>
             </div>
