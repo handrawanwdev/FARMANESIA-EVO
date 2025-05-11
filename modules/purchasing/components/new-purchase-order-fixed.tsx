@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
+// Redux imports
+import { useAppDispatch } from '../redux/hooks'
+import { createPurchaseOrder, PurchaseOrder, PurchaseOrderItem } from '../redux/purchaseOrdersSlice'
 import { 
   FaShoppingCart, 
   FaBoxes, 
@@ -104,6 +107,7 @@ interface Product {
 // Komponen dasar NewPurchaseOrderFixed untuk menggantikan komponen yang rusak
 export function NewPurchaseOrderFixed() {
   const { toast } = useToast();
+  const dispatch = useAppDispatch();
   const [poNumber, setPONumber] = useState<string>("");
   const [poNumberFormat, setPONumberFormat] = useState<"standard" | "short" | "detailed">("standard");
   const [supplierSearch, setSupplierSearch] = useState<string>("");
@@ -113,6 +117,8 @@ export function NewPurchaseOrderFixed() {
   const [selectedProducts, setSelectedProducts] = useState<Product[]>([]);
   const [productSearchTerm, setProductSearchTerm] = useState<string>("");
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submissionSuccess, setSubmissionSuccess] = useState<boolean | null>(null);
   
   // Generate a PO number with different format options
   const generatePONumber = (format: "standard" | "short" | "detailed" = poNumberFormat) => {
@@ -223,6 +229,88 @@ export function NewPurchaseOrderFixed() {
         product.category?.toLowerCase().includes(productSearchTerm.toLowerCase())
       )
     : supplierProducts;
+    
+  // Handle processing PO with Redux integration
+  const handleProcessPO = async () => {
+    if (!selectedSupplier || selectedProducts.length === 0 || !poNumber) {
+      toast({
+        title: "Data tidak lengkap",
+        description: "Pastikan supplier, nomor PO dan produk telah dipilih",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsSubmitting(true);
+    setSubmissionSuccess(null);
+    
+    try {
+      // Format order items for Redux/API
+      const orderItems: PurchaseOrderItem[] = selectedProducts.map(product => ({
+        id: `item-${Date.now()}-${product.id}`,
+        productId: product.id,
+        productName: product.name,
+        quantity: product.quantity || 1,
+        unitPrice: product.price || 0,
+        totalPrice: (product.quantity || 1) * (product.price || 0),
+        uom: product.uom
+      }));
+      
+      // Calculate total amount
+      const totalAmount = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
+      
+      // Create PO data structure for Redux
+      const purchaseOrderData = {
+        poNumber: poNumber,
+        supplierId: selectedSupplier.id,
+        supplierName: selectedSupplier.name,
+        orderDate: new Date().toISOString(),
+        expectedDelivery: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days from now
+        status: 'pending' as const,
+        totalAmount,
+        items: orderItems,
+        notes: "",
+        isPrecursor: false
+      };
+      
+      // Dispatch Redux action to create PO
+      const resultAction = await dispatch(createPurchaseOrder(purchaseOrderData));
+      
+      if (createPurchaseOrder.fulfilled.match(resultAction)) {
+        // Success! PO is now in Redux store and will appear in order history
+        setSubmissionSuccess(true);
+        toast({
+          title: "Pemesanan berhasil dibuat",
+          description: `Order ${poNumber} telah berhasil dibuat dan menunggu persetujuan`,
+          variant: "default"
+        });
+        
+        // Reset form
+        setPONumber(generatePONumber());
+        setSelectedProducts([]);
+        setSupplierProducts(prev => prev.map(p => ({ ...p, selected: false })));
+        setSelectedSupplier(null);
+      } else {
+        // Handle error
+        setSubmissionSuccess(false);
+        toast({
+          title: "Gagal membuat pesanan",
+          description: "Terjadi kesalahan saat memproses PO",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Error creating purchase order:', error);
+      setSubmissionSuccess(false);
+      toast({
+        title: "Gagal membuat pesanan",
+        description: "Terjadi kesalahan saat memproses PO",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
   
   return (
     <div className="space-y-6">
@@ -458,8 +546,17 @@ export function NewPurchaseOrderFixed() {
                 </div>
                 
                 <div className="pt-4">
-                  <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">
-                    Proses PO
+                  <Button 
+                    className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                    onClick={handleProcessPO}
+                    disabled={isSubmitting || !selectedSupplier || selectedProducts.length === 0 || !poNumber}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent align-[-0.125em] mr-2"></span>
+                        Memproses...
+                      </>
+                    ) : 'Proses PO'}
                   </Button>
                 </div>
               </div>

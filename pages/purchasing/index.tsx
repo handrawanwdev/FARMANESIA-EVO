@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import MainLayout from '@/components/layouts/main-layout'
-import ModulePurchasing from '@/modules/purchasing/module-purchasing-fixed'
+import ModulePurchasingWithRedux from '@/modules/purchasing/module-purchasing-with-redux'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -94,9 +94,9 @@ const PurchasingPage = () => {
         
         {/* Page Title - Digantikan oleh header card */}
         
-        {/* Purchasing Module */}
+        {/* Purchasing Module with Redux Integration */}
         <div id="purchasing-module">
-          <ModulePurchasing />
+          <ModulePurchasingWithRedux />
         </div>
       </div>
     </MainLayout>

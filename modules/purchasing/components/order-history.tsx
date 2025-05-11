@@ -1,4 +1,6 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useAppSelector, useAppDispatch } from '../redux/hooks'
+import { fetchPurchaseOrders, updatePurchaseOrderStatus, PurchaseOrder } from '../redux/purchaseOrdersSlice'
 import { 
   Card, CardContent, CardDescription, CardHeader, CardTitle 
 } from '@/components/ui/card'
@@ -20,10 +22,12 @@ import {
 } from 'react-icons/fa'
 import { useToast } from '@/components/ui/use-toast'
 import { format, addDays, subDays } from 'date-fns'
+import { id } from 'date-fns/locale'
 import { DateRange } from 'react-day-picker'
-import { DateRangePicker } from '@/components/ui/date-range-picker'
+import { DateRangePickerInput } from '@/components/ui/date-range-picker'
 
-// Mock data for purchase orders - now includes both completed and pending orders
+// Mock data for purchase orders will be used as fallback if Redux state is empty
+// The actual data will come from the Redux store
 const mockOrders = [
   // Pending orders
   {
@@ -224,9 +228,11 @@ const mockOrders = [
     ]
   }
 ];
-
 export function OrderHistory() {
   const { toast } = useToast();
+  const dispatch = useAppDispatch();
+  const { orders, loading, error } = useAppSelector(state => state.purchaseOrders);
+  
   const [orderDetailOpen, setOrderDetailOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>("details");
@@ -238,6 +244,23 @@ export function OrderHistory() {
     from: subDays(new Date(), 30),
     to: new Date(),
   });
+  
+  // Fetch purchase orders from Redux store/API when component mounts
+  useEffect(() => {
+    dispatch(fetchPurchaseOrders());
+  }, [dispatch]);
+  
+  // Log any errors from Redux
+  useEffect(() => {
+    if (error) {
+      console.error('Error fetching purchase orders:', error);
+      toast({
+        title: "Error",
+        description: "Gagal memuat data pesanan. Menggunakan data lokal.",
+        variant: "destructive"
+      });
+    }
+  }, [error, toast]);
 
   // Format currency
   const formatCurrency = (amount: number) => {
@@ -246,14 +269,28 @@ export function OrderHistory() {
 
   // Function to handle viewing order details
   const handleViewOrder = (orderId: string) => {
-    const order = mockOrders.find(o => o.id === orderId);
-    setSelectedOrder(order);
-    setOrderDetailOpen(true);
+    // First check Redux store, then fallback to mock data
+    const order = orders.find(o => o.id === orderId) || mockOrders.find(o => o.id === orderId);
+    if (order) {
+      setSelectedOrder(order);
+      setOrderDetailOpen(true);
+    } else {
+      toast({
+        title: "Order tidak ditemukan",
+        description: "Detail order tidak dapat ditampilkan",
+        variant: "destructive"
+      });
+    }
   };
   
+  // Function to handle order approval
+  const handleOrderApproval = (orderId: string) => {
+    handleStatusChange(orderId, "approved");
+  };
+
   // Function to handle printing invoice
   const handlePrintInvoice = (orderId: string) => {
-    const order = mockOrders.find(o => o.id === orderId);
+    const order = orders.find(o => o.id === orderId);
     
     // Only allow printing for completed orders
     if (order && (order.status === 'completed' || order.status === 'partial_delivery')) {
@@ -431,7 +468,8 @@ export function OrderHistory() {
   
   // Function to handle viewing PO document
   const handleViewPoDocument = (orderId: string) => {
-    const order = mockOrders.find(o => o.id === orderId);
+    // First check Redux store, then fallback to mock data
+    const order = orders.find(o => o.id === orderId) || mockOrders.find(o => o.id === orderId);
     setSelectedOrder(order);
     setPoDocumentOpen(true);
   };
@@ -738,10 +776,10 @@ export function OrderHistory() {
               </div>
               
               <div className="flex justify-start">
-                <DateRangePicker 
-                  date={dateRange} 
-                  onDateChange={setDateRange}
-                  locale="id"
+                <DateRangePickerInput 
+                  value={dateRange || { from: undefined, to: undefined }}
+                  onChange={setDateRange}
+                  locale={id}
                 />
               </div>
             </div>
