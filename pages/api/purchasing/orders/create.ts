@@ -1,7 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { withSessionRoute } from '@/lib/session';
-import { generateId } from '@/lib/utils';
+import { getServerSession } from 'next-auth';
 import { format } from 'date-fns';
+
+// Helper untuk generate ID
+const generateId = (prefix: string = '') => {
+  return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).substr(2, 5)}`;
+};
 
 type ResponseData = {
   success: boolean;
@@ -9,19 +13,24 @@ type ResponseData = {
   order?: any;
 };
 
-// Mock handler untuk membuat purchase order baru
-async function handler(req: NextApiRequest, res: NextApiResponse<ResponseData>) {
+// Handler untuk membuat purchase order baru
+export default async function handler(req: NextApiRequest, res: NextApiResponse<ResponseData>) {
   // Hanya menerima POST request
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, message: 'Method not allowed' });
   }
 
   try {
-    // Verifikasi user session
-    const user = req.session.user;
-    if (!user) {
+    // Verifikasi user session menggunakan next-auth
+    const session = await getServerSession(req, res);
+    
+    // Jika tidak ada session dan bukan development mode, return unauthorized
+    if (!session && process.env.NODE_ENV === 'production') {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
+    
+    // Untuk development, tetap lanjutkan meskipun tanpa session
+    const user = session?.user || { name: 'Development User' };
 
     // Ambil data dari request body
     const { supplier, items, notes } = req.body;
@@ -59,7 +68,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse<ResponseData>) 
         totalPrice: item.price * item.quantity,
         uom: 'pcs'
       })),
-      createdBy: user.name || 'Admin',
+      createdBy: typeof user === 'object' && 'name' in user ? user.name : 'Admin',
       createdAt: today.toISOString()
     };
 
@@ -79,5 +88,3 @@ async function handler(req: NextApiRequest, res: NextApiResponse<ResponseData>) 
     });
   }
 }
-
-export default withSessionRoute(handler);
