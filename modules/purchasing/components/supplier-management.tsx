@@ -9,6 +9,7 @@ import {
   Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow 
 } from '@/components/ui/table'
 import { FaHandshake, FaPlus, FaEdit, FaTrash, FaPhone, FaMapMarkerAlt, FaFileContract, FaExclamationCircle } from 'react-icons/fa'
+import { useToast } from '@/components/ui/use-toast'
 import axios from 'axios'
 
 // Define supplier type
@@ -26,7 +27,7 @@ interface Supplier {
 }
 
 // Mock data for suppliers - will be replaced with API data when available
-const mockSuppliers = [
+const mockSuppliers: Supplier[] = [
   { 
     id: "sup001", 
     name: "PT Kimia Farma", 
@@ -34,92 +35,118 @@ const mockSuppliers = [
     contact: "021-5555-1234", 
     email: "order@kimiafarma.co.id",
     terms: "Net 30", 
-    status: "active", 
+    status: "active" as const, 
     lastOrder: "2025-05-01",
     creditLimit: 50000000,
     remainingCredit: 35000000
   },
   { 
     id: "sup002", 
-    name: "PT Phapros", 
-    address: "Jl. Siliwangi No.143, Semarang", 
-    contact: "024-7777-5678", 
-    email: "sales@phapros.co.id",
-    terms: "Net 14", 
-    status: "active", 
-    lastOrder: "2025-04-25",
-    creditLimit: 25000000,
+    name: "PT Indofarma Global", 
+    address: "Jl. Mangga Dua Raya No. 12, Jakarta", 
+    contact: "021-5555-5678", 
+    email: "sales@indofarmaglobal.co.id",
+    terms: "Net 15", 
+    status: "active" as const, 
+    lastOrder: "2025-05-10",
+    creditLimit: 75000000,
     remainingCredit: 25000000
   },
   { 
     id: "sup003", 
     name: "PT Kalbe Farma", 
-    address: "Jl. Jenderal Sudirman Kav. 22, Jakarta", 
-    contact: "021-4444-9012", 
-    email: "distribution@kalbe.co.id",
-    terms: "COD", 
-    status: "active", 
-    lastOrder: "2025-04-30",
-    creditLimit: 100000000,
-    remainingCredit: 75000000
-  },
-  { 
-    id: "sup004", 
-    name: "PT Dexa Medica", 
-    address: "Jl. Jenderal Sudirman No. 45, Palembang", 
-    contact: "0711-333-3456", 
-    email: "orders@dexamedica.com",
+    address: "Jl. Jenderal Sudirman Kav. 25, Jakarta", 
+    contact: "021-5555-9012", 
+    email: "procurement@kalbefarma.co.id",
     terms: "Net 45", 
-    status: "inactive", 
-    lastOrder: "2025-03-12",
-    creditLimit: 40000000,
-    remainingCredit: 0
+    status: "active" as const, 
+    lastOrder: "2025-04-25",
+    creditLimit: 100000000,
+    remainingCredit: 60000000
   },
   { 
     id: "sup005", 
+    name: "PT Dexa Medica", 
+    address: "Jl. Jenderal Ahmad Yani No. 7, Palembang", 
+    contact: "0711-5555-7890", 
+    email: "purchase@dexamedica.co.id",
+    terms: "Net 60", 
+    status: "inactive" as const, 
+    lastOrder: "2025-03-15",
+    creditLimit: 60000000,
+    remainingCredit: 10000000
+  },
+  { 
+    id: "sup004", 
     name: "PT Sanbe Farma", 
-    address: "Jl. Industri No. 12, Bandung", 
-    contact: "022-6666-7890", 
-    email: "procurement@sanbe.id",
+    address: "Jl. Imam Bonjol No. 31, Bandung", 
+    contact: "022-5555-3456", 
+    email: "order@sanbefarma.co.id",
     terms: "Net 30", 
-    status: "active", 
-    lastOrder: "2025-05-02",
-    creditLimit: 75000000,
-    remainingCredit: 60000000
+    status: "active" as const, 
+    lastOrder: "2025-05-05",
+    creditLimit: 80000000,
+    remainingCredit: 45000000
   },
 ];
 
 export const SupplierManagement = () => {
+  const { toast } = useToast();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
 
+  // Load mock data first, then try to fetch from API (Data Mock First pattern)
   useEffect(() => {
+    // Initialize with mock data immediately for better UX
+    setSuppliers(mockSuppliers);
+    setIsLoading(false);
+    
+    // Then try to fetch real data from API
     const fetchSuppliers = async () => {
-      setIsLoading(true);
       try {
-        // Try to fetch from API
-        const response = await axios.get('/api/purchasing/suppliers');
-        if (response.data && Array.isArray(response.data)) {
+        setIsLoading(true);
+        // Use the correct API endpoint '/api/suppliers' as documented
+        const response = await axios.get('/api/suppliers', {
+          // Add timeout to prevent long waiting times
+          timeout: 5000,
+          // Add error handling on the request level
+          validateStatus: (status) => status < 500
+        });
+        
+        if (response.status === 200 && response.data && Array.isArray(response.data)) {
+          // Only update if we got valid data
           setSuppliers(response.data);
+          setIsError(false);
         } else {
-          // Fallback to mock data
-          setSuppliers(mockSuppliers);
+          // Log issue but keep using mock data already loaded
+          console.warn('API returned invalid data format, using mock data');
+          setIsError(true);
         }
       } catch (error) {
+        // Properly log error with details
         console.error('Error fetching suppliers:', error);
-        // Fallback to mock data
-        setSuppliers(mockSuppliers);
+        setIsError(true);
+        
+        // We're already using mock data, just log a message for user
+        toast({
+          title: "Menggunakan data lokal",
+          description: "Tidak dapat terhubung ke server. Menampilkan data supplier lokal.",
+          variant: "destructive"
+        });
       } finally {
         setIsLoading(false);
       }
     };
 
-    fetchSuppliers();
-  }, []);
+    // Fetch with a slight delay to allow UI to render with mock data first
+    const timeoutId = setTimeout(fetchSuppliers, 300);
+    return () => clearTimeout(timeoutId);
+  }, [toast]);
 
   // Filter suppliers based on search query
-  const filteredSuppliers = suppliers.filter(supplier => 
+  const filteredSuppliers = suppliers.filter((supplier: Supplier) => 
     supplier.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     supplier.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (supplier.address && supplier.address.toLowerCase().includes(searchQuery.toLowerCase()))

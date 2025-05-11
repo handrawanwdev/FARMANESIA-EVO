@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { 
   Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle 
 } from '@/components/ui/card'
@@ -22,7 +22,7 @@ import {
   FaPlus, FaTrash, FaSave, FaRegClock, FaBoxes, 
   FaTruck, FaFileInvoiceDollar, FaChartLine, FaFilePdf,
   FaCheckCircle, FaTimesCircle, FaExclamationTriangle,
-  FaArrowRight, FaShoppingCart
+  FaArrowRight, FaShoppingCart, FaRandom, FaKeyboard
 } from 'react-icons/fa'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Calendar } from '@/components/ui/calendar'
@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 
 // Define supplier type
 interface Supplier {
@@ -196,6 +197,11 @@ export function NewPurchaseOrder() {
   }[]>([]);
   const [productOptions, setProductOptions] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>(mockSuppliers);
+  const [supplierSearchQuery, setSupplierSearchQuery] = useState<string>("");
+  const [filteredSuppliers, setFilteredSuppliers] = useState<Supplier[]>(mockSuppliers);
+  const [recentlySelectedSuppliers, setRecentlySelectedSuppliers] = useState<Supplier[]>([]);
+  const [isLoadingSuppliers, setIsLoadingSuppliers] = useState<boolean>(false);
+  const [poNumberFormat, setPONumberFormat] = useState<"standard" | "short" | "detailed">("standard");
   const [isPrecursorPO, setIsPrecursorPO] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPrecursorToggle, setShowPrecursorToggle] = useState(false);
@@ -206,19 +212,44 @@ export function NewPurchaseOrder() {
   const [processingComplete, setProcessingComplete] = useState(false);
   const [processingError, setProcessingError] = useState<string | null>(null);
   const [selectedProductForDragDrop, setSelectedProductForDragDrop] = useState<Product | null>(null);
+  const [selectedProductForAnalysis, setSelectedProductForAnalysis] = useState<Product | null>(null);
+  const [showPriceAnalysis, setShowPriceAnalysis] = useState(false);
   
   // Fetch suppliers and products from API
   useEffect(() => {
-    // Fetch suppliers
+    // Inicializar con datos mock primero (Data Mock First pattern)
+    setSuppliers(mockSuppliers);
+    setFilteredSuppliers(mockSuppliers);
+    
+    // Fetch suppliers con mejor manejo de errores
     const fetchSuppliers = async () => {
+      setIsLoadingSuppliers(true);
       try {
-        const response = await axios.get('/api/suppliers');
-        if (response.data && Array.isArray(response.data)) {
+        const response = await axios.get('/api/suppliers', {
+          timeout: 5000,
+          validateStatus: (status) => status < 500
+        });
+        if (response.status === 200 && response.data && Array.isArray(response.data)) {
           setSuppliers(response.data);
+          setFilteredSuppliers(response.data);
+        } else {
+          console.warn('API returned invalid data format, using mock data');
+          toast({
+            title: "Menggunakan data supplier lokal",
+            description: "Format data dari server tidak valid",
+            variant: "destructive"
+          });
         }
       } catch (error) {
         console.error('Error fetching suppliers:', error);
-        // Fallback to mock data if API fails
+        // Ya estamos usando datos mock, solo notificar al usuario
+        toast({
+          title: "Menggunakan data supplier lokal",
+          description: "Tidak dapat terhubung ke server. Menampilkan data supplier lokal.",
+          variant: "destructive"
+        });
+      } finally {
+        setIsLoadingSuppliers(false);
       }
     };
     
@@ -252,11 +283,101 @@ export function NewPurchaseOrder() {
     fetchProducts();
   }, []);
   
+  // Add supplier to recently selected list when chosen
+  const addToRecentlySelected = (supplierId: string) => {
+    const supplier = suppliers.find(s => s.id === supplierId);
+    if (supplier) {
+      // Add to the beginning of recently selected and limit to 5 recent suppliers
+      setRecentlySelectedSuppliers(prev => {
+        const filtered = prev.filter(s => s.id !== supplierId);
+        return [supplier, ...filtered].slice(0, 5);
+      });
+    }
+  };
+  
+  // Set default PO number when form is initialized
+  useEffect(() => {
+    // Generate a default PO number when the component mounts
+    form.setValue('poNumber', generatePONumber());
+  }, []);
+  
+  // Filter suppliers when user types in search input
+  useEffect(() => {
+    if (supplierSearchQuery && supplierSearchQuery.length >= 2) {
+      setIsLoadingSuppliers(true);
+      // Add a small delay to simulate real-time searching and avoid excessive filtering
+      const timer = setTimeout(() => {
+        const query = supplierSearchQuery.toLowerCase();
+        // Enhanced search that can handle partial matches
+        const filtered = suppliers.filter(supplier => {
+          const nameMatch = supplier.name.toLowerCase().includes(query);
+          const addressMatch = supplier.address ? supplier.address.toLowerCase().includes(query) : false;
+          const contactMatch = supplier.contact ? supplier.contact.toLowerCase().includes(query) : false;
+          
+          // Check for matches in name, address, or contact
+          return nameMatch || addressMatch || contactMatch;
+        });
+        
+        setFilteredSuppliers(filtered);
+        setIsLoadingSuppliers(false);
+      }, 250);
+      
+      return () => clearTimeout(timer);
+    } else {
+      // When query is empty or too short, show recently selected suppliers first, then all
+      const combinedList = [...recentlySelectedSuppliers, ...suppliers.filter(s => 
+        !recentlySelectedSuppliers.some(recent => recent.id === s.id)
+      )];
+      
+      setFilteredSuppliers(combinedList);
+      setIsLoadingSuppliers(false);
+    }
+  }, [supplierSearchQuery, suppliers, recentlySelectedSuppliers]);
+  
+  // Generate a PO number with different format options
+  const generatePONumber = (format: "standard" | "short" | "detailed" = poNumberFormat) => {
+    const today = new Date();
+    const year = today.getFullYear().toString();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const day = today.getDate().toString().padStart(2, '0');
+    const hours = today.getHours().toString().padStart(2, '0');
+    const minutes = today.getMinutes().toString().padStart(2, '0');
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    
+    // Si es pedido de precursor, añadir prefijo especial
+    const prefix = isPrecursorPO ? "PREC" : "PO";
+    
+    switch(format) {
+      case "short":
+        // Format: PO/YYMM/XXXX (or PREC/YYMM/XXXX)
+        return `${prefix}/${year.slice(2)}${month}/${randomNum}`;
+      case "detailed":
+        // Format: PO/YYYYMMDD/HHMM/XXXX (or PREC/YYYYMMDD/HHMM/XXXX)
+        return `${prefix}/${year}${month}${day}/${hours}${minutes}/${randomNum}`;
+      case "standard":
+      default:
+        // Format: PO/YYYYMMDD/XXXX (or PREC/YYYYMMDD/XXXX)
+        return `${prefix}/${year}${month}${day}/${randomNum}`;
+    }
+  };
+  
+  // Filtrar productos basados en el proveedor seleccionado
+  const filterProductsBySupplier = (supplierId: string) => {
+    if (!supplierId) {
+      return productOptions; // Devolver todos los productos si no hay proveedor seleccionado
+    }
+    
+    // Filtrar productos que tienen historial de precios con este proveedor
+    return productOptions.filter(product => 
+      product.priceHistory?.some(ph => ph.supplier === supplierId)
+    );
+  };
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       supplier: "",
-      poNumber: "",
+      poNumber: "", // Empty by default, user can generate or enter manually
       notes: "",
       items: []
     }
@@ -286,13 +407,18 @@ export function NewPurchaseOrder() {
     const product = productOptions.find(p => p.id === productId);
     if (!product) return;
     
+    const lastPrice = product.priceHistory && product.priceHistory.length > 0 ? 
+      product.priceHistory[0].price : 0;
+    const lastSupplier = product.priceHistory && product.priceHistory.length > 0 ? 
+      product.priceHistory[0].supplier : '';
+    
     const updatedItems = [...orderItems];
     updatedItems[index] = {
       ...updatedItems[index],
       productId,
       productName: product.name,
-      unitPrice: product.priceHistory?.[0]?.price || 0,
-      priceSource: product.priceHistory?.[0]?.supplier
+      unitPrice: lastPrice,
+      priceSource: lastSupplier
     };
     
     setOrderItems(updatedItems);
@@ -515,8 +641,17 @@ export function NewPurchaseOrder() {
 
   // Handle adding product from catalog to order
   const handleAddProductFromCatalog = (product: Product) => {
-    const lastPrice = product.priceHistory && product.priceHistory.length > 0 ?
-      product.priceHistory.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0].price : 0;
+    let lastPrice = 0;
+    let lastSupplier = 'catalog';
+    
+    if (product.priceHistory && product.priceHistory.length > 0) {
+      // Sort by date (newest first) and get most recent price
+      const sortedHistory = [...product.priceHistory].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      );
+      lastPrice = sortedHistory[0].price;
+      lastSupplier = sortedHistory[0].supplier || 'catalog';
+    }
 
     const newItem = {
       id: `item-${Date.now()}`,
@@ -524,7 +659,7 @@ export function NewPurchaseOrder() {
       productName: product.name,
       quantity: 1,
       unitPrice: lastPrice,
-      priceSource: 'catalog'
+      priceSource: lastSupplier
     };
 
     setOrderItems([...orderItems, newItem]);
@@ -593,40 +728,248 @@ export function NewPurchaseOrder() {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               {/* Top Section - Order Details */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                {/* Supplier Selection */}
+                {/* Supplier Selection with Enhanced Visual Feedback */}
                 <div className="md:col-span-4">
                   <FormField
                     control={form.control}
-                    name="supplier"
+                    name="poNumber"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Supplier</FormLabel>
-                        <Select 
-                          onValueChange={(value) => {
-                            field.onChange(value);
-                          }}
-                          defaultValue={field.value}
-                        >
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Nomor PO <span className="text-red-500">*</span></FormLabel>
+                        <div className="flex gap-2">
                           <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Pilih supplier" />
-                            </SelectTrigger>
+                            <Input 
+                              placeholder="Masukkan Nomor PO" 
+                              {...field} 
+                              className="flex-1"
+                            />
                           </FormControl>
-                          <SelectContent>
-                            {suppliers.map((supplier) => (
-                              <SelectItem key={supplier.id} value={supplier.id}>
-                                {supplier.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          <div className="flex gap-1">
+                            <Button 
+                              variant="outline" 
+                              size="icon" 
+                              type="button"
+                              title="Generate PO Number"
+                              onClick={() => {
+                                field.onChange(generatePONumber());
+                              }}
+                            >
+                              <FaRandom className="h-4 w-4" />
+                            </Button>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button 
+                                  variant="outline" 
+                                  size="icon" 
+                                  type="button"
+                                  title="Format Options"
+                                >
+                                  <FaKeyboard className="h-4 w-4" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[200px] p-0">
+                                <Command>
+                                  <CommandList>
+                                    <CommandGroup heading="Format Nomor PO">
+                                      <CommandItem
+                                        onSelect={() => {
+                                          setPONumberFormat("standard");
+                                          field.onChange(generatePONumber("standard"));
+                                        }}
+                                      >
+                                        <span className={cn(
+                                          "mr-2 h-4 w-4",
+                                          poNumberFormat === "standard" ? "text-red-600" : "text-transparent"
+                                        )}>
+                                          ✓
+                                        </span>
+                                        <span>Standar</span>
+                                        <span className="text-xs text-muted-foreground ml-auto">
+                                          PO/YYYYMMDD/XXXX
+                                        </span>
+                                      </CommandItem>
+                                      <CommandItem
+                                        onSelect={() => {
+                                          setPONumberFormat("short");
+                                          field.onChange(generatePONumber("short"));
+                                        }}
+                                      >
+                                        <span className={cn(
+                                          "mr-2 h-4 w-4",
+                                          poNumberFormat === "short" ? "text-red-600" : "text-transparent"
+                                        )}>
+                                          ✓
+                                        </span>
+                                        <span>Pendek</span>
+                                        <span className="text-xs text-muted-foreground ml-auto">
+                                          PO/YYMM/XXXX
+                                        </span>
+                                      </CommandItem>
+                                      <CommandItem
+                                        onSelect={() => {
+                                          setPONumberFormat("detailed");
+                                          field.onChange(generatePONumber("detailed"));
+                                        }}
+                                      >
+                                        <span className={cn(
+                                          "mr-2 h-4 w-4",
+                                          poNumberFormat === "detailed" ? "text-red-600" : "text-transparent"
+                                        )}>
+                                          ✓
+                                        </span>
+                                        <span>Detail</span>
+                                        <span className="text-xs text-muted-foreground ml-auto">
+                                          PO/YYYYMMDD/HHMM/XXXX
+                                        </span>
+                                      </CommandItem>
+                                    </CommandGroup>
+                                  </CommandList>
+                                </Command>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                        </div>
+                        <FormDescription className="text-xs text-gray-500">
+                          Input manual atau dibuat otomatis dengan klik tombol acak.
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
                 
-                {/* PO Number */}
+                <div className="md:col-span-4">
+                  <FormField
+                    control={form.control}
+                    name="supplier"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Supplier <span className="text-red-500">*</span></FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn(
+                                  "w-full justify-between border",
+                                  field.value ? "border-red-200" : "border-input",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {isLoadingSuppliers ? (
+                                  <span className="flex items-center gap-2">
+                                    <svg className="animate-spin h-4 w-4 mr-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    Loading suppliers...
+                                  </span>
+                                ) : (
+                                  field.value
+                                    ? suppliers.find((supplier) => supplier.id === field.value)?.name
+                                    : "Pilih supplier"
+                                )}
+                                <FaChartLine className="ml-auto h-4 w-4 shrink-0 mt-0.5" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[320px] p-0" align="start">
+                            <Command>
+                              <div className="relative">
+                                <CommandInput 
+                                  placeholder="Ketik minimal 2 huruf untuk mencari..." 
+                                  className="h-10"
+                                  onValueChange={(value) => {
+                                    setSupplierSearchQuery(value);
+                                    if (value.length >= 2) {
+                                      // Filtrar proveedores basado en la consulta
+                                      const filtered = suppliers.filter(supplier => 
+                                        supplier.name.toLowerCase().includes(value.toLowerCase()) || 
+                                        supplier.id.toLowerCase().includes(value.toLowerCase()) ||
+                                        (supplier.contact && supplier.contact.toLowerCase().includes(value.toLowerCase()))
+                                      );
+                                      setFilteredSuppliers(filtered);
+                                    } else {
+                                      // Si la consulta es muy corta, mostrar todos o los recientes
+                                      setFilteredSuppliers(
+                                        recentlySelectedSuppliers.length > 0 
+                                          ? recentlySelectedSuppliers 
+                                          : suppliers
+                                      );
+                                    }
+                                  }}
+                                />
+                              </div>
+                              <CommandEmpty className="py-6 text-center text-sm flex flex-col items-center space-y-1">
+                                <div className="text-red-500">Supplier tidak ditemukan.</div>
+                                <div className="text-xs text-gray-500">Coba kata kunci lain</div>
+                              </CommandEmpty>
+                              <CommandList>
+                                {supplierSearchQuery.length > 0 && supplierSearchQuery.length < 2 && (
+                                  <div className="py-6 px-2 text-center text-xs">
+                                    <span className="text-red-600 font-medium">Ketik minimal 2 huruf</span> untuk mencari supplier
+                                  </div>
+                                )}
+                                
+                                <CommandGroup heading={supplierSearchQuery.length >= 2 ? "Hasil Pencarian" : 
+                                  recentlySelectedSuppliers.length > 0 ? "Terakhir Dipilih" : "Semua Supplier"}>
+                                  {filteredSuppliers.map((supplier) => (
+                                    <CommandItem
+                                      value={supplier.name}
+                                      key={supplier.id}
+                                      onSelect={() => {
+                                        field.onChange(supplier.id);
+                                        
+                                        // Actualizar suppliers recientes
+                                        if (!recentlySelectedSuppliers.some(s => s.id === supplier.id)) {
+                                          setRecentlySelectedSuppliers(prev => 
+                                            [supplier, ...prev].slice(0, 5) // Mantener solo los 5 más recientes
+                                          );
+                                        }
+                                        
+                                        // Filtrar productos de este proveedor
+                                        const supplierProducts = filterProductsBySupplier(supplier.id);
+                                        setProductOptions(productOptions.map(p => ({
+                                          ...p,
+                                          isFromCurrentSupplier: supplierProducts.some(sp => sp.id === p.id)
+                                        })));
+                                      }}
+                                      className="text-sm"
+                                    >
+                                      <div className="flex items-center space-x-2 w-full">
+                                        <FaCheckCircle
+                                          className={cn(
+                                            "h-4 w-4",
+                                            supplier.id === field.value 
+                                              ? "text-red-600" 
+                                              : "text-gray-200"
+                                          )}
+                                        />
+                                        <div className="flex flex-col">
+                                          <div className="font-medium">{supplier.name}</div>
+                                          {supplier.contact && (
+                                            <div className="text-xs text-gray-500">{supplier.contact}</div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormDescription className="text-xs mt-1 flex items-center">
+                          <span>Ketik minimal 2 huruf untuk pencarian, atau pilih dari daftar</span>
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                {/* Enhanced PO Number with Format Options */}
                 <div className="md:col-span-4">
                   <FormField
                     control={form.control}
@@ -634,9 +977,138 @@ export function NewPurchaseOrder() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Nomor PO</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
+                        <div className="flex flex-col space-y-2">
+                          <div className="relative w-full">
+                            <FormControl>
+                              <Input 
+                                {...field} 
+                                placeholder="Masukkan nomor PO"
+                                className={cn(
+                                  "pr-10",
+                                  field.value ? "border-red-200" : "border-input"
+                                )}
+                              />
+                            </FormControl>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="absolute right-0 top-0 h-full px-3 text-red-600 hover:text-red-700"
+                                  title="Generate nomor PO otomatis"
+                                  onClick={() => {
+                                    const generatedPO = generatePONumber(poNumberFormat);
+                                    field.onChange(generatedPO);
+                                    toast({
+                                      title: "Nomor PO Otomatis",
+                                      description: `PO generated: ${generatedPO}`,
+                                      variant: "default"
+                                    });
+                                  }}
+                                >
+                                  <FaRandom className="h-4 w-4" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-64 p-2" align="end">
+                                <div className="flex flex-col space-y-2">
+                                  <h4 className="font-medium text-sm px-1">Format Nomor PO</h4>
+                                  <div className="grid grid-cols-1 gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className={cn(
+                                        "h-auto py-2 justify-start text-left border",
+                                        poNumberFormat === "standard" && "border-red-300 bg-red-50"
+                                      )}
+                                      onClick={() => {
+                                        setPONumberFormat("standard");
+                                        const generatedPO = generatePONumber("standard");
+                                        field.onChange(generatedPO);
+                                        toast({
+                                          title: "Nomor PO dibuat",
+                                          description: `Format: Standar (${generatedPO})`,
+                                        });
+                                      }}
+                                    >
+                                      <div className="flex flex-col">
+                                        <span className="font-medium">Standar</span>
+                                        <code className="text-xs bg-gray-100 rounded px-1 py-0.5 mt-1">
+                                          PO/YYYYMMDD/XXXX
+                                        </code>
+                                      </div>
+                                    </Button>
+                                    
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className={cn(
+                                        "h-auto py-2 justify-start text-left border",
+                                        poNumberFormat === "short" && "border-red-300 bg-red-50"
+                                      )}
+                                      onClick={() => {
+                                        setPONumberFormat("short");
+                                        const generatedPO = generatePONumber("short");
+                                        field.onChange(generatedPO);
+                                        toast({
+                                          title: "Nomor PO dibuat",
+                                          description: `Format: Singkat (${generatedPO})`,
+                                        });
+                                      }}
+                                    >
+                                      <div className="flex flex-col">
+                                        <span className="font-medium">Singkat</span>
+                                        <code className="text-xs bg-gray-100 rounded px-1 py-0.5 mt-1">
+                                          PO/YYMM/XXXX
+                                        </code>
+                                      </div>
+                                    </Button>
+                                    
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className={cn(
+                                        "h-auto py-2 justify-start text-left border",
+                                        poNumberFormat === "detailed" && "border-red-300 bg-red-50"
+                                      )}
+                                      onClick={() => {
+                                        setPONumberFormat("detailed");
+                                        const generatedPO = generatePONumber("detailed");
+                                        field.onChange(generatedPO);
+                                        toast({
+                                          title: "Nomor PO dibuat",
+                                          description: `Format: Detail (${generatedPO})`,
+                                        });
+                                      }}
+                                    >
+                                      <div className="flex flex-col">
+                                        <span className="font-medium">Detail</span>
+                                        <code className="text-xs bg-gray-100 rounded px-1 py-0.5 mt-1">
+                                          PO/YYYYMMDD/HHMM/XXXX
+                                        </code>
+                                      </div>
+                                    </Button>
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                        </div>
+                        <FormDescription className="text-xs mt-1 flex items-center justify-between">
+                          <div className="flex items-center">
+                            <FaKeyboard className="h-3 w-3 mr-1 text-gray-400" />
+                            <span>Input manual atau generate otomatis</span>
+                          </div>
+                          {field.value && (
+                            <Badge variant="outline" className="h-5 text-[10px] px-1 border-red-200 text-red-600">
+                              {poNumberFormat === "standard" ? "Standar" : 
+                               poNumberFormat === "short" ? "Singkat" : "Detail"}
+                            </Badge>
+                          )}
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -972,7 +1444,7 @@ export function NewPurchaseOrder() {
     
     {/* Right Column - Product Catalog */}
     <div className="lg:col-span-5">
-      <Card className="border-red-100 shadow-sm overflow-hidden">
+      <Card className="border-red-100 shadow-sm h-full overflow-hidden flex flex-col">
         {/* Card header gradient line */}
         <div className="h-1.5 w-full bg-gradient-to-r from-red-600 to-orange-500"></div>
         
@@ -1010,7 +1482,7 @@ export function NewPurchaseOrder() {
             Tutup
           </Button>
         </CardFooter>
-      </Card> */}
+      </Card>
       
       {/* Confirmation Dialog */}
       <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>

@@ -25,6 +25,7 @@ interface Product {
   isPrecursor?: boolean;
   lastPrice?: number;
   supplier?: string;
+  isFromCurrentSupplier?: boolean; // Para marcar productos del proveedor seleccionado
   priceHistory?: {
     date: string;
     supplier: string;
@@ -42,40 +43,66 @@ interface ProductCatalogProps {
   products: Product[];
   suppliers: Supplier[];
   onAddProduct: (product: Product) => void;
+  selectedSupplierId?: string;
+  enableProductSelection?: boolean;
 }
 
 export const ProductCatalog: React.FC<ProductCatalogProps> = ({ 
   products, 
   suppliers,
-  onAddProduct 
+  onAddProduct,
+  selectedSupplierId,
+  enableProductSelection = false
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [selectedSupplier, setSelectedSupplier] = useState<string>('');
+  const [selectedSupplier, setSelectedSupplier] = useState<string>(selectedSupplierId || '');
   const [showPrecursorOnly, setShowPrecursorOnly] = useState(false);
+  const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
 
   // Extract unique categories from products
   const categories = Array.from(new Set(products.map(p => p.category || 'Uncategorized')));
 
   // Filter products based on search query and filters
   const filteredProducts = products.filter(product => {
-    // Search by name or id
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         product.id.toLowerCase().includes(searchQuery.toLowerCase());
+    // Apply search filter
+    const matchesSearch = 
+      searchQuery === '' || 
+      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.id.toLowerCase().includes(searchQuery.toLowerCase());
     
-    // Filter by category
-    const matchesCategory = !selectedCategory || product.category === selectedCategory;
+    // Apply category filter
+    const matchesCategory = 
+      !selectedCategory ||
+      (product.category || 'Uncategorized') === selectedCategory;
     
-    // Filter by supplier (using price history)
-    const matchesSupplier = !selectedSupplier || 
-                           (product.priceHistory && 
-                            product.priceHistory.some(ph => ph.supplier === selectedSupplier));
-    
-    // Filter by precursor status
-    const matchesPrecursor = !showPrecursorOnly || product.isPrecursor;
+    // Apply supplier filter
+    const matchesSupplier =
+      !selectedSupplier || 
+      product.supplier === selectedSupplier || 
+      (product.priceHistory && product.priceHistory.some(h => h.supplier === selectedSupplier)) ||
+      (product.isFromCurrentSupplier); // Propiedad añadida en new-purchase-order.tsx
+      
+    // Apply precursor filter
+    const matchesPrecursor = 
+      !showPrecursorOnly || product.isPrecursor;
     
     return matchesSearch && matchesCategory && matchesSupplier && matchesPrecursor;
   });
+
+  // Toggle product selection
+  const toggleProductSelection = (productId: string) => {
+    if (selectedProducts.includes(productId)) {
+      setSelectedProducts(selectedProducts.filter(id => id !== productId));
+    } else {
+      setSelectedProducts([...selectedProducts, productId]);
+      // Also add to order if not already in order
+      const product = products.find(p => p.id === productId);
+      if (product) {
+        onAddProduct(product);
+      }
+    }
+  };
 
   // Get the latest price for a product from a specific supplier
   const getLatestPrice = (product: Product, supplierId?: string) => {
@@ -119,6 +146,16 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
         return <FaBoxes className="h-4 w-4 text-gray-500" />;
     }
   };
+
+  useEffect(() => {
+    // Clear filter when products change
+    setSelectedCategory('');
+    if (!selectedSupplierId) {
+      setSelectedSupplier('');
+    } else {
+      setSelectedSupplier(selectedSupplierId);
+    }
+  }, [products, selectedSupplierId]);
 
   return (
     <Card className="border-red-100 shadow-sm">
@@ -269,14 +306,29 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
-                          onClick={() => handleAddProduct(product)}
+                        <div
+                          key={product.id}
+                          className={`bg-white rounded-md border p-3 shadow-sm hover:shadow transition-all ${
+                            product.isPrecursor ? "border-red-300" : "border-gray-200"
+                          } ${
+                            enableProductSelection ? "cursor-pointer relative" : "cursor-pointer"
+                          } ${
+                            selectedProducts.includes(product.id) && "ring-2 ring-red-500 ring-opacity-50"
+                          }`}
+                          onClick={() =>
+                            enableProductSelection
+                              ? toggleProductSelection(product.id)
+                              : onAddProduct(product)
+                          }
                         >
-                          <FaPlus className="mr-1 h-3 w-3" /> Tambah
-                        </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <FaPlus className="mr-1 h-3 w-3" /> Tambah
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );

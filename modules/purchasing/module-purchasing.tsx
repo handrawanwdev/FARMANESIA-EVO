@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { NewPurchaseOrder } from './components/new-purchase-order'
+import { EnhancedPOForm } from './components/enhanced-po-form'
 import { PendingOrders } from './components/pending-orders'
 import { OrderHistory } from './components/order-history'
 import { SupplierAnalysis } from './components/supplier-analysis'
@@ -124,7 +125,30 @@ export default function ModulePurchasing() {
                   </TabsContent>
                   
                   <TabsContent value="new" className="border-none p-0">
-                    <NewPurchaseOrder />
+                    <div className="space-y-6">
+                      {/* Judul tab */}
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center">
+                          <div className="flex items-center justify-center h-12 w-12 rounded-lg mr-3 bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                          </div>
+                          <div>
+                            <h2 className="text-2xl font-bold text-gray-800">Pemesanan Baru</h2>
+                            <p className="text-gray-500 mt-0.5">Buat pesanan pembelian baru ke supplier</p>
+                          </div>
+                        </div>
+                      </div>
+                    
+                      {/* Formulir baru dengan fitur yang diminta */}
+                      <EnhancedPOForm />
+                      
+                      {/* Section untuk detail produk dan item lainnya */}
+                      <div className="pt-6">
+                        <NewPurchaseOrder />
+                      </div>
+                    </div>
                   </TabsContent>
                   
                   <TabsContent value="pending" className="border-none p-0">
