@@ -22,6 +22,9 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING,
       allowNull: false
     },
+    categoryColor: {
+      type: DataTypes.STRING
+    },
     price: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false
@@ -33,12 +36,43 @@ module.exports = (sequelize, DataTypes) => {
     unit: {
       type: DataTypes.STRING
     },
+    location: {
+      type: DataTypes.STRING
+    },
+    expiry: {
+      type: DataTypes.DATE
+    },
+    supplier: {
+      type: DataTypes.STRING
+    },
+    supplierId: {
+      type: DataTypes.UUID
+    },
+    reorderPoint: {
+      type: DataTypes.INTEGER,
+      defaultValue: 0
+    },
     image: {
       type: DataTypes.STRING
+    },
+    isToling: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
+    },
+    composition: {
+      type: DataTypes.TEXT
+    },
+    tenantId: {
+      type: DataTypes.UUID
     },
     isActive: {
       type: DataTypes.BOOLEAN,
       defaultValue: true
+    },
+    deletedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null
     },
     createdAt: {
       type: DataTypes.DATE,
@@ -53,6 +87,7 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     tableName: 'products',
     timestamps: true,
+    paranoid: true, // This enables soft delete via deletedAt
     indexes: [
       {
         fields: ['category']
@@ -66,6 +101,15 @@ module.exports = (sequelize, DataTypes) => {
         where: {
           sku: { [sequelize.Op.ne]: null }
         }
+      },
+      {
+        fields: ['supplierId']
+      },
+      {
+        fields: ['tenantId']
+      },
+      {
+        fields: ['isToling']
       }
     ]
   });
@@ -76,6 +120,14 @@ module.exports = (sequelize, DataTypes) => {
       foreignKey: 'productId',
       as: 'transactionItems'
     });
+    
+    // Relasi dengan Supplier (if exists)
+    if (models.Supplier) {
+      Product.belongsTo(models.Supplier, {
+        foreignKey: 'supplierId',
+        as: 'supplierInfo'
+      });
+    }
   };
 
   return Product;
