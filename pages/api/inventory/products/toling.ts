@@ -121,21 +121,50 @@ const staticMockTolingProducts = [
 // Menggunakan data generator untuk konsistensi dengan skema warna red-orange (#ef4444, #f97316)
 const getMockTolingProducts = (tenantId: string = 'default-tenant') => {
   try {
-    const generator = new DummyDataGenerator(tenantId);
-    // Membuat 8 produk toling menggunakan generator
-    const products = generator.generateProducts(8);
+    // Safely check if DummyDataGenerator is available
+    if (typeof DummyDataGenerator !== 'function') {
+      logger.warn('DummyDataGenerator is not a constructor, using static mock data');
+      return staticMockTolingProducts;
+    }
     
-    // Mengubah data supaya menjadi produk toling
-    return products.map((product, index) => ({
-      ...product,
-      id: `TL${(index + 1).toString().padStart(3, '0')}`,
-      sku: `TL-${product.sku}`,
-      category: 'Bahan Baku',
-      isToling: true,
-      composition: `100% ${product.name.split(' ')[1] || 'Bahan Aktif'}`,
-      purity: `${(95 + Math.random() * 5).toFixed(1)}%`,
-      usageInstructions: `Gunakan untuk pembuatan racikan ${product.category}`
-    }));
+    const generator = new DummyDataGenerator(tenantId);
+    
+    // Check if generator is properly initialized
+    if (!generator || typeof generator.generateProducts !== 'function') {
+      logger.warn('DummyDataGenerator missing generateProducts method');
+      return staticMockTolingProducts;
+    }
+    
+    // Membuat 8 produk toling menggunakan generator dengan safe try/catch
+    let products;
+    try {
+      products = generator.generateProducts(8);
+      if (!Array.isArray(products) || products.length === 0) {
+        logger.warn('Generated products is not an array or is empty');
+        return staticMockTolingProducts;
+      }
+    } catch (genError) {
+      logger.error('Error calling generateProducts:', genError);
+      return staticMockTolingProducts;
+    }
+    
+    // Mengubah data supaya menjadi produk toling dengan safe operation
+    try {
+      return products.map((product, index) => ({
+        ...product,
+        id: `TL${(index + 1).toString().padStart(3, '0')}`,
+        sku: `TL-${product.sku || 'UNKNOWN'}`,
+        category: 'Bahan Baku',
+        categoryColor: '#ef4444', // Ensuring red color for consistency
+        isToling: true,
+        composition: `100% ${(product.name || '').split(' ')[1] || 'Bahan Aktif'}`,
+        purity: `${(95 + Math.random() * 5).toFixed(1)}%`,
+        usageInstructions: `Gunakan untuk pembuatan racikan ${product.category || 'farmasi'}`
+      }));
+    } catch (mapError) {
+      logger.error('Error mapping products to toling format:', mapError);
+      return staticMockTolingProducts;
+    }
   } catch (err) {
     logger.error('Error generating mock toling products:', err);
     return staticMockTolingProducts;

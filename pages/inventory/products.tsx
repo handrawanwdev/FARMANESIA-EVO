@@ -133,13 +133,19 @@ const ProductsPage: NextPage = () => {
       
       try {
         const response = await axios.get('/api/inventory/products/toling', {
-          signal: controller.signal
+          signal: controller.signal,
+          // Add timeout parameter to axios request
+          timeout: 5000
         });
         clearTimeout(timeoutId);
         
-        if (response.data && response.data.data) {
+        if (response.data && Array.isArray(response.data.data)) {
+          console.log('Successfully fetched toling products from API:', response.data.data.length);
           setTolingProducts(response.data.data);
           return; // Exit early if we got valid data
+        } else {
+          console.warn('API returned invalid data format:', response.data);
+          // Continue to fallback
         }
       } catch (axiosError) {
         clearTimeout(timeoutId);
@@ -150,30 +156,70 @@ const ProductsPage: NextPage = () => {
       // If we reach here, either the API failed or returned invalid data
       // Fallback to mock data
       usedMockData = true;
+      console.log('Falling back to mock toling products data');
       
       // Filter mock products to only include toling products
       const mockTolingProducts = mockProducts.filter(p => p.isToling);
       
       // If no toling products in the mockProducts, use a static set
-      setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : [
-          {
-            id: 'TL001',
-            name: 'Toling Paracetamol Bubuk',
-            description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
-            sku: 'TL-PAR-BUK',
-            category: 'Bahan Baku',
-            categoryColor: '#ef4444', // Red color for this category
-            price: 150000,
-            stock: 3500,
-            unit: 'Gram',
-            location: 'Gudang B-02',
-            expiry: '2025-12-15',
-            supplier: 'PT Kimia Farma',
-            reorderPoint: 1000,
-            image: '/images/products/paracetamol-powder.jpg',
-            isToling: true
-          }
-        ]);
+      const staticTolingProducts = [
+        {
+          id: 'TL001',
+          name: 'Toling Paracetamol Bubuk',
+          description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
+          sku: 'TL-PAR-BUK',
+          category: 'Bahan Baku',
+          categoryColor: '#ef4444', // Red color for this category
+          price: 150000,
+          stock: 3500,
+          unit: 'Gram',
+          location: 'Gudang B-02',
+          expiry: '2025-12-15',
+          supplier: 'PT Kimia Farma',
+          reorderPoint: 1000,
+          image: '/images/products/paracetamol-powder.jpg',
+          isToling: true
+        },
+        {
+          id: 'TL002',
+          name: 'Toling Amoxicillin Bubuk',
+          description: 'Bahan baku Amoxicillin untuk pembuatan obat racikan',
+          sku: 'TL-AMX-BUK',
+          category: 'Bahan Baku',
+          categoryColor: '#f97316', // Orange color for this category
+          price: 180000,
+          stock: 2800,
+          unit: 'Gram',
+          location: 'Gudang B-03',
+          expiry: '2025-11-20',
+          supplier: 'PT Dexa Medica',
+          reorderPoint: 1000,
+          image: '/images/products/amoxicillin-powder.jpg',
+          isToling: true
+        }
+      ];
+      
+      setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : staticTolingProducts);
+    } catch (finalError) {
+      // Absolute last resort - make sure we always have something to display
+      console.error('Critical error in fetchTolingProducts:', finalError);
+      setTolingProducts([{
+        id: 'TL001',
+        name: 'Toling Paracetamol Bubuk',
+        description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
+        sku: 'TL-PAR-BUK',
+        category: 'Bahan Baku',
+        categoryColor: '#ef4444', // Red color for this category
+        price: 150000,
+        stock: 3500,
+        unit: 'Gram',
+        location: 'Gudang B-02',
+        expiry: '2025-12-15',
+        supplier: 'PT Kimia Farma',
+        reorderPoint: 1000,
+        image: '/images/products/paracetamol-powder.jpg',
+        isToling: true
+      }]);
     } finally {
       setTolingLoading(false);
     }
