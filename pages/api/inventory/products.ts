@@ -313,9 +313,33 @@ async function getProductsFromDatabase(
   filters: ProductFilters
 ): Promise<ProductSearchResult | null> {
   try {
+    // Create timeout promise for database operations
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Database query timeout')), 5000);
+    });
+    
+    // Check if database is properly initialized
+    if (!db) {
+      logger.warn('Database connection not available');
+      return null;
+    }
+    
+    // Try to authenticate with the database
+    try {
+      if (typeof db.authenticate === 'function') {
+        await Promise.race([
+          db.authenticate({ timeout: 2000 }),
+          timeoutPromise
+        ]);
+      }
+    } catch (authError) {
+      logger.error('Database authentication failed:', authError);
+      return null;
+    }
+    
     // Pastikan model database tersedia
-    if (!db || !db.Product) {
-      logger.warn('Database model not available');
+    if (!db.Product) {
+      logger.warn('Product model not available in database');
       return null;
     }
     
@@ -401,22 +425,56 @@ async function getProductsFromDatabase(
     }
 
     // Log the final query options for debugging
-    logger.info('Products query options:', { queryOptions });
+    logger.info('Executing database query with options:', {
+      filters: filters || {},
+      whereClause: queryOptions.where || {},
+      includeOptions: queryOptions.include || []
+    });
 
     // Hitung total produk yang cocok dengan kriteria
-    const { count, rows } = await db.Product.findAndCountAll(queryOptions);
+    let count = 0;
+    let rows = [];
+    try {
+      // Create timeout promise
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Database query timeout')), 5000);
+      });
+      
+      // Query with race to prevent hanging
+      const result = await Promise.race([
+        db.Product.findAndCountAll(queryOptions),
+        timeoutPromise
+      ]) as { count: number; rows: any[] };
+      
+      if (!result || typeof result !== 'object') {
+        logger.warn('Database query returned invalid result');
+        return null;
+      }
+      
+      count = result.count || 0;
+      rows = result.rows || [];
+    } catch (queryError) {
+      logger.error('Error during product database query:', queryError);
+      return null;
+    }
     
     // Hitung total halaman
     const totalPages = Math.ceil(count / limit);
     
     // Map produk ke format yang diharapkan
     const products = rows.map((product: any) => {
-      const plainProduct = product.get ? product.get({ plain: true }) : product;
+      let plainProduct;
+      try {
+        plainProduct = product.get ? product.get({ plain: true }) : product;
+      } catch (error) {
+        logger.warn('Error converting product to plain object:', error);
+        plainProduct = product || {};
+      }
       
-      // Prepare the standardized product object
+      // Prepare the standardized product object with safe access
       const standardizedProduct: ProductData = {
-        id: plainProduct.id,
-        name: plainProduct.name,
+        id: plainProduct.id || uuidv4(),
+        name: plainProduct.name || 'Unknown Product',
         description: plainProduct.description || '',
         sku: plainProduct.sku || '',
         category: plainProduct.category || 'Uncategorized',
