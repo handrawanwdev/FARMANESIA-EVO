@@ -174,7 +174,6 @@ const ProductsPage: NextPage = () => {
             isToling: true
           }
         ]);
-      }
     } finally {
       setTolingLoading(false);
     }
