@@ -11,6 +11,7 @@ declare module "next-auth" {
     email?: string | null
     image?: string | null
     role?: string // Menambahkan properti role
+    tenantId?: string // Menambahkan properti tenantId untuk multi-tenancy
     position?: string
     department?: string
     status?: 'ACTIVE' | 'INACTIVE'
