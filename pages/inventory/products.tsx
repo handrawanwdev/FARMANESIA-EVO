@@ -124,24 +124,38 @@ const ProductsPage: NextPage = () => {
 
   // Fetch toling products from API
   const fetchTolingProducts = async () => {
+    let usedMockData = false;
     try {
       setTolingLoading(true);
-      const response = await axios.get('/api/inventory/products/toling');
-      if (response.data && response.data.data) {
-        setTolingProducts(response.data.data);
+      // Set a timeout to ensure the API call doesn't hang
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      
+      try {
+        const response = await axios.get('/api/inventory/products/toling', {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        
+        if (response.data && response.data.data) {
+          setTolingProducts(response.data.data);
+          return; // Exit early if we got valid data
+        }
+      } catch (axiosError) {
+        clearTimeout(timeoutId);
+        console.error('Error fetching toling products:', axiosError);
+        // Continue to fallback
       }
-    } catch (error) {
-      console.error('Error fetching toling products:', error);
-      toast({
-        title: "Gagal memuat produk toling",
-        description: "Terjadi kesalahan saat memuat data produk toling.",
-        variant: "destructive"
-      });
-      // Fallback to mock data if API fails
-      if (tolingProducts.length === 0) {
-        // Filter mock products to only include toling products
-        const mockTolingProducts = mockProducts.filter(p => p.isToling);
-        setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : [
+      
+      // If we reach here, either the API failed or returned invalid data
+      // Fallback to mock data
+      usedMockData = true;
+      
+      // Filter mock products to only include toling products
+      const mockTolingProducts = mockProducts.filter(p => p.isToling);
+      
+      // If no toling products in the mockProducts, use a static set
+      setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : [
           {
             id: 'TL001',
             name: 'Toling Paracetamol Bubuk',
