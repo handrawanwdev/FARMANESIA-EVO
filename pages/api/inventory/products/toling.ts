@@ -200,8 +200,8 @@ async function handler(
  * GET - get all toling products with filtering and pagination
  */
 async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
-  // Safety wrapper to ensure we always return a valid response
   try {
+    // Main try block for handling the entire function
     const params = parseQueryParams(req.query, querySchema);
     
     // Attempt to fetch from database first
@@ -261,10 +261,12 @@ async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, cont
         }
       });
     }
-  } catch (err: any) {
-    logger.error('Error getting toling products:', err);
-    // Even if we get an error, still return mock data as a final fallback
+  } catch (primaryError) {
+    // First level fallback - try to use mock data
+    logger.error('Error getting toling products:', primaryError);
+    
     try {
+      // Second try block - attempt to use generated mock data
       const mockData = getMockTolingProducts(user?.tenantId || 'default');
       logger.info('Using mock data as error fallback for toling products');
       
@@ -280,38 +282,41 @@ async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, cont
           hasError: true
         }
       });
-    } catch (mockErr) {
-      logger.error('Failed to get mock toling products:', mockErr);
+    } catch (secondaryError) {
+      // Second level fallback - use static mock data
+      logger.error('Failed to get mock toling products:', secondaryError);
       
-      // Absolute last resort fallback - return static mock data
-      return success(res, {
-        message: 'Minimal toling products returned (emergency fallback)',
-        data: staticMockTolingProducts.slice(0, 3),
-        meta: {
-          total: 3,
-          page: 1,
-          limit: 20,
-          totalPages: 1,
-          isFromMock: true,
-          isEmergencyFallback: true
-        }
-      });
-    }
-  } catch (err) {
-    // Absolute final error handler to ensure we always return something
-    logger.error('Critical error in toling products API:', err);
-    return success(res, {
-      message: 'Emergency fallback toling products',
-      data: [staticMockTolingProducts[0]],
-      meta: {
-        total: 1,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        isFromMock: true,
-        isEmergencyFallback: true
+      try {
+        // Last resort - use hardcoded static data
+        return success(res, {
+          message: 'Minimal toling products returned (emergency fallback)',
+          data: staticMockTolingProducts.slice(0, 3),
+          meta: {
+            total: 3,
+            page: 1,
+            limit: 20,
+            totalPages: 1,
+            isFromMock: true,
+            isEmergencyFallback: true
+          }
+        });
+      } catch (finalError) {
+        // Absolute final error handler - guaranteed to return something
+        logger.error('Critical error in toling products API:', finalError);
+        return success(res, {
+          message: 'Emergency fallback toling products',
+          data: [staticMockTolingProducts[0]],
+          meta: {
+            total: 1,
+            page: 1,
+            limit: 20,
+            totalPages: 1,
+            isFromMock: true,
+            isEmergencyFallback: true
+          }
+        });
       }
-    });
+    }
   }
 }
 
