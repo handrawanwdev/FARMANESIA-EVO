@@ -200,7 +200,7 @@ async function handler(
  * GET - get all toling products with filtering and pagination
  */
 async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
-  // Wrap everything in a global try-catch to ensure we always return something
+  // Safety wrapper to ensure we always return a valid response
   try {
     const params = parseQueryParams(req.query, querySchema);
     
@@ -297,9 +297,9 @@ async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, cont
         }
       });
     }
-  } catch (finalError) {
-    // This is the absolute final error handler
-    logger.error('Critical error in toling products API:', finalError);
+  } catch (err) {
+    // Absolute final error handler to ensure we always return something
+    logger.error('Critical error in toling products API:', err);
     return success(res, {
       message: 'Emergency fallback toling products',
       data: [staticMockTolingProducts[0]],
