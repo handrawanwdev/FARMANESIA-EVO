@@ -180,20 +180,52 @@ export const fetchDashboardData = createAsyncThunk(
   'dashboard/fetch',
   async (_, thunkAPI) => {
     try {
-      // Attempt to call API with a timeout to prevent long waits on failure
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
+      // Handle both direct API calls and Redux usage
+      // Use a more resilient approach by wrapping in a try-catch with multiple attempts
+      let response;
+      
+      for (let attempt = 0; attempt < 2; attempt++) { // Try twice at most
+        try {
+          // Each attempt gets a fresh controller
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
 
-      const response = await axios.get('/api/purchasing/realtime', {
-        signal: controller.signal
-      });
+          // Use a timestamp to prevent caching issues
+          const timestamp = new Date().getTime();
+          response = await axios.get(`/api/purchasing/realtime?t=${timestamp}`, {
+            signal: controller.signal
+          });
 
-      clearTimeout(timeoutId);
-      return response.data;
+          clearTimeout(timeoutId);
+          
+          // If we get here, the request succeeded
+          break;
+        } catch (attemptError: any) {
+          // If this is the last attempt, propagate the error
+          if (attempt === 1) throw attemptError;
+          
+          // Otherwise wait a bit and try again
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+      
+      // If we got a response, return the data
+      if (response) {
+        return response.data;
+      }
+      
+      // This line should never be reached, but just in case
+      throw new Error('No response after all attempts');
     } catch (error: any) {
-      console.error('Error fetching dashboard data:', error);
-      console.log('Using mock data for dashboard due to API failure');
-      // Return mock data on failure without using rejectWithValue
+      // Only log canceled errors at debug level to avoid console spam
+      if (error.name === 'CanceledError') {
+        console.log('Dashboard data fetch was canceled');
+      } else {
+        console.error('Error fetching dashboard data:', error);
+        console.log('Using mock data for dashboard due to API failure');
+      }
+      
+      // Always return mock data on failure without using rejectWithValue
       return mockDashboardData;
     }
   }

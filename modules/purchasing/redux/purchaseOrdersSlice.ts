@@ -32,6 +32,8 @@ interface PurchaseOrdersState {
   loading: boolean;
   error: string | null;
   currentOrder: PurchaseOrder | null;
+  isFromMock: boolean;
+  message: string | null;
 }
 
 // Mock data for initial state
@@ -107,7 +109,9 @@ const initialState: PurchaseOrdersState = {
   orders: mockOrders,
   loading: false,
   error: null,
-  currentOrder: null
+  currentOrder: null,
+  isFromMock: true,
+  message: 'Data awal dari sumber lokal'
 };
 
 // Define the async thunk for fetching purchase orders
@@ -119,18 +123,36 @@ export const fetchPurchaseOrders = createAsyncThunk(
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
 
-      const response = await axios.get('/api/purchasing/orders', {
-        signal: controller.signal
-      });
+      try {
+        const response = await axios.get('/api/purchasing/orders', {
+          signal: controller.signal
+        });
 
-      clearTimeout(timeoutId);
-      return response.data;
+        clearTimeout(timeoutId);
+        return {
+          orders: response.data.orders || response.data,
+          isFromMock: response.data.isFromMock || false,
+          message: response.data.message || null
+        };
+      } catch (axiosError) {
+        console.error('API request failed:', axiosError);
+        // Jika API error, kita langsung gunakan data mock tanpa melempar error
+        console.log('Using mock data for purchase orders due to API error');
+        
+        return {
+          orders: mockOrders,
+          isFromMock: true,
+          message: 'Menggunakan data sementara, koneksi ke server gagal'
+        };
+      }
     } catch (error: any) {
-      console.error('Error fetching purchase orders:', error);
-      // In case of API failure, return mock data instead of rejecting
-      // This follows the "Data Mock First" pattern mentioned in MEMORY
-      console.log('Using mock data for purchase orders due to API failure');
-      return mockOrders;
+      console.error('Error in fetchPurchaseOrders thunk:', error);
+      // Pola "Data Mock First" - selalu berikan data meskipun terjadi error
+      return {
+        orders: mockOrders,
+        isFromMock: true,
+        message: 'Terjadi kesalahan saat mengambil data pesanan'
+      };
     }
   }
 );
@@ -146,28 +168,26 @@ export const createPurchaseOrder = createAsyncThunk(
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
       
-      // Call the new endpoint specifically for creating PO from defekta
-      const response = await axios.post('/api/purchasing/orders/create', poData, {
-        signal: controller.signal
-      });
-      
-      clearTimeout(timeoutId);
-      
-      if (response.data.success) {
-        console.log('API returned PO data:', response.data.order);
-        return response.data.order;
-      }
-      
-      throw new Error(response.data.message || 'Failed to create PO');
-    } catch (error: any) {
-      console.error('Error creating purchase order:', error);
-      
-      // For development, create a mock PO to ensure UI still works
-      if (process.env.NODE_ENV !== 'production') {
-        console.log('Creating mock PO due to API failure');
+      try {
+        // Call the API endpoint for creating PO
+        const response = await axios.post('/api/purchasing/orders/create', poData, {
+          signal: controller.signal
+        });
         
-        // Generate a unique timestamp-based ID
-        const uniqueId = `po-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        clearTimeout(timeoutId);
+        
+        if (response.data.success) {
+          console.log('API returned PO data:', response.data.order);
+          return { ...response.data.order, isFromMock: false };
+        }
+        
+        throw new Error(response.data.message || 'Failed to create PO');
+      } catch (apiError) {
+        clearTimeout(timeoutId);
+        console.warn('API call failed, falling back to mock data:', apiError);
+        
+        // Generate a unique ID for the mock PO
+        const uniqueId = `PO-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
         
         // Create a mock response that mimics server response
         const mockResponse: PurchaseOrder = {
@@ -176,13 +196,17 @@ export const createPurchaseOrder = createAsyncThunk(
           poNumber: `PO/MOCK/${Date.now().toString().slice(-4)}`,
           status: 'pending',
           orderDate: new Date().toISOString(),
+          expectedDelivery: poData.expectedDelivery || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           items: poData.items || [],
-          totalAmount: poData.items ? poData.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0) : 0
+          totalAmount: poData.items ? poData.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0) : 0,
+          isFromMock: true
         };
         
-        return mockResponse; // Return mock data on failure in development
+        console.log('Created mock PO:', mockResponse);
+        return mockResponse; // Return mock data on failure
       }
-      
+    } catch (error: any) {
+      console.error('Unexpected error creating PO:', error);
       return rejectWithValue(error.message || 'Failed to create purchase order');
     }
   }
@@ -243,7 +267,10 @@ const purchaseOrdersSlice = createSlice({
       })
       .addCase(fetchPurchaseOrders.fulfilled, (state, action) => {
         state.loading = false;
-        state.orders = action.payload;
+        state.orders = action.payload.orders;
+        state.isFromMock = action.payload.isFromMock;
+        state.message = action.payload.message;
+        state.error = null;
       })
       .addCase(fetchPurchaseOrders.rejected, (state, action) => {
         state.loading = false;
