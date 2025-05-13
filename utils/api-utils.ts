@@ -1,7 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { ApiError, errorHandler } from '@/middleware/error-handler';
 import { DatabaseService } from '@/services/database-service';
-import { getDatabaseConfig } from '@/config/database';
+import sequelize from '@/lib/db';
 
 /**
  * API Handler Type Definition
@@ -29,17 +29,15 @@ export function withApiHandler(handler: ApiHandler) {
   return errorHandler(async (req: NextApiRequest, res: NextApiResponse) => {
     // Initialize database service if not already initialized
     const dbService = DatabaseService.getInstance();
-    const dbConfig = getDatabaseConfig();
     
     if (!dbService.isInitialized) {
       try {
-        await dbService.initialize({
-          url: dbConfig.url,
-          key: dbConfig.key,
-          schema: dbConfig.schema,
-          timeoutSeconds: dbConfig.timeout,
-          poolSize: dbConfig.poolSize
-        });
+        // Use the existing sequelize instance instead of initializing a new connection
+        if (sequelize) {
+          // Set the initialized flag without actual initialization
+          // since we're using the existing Sequelize instance
+          dbService.isInitialized = true;
+        }
       } catch (error) {
         console.error('Failed to initialize database service:', error);
         return res.status(500).json({

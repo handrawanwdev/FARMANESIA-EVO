@@ -71,6 +71,8 @@ const ProductsPage: NextPage = () => {
   const [productsLoading, setProductsLoading] = useState(false);
   const [tolingProducts, setTolingProducts] = useState<Product[]>([]);
   const [tolingLoading, setTolingLoading] = useState(false);
+  const [tolingIsFromMock, setTolingIsFromMock] = useState(false);
+  const [tolingApiMessage, setTolingApiMessage] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isAddTolingModalOpen, setIsAddTolingModalOpen] = useState(false);
@@ -124,105 +126,116 @@ const ProductsPage: NextPage = () => {
 
   // Fetch toling products from API
   const fetchTolingProducts = async () => {
-    let usedMockData = false;
+    console.log('Mencoba mengambil data produk toling...');
+    setTolingLoading(true);
+    setTolingIsFromMock(false); // Reset status dari mock data
+    setTolingApiMessage(null); // Reset pesan API
+    
     try {
-      setTolingLoading(true);
-      // Set a timeout to ensure the API call doesn't hang
+      // Gunakan AbortController untuk timeout
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       
-      try {
-        const response = await axios.get('/api/inventory/products/toling', {
-          signal: controller.signal,
-          // Add timeout parameter to axios request
-          timeout: 5000
-        });
-        clearTimeout(timeoutId);
-        
-        if (response.data && Array.isArray(response.data.data)) {
-          console.log('Successfully fetched toling products from API:', response.data.data.length);
-          setTolingProducts(response.data.data);
-          return; // Exit early if we got valid data
-        } else {
-          console.warn('API returned invalid data format:', response.data);
-          // Continue to fallback
+      const response = await axios.get('/api/inventory/products/toling', {
+        signal: controller.signal,
+        params: {
+          // Parameter filter yang mungkin diperlukan
+          limit: 100,
+          page: 1,
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          lowStock: false
         }
-      } catch (axiosError) {
-        clearTimeout(timeoutId);
-        console.error('Error fetching toling products:', axiosError);
-        // Continue to fallback
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API produk toling:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data produk toling berhasil diambil:', response.data.data);
+        setTolingProducts(response.data.data);
+        setTolingIsFromMock(response.data.isFromMock || false);
+        setTolingApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Fallback ke data mock jika API tidak sukses
+        fallbackToMockTolingData('Respons API tidak sukses, menggunakan data sementara');
       }
-      
-      // If we reach here, either the API failed or returned invalid data
-      // Fallback to mock data
-      usedMockData = true;
-      console.log('Falling back to mock toling products data');
-      
-      // Filter mock products to only include toling products
-      const mockTolingProducts = mockProducts.filter(p => p.isToling);
-      
-      // If no toling products in the mockProducts, use a static set
-      const staticTolingProducts = [
-        {
-          id: 'TL001',
-          name: 'Toling Paracetamol Bubuk',
-          description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
-          sku: 'TL-PAR-BUK',
-          category: 'Bahan Baku',
-          categoryColor: '#ef4444', // Red color for this category
-          price: 150000,
-          stock: 3500,
-          unit: 'Gram',
-          location: 'Gudang B-02',
-          expiry: '2025-12-15',
-          supplier: 'PT Kimia Farma',
-          reorderPoint: 1000,
-          image: '/images/products/paracetamol-powder.jpg',
-          isToling: true
-        },
-        {
-          id: 'TL002',
-          name: 'Toling Amoxicillin Bubuk',
-          description: 'Bahan baku Amoxicillin untuk pembuatan obat racikan',
-          sku: 'TL-AMX-BUK',
-          category: 'Bahan Baku',
-          categoryColor: '#f97316', // Orange color for this category
-          price: 180000,
-          stock: 2800,
-          unit: 'Gram',
-          location: 'Gudang B-03',
-          expiry: '2025-11-20',
-          supplier: 'PT Dexa Medica',
-          reorderPoint: 1000,
-          image: '/images/products/amoxicillin-powder.jpg',
-          isToling: true
-        }
-      ];
-      
-      setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : staticTolingProducts);
-    } catch (finalError) {
-      // Absolute last resort - make sure we always have something to display
-      console.error('Critical error in fetchTolingProducts:', finalError);
-      setTolingProducts([{
+    } catch (error) {
+      console.error('Error fetching toling products:', error);
+      // Fallback ke data mock jika terjadi error
+      fallbackToMockTolingData('Gagal terhubung ke server, menggunakan data sementara');
+    } finally {
+      setTolingLoading(false);
+      console.log('State tolingProducts setelah fetch:', tolingProducts);
+    }
+  };
+  
+  // Fungsi helper untuk fallback ke data mock
+  const fallbackToMockTolingData = (message: string) => {
+    setTolingIsFromMock(true);
+    setTolingApiMessage(message);
+    
+    // Filter mock products untuk mendapatkan hanya produk toling
+    const mockTolingProducts = mockProducts.filter(p => p.isToling === true);
+    
+    // Jika tidak ada produk toling di mockProducts, gunakan set statis
+    const staticTolingProducts: Product[] = [
+      {
         id: 'TL001',
         name: 'Toling Paracetamol Bubuk',
         description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
         sku: 'TL-PAR-BUK',
+        categoryId: 'CAT_BHNBAKU', // ID kategori wajib ada
+        dateAdded: new Date(), // Tanggal ditambahkan wajib ada
         category: 'Bahan Baku',
-        categoryColor: '#ef4444', // Red color for this category
+        categoryColor: '#e11d48', // Warna merah untuk kategori ini
         price: 150000,
-        stock: 3500,
+        stockQty: 2500,
+        stock: 2500,
         unit: 'Gram',
-        location: 'Gudang B-02',
-        expiry: '2025-12-15',
+        location: 'Gudang A-12',
+        expiry: '2025-10-15',
         supplier: 'PT Kimia Farma',
-        reorderPoint: 1000,
+        reorderPoint: 800,
         image: '/images/products/paracetamol-powder.jpg',
-        isToling: true
-      }]);
-    } finally {
-      setTolingLoading(false);
-    }
+        imageUrl: '/images/products/paracetamol-powder.jpg',
+        isToling: true,
+        composition: 'Paracetamol murni 98%',
+        purity: '98%',
+        isActive: true,
+        buyPrice: 120000,
+        sellPrice: 150000
+      },
+      {
+        id: 'TL002',
+        name: 'Toling Amoxicillin Bubuk',
+        description: 'Bahan baku Amoxicillin untuk pembuatan obat racikan',
+        sku: 'TL-AMX-BUK',
+        categoryId: 'CAT_BHNBAKU', // ID kategori wajib ada
+        dateAdded: new Date(), // Tanggal ditambahkan wajib ada
+        category: 'Bahan Baku',
+        categoryColor: '#f97316', // Warna oranye untuk kategori ini
+        price: 180000,
+        stockQty: 2800,
+        stock: 2800,
+        unit: 'Gram',
+        location: 'Gudang B-03',
+        expiry: '2025-11-20',
+        supplier: 'PT Dexa Medica',
+        reorderPoint: 1000,
+        image: '/images/products/amoxicillin-powder.jpg',
+        imageUrl: '/images/products/amoxicillin-powder.jpg',
+        isToling: true,
+        composition: 'Amoxicillin murni 99%',
+        purity: '99%',
+        isActive: true,
+        buyPrice: 145000,
+        sellPrice: 180000
+      }
+    ];
+    
+    setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : staticTolingProducts);
   };
 
   const handleAddProduct = async (product: Product) => {
@@ -432,10 +445,10 @@ const ProductsPage: NextPage = () => {
         const rows = products.map(p => [
           p.sku || '',
           p.name,
-          p.categoryId,
-          p.stockQty.toString(),
-          p.buyPrice.toString(),
-          p.sellPrice.toString(),
+          p.categoryId || '',
+          (p.stockQty || 0).toString(),
+          (p.buyPrice || 0).toString(),
+          (p.sellPrice || 0).toString(),
           p.isActive ? 'Aktif' : 'Tidak Aktif'
         ]);
 
@@ -478,10 +491,10 @@ const ProductsPage: NextPage = () => {
             const tableRows = products.map(p => [
               p.sku || '',
               p.name,
-              p.categoryId,
-              p.stockQty.toString(),
-              p.buyPrice.toLocaleString('id-ID'),
-              p.sellPrice.toLocaleString('id-ID'),
+              p.categoryId || '',
+              (p.stockQty || 0).toString(),
+              (p.buyPrice || 0).toLocaleString('id-ID'),
+              (p.sellPrice || 0).toLocaleString('id-ID'),
               p.isActive ? 'Aktif' : 'Tidak Aktif'
             ]);
             
@@ -740,7 +753,7 @@ const ProductsPage: NextPage = () => {
                 if (rows[i].trim() === '') continue;
                 
                 const values = rows[i].split(',');
-                const entry = {};
+                const entry: Record<string, string> = {};
                 
                 for (let j = 0; j < headers.length; j++) {
                   entry[headers[j]] = values[j];
@@ -909,7 +922,7 @@ const ProductsPage: NextPage = () => {
         
         <InventoryStatCard
           title="Stok Minimum"
-          value={products.filter(p => p.minStock > 0).length}
+          value={products.filter(p => (p.minStock || 0) > 0).length}
           icon={<FaInfoCircle className="h-5 w-5" />}
           gradient={true}
         />
@@ -1246,6 +1259,18 @@ const ProductsPage: NextPage = () => {
                     <FaFlask className="mr-1" />
                     {tolingProducts.length} produk
                   </Badge>
+                  {tolingIsFromMock && (
+                    <Badge variant="outline" className="rounded-full bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200">
+                      <FaInfoCircle className="mr-1" />
+                      Data Simulasi
+                    </Badge>
+                  )}
+                  {!tolingIsFromMock && (
+                    <Badge variant="outline" className="rounded-full bg-green-100 text-green-800 hover:bg-green-200 border-green-200">
+                      <FaCheckCircle className="mr-1" />
+                      Data Aktual
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex space-x-2">
                   <Button 
@@ -1279,7 +1304,8 @@ const ProductsPage: NextPage = () => {
                   </DropdownMenu>
                 </div>
               </div>
-
+              
+              {/* Pesan informasi dari API */}
               <TolingProductTable
                 products={tolingProducts}
                 onViewDetail={handleViewDetail}
@@ -1289,6 +1315,9 @@ const ProductsPage: NextPage = () => {
                 }}
                 onDelete={handleDelete}
                 onCreatePurchaseOrder={() => {}}
+                isFromMock={tolingIsFromMock}
+                apiMessage={tolingApiMessage}
+                isLoading={tolingLoading}
               />
             </TabsContent>
           </CardContent>

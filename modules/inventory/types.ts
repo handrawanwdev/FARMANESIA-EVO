@@ -16,6 +16,8 @@ export interface Product {
   brand?: string;
   purchasePrice?: number;
   sellingPrice?: number;
+  buyPrice?: number; // Harga beli (untuk kompatibilitas)
+  sellPrice?: number; // Harga jual (untuk kompatibilitas)
   // Properti pembagi kemasan
   packageInfo?: {
     primaryUnit: string; // Mis: Box
@@ -33,6 +35,21 @@ export interface Product {
   drugClassification?: string;
   requiresPrescription?: boolean;
   storageRequirements?: string;
+  // Properti untuk produk toling
+  isToling?: boolean;           // Flag untuk menandai produk toling
+  stockQty?: number;            // Jumlah stok (untuk kompatibilitas)
+  composition?: string;         // Komposisi produk toling
+  purity?: string;              // Tingkat kemurnian produk toling
+  category?: string;            // Nama kategori (untuk kompatibilitas tampilan tanpa join)
+  categoryColor?: string;       // Warna kategori untuk tampilan
+  stock?: number;               // Jumlah stok (untuk kompatibilitas dengan ExtendedProduct)
+  price?: number;               // Harga (untuk kompatibilitas dengan ExtendedProduct)
+  location?: string;            // Lokasi penyimpanan
+  expiry?: string;              // Tanggal kedaluwarsa dalam format string
+  supplier?: string;            // Nama supplier (untuk kompatibilitas tampilan tanpa join) 
+  reorderPoint?: number;        // Batas minimum stok untuk reorder
+  image?: string;               // URL gambar (kompatibilitas dengan nama field lama)
+  isActive?: boolean;           // Status aktif produk
 }
 
 export interface Stock {

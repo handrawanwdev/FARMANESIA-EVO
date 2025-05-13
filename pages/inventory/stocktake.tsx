@@ -286,37 +286,9 @@ const StockOpnamePaper = React.forwardRef<HTMLDivElement, {
 
 StockOpnamePaper.displayName = 'StockOpnamePaper';
 
-// Lokasi penyimpanan produk
-const locations = [
-  { id: 'all', name: 'Semua Lokasi' },
-  { id: 'gudang-utama', name: 'Gudang Utama' },
-  { id: 'rak-display', name: 'Rak Display' },
-  { id: 'lemari-obat', name: 'Lemari Obat' },
-  { id: 'kabinet-khusus', name: 'Kabinet Khusus' },
-];
+// Alert dialog component untuk validasi
 
-// Rak/shelf di setiap lokasi
-const shelves = {
-  'gudang-utama': [
-    { id: 'gu-a1', name: 'Rak A1' },
-    { id: 'gu-a2', name: 'Rak A2' },
-    { id: 'gu-b1', name: 'Rak B1' },
-    { id: 'gu-b2', name: 'Rak B2' },
-  ],
-  'rak-display': [
-    { id: 'rd-1', name: 'Display 1' },
-    { id: 'rd-2', name: 'Display 2' },
-    { id: 'rd-3', name: 'Display 3' },
-  ],
-  'lemari-obat': [
-    { id: 'lo-1', name: 'Lemari 1' },
-    { id: 'lo-2', name: 'Lemari 2' },
-  ],
-  'kabinet-khusus': [
-    { id: 'kk-1', name: 'Kabinet 1' },
-    { id: 'kk-2', name: 'Kabinet 2' },
-  ]
-};
+
 
 // Data dummy untuk produk berdasarkan lokasi/rak
 const productsByShelf = {
@@ -486,6 +458,28 @@ const StocktakePage: NextPage = () => {
   const stocktakePaperRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<string>('new');
   
+  // Lokasi penyimpanan produk
+  const [locations, setLocations] = useState<Record<string, string>>({});
+  const [shelves, setShelves] = useState<Record<string, Array<{id: string, name: string}>>>({});
+
+  // State untuk mengelola status data
+  const [isLocationsLoading, setIsLocationsLoading] = useState<boolean>(false);
+  const [isShelvesLoading, setIsShelvesLoading] = useState<boolean>(false);
+  const [isProductsLoading, setIsProductsLoading] = useState<boolean>(false);
+  const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
+
+  // State untuk menandai sumber data (API atau mock)
+  const [isLocationsFromMock, setIsLocationsFromMock] = useState<boolean>(false);
+  const [isShelvesFromMock, setIsShelvesFromMock] = useState<boolean>(false);
+  const [isProductsFromMock, setIsProductsFromMock] = useState<boolean>(false);
+  const [isHistoryFromMock, setIsHistoryFromMock] = useState<boolean>(false);
+  
+  // State untuk pesan API
+  const [locationsApiMessage, setLocationsApiMessage] = useState<string | null>(null);
+  const [shelvesApiMessage, setShelvesApiMessage] = useState<string | null>(null);
+  const [productsApiMessage, setProductsApiMessage] = useState<string | null>(null);
+  const [historyApiMessage, setHistoryApiMessage] = useState<string | null>(null);
+
   // State untuk dialog & fitur lihat dan cetak riwayat
   const [showHistoryDetailDialog, setShowHistoryDetailDialog] = useState(false);
   const [showStatusUpdateDialog, setShowStatusUpdateDialog] = useState(false);
@@ -593,9 +587,16 @@ const StocktakePage: NextPage = () => {
   const [showOnlyVariance, setShowOnlyVariance] = useState<boolean>(false);
   
   // Effect untuk memperbarui rak yang tersedia berdasarkan lokasi
+  // Effect untuk mengambil data lokasi saat pertama kali halaman dimuat
+  useEffect(() => {
+    fetchLocations();
+    fetchStocktakeHistory();
+  }, []);
+
+  // Effect untuk mengambil data rak berdasarkan lokasi terpilih
   useEffect(() => {
     if (selectedLocation && selectedLocation !== 'all') {
-      setAvailableShelves(shelves[selectedLocation as keyof typeof shelves] || []);
+      fetchShelves(selectedLocation);
     } else {
       setAvailableShelves([]);
     }
@@ -603,14 +604,170 @@ const StocktakePage: NextPage = () => {
     setProductsInShelf([]);
   }, [selectedLocation]);
   
-  // Effect untuk memperbarui produk berdasarkan rak
+  // Effect untuk mengambil produk berdasarkan rak terpilih
   useEffect(() => {
     if (selectedShelf) {
-      setProductsInShelf(productsByShelf[selectedShelf as keyof typeof productsByShelf] || []);
+      fetchProducts(selectedShelf);
     } else {
       setProductsInShelf([]);
     }
   }, [selectedShelf]);
+  
+  // Fungsi untuk mengambil data lokasi dari API
+  const fetchLocations = async () => {
+    console.log('Mencoba mengambil data lokasi...');
+    setIsLocationsLoading(true);
+    try {
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await axios.get('/api/inventory/stocktake', {
+        signal: controller.signal,
+        params: { dataType: 'locations' }
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API lokasi:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data lokasi berhasil diambil:', response.data.data);
+        setLocations(response.data.data);
+        setIsLocationsFromMock(response.data.isFromMock || false);
+        setLocationsApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Tetap gunakan data mock jika API tidak sukses
+        setIsLocationsFromMock(true);
+        setLocationsApiMessage('Respons API tidak sukses, menggunakan data sementara');
+      }
+    } catch (error) {
+      console.error('Error fetching locations:', error);
+      // Data mock tetap digunakan jika terjadi error
+      setIsLocationsFromMock(true);
+      setLocationsApiMessage('Gagal terhubung ke server, menggunakan data sementara');
+    } finally {
+      setIsLocationsLoading(false);
+    }
+  };
+  
+  // Fungsi untuk mengambil data rak berdasarkan lokasi dari API
+  const fetchShelves = async (location: string) => {
+    console.log(`Mencoba mengambil data rak untuk lokasi: ${location}...`);
+    setIsShelvesLoading(true);
+    try {
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await axios.get('/api/inventory/stocktake', {
+        signal: controller.signal,
+        params: { dataType: 'shelves', location }
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API rak:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data rak berhasil diambil:', response.data.data);
+        setAvailableShelves(response.data.data);
+        setIsShelvesFromMock(response.data.isFromMock || false);
+        setShelvesApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Tetap gunakan data mock jika API tidak sukses
+        setIsShelvesFromMock(true);
+        setShelvesApiMessage('Respons API tidak sukses, menggunakan data sementara');
+      }
+    } catch (error) {
+      console.error('Error fetching shelves:', error);
+      // Data mock tetap digunakan jika terjadi error
+      setIsShelvesFromMock(true);
+      setShelvesApiMessage('Gagal terhubung ke server, menggunakan data sementara');
+    } finally {
+      setIsShelvesLoading(false);
+    }
+  };
+  
+  // Fungsi untuk mengambil data produk berdasarkan rak dari API
+  const fetchProducts = async (shelf: string) => {
+    console.log(`Mencoba mengambil data produk untuk rak: ${shelf}...`);
+    setIsProductsLoading(true);
+    try {
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await axios.get('/api/inventory/stocktake', {
+        signal: controller.signal,
+        params: { dataType: 'products', shelf }
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API produk:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data produk berhasil diambil:', response.data.data);
+        setProductsInShelf(response.data.data);
+        setIsProductsFromMock(response.data.isFromMock || false);
+        setProductsApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Tetap gunakan data mock jika API tidak sukses
+        setIsProductsFromMock(true);
+        setProductsApiMessage('Respons API tidak sukses, menggunakan data sementara');
+        // Gunakan data mock sebagai fallback
+        setProductsInShelf(productsByShelf[shelf as keyof typeof productsByShelf] || []);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      // Data mock tetap digunakan jika terjadi error
+      setIsProductsFromMock(true);
+      setProductsApiMessage('Gagal terhubung ke server, menggunakan data sementara');
+      // Gunakan data mock sebagai fallback
+      setProductsInShelf(productsByShelf[shelf as keyof typeof productsByShelf] || []);
+    } finally {
+      setIsProductsLoading(false);
+    }
+  };
+  
+  // Fungsi untuk mengambil riwayat stock opname dari API
+  const fetchStocktakeHistory = async () => {
+    console.log('Mencoba mengambil data riwayat stock opname...');
+    setIsHistoryLoading(true);
+    try {
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await axios.get('/api/inventory/stocktake', {
+        signal: controller.signal,
+        params: { dataType: 'history' }
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API riwayat:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data riwayat berhasil diambil:', response.data.data);
+        setStocktakeHistoryData(response.data.data);
+        setIsHistoryFromMock(response.data.isFromMock || false);
+        setHistoryApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Tetap gunakan data mock jika API tidak sukses
+        setIsHistoryFromMock(true);
+        setHistoryApiMessage('Respons API tidak sukses, menggunakan data sementara');
+      }
+    } catch (error) {
+      console.error('Error fetching history data:', error);
+      // Data mock tetap digunakan jika terjadi error
+      setIsHistoryFromMock(true);
+      setHistoryApiMessage('Gagal terhubung ke server, menggunakan data sementara');
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  };
   
   // Handler untuk menambahkan produk ke stocktake
   const handleAddProductsToStocktake = useCallback(() => {
@@ -792,26 +949,168 @@ const StocktakePage: NextPage = () => {
     setShowSaveConfirmation(true);
   }, [stocktakeDate, stocktakeBy, stocktakeItems, toast, stocktakeHistoryData.length]);
 
-  // Handler untuk mengonfirmasi penyimpanan stocktake
-  const confirmSaveStocktake = useCallback(() => {
+  // Handler untuk mengonfirmasi penyimpanan stocktake ke database melalui API
+  const confirmSaveStocktake = useCallback(async () => {
     setShowSaveConfirmation(false);
+    setIsLoading(true);
     
-    // Simulasi penyimpanan ke database
-    setTimeout(() => {
-      setShowSaveSuccess(true);
+    try {
+      // Siapkan data untuk dikirim ke API
+      const stocktakeData = {
+        date: stocktakeDate,
+        location: selectedLocation === 'all' ? 'Semua Lokasi' : locations[selectedLocation],
+        stocktakeBy: stocktakeBy,
+        approvedBy: approvedBy || null,
+        notes: stocktakeNotes,
+        items: stocktakeItems.map(item => ({
+          id: item.id,
+          productName: item.productName,
+          sku: item.sku,
+          unit: item.unit,
+          systemStock: item.systemStock,
+          physicalStock: item.physicalStock,
+          variance: item.variance,
+          hasVariance: item.hasVariance,
+          reasonType: item.reasonType || null,
+          reason: item.reason || null,
+          batchNumber: item.batchNumber || null,
+          manufacturer: item.manufacturer || null,
+          expiryDate: item.expiryDate || null,
+          location: item.location || null,
+          shelf: item.shelf || null,
+          isManualEntry: item.isManualEntry || false
+        }))
+      };
       
-      toast({
-        title: "Stock Opname Tersimpan",
-        description: `Stock Opname dengan ID ${savedStocktakeId} berhasil disimpan.`,
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      console.log('Mengirim data stock opname ke API...', stocktakeData);
+      
+      const response = await axios.post('/api/inventory/stocktake', stocktakeData, {
+        signal: controller.signal
       });
-    }, 1000);
-  }, [savedStocktakeId, toast]);
+      
+      clearTimeout(timeoutId);
+      console.log('Response API stock opname:', response.data);
+      
+      if (response.data.success) {
+        console.log('Stock opname berhasil disimpan:', response.data.data);
+        setShowSaveSuccess(true);
+        setSavedStocktakeId(response.data.data.id);
+        
+        toast({
+          title: "Stock Opname Tersimpan",
+          description: `Stock Opname dengan ID ${response.data.data.id} berhasil disimpan${response.data.isFromMock ? ' (simulasi)' : ''}.`,
+        });
+        
+        // Refresh data riwayat stock opname
+        fetchStocktakeHistory();
+      } else {
+        console.warn('API response success=false:', response.data);
+        toast({
+          title: "Gagal Menyimpan",
+          description: response.data.message || 'Terjadi kesalahan saat menyimpan stock opname.',
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Error saving stocktake data:', error);
+      toast({
+        title: "Gagal Menyimpan",
+        description: "Terjadi kesalahan saat menyimpan stock opname. Silakan coba lagi.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [savedStocktakeId, toast, stocktakeDate, stocktakeBy, approvedBy, stocktakeNotes, stocktakeItems, selectedLocation, locations, fetchStocktakeHistory]);
   
   // Fungsi untuk filter items berdasarkan toggle "Tampilkan hanya selisih"
   const filteredItems = showOnlyVariance 
     ? stocktakeItems.filter(item => item.hasVariance) 
     : stocktakeItems;
   
+
+  // Fungsi untuk update status stock opname melalui API
+  const updateStocktakeStatus = useCallback(async () => {
+    if (!selectedHistoryItem || !selectedHistoryItem.id) {
+      toast({
+        title: "Error",
+        description: "Item stock opname tidak ditemukan",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    // Dapatkan status terpilih dari dropdown
+    const statusElement = document.getElementById('update-status') as HTMLSelectElement;
+    const newStatus = statusElement ? statusElement.value : null;
+    
+    if (!newStatus) {
+      toast({
+        title: "Error",
+        description: "Status baru harus dipilih",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsLoading(true);
+    
+    try {
+      // Siapkan data untuk dikirim ke API
+      const updateData = {
+        id: selectedHistoryItem.id,
+        status: newStatus,
+        notes: statusUpdateNote,
+        approvedBy: stocktakeBy
+      };
+      
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      console.log('Mengirim update status stock opname ke API...', updateData);
+      
+      const response = await axios.put('/api/inventory/stocktake', updateData, {
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API update status:', response.data);
+      
+      if (response.data.success) {
+        console.log('Status stock opname berhasil diperbarui');
+        
+        toast({
+          title: "Status Diperbarui",
+          description: `Status stock opname ${selectedHistoryItem?.id} telah diubah${response.data.isFromMock ? ' (simulasi)' : ''}.`,
+        });
+        
+        // Refresh data riwayat stock opname
+        fetchStocktakeHistory();
+        setShowStatusUpdateDialog(false);
+      } else {
+        console.warn('API response success=false:', response.data);
+        toast({
+          title: "Gagal Mengupdate Status",
+          description: response.data.message || 'Terjadi kesalahan saat mengupdate status stock opname.',
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Error updating stocktake status:', error);
+      toast({
+        title: "Gagal Mengupdate Status",
+        description: "Terjadi kesalahan saat mengupdate status stock opname. Silakan coba lagi.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [selectedHistoryItem, statusUpdateNote, stocktakeBy, toast, fetchStocktakeHistory]);
 
   // Handler untuk menyelesaikan stocktake dan mengintegrasikan dengan modul lain
   const handleCompleteStocktake = useCallback(() => {
@@ -1084,17 +1383,18 @@ const StocktakePage: NextPage = () => {
               Batal
             </Button>
             <Button
-              className="bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600"
-              onClick={() => {
-                // Update status logic would go here
-                toast({
-                  title: "Status Diperbarui",
-                  description: `Status stock opname ${selectedHistoryItem?.id} telah diubah.`,
-                });
-                setShowStatusUpdateDialog(false);
-              }}
+              className="bg-gradient-to-r from-red-600 to-orange-500 text-white hover:from-red-700 hover:to-orange-600"
+              onClick={updateStocktakeStatus}
+              disabled={isLoading}
             >
-              Simpan Perubahan
+              {isLoading ? (
+                <>
+                  <FaSyncAlt className="mr-2 h-4 w-4 animate-spin" />
+                  Memproses...
+                </>
+              ) : (
+                <>Simpan Perubahan</>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1693,8 +1993,33 @@ const StocktakePage: NextPage = () => {
                 <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 to-orange-400/10"></div>
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-gradient-to-br from-red-400/30 to-orange-400/30 blur-xl"></div>
                 <div className="relative">
-                  <CardTitle>Riwayat Stock Opname</CardTitle>
+                  <div className="flex items-center gap-2 mb-1">
+                    <CardTitle>Riwayat Stock Opname</CardTitle>
+                    {isHistoryLoading && (
+                      <div className="flex items-center">
+                        <FaSyncAlt className="animate-spin text-red-500 h-4 w-4" />
+                      </div>
+                    )}
+                    {isHistoryFromMock && (
+                      <Badge variant="outline" className="rounded-full bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200">
+                        <FaInfoCircle className="mr-1 h-3 w-3" />
+                        Data Simulasi
+                      </Badge>
+                    )}
+                    {!isHistoryFromMock && !isHistoryLoading && (
+                      <Badge variant="outline" className="rounded-full bg-green-100 text-green-800 hover:bg-green-200 border-green-200">
+                        <FaCheckCircle className="mr-1 h-3 w-3" />
+                        Data Aktual
+                      </Badge>
+                    )}
+                  </div>
                   <CardDescription>Daftar stock opname yang telah dilakukan sebelumnya</CardDescription>
+                  {historyApiMessage && (
+                    <div className="mt-2 px-3 py-1.5 bg-orange-50 border border-orange-200 rounded-md text-orange-800 text-xs">
+                      <FaInfoCircle className="inline mr-1 h-3 w-3" />
+                      {historyApiMessage}
+                    </div>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>

@@ -4,6 +4,8 @@ import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/
 import { ApiError } from '@/middleware/error-handler';
 import sequelize from '@/lib/db';
 import logger from '@/lib/logger';
+import productAdapter from '@/lib/adapters/product-adapter';
+// Using product adapter for consistent backend-frontend integration
 
 // Handle potential Sequelize import issues
 let Sequelize: any;
@@ -119,12 +121,12 @@ const staticMockTolingProducts = [
 ];
 
 // Menggunakan data generator untuk konsistensi dengan skema warna red-orange (#ef4444, #f97316)
-const getMockTolingProducts = (tenantId: string = 'default-tenant') => {
+const getMockTolingProducts = (tenantId: string = 'default-tenant', count: number = 10) => {
   try {
     // Safely check if DummyDataGenerator is available
     if (typeof DummyDataGenerator !== 'function') {
       logger.warn('DummyDataGenerator is not a constructor, using static mock data');
-      return staticMockTolingProducts;
+      return enhanceStaticMockData(staticMockTolingProducts);
     }
     
     const generator = new DummyDataGenerator(tenantId);
@@ -132,42 +134,101 @@ const getMockTolingProducts = (tenantId: string = 'default-tenant') => {
     // Check if generator is properly initialized
     if (!generator || typeof generator.generateProducts !== 'function') {
       logger.warn('DummyDataGenerator missing generateProducts method');
-      return staticMockTolingProducts;
+      return enhanceStaticMockData(staticMockTolingProducts);
     }
     
-    // Membuat 8 produk toling menggunakan generator dengan safe try/catch
+    // Generate toling products with robust error handling
     let products;
     try {
-      products = generator.generateProducts(8);
+      products = generator.generateProducts(count);
       if (!Array.isArray(products) || products.length === 0) {
         logger.warn('Generated products is not an array or is empty');
-        return staticMockTolingProducts;
+        return enhanceStaticMockData(staticMockTolingProducts);
       }
     } catch (genError) {
-      logger.error('Error calling generateProducts:', genError);
-      return staticMockTolingProducts;
+      logger.error('Error calling generateProducts:', { error: genError instanceof Error ? genError.message : String(genError) });
+      return enhanceStaticMockData(staticMockTolingProducts);
     }
     
-    // Mengubah data supaya menjadi produk toling dengan safe operation
+    // Transform to toling products with consistent red-orange scheme
     try {
-      return products.map((product, index) => ({
-        ...product,
-        id: `TL${(index + 1).toString().padStart(3, '0')}`,
-        sku: `TL-${product.sku || 'UNKNOWN'}`,
-        category: 'Bahan Baku',
-        categoryColor: '#ef4444', // Ensuring red color for consistency
-        isToling: true,
-        composition: `100% ${(product.name || '').split(' ')[1] || 'Bahan Aktif'}`,
-        purity: `${(95 + Math.random() * 5).toFixed(1)}%`,
-        usageInstructions: `Gunakan untuk pembuatan racikan ${product.category || 'farmasi'}`
-      }));
+      const categories = ['Bahan Baku', 'Bahan Aktif', 'Bahan Tambahan', 'Kemasan'];
+      const categoryColors = ['#ef4444', '#f97316', '#f59e0b', '#d97706']; // Red, orange, amber variations
+      
+      return products.map((product, index) => {
+        // Ensure each product has a categoryIndex within bounds
+        const categoryIndex = index % categories.length;
+        
+        // Extract product name parts safely
+        const nameParts = (product.name || 'Produk Toling').split(' ');
+        const baseName = nameParts.length > 1 ? nameParts[1] : 'Bahan';
+        
+        // Generate a realistic purity value (95-99.9%)
+        const purity = (95 + (Math.random() * 4.9)).toFixed(1);
+        
+        // Calculate realistic price based on purity
+        const purityFactor = Number(purity) / 100;
+        const basePrice = product.price || 100000;
+        const adjustedPrice = Math.round(basePrice * (0.8 + purityFactor * 0.4));
+        
+        return {
+          ...product,
+          id: `TL${(index + 1).toString().padStart(3, '0')}`,
+          name: product.name ? `Toling ${product.name}` : `Toling Bahan ${index + 1}`,
+          sku: `TL-${product.sku || `BAH${(index + 1).toString().padStart(3, '0')}`}`,
+          category: categories[categoryIndex],
+          categoryColor: categoryColors[categoryIndex],
+          price: adjustedPrice,
+          isToling: true,
+          composition: `${purity}% ${baseName}`,
+          purity: `${purity}%`,
+          usageInstructions: `Gunakan untuk pembuatan racikan ${product.category || categories[categoryIndex].toLowerCase()}`,
+          reorderPoint: Math.round((product.stock || 1000) * 0.3), // Set reorder point to 30% of stock
+          supplier: product.supplier || 'PT Kimia Farma',
+          expiry: formatExpiryDate(new Date(), Math.floor(180 + Math.random() * 540)) // 6-24 months
+        };
+      });
     } catch (mapError) {
-      logger.error('Error mapping products to toling format:', mapError);
-      return staticMockTolingProducts;
+      logger.error('Error mapping products to toling format:', { error: mapError instanceof Error ? mapError.message : String(mapError) });
+      return enhanceStaticMockData(staticMockTolingProducts);
     }
   } catch (err) {
-    logger.error('Error generating mock toling products:', err);
+    logger.error('Error generating mock toling products:', { error: err instanceof Error ? err.message : String(err) });
+    return enhanceStaticMockData(staticMockTolingProducts);
+  }
+};
+
+// Enhanced static mock data with consistent formatting
+const enhanceStaticMockData = (data: any[]) => {
+  try {
+    if (!Array.isArray(data) || data.length === 0) {
+      return staticMockTolingProducts; 
+    }
+    
+    return data.map((item, index) => ({
+      ...item,
+      id: item.id || `TL${(index + 1).toString().padStart(3, '0')}`,
+      category: item.category || 'Bahan Baku',
+      categoryColor: item.categoryColor || (index % 2 === 0 ? '#ef4444' : '#f97316'), // Alternate red-orange
+      isToling: true,
+      composition: item.composition || `100% Bahan Farmasi`,
+      purity: item.purity || `${(95 + Math.random() * 5).toFixed(1)}%`,
+    }));
+  } catch (err) {
+    logger.error('Error enhancing static mock data:', { error: err instanceof Error ? err.message : String(err) });
     return staticMockTolingProducts;
+  }
+};
+
+// Helper to format expiry date string
+const formatExpiryDate = (date: Date, daysToAdd: number): string => {
+  try {
+    const expiryDate = new Date(date);
+    expiryDate.setDate(expiryDate.getDate() + daysToAdd);
+    return expiryDate.toISOString().split('T')[0]; // Format as YYYY-MM-DD
+  } catch (err) {
+    logger.error('Error formatting expiry date:', { error: err instanceof Error ? err.message : String(err) });
+    return new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   }
 };
 
@@ -229,126 +290,137 @@ async function handler(
  * GET - get all toling products with filtering and pagination
  */
 async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
+  const startTime = Date.now();
+  const requestId = `toling-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+  
   try {
-    // Main try block for handling the entire function
-    const params = parseQueryParams(req.query, querySchema);
+    logger.info(`[${requestId}] Getting toling products with query parameters`, { query: req.query });
     
-    // Attempt to fetch from database first
-    let dbResults;
-    try {
-      dbResults = await fetchTolingProductsFromDatabase(context, params);
-    } catch (dbErr) {
-      logger.error('Error fetching toling products from database:', dbErr);
-      dbResults = null;
-    }
+    // Parse query parameters to correct types with enhanced type safety
+    const filters = parseQueryParams(req.query, querySchema) as Record<string, any>;
     
-    if (dbResults) {
-      return success(res, {
-        message: 'Toling products retrieved successfully',
-        data: dbResults.products,
-        meta: {
-          total: dbResults.total,
-          page: dbResults.page,
-          limit: dbResults.limit,
-          totalPages: dbResults.totalPages,
-          isFromMock: false
-        }
-      });
-    } else {
-      // Fall back to mock data if no database results
-      const mockData = getMockTolingProducts(user?.tenantId);
-      logger.info('Using mock data for toling products');
-      
-      // Apply filters to mock data (simplified version of filtering)
-      let filteredProducts = mockData;
-      
-      if (params.search) {
-        const searchLower = params.search.toLowerCase();
-        filteredProducts = filteredProducts.filter(p => 
-          p.name.toLowerCase().includes(searchLower) || 
-          (p.sku && p.sku.toLowerCase().includes(searchLower)) ||
-          (p.description && p.description.toLowerCase().includes(searchLower))
-        );
-      }
-      
-      // Apply pagination to mock data
-      const page = parseInt(params.page as string || '1');
-      const limit = parseInt(params.limit as string || '20');
-      const startIndex = (page - 1) * limit;
-      const endIndex = startIndex + limit;
-      const paginatedProducts = filteredProducts.slice(startIndex, endIndex);
-      
-      return success(res, {
-        message: 'Toling products retrieved from mock data',
-        data: paginatedProducts,
-        meta: {
-          total: filteredProducts.length,
-          page: page,
-          limit: limit,
-          totalPages: Math.ceil(filteredProducts.length / limit),
-          isFromMock: true
-        }
-      });
-    }
-  } catch (primaryError) {
-    // First level fallback - try to use mock data
-    logger.error('Error getting toling products:', primaryError);
+    // Set default values for pagination to ensure consistency
+    const page = Math.max(1, parseInt(filters.page as string || '1'));
+    const limit = Math.min(100, Math.max(1, parseInt(filters.limit as string || '20'))); // Ensure reasonable limit
     
-    try {
-      // Second try block - attempt to use generated mock data
-      const mockData = getMockTolingProducts(user?.tenantId || 'default');
-      logger.info('Using mock data as error fallback for toling products');
-      
-      return success(res, {
-        message: 'Toling products retrieved from mock data (error fallback)',
-        data: mockData.slice(0, 20),
-        meta: {
-          total: mockData.length,
-          page: 1,
-          limit: 20,
-          totalPages: Math.ceil(mockData.length / 20),
+    // Define timeout for database operations
+    const timeoutMs = 10000; // 10 seconds timeout for better reliability
+    const dbTimeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Database operation timed out')), timeoutMs);
+    });
+    
+    // Race between actual DB operation and timeout
+    const resultPromise = productAdapter.getTolingProducts({
+      search: (filters.search as string || '').trim(),
+      category: (filters.category as string || '').trim(),
+      lowStock: filters.lowStock === true || filters.lowStock === 'true',
+      page,
+      limit,
+      sortBy: (filters.sortBy as string || 'name').trim(),
+      sortOrder: ((filters.sortOrder as string || 'ASC').toUpperCase() as 'ASC' | 'DESC'),
+      supplierId: (filters.supplierId as string || '').trim(),
+      shelfPositionId: (filters.shelfPositionId as string || '').trim()
+    }, user?.tenantId);
+    
+    // Wait for either result or timeout
+    const result = await Promise.race([resultPromise, dbTimeoutPromise])
+      .catch(error => {
+        logger.warn(`[${requestId}] Database operation error or timeout:`, error);
+        // Create fallback response with enhanced mock data
+        const mockCount = limit;
+        const mockData = getMockTolingProducts(user?.tenantId, mockCount);
+        
+        return {
+          products: mockData,
+          total: mockData.length * 3, // Simulate more data available
+          page,
+          limit,
+          totalPages: Math.ceil((mockData.length * 3) / limit),
           isFromMock: true,
-          hasError: true
-        }
-      });
-    } catch (secondaryError) {
-      // Second level fallback - use static mock data
-      logger.error('Failed to get mock toling products:', secondaryError);
-      
-      try {
-        // Last resort - use hardcoded static data
-        return success(res, {
-          message: 'Minimal toling products returned (emergency fallback)',
-          data: staticMockTolingProducts.slice(0, 3),
-          meta: {
-            total: 3,
-            page: 1,
-            limit: 20,
-            totalPages: 1,
-            isFromMock: true,
-            isEmergencyFallback: true
-          }
-        });
-      } catch (finalError) {
-        // Absolute final error handler - guaranteed to return something
-        logger.error('Critical error in toling products API:', finalError);
-        return success(res, {
-          message: 'Emergency fallback toling products',
-          data: [staticMockTolingProducts[0]],
-          meta: {
-            total: 1,
-            page: 1,
-            limit: 20,
-            totalPages: 1,
-            isFromMock: true,
-            isEmergencyFallback: true
-          }
-        });
-      }
+          message: error.message || 'Database operation failed, using fallback data'
+        };
+      }) as any;
+    
+    // Log the data source for monitoring and analytics
+    if (result.isFromMock) {
+      logger.info(`[${requestId}] Returning mock toling product data`);
+    } else {
+      logger.info(`[${requestId}] Returning ${result.products.length} toling products from database`);
     }
+    
+    // Process products to ensure consistent format and color scheme
+    const formattedProducts = result.products.map((product: any) => {
+      // Define fallback category colors if missing
+      let categoryColor = product.categoryColor;
+      if (!categoryColor) {
+        // Match category to specific color in red-orange palette
+        if (product.category === 'Bahan Baku') categoryColor = '#ef4444';
+        else if (product.category === 'Bahan Aktif') categoryColor = '#f97316';
+        else if (product.category === 'Bahan Tambahan') categoryColor = '#f59e0b';
+        else if (product.category === 'Kemasan') categoryColor = '#d97706';
+        else categoryColor = '#ef4444'; // Default red
+      }
+      
+      return {
+        ...product,
+        categoryColor,
+        isToling: true, // Ensure all products are marked as toling
+        // Add useful default fields if missing
+        composition: product.composition || `100% ${product.name?.split(' ')[1] || 'Bahan Aktif'}`,
+        purity: product.purity || '98.0%',
+        // Ensure critical fields exist
+        id: product.id || `TL${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
+        name: product.name || 'Produk Toling',
+        sku: product.sku || `TL-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
+        stock: product.stock || 0,
+        price: product.price || 0,
+        unit: product.unit || 'Gram'
+      };
+    });
+    
+    // Performance tracking
+    const requestDuration = Date.now() - startTime;
+    logger.info(`[${requestId}] Request completed in ${requestDuration}ms`);
+    
+    // Return success with comprehensive metadata
+    return success(res, {
+      message: result.message || `Toling products retrieved successfully${result.isFromMock ? ' (from mock data)' : ''}`,
+      data: formattedProducts,
+      meta: {
+        total: result.total || formattedProducts.length,
+        page: result.page || page,
+        limit: result.limit || limit,
+        totalPages: result.totalPages || Math.ceil((result.total || formattedProducts.length) / (result.limit || limit)),
+        isFromMock: result.isFromMock || false,
+        responseTime: requestDuration,
+        requestId
+      }
+    });
+  } catch (err: any) {
+    const requestDuration = Date.now() - startTime;
+    logger.error(`[${requestId}] Critical error in toling products API after ${requestDuration}ms:`, { error: err instanceof Error ? err.message : String(err) });
+    
+    // Generate enhanced emergency fallback data
+    const fallbackData = enhanceStaticMockData(staticMockTolingProducts);
+    
+    // Always return a valid response even in catastrophic failure
+    return success(res, {
+      message: 'Emergency fallback toling products data',
+      data: fallbackData,
+      meta: {
+        total: fallbackData.length,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        isFromMock: true,
+        emergency: true,
+        responseTime: requestDuration,
+        requestId,
+        error: err.message || 'Unknown error'
+      }
+    });
   }
 }
-
 /**
  * POST - create a new toling product
  */
@@ -379,7 +451,7 @@ async function createTolingProduct(req: NextApiRequest, res: NextApiResponse, co
       data: newProduct
     });
   } catch (err: any) {
-    logger.error('Error creating toling product:', err);
+    logger.error('Error creating toling product:', { error: err instanceof Error ? err.message : String(err) });
     return error(res, err?.message || 'Terjadi kesalahan saat menambahkan produk toling', err?.statusCode || 500);
   }
 }
@@ -419,7 +491,7 @@ async function updateTolingProduct(req: NextApiRequest, res: NextApiResponse, co
       data: updatedProduct
     });
   } catch (err: any) {
-    logger.error('Error updating toling product:', err);
+    logger.error('Error updating toling product:', { error: err instanceof Error ? err.message : String(err) });
     return error(res, err?.message || 'Terjadi kesalahan saat memperbarui produk toling', err?.statusCode || 500);
   }
 }
@@ -448,7 +520,7 @@ async function deleteTolingProduct(req: NextApiRequest, res: NextApiResponse, co
       data: { id }
     });
   } catch (err: any) {
-    logger.error('Error deleting toling product:', err);
+    logger.error('Error deleting toling product:', { error: err instanceof Error ? err.message : String(err) });
     return error(res, err?.message || 'Terjadi kesalahan saat menghapus produk toling', err?.statusCode || 500);
   }
 }
@@ -592,7 +664,7 @@ async function fetchTolingProductsFromDatabase(context: ApiContext, params: Reco
           timeoutPromise
         ]);
       } catch (queryError) {
-        logger.error('Database query failed:', queryError);
+        logger.error('Database query failed:', { error: queryError instanceof Error ? queryError.message : String(queryError) });
         return null;
       }
       
@@ -643,11 +715,11 @@ async function fetchTolingProductsFromDatabase(context: ApiContext, params: Reco
         isFromMock: false
       };
     } catch (err) {
-      logger.error('Database query failed for toling products:', err);
+      logger.error('Database query failed for toling products:', { error: err instanceof Error ? err.message : String(err) });
       return null;
     }
   } catch (err) {
-    logger.error('Error fetching toling products from database:', err);
+    logger.error('Error fetching toling products from database:', { error: err instanceof Error ? err.message : String(err) });
     return null;
   }
 }
@@ -679,7 +751,7 @@ async function createTolingProductInDatabase(context: ApiContext, productData: a
       isToling: true
     };
   } catch (err) {
-    logger.error('Error creating toling product in database:', err);
+    logger.error('Error creating toling product in database:', { error: err instanceof Error ? err.message : String(err) });
     throw new ApiError(500, 'Gagal membuat produk toling di database', 'DATABASE_ERROR');
   }
 }
@@ -740,7 +812,7 @@ async function updateTolingProductInDatabase(context: ApiContext, id: string, pr
       isToling: true
     };
   } catch (err) {
-    logger.error('Error updating toling product in database:', err);
+    logger.error('Error updating toling product in database:', { error: err instanceof Error ? err.message : String(err) });
     throw new ApiError(500, 'Gagal memperbarui produk toling di database', 'DATABASE_ERROR');
   }
 }
@@ -770,7 +842,7 @@ async function deleteTolingProductFromDatabase(context: ApiContext, id: string) 
     
     return updated > 0;
   } catch (err) {
-    logger.error('Error deleting toling product from database:', err);
+    logger.error('Error deleting toling product from database:', { error: err instanceof Error ? err.message : String(err) });
     throw new ApiError(500, 'Gagal menghapus produk toling dari database', 'DATABASE_ERROR');
   }
 }
