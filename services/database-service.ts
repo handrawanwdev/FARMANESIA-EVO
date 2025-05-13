@@ -25,7 +25,7 @@ export class DatabaseService {
   private client: SupabaseClient | null = null;
   private schema: string = 'public';
   private tenantId: string | null = null;
-  private isInitialized: boolean = false;
+  public isInitialized: boolean = false;
 
   /**
    * Private constructor (use getInstance for singleton)

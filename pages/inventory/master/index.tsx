@@ -365,6 +365,44 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
     }
   };
   
+  // Fungsi untuk mengambil data bentuk sediaan dari API
+  const fetchDosageForms = async () => {
+    console.log('Mencoba mengambil data bentuk sediaan...');
+    setIsDosageFormLoading(true);
+    try {
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await axios.get('/api/inventory/dosage-forms', {
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API bentuk sediaan:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data bentuk sediaan berhasil diambil:', response.data.data);
+        setDosageForms(response.data.data);
+        setIsDosageFormFromMock(response.data.isFromMock || false);
+        setDosageFormApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Tetap gunakan data mock jika API tidak sukses
+        setIsDosageFormFromMock(true);
+        setDosageFormApiMessage('Respons API tidak sukses, menggunakan data sementara');
+      }
+    } catch (error) {
+      console.error('Error fetching dosage forms:', error);
+      // Data mock tetap digunakan jika terjadi error
+      setIsDosageFormFromMock(true);
+      setDosageFormApiMessage('Gagal terhubung ke server, menggunakan data sementara');
+    } finally {
+      setIsDosageFormLoading(false);
+      console.log('State dosageForms setelah fetch:', dosageForms);
+    }
+  };
+  
   // Fungsi untuk menambah rak/posisi baru
   const handleAddShelfPosition = async () => {
     if (!newShelfPosition.code.trim() || !newShelfPosition.shelfName.trim()) {
@@ -665,21 +703,39 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
   
   // Fetch price groups from API
   const fetchPriceGroups = async () => {
+    console.log('Mencoba mengambil data group harga...');
+    setIsPriceGroupLoading(true);
     try {
-      setIsPriceGroupLoading(true);
-      const response = await axios.get('/api/inventory/price-groups');
-      setPriceGroups(response.data.data);
-      setIsPriceGroupFromMock(response.data.isFromMock);
-      setPriceGroupApiMessage(response.data.message);
+      // Gunakan AbortController untuk timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await axios.get('/api/inventory/price-groups', {
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      console.log('Response API group harga:', response.data);
+      
+      if (response.data.success) {
+        console.log('Data group harga berhasil diambil:', response.data.data);
+        setPriceGroups(response.data.data);
+        setIsPriceGroupFromMock(response.data.isFromMock || false);
+        setPriceGroupApiMessage(response.data.message || null);
+      } else {
+        console.warn('API response success=false:', response.data);
+        // Tetap gunakan data mock jika API tidak sukses
+        setIsPriceGroupFromMock(true);
+        setPriceGroupApiMessage('Respons API tidak sukses, menggunakan data sementara');
+      }
     } catch (error) {
       console.error('Error fetching price groups:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal mengambil data group harga',
-        variant: 'destructive',
-      });
+      // Data mock tetap digunakan jika terjadi error
+      setIsPriceGroupFromMock(true);
+      setPriceGroupApiMessage('Gagal terhubung ke server, menggunakan data sementara');
     } finally {
       setIsPriceGroupLoading(false);
+      console.log('State priceGroups setelah fetch:', priceGroups);
     }
   };
   

@@ -8,8 +8,10 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { authenticateUser, isAuthorized } from '../../../middleware/auth';
 import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
 import { ApiError } from '@/middleware/error-handler';
-import { v4 as uuidv4 } from 'uuid';
+import sequelize from '@/lib/db';
 import logger from '@/lib/logger';
+import productAdapter from '@/lib/adapters/product-adapter';
+import { v4 as uuidv4 } from 'uuid';
 import { Op } from 'sequelize';
 
 // Import database client
@@ -125,43 +127,47 @@ async function handler(
  */
 async function getProducts(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
   try {
-    logger.info('Getting products with query:', req.query);
+    logger.info('Getting products with query parameters');
     
-    // Parse query parameters to correct types
-    const filters = parseQueryParams(req.query, querySchema) as ProductFilters;
+    // Parse query parameters to correct types using type assertion for safety
+    const filters = parseQueryParams(req.query, querySchema) as Record<string, any>;
     
-    // Variables for tracking data source and result
-    let dbResult: ProductSearchResult | null = null;
-    let isFromMock = false;
+    // Use our new product adapter to get products with proper error handling
+    const result = await productAdapter.getProducts({
+      search: filters.search as string,
+      category: filters.category as string,
+      lowStock: filters.lowStock === 'true',
+      page: parseInt(filters.page as string || '1'),
+      limit: parseInt(filters.limit as string || '20'),
+      sortBy: filters.sortBy as string,
+      sortOrder: (filters.sortOrder as string || 'ASC') as 'ASC' | 'DESC',
+      supplierId: filters.supplierId as string,
+      shelfPositionId: filters.shelfPositionId as string
+    }, user?.tenantId);
     
-    try {
-      // Attempt to get products from database
-      dbResult = await getProductsFromDatabase(user?.tenantId, filters);
-      
-      if (!dbResult) {
-        // Database returned no results, fall back to mock data
-        logger.warn('No products found in database, using mock data');
-        isFromMock = true;
-        dbResult = getMockProductsResult(filters);
-      }
-    } catch (dbError) {
-      // Database error occurred, log and fall back to mock data
-      logger.error('Error fetching products from database:', dbError);
-      isFromMock = true;
-      dbResult = getMockProductsResult(filters);
+    // Log the data source for monitoring
+    if (result.isFromMock) {
+      logger.info('Returning mock product data');
+    } else {
+      logger.info(`Returning ${result.products.length} products from database`);
     }
     
-    logger.info(`Retrieved ${dbResult?.products.length || 0} products ${isFromMock ? 'from mock data' : 'from database'}`);
+    // Return formatted response with proper red-orange color scheme consistency
+    const formattedProducts = result.products.map(product => ({
+      ...product,
+      // Ensure consistent red-orange color scheme
+      categoryColor: product.categoryColor || '#ef4444'
+    }));
     
     return success(res, {
-      message: `Products retrieved successfully${isFromMock ? ' (using mock data)' : ''}`,
-      data: dbResult?.products || [],
+      message: `Products retrieved successfully${result.isFromMock ? ' (from mock data)' : ''}`,
+      data: formattedProducts,
       meta: {
-        total: dbResult?.total || 0,
-        page: dbResult?.page || 1,
-        limit: dbResult?.limit || 20,
-        totalPages: dbResult?.totalPages || 0,
-        isFromMock: isFromMock
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        totalPages: result.totalPages,
+        isFromMock: result.isFromMock
       }
     });
   } catch (err: any) {

@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { NextPage } from "next";
 import Head from 'next/head';
+import axios from 'axios';
+import { ExpiryItem, OrderHistory, fetchExpiryData, fetchOrderHistory, processExpiryAction } from '@/lib/adapters/expiry-adapter';
+import { generateMockExpiryData, generateOrderHistory } from '@/lib/mock/expiry-mock-data';
 import InventoryLayout from "@/components/layouts/inventory-layout";
 import { 
   Card, 
@@ -49,257 +52,87 @@ import {
   FaTag,
   FaFileExport,
   FaCheck,
-  FaExclamationTriangle,
-  FaExclamationCircle,
-  FaDownload,
-  FaCheckCircle,
-  FaTimesCircle,
-  FaUserAlt,
-  FaCalendarAlt,
-  FaBoxOpen,
-  FaWarehouse,
-  FaHistory,
-  FaThList,
-  FaInfoCircle,
-  FaClipboardList,
-  FaHome,
-  FaTruck,
   FaExchangeAlt,
-  FaChartBar,
-  FaArrowRight,
   FaFileAlt,
+  FaExclamationCircle,
+  FaExclamationTriangle,
+  FaCheckCircle,
+  FaHome,
+  FaBoxOpen,
+  FaClipboardList,
+  FaTruck,
+  FaChartBar,
   FaCapsules,
   FaFlask,
-  FaMicroscope
+  FaInfoCircle,
+  FaTrashAlt
 } from "react-icons/fa";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
-  Toast,
-  ToastAction,
-  ToastDescription,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-} from "@/components/ui/toast";
-import { useToast } from "@/components/ui/use-toast"; 
-import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Toaster } from "@/components/ui/toaster"; 
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
-
-// Helper function to format currency
-const formatRupiah = (amount: number) => {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0
-  }).format(amount);
-};
-
-// Helper function to calculate days between dates
-const getDaysBetween = (date1: Date, date2: Date) => {
-  const timeDiff = Math.abs(date2.getTime() - date1.getTime());
-  return Math.ceil(timeDiff / (1000 * 3600 * 24));
-};
-
-// Interface for expiry item
-export interface ExpiryItem {
-  id: string;
-  productId: string;
-  productName: string;
-  sku: string;
-  batchNumber: string;
-  expiryDate: Date;
-  daysRemaining: number;
-  currentStock: number;
-  value: number;
-  status: "expired" | "critical" | "warning" | "good";
-  // Additional fields for export functionality
-  category: string;
-  quantity: number;
-  location: string;
-  supplier: string;
-  costPrice: number;
-}
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/components/ui/use-toast";
 
 // Expiry status thresholds in days
 const EXPIRED = 0;
 const CRITICAL = 30;  // Less than 30 days
 const WARNING = 90;   // Less than 90 days
 
-// Generate mock expiry data
-const generateMockExpiryData = (): ExpiryItem[] => {
-  const today = new Date();
-  
-  return [
-    {
-      id: "1",
-      productId: "1",
-      productName: "Paracetamol 500mg",
-      sku: "MED001",
-      batchNumber: "B12345",
-      expiryDate: new Date(today.getFullYear(), today.getMonth() + 1, 15),
-      daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 1, 15)),
-      currentStock: 150,
-      value: 1125000, // 150 * 7500
-      status: "warning",
-      // Additional properties for export
-      category: "Analgesik",
-      quantity: 150,
-      location: "Rak A1",
-      supplier: "PT Kimia Farma",
-      costPrice: 7500
-    },
-    {
-      id: "2",
-      productId: "2",
-      productName: "Amoxicillin 500mg",
-      sku: "MED002",
-      batchNumber: "B22456",
-      expiryDate: new Date(today.getFullYear(), today.getMonth() - 1, 5),
-      daysRemaining: -getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() - 1, 5)),
-      currentStock: 50,
-      value: 600000, // 50 * 12000
-      status: "expired",
-      // Additional properties for export
-      category: "Antibiotik",
-      quantity: 50,
-      location: "Rak B2",
-      supplier: "PT Kalbe Farma",
-      costPrice: 12000
-    },
-    {
-      id: "3",
-      productId: "3",
-      productName: "Vitamin C 1000mg",
-      sku: "VIT001",
-      batchNumber: "B38765",
-      expiryDate: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 20),
-      daysRemaining: 20,
-      currentStock: 75,
-      value: 525000, // 75 * 7000
-      status: "critical",
-      // Additional properties for export
-      category: "Vitamin & Supplement",
-      quantity: 75,
-      location: "Rak C3",
-      supplier: "PT Darya-Varia",
-      costPrice: 7000
-    },
-    {
-      id: "4",
-      productId: "4",
-      productName: "Omeprazole 20mg",
-      sku: "MED025",
-      batchNumber: "B45678",
-      expiryDate: new Date(today.getFullYear(), today.getMonth() + 8, 1),
-      daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 8, 1)),
-      currentStock: 100,
-      value: 1300000, // 100 * 13000
-      status: "good",
-      // Additional properties for export
-      category: "Antasida",
-      quantity: 100,
-      location: "Rak D4",
-      supplier: "PT Dexa Medica",
-      costPrice: 13000
-    },
-    {
-      id: "5",
-      productId: "5", 
-      productName: "Simvastatin 10mg",
-      sku: "MED043",
-      batchNumber: "B51289",
-      expiryDate: new Date(today.getFullYear(), today.getMonth() + 3, 10),
-      daysRemaining: getDaysBetween(today, new Date(today.getFullYear(), today.getMonth() + 3, 10)),
-      currentStock: 80,
-      value: 640000, // 80 * 8000
-      status: "warning",
-      // Additional properties for export
-      category: "Kardiovaskular",
-      quantity: 80,
-      location: "Rak E5",
-      supplier: "PT Phapros",
-      costPrice: 8000
-    },
-  ];
+// Helper function to format currency
+const formatRupiah = (amount: number): string => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  }).format(amount);
 };
 
+// Helper function to calculate days between dates
+const getDaysBetween = (date1: Date, date2: Date): number => {
+  const oneDay = 24 * 60 * 60 * 1000; // hours*minutes*seconds*milliseconds
+  const timeDiff = Math.abs(date2.getTime() - date1.getTime());
+  return Math.ceil(timeDiff / (1000 * 3600 * 24));
+};
+
+// Load mock data
 const mockExpiryData = generateMockExpiryData();
 
-// Interface for order history
-interface OrderHistory {
-  id: string;
-  orderDate: Date;
-  orderNumber: string;
-  quantity: number;
-  staff: {
-    id: string;
-    name: string;
-    avatar: string;
-    position: string;
-  };
-}
-
-// Generate mock order history
-const generateOrderHistory = (productId: string): OrderHistory[] => {
-  const staffMembers = [
-    { id: "staff1", name: "Budi Santoso", avatar: "", position: "Senior Apoteker" },
-    { id: "staff2", name: "Ani Wijaya", avatar: "", position: "Apoteker" },
-    { id: "staff3", name: "Dedi Kurniawan", avatar: "", position: "Asisten Apoteker" },
-    { id: "staff4", name: "Siti Rahayu", avatar: "", position: "Staff Gudang" },
-  ];
-
-  const numberOfOrders = Math.floor(Math.random() * 5) + 1;
-  const orders: OrderHistory[] = [];
-
-  for (let i = 0; i < numberOfOrders; i++) {
-    const orderDate = new Date();
-    orderDate.setDate(orderDate.getDate() - Math.floor(Math.random() * 60) - 5);
-    
-    const randomStaff = staffMembers[Math.floor(Math.random() * staffMembers.length)];
-    
-    orders.push({
-      id: `order-${productId}-${i}`,
-      orderDate,
-      orderNumber: `PO-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-      quantity: Math.floor(Math.random() * 50) + 5,
-      staff: randomStaff
-    });
-  }
-
-  return orders.sort((a, b) => b.orderDate.getTime() - a.orderDate.getTime());
-};
-
 const ExpiryPage: NextPage = () => {
+  // API and data states
+  const [expiryData, setExpiryData] = useState<ExpiryItem[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isDataFromMock, setIsDataFromMock] = useState<boolean>(false);
+  const [apiMessage, setApiMessage] = useState<string | null>(null);
+  
   // Filter states
   const [filterStatus, setFilterStatus] = useState<string>("all"); // all, expired, critical, warning, good
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("expiry-asc"); // expiry-asc, expiry-desc, name, value-desc
-  const [filteredItems, setFilteredItems] = useState<ExpiryItem[]>(mockExpiryData)
+  const [filteredItems, setFilteredItems] = useState<ExpiryItem[]>([]);
   
   // Modal states
   const [selectedProduct, setSelectedProduct] = useState<ExpiryItem | null>(null);
   const [productDetailOpen, setProductDetailOpen] = useState(false);
   const [defectaDialogOpen, setDefectaDialogOpen] = useState(false);
   const [orderHistory, setOrderHistory] = useState<OrderHistory[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(false);
   
   // Toast hooks
   const { toast } = useToast();
@@ -308,90 +141,89 @@ const ExpiryPage: NextPage = () => {
   const [itemsPerPage, setItemsPerPage] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // Filter function
-  const filteredData = useMemo(() => {
-    let filtered = [...mockExpiryData];
-
-    // Filter by status
-    if (filterStatus !== "all") {
-      filtered = filtered.filter(item => item.status === filterStatus);
-    }
-
-    // Filter by search query
-    if (searchQuery.trim() !== "") {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(item => 
-        item.productName.toLowerCase().includes(query) || 
-        item.sku.toLowerCase().includes(query) ||
-        item.batchNumber.toLowerCase().includes(query)
-      );
-    }
-
-    // Set data for export
-    setFilteredItems(filtered);
-
-    return filtered;
-  }, [mockExpiryData, filterStatus, searchQuery]);
-
-  // Calculate pagination
-  const totalItems = filteredData.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  // Fetch expiry data from API on component mount
+  useEffect(() => {
+    loadExpiryData();
+  }, []);
   
-  // Get current page data
-  const currentPageData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return filteredData.slice(startIndex, endIndex);
-  }, [filteredData, currentPage, itemsPerPage]);
-
-  // Handle page change
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  // Handle items per page change
-  const handleItemsPerPageChange = (value: string) => {
-    setItemsPerPage(Number(value));
-    setCurrentPage(1); // Reset to first page when changing items per page
-  };
-
-  // Function to handle showing product detail
-  const handleShowProductDetail = (product: ExpiryItem) => {
-    setSelectedProduct(product);
-    // Generate order history for this product
-    setOrderHistory(generateOrderHistory(product.id));
-    setProductDetailOpen(true);
-  };
-
-  // Function to handle defecta confirmation
-  const handleDefectaConfirm = (product: ExpiryItem) => {
-    setSelectedProduct(product);
-    setDefectaDialogOpen(true);
-  };
-
-  // Function to handle defecta submission
-  const handleDefectaSubmit = () => {
-    if (selectedProduct) {
-      setDefectaDialogOpen(false);
-      
-      // Show success toast notification
-      toast({
-        title: "Permintaan Berhasil!",
-        description: "Produk telah ditambahkan ke daftar defecta.",
-        variant: "default",
-      });
+  // Function to load expiry data from API using adapter
+  const loadExpiryData = async () => {
+    setIsLoading(true);
+    
+    // Use the adapter to fetch expiry data
+    const result = await fetchExpiryData();
+    
+    if (result.success) {
+      setExpiryData(result.data);
+    } else {
+      // Fallback to mock data
+      setExpiryData(mockExpiryData);
     }
+    
+    setIsDataFromMock(result.isFromMock);
+    setApiMessage(result.message);
+    setIsLoading(false);
+  };
+
+  // Function to load order history from API using adapter
+  const loadOrderHistory = async (productId: string) => {
+    setIsLoadingHistory(true);
+    
+    // Use the adapter to fetch order history
+    const result = await fetchOrderHistory(productId);
+    
+    if (result.success) {
+      setOrderHistory(result.data);
+    } else {
+      // Fallback to mock data
+      setOrderHistory(generateOrderHistory(productId));
+    }
+    
+    setIsLoadingHistory(false);
+  };
+
+  // Handle expiry actions using adapter
+  const handleExpiryAction = async (action: string, items: ExpiryItem[]) => {
+    setIsLoading(true);
+    
+    // Use the adapter to process the action
+    const result = await processExpiryAction(action, items);
+    
+    if (result.success) {
+      toast({
+        title: "Sukses",
+        description: result.message
+      });
+      
+      // Refresh data after action
+      loadExpiryData();
+      return true;
+    } else {
+      toast({
+        title: "Gagal",
+        description: result.message,
+        variant: "destructive"
+      });
+      return false;
+    }
+  };
+
+  // View product detail
+  const handleViewProduct = (product: ExpiryItem) => {
+    setSelectedProduct(product);
+    loadOrderHistory(product.id);
+    setProductDetailOpen(true);
   };
   
   // Calculate summary statistics
   const getSummaryStats = () => {
-    const total = mockExpiryData.length;
-    const expired = mockExpiryData.filter(item => item.status === "expired").length;
-    const critical = mockExpiryData.filter(item => item.status === "critical").length;
-    const warning = mockExpiryData.filter(item => item.status === "warning").length;
+    const total = expiryData.length;
+    const expired = expiryData.filter(item => item.status === "expired").length;
+    const critical = expiryData.filter(item => item.status === "critical").length;
+    const warning = expiryData.filter(item => item.status === "warning").length;
     
-    const totalValue = mockExpiryData.reduce((sum, item) => sum + item.value, 0);
-    const expiredValue = mockExpiryData
+    const totalValue = expiryData.reduce((sum, item) => sum + item.value, 0);
+    const expiredValue = expiryData
       .filter(item => item.status === "expired")
       .reduce((sum, item) => sum + item.value, 0);
     
@@ -440,14 +272,179 @@ const ExpiryPage: NextPage = () => {
         return null;
     }
   };
+
+  // Filter function
+  const filteredData = useMemo(() => {
+    let filtered = [...expiryData];
+
+    // Filter by status
+    if (filterStatus !== "all") {
+      filtered = filtered.filter(item => item.status === filterStatus);
+    }
+
+    // Filter by search query
+    if (searchQuery.trim() !== "") {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(item => 
+        item.productName.toLowerCase().includes(query) || 
+        item.sku.toLowerCase().includes(query) ||
+        item.batchNumber.toLowerCase().includes(query)
+      );
+    }
+
+    // Sort the data
+    filtered.sort((a, b) => {
+      switch (sortBy) {
+        case "expiry-asc":
+          return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
+        case "expiry-desc":
+          return new Date(b.expiryDate).getTime() - new Date(a.expiryDate).getTime();
+        case "name":
+          return a.productName.localeCompare(b.productName);
+        case "value-desc":
+          return b.value - a.value;
+        default:
+          return 0;
+      }
+    });
+
+    // Set data for export
+    setFilteredItems(filtered);
+
+    return filtered;
+  }, [expiryData, filterStatus, searchQuery, sortBy]);
+
+  // Calculate pagination
+  const totalItems = filteredData.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
   
+  // Get current page data
+  const currentPageData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredData.slice(startIndex, endIndex);
+  }, [filteredData, currentPage, itemsPerPage]);
+
+  // Handle page change
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  // Handle items per page change
+  const handleItemsPerPageChange = (value: string) => {
+    setItemsPerPage(Number(value));
+    setCurrentPage(1); // Reset to first page when changing items per page
+  };
+
+  // Handle defecta action
+  const handleDefecta = async () => {
+    if (selectedProduct) {
+      setDefectaDialogOpen(false);
+      
+      const success = await handleExpiryAction('defecta', [selectedProduct]);
+      
+      if (success) {
+        toast({
+          title: "Defecta Dibuat",
+          description: `Defecta untuk ${selectedProduct.productName} (${selectedProduct.batchNumber}) telah dibuat.`
+        });
+      }
+    }
+  };
+
+  // Handle discard action
+  const handleDiscard = async () => {
+    if (selectedProduct) {
+      setProductDetailOpen(false);
+      
+      const success = await handleExpiryAction('discard', [selectedProduct]);
+      
+      if (success) {
+        toast({
+          title: "Produk Dibuang",
+          description: `${selectedProduct.productName} (${selectedProduct.batchNumber}) telah dibuang dari inventori.`
+        });
+      }
+    }
+  };
+
+  // Handle sales promotion action
+  const handleSalesPromotion = async () => {
+    if (selectedProduct) {
+      setProductDetailOpen(false);
+      
+      const success = await handleExpiryAction('salesPromotion', [selectedProduct]);
+      
+      if (success) {
+        toast({
+          title: "Ditandai untuk Promosi Penjualan",
+          description: `${selectedProduct.productName} (${selectedProduct.batchNumber}) telah ditandai untuk promosi penjualan.`
+        });
+      }
+    }
+  };
+
+  // Export to Excel
+  const handleExportToExcel = () => {
+    if (filteredItems.length === 0) {
+      toast({
+        title: "Tidak Ada Data",
+        description: "Tidak ada data yang dapat diekspor.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    exportToExcel(filteredItems, 'expiry-report');
+    toast({
+      title: "Laporan Diekspor",
+      description: "Laporan kadaluarsa berhasil diekspor ke Excel."
+    });
+  };
+
+  // Export to PDF
+  const handleExportToPDF = () => {
+    if (filteredItems.length === 0) {
+      toast({
+        title: "Tidak Ada Data",
+        description: "Tidak ada data yang dapat diekspor.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    exportToPDF(filteredItems, 'expiry-report');
+    toast({
+      title: "Laporan Diekspor",
+      description: "Laporan kadaluarsa berhasil diekspor ke PDF."
+    });
+  };
+
+  // Export to Word
+  const handleExportToWord = () => {
+    if (filteredItems.length === 0) {
+      toast({
+        title: "Tidak Ada Data",
+        description: "Tidak ada data yang dapat diekspor.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    exportToWord(filteredItems, 'expiry-report');
+    toast({
+      title: "Laporan Diekspor",
+      description: "Laporan kadaluarsa berhasil diekspor ke Word."
+    });
+  };
+
   return (
     <InventoryLayout>
       <Head>
         <title>Pelacakan Kadaluarsa</title>
       </Head>
       <div className="flex flex-col min-h-screen">
-        {/* Decorative header dengan gradien red-orange sesuai tema */}
+        {/* Decorative header con gradiente red-orange según la preferencia del usuario */}
         <div className="relative rounded-xl bg-gradient-to-r from-red-600 to-orange-500 p-5 mx-6 mt-6 mb-4 shadow-md overflow-hidden">
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full bg-white/10 blur-2xl"></div>
           <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 rounded-full bg-white/10 blur-xl"></div>
@@ -479,7 +476,7 @@ const ExpiryPage: NextPage = () => {
         </div>
 
         <div className="flex justify-between items-center p-6 pb-0">
-          {/* Navigation horizontal yang konsisten */}
+          {/* Navegación horizontal que es consistente en todas las páginas del inventario */}
           <div className="w-full max-w-5xl mx-auto mb-6">
             <Card className="border-red-100 bg-white shadow-sm">
               <CardContent className="p-1">
@@ -546,6 +543,28 @@ const ExpiryPage: NextPage = () => {
           </div>
         </div>
 
+        {/* API Status Indicator - Muestra si los datos son simulados o reales */}
+        {apiMessage && (
+          <div className="mx-6 mb-4 px-4 py-2 bg-orange-50 border border-orange-200 rounded-md text-orange-800 text-sm">
+            <FaInfoCircle className="inline mr-2" />
+            {apiMessage}
+            {isDataFromMock && (
+              <span className="ml-2">
+                <Badge variant="outline" className="bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200 rounded-full">
+                  Data Simulasi
+                </Badge>
+              </span>
+            )}
+            {!isDataFromMock && (
+              <span className="ml-2">
+                <Badge variant="outline" className="bg-green-100 text-green-800 hover:bg-green-200 border-green-200 rounded-full">
+                  Data Aktual
+                </Badge>
+              </span>
+            )}
+          </div>
+        )}
+        
         <div className="flex justify-between items-center px-6 mb-4">
           <h1 className="text-3xl font-bold text-gray-800 flex items-center">
             <FaCalendarTimes className="mr-3 text-red-500" /> Pelacakan Kadaluarsa
@@ -558,91 +577,36 @@ const ExpiryPage: NextPage = () => {
               <FaBell className="mr-2 h-4 w-4" /> Atur Notifikasi
             </Button>
             <div className="relative">
-              <Tabs defaultValue="excel" className="w-[180px]">
-                <TabsList className="grid w-full grid-cols-1">
-                  <TabsTrigger
-                    value="dropdown"
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
                     className="flex items-center justify-center rounded-md bg-gradient-to-r from-red-500 to-orange-400 text-white hover:from-red-600 hover:to-orange-500 border-none hover:shadow-md transition-all duration-200 gap-1.5 px-3 py-2"
                   >
                     <FaFileExport className="h-4 w-4" />
                     <span>Export</span>
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="dropdown" className="absolute top-full left-0 mt-1 w-full z-10">
-                  <Card className="border border-red-100 bg-white shadow-md rounded-md overflow-hidden">
-                    <CardContent className="p-0">
-                      <div className="flex flex-col">
-                        <Button 
-                          variant="ghost" 
-                          className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700 border-b border-orange-100"
-                          onClick={() => {
-                            try {
-                              exportToExcel(filteredItems || mockExpiryData, "laporan-kadaluarsa");
-                              toast({
-                                title: "Export Berhasil",
-                                description: "Data kadaluarsa telah diekspor ke Excel",
-                              });
-                            } catch (error) {
-                              console.error("Error exporting to Excel:", error);
-                              toast({
-                                title: "Export Gagal",
-                                description: "Terjadi kesalahan saat mengekspor ke Excel",
-                                variant: "destructive",
-                              });
-                            }
-                          }}
-                        >
-                          <FaFileExport className="mr-2 h-4 w-4 text-red-700" /> Excel (.xlsx)
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700 border-b border-orange-100"
-                          onClick={() => {
-                            try {
-                              exportToPDF(filteredItems || mockExpiryData, "laporan-kadaluarsa");
-                              toast({
-                                title: "Export Berhasil",
-                                description: "Data kadaluarsa telah diekspor ke PDF",
-                              });
-                            } catch (error) {
-                              console.error("Error exporting to PDF:", error);
-                              toast({
-                                title: "Export Gagal",
-                                description: "Terjadi kesalahan saat mengekspor ke PDF",
-                                variant: "destructive",
-                              });
-                            }
-                          }}
-                        >
-                          <FaFileExport className="mr-2 h-4 w-4 text-red-700" /> PDF (.pdf)
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700"
-                          onClick={async () => {
-                            try {
-                              await exportToWord(filteredItems || mockExpiryData, "laporan-kadaluarsa");
-                              toast({
-                                title: "Export Berhasil",
-                                description: "Data kadaluarsa telah diekspor ke Word",
-                              });
-                            } catch (error) {
-                              console.error("Error exporting to Word:", error);
-                              toast({
-                                title: "Export Gagal",
-                                description: "Terjadi kesalahan saat mengekspor ke Word",
-                                variant: "destructive",
-                              });
-                            }
-                          }}
-                        >
-                          <FaFileExport className="mr-2 h-4 w-4 text-red-600" /> Word (.docx)
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-              </Tabs>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="border border-red-100 bg-white shadow-md rounded-md overflow-hidden">
+                  <DropdownMenuItem 
+                    onClick={handleExportToExcel}
+                    className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700 border-b border-orange-100"
+                  >
+                    <FaFileExport className="mr-2 h-4 w-4 text-red-700" /> Excel (.xlsx)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={handleExportToPDF}
+                    className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700 border-b border-orange-100"
+                  >
+                    <FaFileExport className="mr-2 h-4 w-4 text-red-700" /> PDF (.pdf)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={handleExportToWord}
+                    className="justify-start p-2 text-sm hover:bg-red-50 hover:text-red-700"
+                  >
+                    <FaFileExport className="mr-2 h-4 w-4 text-red-600" /> Word (.docx)
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
@@ -730,7 +694,7 @@ const ExpiryPage: NextPage = () => {
               <div className="space-y-2">
                 <p className="text-sm font-medium text-red-600">Status Kadaluarsa</p>
                 <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger>
+                  <SelectTrigger className="border-red-200">
                     <SelectValue placeholder="Filter status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -746,7 +710,7 @@ const ExpiryPage: NextPage = () => {
               <div className="space-y-2">
                 <p className="text-sm font-medium text-red-600">Urutkan Berdasarkan</p>
                 <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger>
+                  <SelectTrigger className="border-red-200">
                     <SelectValue placeholder="Urutan" />
                   </SelectTrigger>
                   <SelectContent>
@@ -766,7 +730,7 @@ const ExpiryPage: NextPage = () => {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Nama, SKU, atau batch"
-                    className="pl-10"
+                    className="pl-10 border-red-200"
                   />
                 </div>
               </div>
@@ -774,562 +738,413 @@ const ExpiryPage: NextPage = () => {
           </CardContent>
         </Card>
         
-        {/* Data Table */}
-        <Card className="border-red-100 bg-white shadow-sm mx-6 mb-5">
-          <CardHeader className="pb-4 border-b border-red-100 bg-gradient-to-r from-red-50 to-orange-50">
-            <div className="flex justify-between items-center">
-              <CardTitle className="text-red-600">Daftar Produk</CardTitle>
-              <div className="flex space-x-2">
-                <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 px-2 py-1">
-                  <FaExclamationCircle className="mr-1 inline-block" size={10} /> Kadaluarsa
-                </Badge>
-                <Badge variant="outline" className="bg-orange-50 text-orange-600 border-orange-200 px-2 py-1">
-                  <FaExclamationTriangle className="mr-1 inline-block" size={10} /> Kritis
-                </Badge>
-                <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200 px-2 py-1">
-                  <FaBell className="mr-1 inline-block" size={10} /> Perhatian
-                </Badge>
-                <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200 px-2 py-1">
-                  <FaCheckCircle className="mr-1 inline-block" size={10} /> Aman
-                </Badge>
+        {isLoading ? (
+          <div className="flex justify-center items-center p-10">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
+          </div>
+        ) : (
+          <Card className="border-red-100 bg-white shadow-sm mx-6 mb-6">
+            <CardHeader className="p-6 pb-0">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                  <CardTitle className="text-xl flex items-center text-red-700">
+                    <FaTag className="mr-2" /> Daftar Produk
+                  </CardTitle>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="rows" className="text-sm text-red-600 font-medium whitespace-nowrap">
+                      Item per halaman
+                    </label>
+                    <Select value={itemsPerPage.toString()} onValueChange={handleItemsPerPageChange}>
+                      <SelectTrigger className="w-16 border-red-200">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </div>
-            </div>
-            <CardDescription>
-              Menampilkan {currentPageData.length} dari {totalItems} produk
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="border rounded-lg overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-gradient-to-r from-red-200 to-orange-100">
-                    <TableHead>Produk</TableHead>
-                    <TableHead>Batch</TableHead>
-                    <TableHead>Tanggal Kadaluarsa</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-center">Stok</TableHead>
-                    <TableHead className="text-right">Nilai</TableHead>
-                    <TableHead className="text-right">Aksi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {currentPageData.length === 0 ? (
+              
+              <CardDescription className="mt-2">
+                Menampilkan {currentPageData.length} dari {totalItems} produk
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-red-50">
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-6 text-gray-500">
-                        Tidak ada data yang sesuai dengan filter
-                      </TableCell>
+                      <TableHead className="font-semibold text-red-900">Produk</TableHead>
+                      <TableHead className="font-semibold text-red-900">Tanggal Kadaluarsa</TableHead>
+                      <TableHead className="font-semibold text-red-900">Status</TableHead>
+                      <TableHead className="font-semibold text-red-900">Nilai</TableHead>
+                      <TableHead className="font-semibold text-red-900">Stok</TableHead>
+                      <TableHead className="font-semibold text-red-900 text-right">Aksi</TableHead>
                     </TableRow>
-                  ) : (
-                    currentPageData.map((item) => (
-                      <TableRow 
-                        key={item.id} 
-                        className={
-                          item.status === "expired" 
-                            ? "bg-orange-50 hover:bg-orange-100" 
-                            : item.status === "critical"
-                            ? "bg-orange-50 hover:bg-orange-100"
-                            : item.status === "warning"
-                            ? "bg-amber-50 hover:bg-amber-100"
-                            : "hover:bg-gray-50"
-                        }
-                      >
-                        <TableCell>
-                          <div className="font-medium">{item.productName}</div>
-                          <div className="text-sm text-gray-500">{item.sku}</div>
-                        </TableCell>
-                        <TableCell>{item.batchNumber}</TableCell>
-                        <TableCell>{formatDate(item.expiryDate)}</TableCell>
-                        <TableCell>
-                          {getStatusBadge(item.status, item.daysRemaining)}
-                        </TableCell>
-                        <TableCell className="text-center">{item.currentStock}</TableCell>
-                        <TableCell className="text-right">{formatRupiah(item.value)}</TableCell>
-                        <TableCell>
-                          <div className="flex justify-end space-x-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white transition-all duration-200 hover:scale-110"
-                              onClick={() => handleShowProductDetail(item)}
-                            >
-                              <FaEye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white transition-all duration-200 hover:scale-110"
-                              onClick={() => handleDefectaConfirm(item)}
-                            >
-                              <FaTag className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white transition-all duration-200 hover:scale-110"
-                            >
-                              <FaPrint className="h-4 w-4" />
-                            </Button>
-                          </div>
+                  </TableHeader>
+                  <TableBody>
+                    {currentPageData.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-6 text-gray-500">
+                          Tidak ada data yang tersedia
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-            
-            {/* Pagination */}
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <span>Tampilkan</span>
-                <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
-                  <SelectTrigger className="h-8 w-[70px]">
-                    <SelectValue placeholder={itemsPerPage} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="10">10</SelectItem>
-                    <SelectItem value="20">20</SelectItem>
-                    <SelectItem value="50">50</SelectItem>
-                    <SelectItem value="100">100</SelectItem>
-                  </SelectContent>
-                </Select>
-                <span>data per halaman</span>
-              </div>
-
-              <div className="flex items-center justify-center">
-                <Pagination>
-                  <PaginationContent>
-                    <PaginationItem>
-                      <Button 
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
-                        onClick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
-                        disabled={currentPage === 1}
-                      >
-                        <FaArrowRight className="h-4 w-4 rotate-180" />
-                      </Button>
-                    </PaginationItem>
-                    
-                    {/* First page */}
-                    {currentPage > 3 && (
-                      <>
-                        <PaginationItem>
-                          <Button 
-                            variant={currentPage === 1 ? "default" : "outline"}
-                            size="icon"
-                            className={`h-8 w-8 ${currentPage === 1 ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
-                            onClick={() => handlePageChange(1)}
-                          >
-                            1
-                          </Button>
-                        </PaginationItem>
-                        
-                        <PaginationItem>
-                          <span className="text-gray-500">...</span>
-                        </PaginationItem>
-                      </>
-                    )}
-                    
-                    {/* Page numbers */}
-                    {Array.from(
-                      { length: Math.min(5, totalPages) },
-                      (_, i) => {
-                        const pageNumber = currentPage <= 3
-                          ? i + 1
-                          : currentPage >= totalPages - 2
-                            ? totalPages - 4 + i
-                            : currentPage - 2 + i;
-                        
-                        return pageNumber > 0 && pageNumber <= totalPages ? (
-                          <PaginationItem key={pageNumber}>
-                            <Button 
-                              variant={currentPage === pageNumber ? "default" : "outline"}
-                              size="icon"
-                              className={`h-8 w-8 ${currentPage === pageNumber ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
-                              onClick={() => handlePageChange(pageNumber)}
+                    ) : (
+                      currentPageData.map((item) => (
+                        <TableRow key={item.id} className="border-b border-red-100">
+                          <TableCell>
+                            <div className="flex items-center">
+                              <div>
+                                <div className="font-medium">{item.productName}</div>
+                                <div className="text-xs text-gray-500">
+                                  SKU: {item.sku} | Batch: {item.batchNumber}
+                                </div>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className={`font-medium ${
+                              item.status === 'expired' ? 'text-red-700' : 
+                              item.status === 'critical' ? 'text-orange-700' : 
+                              item.status === 'warning' ? 'text-amber-700' : 
+                              'text-green-700'}`}>
+                              {formatDate(item.expiryDate)}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {getStatusBadge(item.status, item.daysRemaining)}
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-medium">
+                              {formatRupiah(item.value)}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-medium">
+                              {item.quantity} {item.uom}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                              onClick={() => handleViewProduct(item)}
                             >
-                              {pageNumber}
+                              <FaEye className="mr-1" /> Detail
                             </Button>
-                          </PaginationItem>
-                        ) : null;
-                      }
+                          </TableCell>
+                        </TableRow>
+                      ))
                     )}
-                    
-                    {/* Last page */}
-                    {totalPages > 5 && currentPage < totalPages - 2 && (
-                      <>
-                        <PaginationItem>
-                          <span className="text-gray-500">...</span>
-                        </PaginationItem>
-                        
-                        <PaginationItem>
-                          <Button 
-                            variant={currentPage === totalPages ? "default" : "outline"}
-                            size="icon"
-                            className={`h-8 w-8 ${currentPage === totalPages ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
-                            onClick={() => handlePageChange(totalPages)}
-                          >
-                            {totalPages}
-                          </Button>
-                        </PaginationItem>
-                      </>
-                    )}
-                    
-                    <PaginationItem>
-                      <Button 
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
-                        onClick={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
-                        disabled={currentPage === totalPages}
-                      >
-                        <FaArrowRight className="h-4 w-4" />
-                      </Button>
-                    </PaginationItem>
-                  </PaginationContent>
-                </Pagination>
+                  </TableBody>
+                </Table>
               </div>
-              
-              <div className="text-sm text-gray-600">
-                Menampilkan {(currentPage - 1) * itemsPerPage + 1} sampai {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} item
+            </CardContent>
+            <CardFooter className="flex justify-between px-6 py-4 border-t border-red-100">
+              <div className="text-sm text-gray-500">
+                {totalItems > 0 && (
+                  <>Menampilkan {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} item</>
+                )}
               </div>
-            </div>
-            
-            <div className="mt-6 text-sm text-red-700">
-              <p>Keterangan Status:</p>
-              <ul className="ml-6 mt-1 list-disc space-y-1">
-                <li><span className="text-red-700 font-medium">Kadaluarsa</span>: Produk yang telah melewati tanggal kadaluarsa</li>
-                <li><span className="text-red-700 font-medium">Kritis</span>: Produk yang akan kadaluarsa dalam 30 hari atau kurang</li>
-                <li><span className="text-red-700 font-medium">Perhatian</span>: Produk yang akan kadaluarsa dalam 31-90 hari</li>
-                <li><span className="text-red-700 font-medium">Aman</span>: Produk yang akan kadaluarsa dalam lebih dari 90 hari</li>
-              </ul>
-              
-              <p className="mt-4">Tindakan yang disarankan:</p>
-              <ul className="ml-6 mt-1 list-disc space-y-1">
-                <li><span className="text-red-700 font-medium">Kadaluarsa</span>: Segera pisahkan dan ajukan penghapusan stok</li>
-                <li><span className="text-red-700 font-medium">Kritis</span>: Berikan label diskon khusus untuk mempercepat penjualan</li>
-                <li><span className="text-red-700 font-medium">Perhatian</span>: Prioritaskan produk ini dalam penjualan, pertimbangkan promo</li>
-              </ul>
-            </div>
-            
-            <Pagination>
-              <PaginationContent>
-                <PaginationItem>
-                  <Button 
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
-                    onClick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                  >
-                    <FaArrowRight className="h-4 w-4 rotate-180" />
-                  </Button>
-                </PaginationItem>
+              <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  className="px-3 h-8 text-sm border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  disabled={currentPage === 1}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                >
+                  <FaArrowDown className="mr-1 rotate-90 w-3 h-3" />
+                  Sebelumnya
+                </Button>
                 
-                {/* First page */}
-                <PaginationItem>
-                  <Button 
-                    variant={currentPage === 1 ? "default" : "outline"}
-                    size="icon"
-                    className={`h-8 w-8 ${currentPage === 1 ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
-                    onClick={() => handlePageChange(1)}
-                  >
-                    1
-                  </Button>
-                </PaginationItem>
-                
-                {currentPage > 3 && <PaginationItem><span className="text-gray-500">...</span></PaginationItem>}
-                
-                {/* Middle pages */}
-                {totalPages > 1 && Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter(page => page !== 1 && page !== totalPages)
-                  .filter(page => Math.abs(page - currentPage) < 2)
-                  .map((page) => (
-                    <PaginationItem key={page}>
-                      <Button 
-                        variant={currentPage === page ? "default" : "outline"}
-                        size="icon"
-                        className={`h-8 w-8 ${currentPage === page ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
-                        onClick={() => handlePageChange(page)}
-                      >
-                        {page}
-                      </Button>
-                    </PaginationItem>
-                  ))
-                }
-                
-                {currentPage < totalPages - 2 && <PaginationItem><span className="text-gray-500">...</span></PaginationItem>}
-                
-                {/* Last page */}
-                {totalPages > 1 && (
-                  <PaginationItem>
-                    <Button 
-                      variant={currentPage === totalPages ? "default" : "outline"}
-                      size="icon"
-                      className={`h-8 w-8 ${currentPage === totalPages ? 'bg-gradient-to-r from-red-500 to-orange-400 text-white' : 'border-red-200 text-red-700'}`}
-                      onClick={() => handlePageChange(totalPages)}
+                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                  const pageNum = i + 1;
+                  return (
+                    <Button
+                      key={i}
+                      variant={pageNum === currentPage ? "default" : "outline"}
+                      className={`w-8 h-8 p-0 ${
+                        pageNum === currentPage 
+                          ? "bg-red-600 text-white hover:bg-red-700" 
+                          : "border-red-200 text-red-600 hover:bg-red-50"
+                      }`}
+                      onClick={() => handlePageChange(pageNum)}
                     >
-                      {totalPages}
+                      {pageNum}
                     </Button>
-                  </PaginationItem>
+                  );
+                })}
+                
+                {totalPages > 5 && (
+                  <span className="text-gray-500 px-1">...</span>
                 )}
                 
-                <PaginationItem>
-                  <Button 
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 border-red-200 text-red-700 disabled:opacity-50 disabled:pointer-events-none"
-                    onClick={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
+                {totalPages > 5 && (
+                  <Button
+                    variant={totalPages === currentPage ? "default" : "outline"}
+                    className={`w-8 h-8 p-0 ${
+                      totalPages === currentPage 
+                        ? "bg-red-600 text-white hover:bg-red-700" 
+                        : "border-red-200 text-red-600 hover:bg-red-50"
+                    }`}
+                    onClick={() => handlePageChange(totalPages)}
                   >
-                    <FaArrowRight className="h-4 w-4" />
+                    {totalPages}
                   </Button>
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          </CardContent>
-        </Card>
+                )}
+                
+                <Button
+                  variant="outline"
+                  className="px-3 h-8 text-sm border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                >
+                  Selanjutnya
+                  <FaArrowUp className="ml-1 rotate-90 w-3 h-3" />
+                </Button>
+              </div>
+            </CardFooter>
+          </Card>
+        )}
         
-        {/* Product Detail Dialog */}
+        {/* Modal for Product Details */}
         <Dialog open={productDetailOpen} onOpenChange={setProductDetailOpen}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="bg-white rounded-lg shadow-xl border border-red-100 max-w-3xl">
             <DialogHeader>
-              <DialogTitle className="text-xl flex items-center">
-                <FaBoxOpen className="mr-2 text-amber-500" /> Detail Produk
+              <DialogTitle className="text-2xl text-red-700 flex items-center">
+                <FaCalendarTimes className="mr-2" /> Detail Produk Kadaluarsa
               </DialogTitle>
               <DialogDescription>
-                Informasi lengkap produk dan riwayat pemesanan
+                Informasi lengkap produk dan riwayat order
               </DialogDescription>
             </DialogHeader>
             
             {selectedProduct && (
-              <div className="space-y-6">
-                {/* Product Information */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-lg text-red-700 flex items-center">
-                        <FaInfoCircle className="mr-2" /> Informasi Produk
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 space-y-4">
-                      <div>
-                        <h3 className="font-medium text-gray-900">{selectedProduct.productName}</h3>
-                        <p className="text-sm text-gray-500">SKU: {selectedProduct.sku}</p>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <p className="text-xs text-gray-500">Batch</p>
-                          <p className="font-medium">{selectedProduct.batchNumber}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-gray-500">Stok</p>
-                          <p className="font-medium">{selectedProduct.currentStock} unit</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-gray-500">Kadaluarsa</p>
-                          <p className="font-medium">{formatDate(selectedProduct.expiryDate)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-gray-500">Status</p>
-                          <div>{getStatusBadge(selectedProduct.status, selectedProduct.daysRemaining)}</div>
-                        </div>
-                      </div>
-                      
-                      <div>
-                        <p className="text-xs text-gray-500">Nilai</p>
-                        <p className="font-medium">{formatRupiah(selectedProduct.value)}</p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs text-gray-500">Lokasi Penyimpanan</p>
-                        <p className="font-medium">Rak B23, Gudang Utama</p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                  
-                  <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-lg text-red-700 flex items-center">
-                        <FaClipboardList className="mr-2" /> Data Tambahan
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 space-y-4">
-                      <div>
-                        <p className="text-xs text-gray-500">Kategori</p>
-                        <p className="font-medium">Obat Keras</p>
-                      </div>
-                      
-                      <div>
-                        <p className="text-xs text-gray-500">Supplier</p>
-                        <p className="font-medium">PT Kimia Farma</p>
-                      </div>
-                      
-                      <div>
-                        <p className="text-xs text-gray-500">Harga Beli</p>
-                        <p className="font-medium">{formatRupiah(selectedProduct.value / selectedProduct.currentStock)}</p>
-                      </div>
-                      
-                      <div>
-                        <p className="text-xs text-gray-500">Harga Jual</p>
-                        <p className="font-medium">{formatRupiah((selectedProduct.value / selectedProduct.currentStock) * 1.2)}</p>
-                      </div>
-                      
-                      <div>
-                        <p className="text-xs text-gray-500">Minimum Stok</p>
-                        <p className="font-medium">10 unit</p>
-                      </div>
-                    </CardContent>
-                  </Card>
+              <div className="space-y-4 py-2">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-800">{selectedProduct.productName}</h3>
+                    <div className="text-sm text-gray-500 mt-1">
+                      SKU: {selectedProduct.sku} | Batch: {selectedProduct.batchNumber}
+                    </div>
+                  </div>
+                  <div>
+                    {getStatusBadge(selectedProduct.status, selectedProduct.daysRemaining)}
+                  </div>
                 </div>
                 
-                {/* Order History */}
-                <Card className="bg-gradient-to-br from-red-100 to-orange-50 border-red-200 shadow-md hover:shadow-lg transition-all duration-300">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-lg text-red-700 flex items-center">
-                      <FaHistory className="mr-2" /> Riwayat Pemesanan
-                    </CardTitle>
-                  </CardHeader>
-                  <ScrollArea className="h-[200px]">
-                    <CardContent className="p-4">
-                      {orderHistory.length === 0 ? (
-                        <div className="text-center text-gray-500 py-6">
-                          Tidak ada riwayat pemesanan
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-lg bg-red-50 border border-red-100">
+                      <div className="text-sm text-red-700 font-medium mb-1">Tanggal Kadaluarsa</div>
+                      <div className="text-lg font-bold text-red-800">{formatDate(selectedProduct.expiryDate)}</div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-4 rounded-lg bg-orange-50 border border-orange-100">
+                        <div className="text-sm text-orange-700 font-medium mb-1">Stok Tersedia</div>
+                        <div className="text-lg font-bold text-orange-800">
+                          {selectedProduct.quantity} {selectedProduct.uom}
                         </div>
-                      ) : (
-                        <div className="space-y-4">
-                          {orderHistory.map((order, index) => (
-                            <div key={order.id} className="border-b border-gray-100 last:border-0 pb-4 last:pb-0">
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <p className="font-medium">{order.orderNumber}</p>
-                                  <p className="text-sm text-gray-500">
-                                    <FaCalendarAlt className="inline-block mr-1" /> 
-                                    {formatDate(order.orderDate)}
-                                  </p>
-                                  <p className="text-sm">Jumlah: {order.quantity} unit</p>
-                                </div>
-                                <div className="flex items-center space-x-3">
-                                  <div className="text-right">
-                                    <div className="flex items-center justify-end">
-                                      <FaUserAlt className="mr-1 text-gray-400" />
-                                      <p className="font-medium">{order.staff.name}</p>
-                                    </div>
-                                    <p className="text-xs text-gray-500">{order.staff.position}</p>
-                                  </div>
-                                  <Avatar className="h-9 w-9">
-                                    <AvatarImage src={order.staff.avatar} alt={order.staff.name} />
-                                    <AvatarFallback className="bg-orange-100 text-red-700">
-                                      {order.staff.name.split(' ').map(n => n[0]).join('')}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
+                      </div>
+                      
+                      <div className="p-4 rounded-lg bg-orange-50 border border-orange-100">
+                        <div className="text-sm text-orange-700 font-medium mb-1">Nilai Total</div>
+                        <div className="text-lg font-bold text-orange-800">
+                          {formatRupiah(selectedProduct.value)}
                         </div>
-                      )}
-                    </CardContent>
-                  </ScrollArea>
-                </Card>
-                
-                <DialogFooter>
-                  <Button
-                    variant="outline"
-                    onClick={() => setProductDetailOpen(false)}
-                  >
-                    Tutup
-                  </Button>
-                  <Button
-                    className="bg-orange-600 hover:bg-orange-700 text-white"
-                    onClick={() => {
-                      setProductDetailOpen(false);
-                      handleDefectaConfirm(selectedProduct);
-                    }}
-                  >
-                    <FaTag className="mr-2" />
-                    Tambahkan ke Defecta
-                  </Button>
-                </DialogFooter>
+                      </div>
+                    </div>
+                    
+                    <div className="p-4 rounded-lg bg-red-50 border border-red-100">
+                      <div className="text-sm text-red-700 font-medium mb-1">Penyimpanan</div>
+                      <div>
+                        <span className="font-medium">{selectedProduct.location}</span>
+                        {selectedProduct.shelf && (
+                          <span> - Rak {selectedProduct.shelf}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <h4 className="font-medium text-red-600 flex items-center">
+                      <FaClipboardList className="mr-1" /> Riwayat Pemesanan
+                    </h4>
+                    
+                    {isLoadingHistory ? (
+                      <div className="flex justify-center items-center h-40">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+                      </div>
+                    ) : orderHistory.length === 0 ? (
+                      <div className="text-center py-6 text-gray-500 bg-gray-50 rounded-lg border border-gray-200">
+                        Tidak ada riwayat pemesanan
+                      </div>
+                    ) : (
+                      <div className="border rounded-lg overflow-hidden max-h-52 overflow-y-auto">
+                        <Table>
+                          <TableHeader className="bg-red-50 sticky top-0">
+                            <TableRow>
+                              <TableHead className="font-medium text-red-900 text-xs">Tanggal</TableHead>
+                              <TableHead className="font-medium text-red-900 text-xs">No. Order</TableHead>
+                              <TableHead className="font-medium text-red-900 text-xs text-right">Jumlah</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {orderHistory.map((order) => (
+                              <TableRow key={order.id} className="border-b border-red-50">
+                                <TableCell className="py-2 text-sm">
+                                  {new Date(order.date).toLocaleDateString('id-ID')}
+                                </TableCell>
+                                <TableCell className="py-2 text-sm">
+                                  {order.orderNumber}
+                                </TableCell>
+                                <TableCell className="py-2 text-sm text-right">
+                                  {order.quantity} {selectedProduct.uom}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                    
+                    <h4 className="font-medium text-red-600 pt-2 flex items-center">
+                      <FaTags className="mr-1" /> Tindakan
+                    </h4>
+                    
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        onClick={() => setDefectaDialogOpen(true)}
+                        className="bg-orange-500 hover:bg-orange-600 text-white border-none"
+                      >
+                        <svg className="mr-1 w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                        </svg>
+                        Buat Defecta
+                      </Button>
+                      
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="outline" className="border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800">
+                            <FaTrashAlt className="mr-1 w-4 h-4" />
+                            Buang Produk
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-white">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-red-700">Konfirmasi Pembuangan</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Apakah Anda yakin ingin membuang produk <span className="font-medium">{selectedProduct.productName} ({selectedProduct.batchNumber})</span>? Tindakan ini akan menghapus produk dari inventori dan tidak dapat dibatalkan.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-red-200 text-red-700 hover:bg-red-50">Batal</AlertDialogCancel>
+                            <AlertDialogAction
+                              className="bg-red-600 hover:bg-red-700 text-white"
+                              onClick={handleDiscard}
+                            >
+                              Ya, Buang Produk
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                      
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="outline" className="border-orange-300 text-orange-700 hover:bg-orange-50 hover:text-orange-800">
+                            <FaTag className="mr-1 w-4 h-4" />
+                            Promosi Penjualan
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-white">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-orange-700">Tandai untuk Promosi</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Tandai produk <span className="font-medium">{selectedProduct.productName} ({selectedProduct.batchNumber})</span> untuk promosi penjualan? Produk ini akan ditambahkan ke daftar promosi dan dapat didiskon untuk mempercepat penjualan.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-red-200 text-red-700 hover:bg-red-50">Batal</AlertDialogCancel>
+                            <AlertDialogAction
+                              className="bg-orange-500 hover:bg-orange-600 text-white"
+                              onClick={handleSalesPromotion}
+                            >
+                              Tandai untuk Promosi
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </DialogContent>
         </Dialog>
         
-        {/* Defecta Confirmation Dialog */}
+        {/* Dialog for Defecta Confirmation */}
         <Dialog open={defectaDialogOpen} onOpenChange={setDefectaDialogOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="bg-white rounded-lg shadow-xl border border-orange-100 max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-xl flex items-center">
-                <FaExclamationTriangle className="mr-2 text-amber-500" /> Konfirmasi Defecta
+              <DialogTitle className="text-xl text-orange-700 flex items-center">
+                <svg className="mr-2 w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                </svg>
+                Buat Defecta
               </DialogTitle>
               <DialogDescription>
-                Apakah Anda yakin ingin menambahkan produk ini ke daftar defecta?
+                Buat laporan defecta untuk produk yang akan kadaluarsa
               </DialogDescription>
             </DialogHeader>
             
             {selectedProduct && (
-              <div className="py-4">
-                <div className="p-4 bg-red-50 border border-red-200 rounded-lg mb-4">
-                  <div className="flex items-start space-x-4">
-                    <div className="shrink-0">
-                      <div className="bg-red-50 p-2 rounded-full">
-                        <FaBoxOpen className="h-6 w-6 text-red-700" />
-                      </div>
-                    </div>
-                    <div>
-                      <h3 className="font-medium text-gray-900">{selectedProduct.productName}</h3>
-                      <div className="text-sm text-gray-500 space-y-1 mt-1">
-                        <p>SKU: {selectedProduct.sku}</p>
-                        <p>Batch: {selectedProduct.batchNumber}</p>
-                        <p>Kadaluarsa: {formatDate(selectedProduct.expiryDate)}</p>
-                        <p>Stok: {selectedProduct.currentStock} unit</p>
-                      </div>
-                    </div>
+              <div className="space-y-4 py-2">
+                <div className="p-4 rounded-lg bg-orange-50 border border-orange-100">
+                  <div className="font-medium mb-1">{selectedProduct.productName}</div>
+                  <div className="text-sm text-gray-600">
+                    {getStatusBadge(selectedProduct.status, selectedProduct.daysRemaining)}
+                  </div>
+                  <div className="text-sm mt-2">
+                    Batch: <span className="font-medium">{selectedProduct.batchNumber}</span>
+                  </div>
+                  <div className="text-sm">
+                    Stok: <span className="font-medium">{selectedProduct.quantity} {selectedProduct.uom}</span>
                   </div>
                 </div>
                 
-                <p className="text-sm text-gray-600">
-                  Setelah ditambahkan ke daftar defecta, produk ini akan diberi tanda untuk penggantian atau pengembalian ke supplier.
-                </p>
+                <div className="text-sm text-gray-600">
+                  <p>Dengan membuat defecta, Anda akan menandai produk ini untuk diperiksa oleh Apoteker Penanggung Jawab dan mengambil tindakan sesuai regulasi.</p>
+                </div>
               </div>
             )}
             
-            <DialogFooter className="flex space-x-2 justify-end">
-              <Button
-                variant="outline"
-                onClick={() => setDefectaDialogOpen(false)}
-              >
-                <FaTimesCircle className="mr-2" />
+            <DialogFooter>
+              <Button variant="outline" className="border-red-200 text-red-700 hover:bg-red-50" onClick={() => setDefectaDialogOpen(false)}>
                 Batal
               </Button>
-              <Button 
-                className="bg-green-600 hover:bg-green-700 text-white"
-                onClick={handleDefectaSubmit}
-              >
-                <FaCheckCircle className="mr-2" />
-                Ya, Tambahkan
+              <Button onClick={handleDefecta} className="bg-orange-500 hover:bg-orange-600 text-white">
+                <FaCheck className="mr-1 w-4 h-4" />
+                Buat Defecta
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        
-        {/* Toast Provider for notifications */}
-        <Toaster />
       </div>
     </InventoryLayout>
   );
 };
 
 // Wrap the page component with ToastProvider
-const ExpiryPageWithToast: NextPage = () => {
-  return (
-    <ToastProvider>
-      <ExpiryPage />
-    </ToastProvider>
-  );
+const ExpiryPageWithToast = () => {
+  return <ExpiryPage />;
 };
 
 export default ExpiryPageWithToast;

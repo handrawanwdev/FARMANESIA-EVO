@@ -1,18 +1,20 @@
-import React, { Component } from 'react';
+import { useState, useEffect } from 'react';
 import Head from 'next/head';
-import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title } from 'chart.js';
-import { Pie, Bar } from 'react-chartjs-2';
+import axios from 'axios';
+import { NextPage } from 'next';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, LineChart, Line, CartesianGrid } from 'recharts';
 import InventoryPageLayout from '@/modules/inventory/components/InventoryPageLayout';
 import InventoryPageHeader from '@/modules/inventory/components/InventoryPageHeader';
 import { formatRupiah } from '@/lib/utils';
-import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
 
 // Icons
 import {
@@ -25,51 +27,15 @@ import {
   FaSortAmountDown,
   FaWarehouse,
   FaSearch,
-  FaCircle
+  FaCircle,
+  FaSyncAlt,
+  FaInfoCircle,
+  FaCheckCircle,
+  FaExclamationTriangle,
+  FaChartLine
 } from 'react-icons/fa';
 
-// Register ChartJS components
-ChartJS.register(
-  ArcElement, 
-  Tooltip, 
-  Legend, 
-  CategoryScale, 
-  LinearScale, 
-  BarElement, 
-  Title
-);
-
 // Type definitions
-interface StockGraphState {
-  loading: boolean;
-  categoryData: {
-    labels: string[];
-    datasets: {
-      label: string;
-      data: number[];
-      backgroundColor: string[];
-      borderColor: string[];
-      borderWidth: number;
-    }[];
-  };
-  topProductsData: {
-    labels: string[];
-    datasets: {
-      label: string;
-      data: number[];
-      backgroundColor: string[];
-      borderColor: string[];
-      borderWidth: number;
-    }[];
-  };
-  dateRange: {
-    from: Date | undefined;
-    to: Date | undefined;
-  };
-  selectedBranch: string;
-  selectedTab: string;
-}
-
 interface Product {
   id: string;
   name: string;
@@ -78,6 +44,7 @@ interface Product {
   cost: number;
   stockQuantity: number;
   totalValue: number;
+  unit?: string;
 }
 
 interface CategoryPurchase {
@@ -86,469 +53,496 @@ interface CategoryPurchase {
   percentageOfTotal: number;
 }
 
-class StockGraphPage extends Component<{}, StockGraphState> {
-  constructor(props: {}) {
-    super(props);
-    
-    // Initialize state
-    this.state = {
-      loading: true,
-      categoryData: {
-        labels: [],
-        datasets: [{
-          label: 'Nilai Pembelian per Kategori',
-          data: [],
-          backgroundColor: [],
-          borderColor: [],
-          borderWidth: 1
-        }]
-      },
-      topProductsData: {
-        labels: [],
-        datasets: [{
-          label: 'Nilai Stok',
-          data: [],
-          backgroundColor: [],
-          borderColor: [],
-          borderWidth: 1
-        }]
-      },
-      dateRange: {
-        from: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-        to: new Date()
-      },
-      selectedBranch: 'all',
-      selectedTab: 'category'
-    };
-  }
+interface StockMovement {
+  labels: string[];
+  purchaseData: number[];
+  salesData: number[];
+}
 
-  componentDidMount() {
-    // Fetch data when component mounts
-    this.fetchStockData();
-  }
+const StockGraphPage: NextPage = () => {
+  // State variables
+  const [categoryPurchases, setCategoryPurchases] = useState<CategoryPurchase[]>([]);
+  const [topProducts, setTopProducts] = useState<Product[]>([]);
+  const [stockMovement, setStockMovement] = useState<StockMovement | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isDataFromMock, setIsDataFromMock] = useState<boolean>(false);
+  const [apiMessage, setApiMessage] = useState<string | null>(null);
+  
+  const [selectedTab, setSelectedTab] = useState<string>('category');
+  const [selectedBranch, setSelectedBranch] = useState<string>('all');
+  const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
+    from: new Date(new Date().setMonth(new Date().getMonth() - 1)),
+    to: new Date()
+  });
 
-  // Fetch stock data from database
-  fetchStockData = async () => {
-    this.setState({ loading: true });
+  // Fetch data on component mount and when filters change
+  useEffect(() => {
+    fetchStockAnalytics();
+  }, [selectedBranch, dateRange]);
+
+  // Function to fetch data from API
+  const fetchStockAnalytics = async () => {
+    setIsLoading(true);
     
     try {
-      // Here you would normally fetch data from your API
-      // For now, we'll use mock data
+      // Convert date range to ISO strings for API
+      const dateFrom = dateRange.from ? dateRange.from.toISOString() : undefined;
+      const dateTo = dateRange.to ? dateRange.to.toISOString() : undefined;
       
-      // Simulate API loading time
-      await new Promise(resolve => setTimeout(resolve, 800));
+      // Set up AbortController for timeout handling
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       
-      // Generate mock category purchase data
-      const categoryPurchases = this.getMockCategoryPurchaseData();
-      
-      // Generate mock top products by stock value
-      const topProducts = this.getMockTopProductsData();
-      
-      // Process category data for pie chart
-      const categoryColors = this.generateCategoryColors(categoryPurchases.length);
-      
-      const categoryData = {
-        labels: categoryPurchases.map(item => item.category),
-        datasets: [{
-          label: 'Nilai Pembelian per Kategori',
-          data: categoryPurchases.map(item => item.totalPurchase),
-          backgroundColor: categoryColors.backgroundColors,
-          borderColor: categoryColors.borderColors,
-          borderWidth: 1
-        }]
-      };
-      
-      // Process top products data for bar chart
-      const topProductsData = {
-        labels: topProducts.map(product => product.name),
-        datasets: [{
-          label: 'Nilai Stok (Rupiah)',
-          data: topProducts.map(product => product.totalValue),
-          backgroundColor: 'rgba(239, 68, 68, 0.7)', // red-500 with transparency
-          borderColor: 'rgba(239, 68, 68, 1)', // red-500
-          borderWidth: 1
-        }]
-      };
-      
-      this.setState({
-        categoryData,
-        topProductsData,
-        loading: false
+      // Call API with query parameters
+      const response = await axios.get('/api/inventory/analytics/stock-graph', {
+        signal: controller.signal,
+        params: {
+          branch: selectedBranch,
+          dateFrom,
+          dateTo
+        }
       });
       
+      clearTimeout(timeoutId);
+      console.log('Stock analytics API response:', response.data);
+      
+      if (response.data.success) {
+        // Update state based on API response
+        setCategoryPurchases(response.data.data.categoryPurchases || []);
+        setTopProducts(response.data.data.topProducts || []);
+        setStockMovement(response.data.data.stockMovement || null);
+        setIsDataFromMock(response.data.isFromMock || false);
+        setApiMessage(response.data.message || null);
+      } else {
+        console.warn('API returned success=false:', response.data);
+        setIsDataFromMock(true);
+        setApiMessage('Respons API tidak sukses, menggunakan data sementara');
+      }
     } catch (error) {
-      console.error('Error fetching stock data:', error);
-      this.setState({ loading: false });
+      console.error('Error fetching stock analytics data:', error);
+      setIsDataFromMock(true);
+      setApiMessage('Gagal terhubung ke server, menggunakan data sementara');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  // Handle date range change
-  handleDateRangeChange = (range: { from: Date | undefined; to: Date | undefined }) => {
-    this.setState({ dateRange: range }, this.fetchStockData);
-  };
-
-  // Handle branch selection change
-  handleBranchChange = (value: string) => {
-    this.setState({ selectedBranch: value }, this.fetchStockData);
-  };
-
-  // Handle tab change
-  handleTabChange = (value: string) => {
-    this.setState({ selectedTab: value });
-  };
-
   // Generate a gradient of red-orange colors for categories
-  generateCategoryColors = (count: number) => {
+  const generateCategoryColors = (count: number) => {
     const backgroundColors: string[] = [];
     const borderColors: string[] = [];
     
-    // Base red and orange colors
-    const redBase = [239, 68, 68]; // red-500
-    const orangeBase = [249, 115, 22]; // orange-500
-    
     for (let i = 0; i < count; i++) {
-      // Create a gradient between red and orange based on position
-      const ratio = i / (count - 1 || 1);
+      const ratio = i / Math.max(1, count - 1);
+      const r = Math.round(239 - ratio * (239 - 249)); // red-500 (239) to orange-400 (249)
+      const g = Math.round(68 + ratio * (136 - 68)); // red-500 (68) to orange-400 (136)
+      const b = Math.round(68 + ratio * (42 - 68)); // red-500 (68) to orange-400 (42)
       
-      const r = Math.round(redBase[0] * (1 - ratio) + orangeBase[0] * ratio);
-      const g = Math.round(redBase[1] * (1 - ratio) + orangeBase[1] * ratio);
-      const b = Math.round(redBase[2] * (1 - ratio) + orangeBase[2] * ratio);
-      
-      // Add transparency for background
       backgroundColors.push(`rgba(${r}, ${g}, ${b}, 0.7)`);
-      // Solid color for border
       borderColors.push(`rgba(${r}, ${g}, ${b}, 1)`);
     }
     
     return { backgroundColors, borderColors };
   };
 
-  // Generate mock data for testing
-  getMockCategoryPurchaseData = (): CategoryPurchase[] => {
-    const categories = [
-      { category: 'Analgesik', totalPurchase: 15750000, percentageOfTotal: 22.5 },
-      { category: 'Antibiotik', totalPurchase: 21450000, percentageOfTotal: 30.64 },
-      { category: 'Vitamin', totalPurchase: 12345000, percentageOfTotal: 17.64 },
-      { category: 'Antihistamin', totalPurchase: 8542000, percentageOfTotal: 12.2 },
-      { category: 'Saluran Cerna', totalPurchase: 5980000, percentageOfTotal: 8.54 },
-      { category: 'Kortikosteroid', totalPurchase: 3450000, percentageOfTotal: 4.93 },
-      { category: 'Kardiovaskular', totalPurchase: 2480000, percentageOfTotal: 3.54 }
-    ];
-    
-    // Apply filtering based on date range if needed
-    // This would normally happen in the backend
-    
-    return categories;
-  };
-
-  getMockTopProductsData = (): Product[] => {
-    const products = [
-      { id: '1', name: 'Paracetamol 500mg', category: 'Analgesik', price: 10000, cost: 8000, stockQuantity: 350, totalValue: 2800000 },
-      { id: '2', name: 'Amoxicillin 500mg', category: 'Antibiotik', price: 25000, cost: 20000, stockQuantity: 125, totalValue: 2500000 },
-      { id: '3', name: 'Vitamin C 1000mg', category: 'Vitamin', price: 5000, cost: 3500, stockQuantity: 680, totalValue: 2380000 },
-      { id: '4', name: 'Cefixime 200mg', category: 'Antibiotik', price: 35000, cost: 28000, stockQuantity: 80, totalValue: 2240000 },
-      { id: '5', name: 'Ciprofloxacin 500mg', category: 'Antibiotik', price: 18000, cost: 14000, stockQuantity: 145, totalValue: 2030000 },
-      { id: '6', name: 'Amlodipine 10mg', category: 'Kardiovaskular', price: 12000, cost: 9500, stockQuantity: 210, totalValue: 1995000 },
-      { id: '7', name: 'Lansoprazole 30mg', category: 'Saluran Cerna', price: 15000, cost: 11000, stockQuantity: 170, totalValue: 1870000 },
-      { id: '8', name: 'Ibuprofen 400mg', category: 'Analgesik', price: 8000, cost: 6000, stockQuantity: 290, totalValue: 1740000 },
-      { id: '9', name: 'Loratadine 10mg', category: 'Antihistamin', price: 15000, cost: 11500, stockQuantity: 145, totalValue: 1667500 },
-      { id: '10', name: 'Dexamethasone 0.5mg', category: 'Kortikosteroid', price: 14000, cost: 10000, stockQuantity: 160, totalValue: 1600000 }
-    ];
-    
-    // Sort by total value (stock quantity * cost)
-    return products
-      .sort((a, b) => b.totalValue - a.totalValue)
-      .slice(0, 10); // Get top 10
-  };
-
-  render() {
-    const { loading, categoryData, topProductsData, dateRange, selectedBranch, selectedTab } = this.state;
-    
-    // Chart options
-    const pieChartOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: 'right' as const,
-          labels: {
-            boxWidth: 15,
-            font: {
-              size: 12
-            }
-          }
-        },
-        title: {
-          display: true,
-          text: 'Pembelian Produk Berdasarkan Kategori',
-          font: {
-            size: 16,
-            weight: 'bold' as const
-          }
-        },
-        tooltip: {
-          callbacks: {
-            label: (context: any) => {
-              const label = context.label || '';
-              const value = context.raw || 0;
-              const formattedValue = formatRupiah(value);
-              return `${label}: ${formattedValue}`;
-            }
-          }
-        }
-      }
-    };
-    
-    const barChartOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
-      indexAxis: 'y' as const,
-      plugins: {
-        legend: {
-          position: 'top' as const,
-        },
-        title: {
-          display: true,
-          text: 'Top 10 Produk Berdasarkan Nilai Stok',
-          font: {
-            size: 16,
-            weight: 'bold' as const
-          }
-        },
-        tooltip: {
-          callbacks: {
-            label: (context: any) => {
-              const label = context.dataset.label || '';
-              const value = context.raw || 0;
-              const formattedValue = formatRupiah(value);
-              return `${label}: ${formattedValue}`;
-            }
-          }
-        }
-      },
-      scales: {
-        x: {
-          ticks: {
-            callback: function(value: any) {
-              return formatRupiah(value);
-            }
-          }
-        }
-      }
-    };
+  // RADIAN for pie chart calculations
+  const RADIAN = Math.PI / 180;
+  
+  // Custom label for pie chart
+  const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }: any) => {
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
     
     return (
-      <InventoryPageLayout title="Grafik Stok Inventaris">
-        <InventoryPageHeader 
-          title="Grafik Stok" 
-          description="Visualisasi stok produk berdasarkan kategori dan nilai"
-          icon={<FaChartBar className="h-6 w-6 text-red-500" />} 
-        />
-        
-        <div className="space-y-6">
-          {/* Filters Section */}
-          <Card className="border-red-200">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-medium flex items-center gap-2">
-                <FaFilter className="h-4 w-4 text-red-500" />
-                Filter Data
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="date-range">Rentang Tanggal</Label>
-                  <DateRangePicker
-                    from={dateRange.from}
-                    to={dateRange.to}
-                    onSelect={this.handleDateRangeChange}
-                    className="w-full"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="branch">Cabang</Label>
-                  <Select
-                    value={selectedBranch}
-                    onValueChange={this.handleBranchChange}
-                  >
-                    <SelectTrigger id="branch" className="w-full">
-                      <SelectValue placeholder="Pilih Cabang" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Semua Cabang</SelectItem>
-                      <SelectItem value="branch-001">Farmanesia Pusat</SelectItem>
-                      <SelectItem value="branch-002">Farmanesia Bandung</SelectItem>
-                      <SelectItem value="branch-003">Farmanesia Surabaya</SelectItem>
-                      <SelectItem value="branch-004">Farmanesia Medan</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          {/* Tabs */}
-          <Tabs defaultValue="category" value={selectedTab} onValueChange={this.handleTabChange} className="w-full">
-            <TabsList className="grid grid-cols-2 mb-6 bg-red-50">
-              <TabsTrigger value="category" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white">
-                <FaChartPie className="h-4 w-4 mr-2" />
+      <text 
+        x={x} 
+        y={y} 
+        fill="white" 
+        textAnchor={x > cx ? 'start' : 'end'} 
+        dominantBaseline="central"
+        fontSize="12"
+      >
+        {`${(percent * 100).toFixed(0)}%`}
+      </text>
+    );
+  };
+
+  // Generate colors for pie chart
+  const categoryColors = generateCategoryColors(categoryPurchases.length);
+  
+  // Format for tooltips in charts
+  const formatTooltipValue = (value: any) => {
+    return formatRupiah(value);
+  };
+  
+  // Create data for stock movement chart
+  const stockMovementChartData = stockMovement?.labels.map((month, index) => ({
+    name: month,
+    pembelian: stockMovement.purchaseData[index],
+    penjualan: stockMovement.salesData[index]
+  })) || [];
+
+  return (
+    <InventoryPageLayout>
+      <Head>
+        <title>Grafik Stok - FARMANESIA EVO</title>
+      </Head>
+      
+      <InventoryPageHeader 
+        title="Grafik Stok & Analisis" 
+        description="Visualisasi dan analisis data stok produk" 
+        icon={<FaChartPie className="h-6 w-6 text-red-500" />}
+      />
+      
+      {/* Filter Section */}
+      <Card className="mb-6 border-red-100 shadow-sm">
+        <CardHeader className="relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 to-orange-400/10"></div>
+          <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-gradient-to-br from-red-400/30 to-orange-400/30 blur-xl"></div>
+          <div className="relative">
+            <CardTitle>Filter Analisis Stok</CardTitle>
+            <CardDescription>Pilih periode dan cabang untuk melihat analisis stok</CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="date-range">Periode</Label>
+              <DateRangePicker
+                value={dateRange}
+                onChange={setDateRange}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="branch">Cabang</Label>
+              <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+                <SelectTrigger id="branch" className="border-red-200">
+                  <SelectValue placeholder="Pilih cabang" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Cabang</SelectItem>
+                  <SelectItem value="central">Cabang Pusat</SelectItem>
+                  <SelectItem value="north">Cabang Utara</SelectItem>
+                  <SelectItem value="east">Cabang Timur</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-end">
+              <Button 
+                onClick={fetchStockAnalytics}
+                className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <FaSyncAlt className="mr-2 h-4 w-4 animate-spin" />
+                    Memuat Data...
+                  </>
+                ) : (
+                  <>
+                    <FaFilter className="mr-2 h-4 w-4" />
+                    Terapkan Filter
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
+      {/* Status Indicator */}
+      {apiMessage && (
+        <div className="mb-4 px-4 py-2 bg-orange-50 border border-orange-200 rounded-md text-orange-800 text-sm">
+          <FaInfoCircle className="inline mr-2" />
+          {apiMessage}
+          {isDataFromMock && (
+            <span className="ml-2">
+              <Badge variant="outline" className="bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200 rounded-full">
+                Data Simulasi
+              </Badge>
+            </span>
+          )}
+          {!isDataFromMock && (
+            <span className="ml-2">
+              <Badge variant="outline" className="bg-green-100 text-green-800 hover:bg-green-200 border-green-200 rounded-full">
+                Data Aktual
+              </Badge>
+            </span>
+          )}
+        </div>
+      )}
+      
+      {/* Charts Section */}
+      <Card className="border-red-100 shadow-sm">
+        <CardHeader className="pb-3">
+          <Tabs defaultValue={selectedTab} onValueChange={setSelectedTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-3 bg-red-50">
+              <TabsTrigger value="category" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                <FaChartPie className="mr-2 h-4 w-4" />
                 Kategori
               </TabsTrigger>
-              <TabsTrigger value="products" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 data-[state=active]:text-white">
-                <FaChartBar className="h-4 w-4 mr-2" />
+              <TabsTrigger value="topProducts" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                <FaChartBar className="mr-2 h-4 w-4" />
                 Top Produk
               </TabsTrigger>
+              <TabsTrigger value="stockMovement" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+                <FaChartLine className="mr-2 h-4 w-4" />
+                Pergerakan Stok
+              </TabsTrigger>
             </TabsList>
-            
-            <TabsContent value="category" className="mt-0">
-              <Card className="border-red-200">
-                <CardHeader className="bg-gradient-to-r from-red-500 to-orange-400 text-white rounded-t-lg">
-                  <CardTitle className="text-xl font-semibold">
-                    Pembelian Produk Berdasarkan Kategori
-                  </CardTitle>
-                  <CardDescription className="text-gray-100">
-                    Visualisasi distribusi pembelian produk berdasarkan kategori
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6">
-                  <div className="h-[400px] w-full">
-                    {loading ? (
-                      <div className="flex items-center justify-center h-full">
-                        <div className="space-y-4 w-full">
-                          <Skeleton className="h-[400px] w-full rounded-lg" />
-                        </div>
-                      </div>
-                    ) : (
-                      <Pie data={categoryData} options={pieChartOptions} />
-                    )}
-                  </div>
-                  
-                  <div className="mt-6 space-y-4">
-                    <h3 className="text-lg font-medium">Detail Pembelian per Kategori</h3>
-                    <div className="overflow-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-red-50">
-                          <tr>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kategori</th>
-                            <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Nilai Pembelian</th>
-                            <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Persentase</th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                          {loading ? (
-                            Array(5).fill(0).map((_, index) => (
-                              <tr key={`skeleton-${index}`}>
-                                <td className="px-6 py-4 whitespace-nowrap"><Skeleton className="h-4 w-32" /></td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right"><Skeleton className="h-4 w-16 ml-auto" /></td>
-                              </tr>
-                            ))
-                          ) : (
-                            this.getMockCategoryPurchaseData().map((category, index) => (
-                              <tr key={index}>
-                                <td className="px-6 py-4 whitespace-nowrap">
-                                  <div className="flex items-center">
-                                    <FaCircle 
-                                      className="mr-2 h-3 w-3" 
-                                      style={{ color: categoryData.datasets[0].backgroundColor[index] }} 
-                                    />
-                                    {category.category}
-                                  </div>
-                                </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 font-medium">
-                                  {formatRupiah(category.totalPurchase)}
-                                </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900">
-                                  {category.percentageOfTotal.toFixed(2)}%
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-            
-            <TabsContent value="products" className="mt-0">
-              <Card className="border-red-200">
-                <CardHeader className="bg-gradient-to-r from-red-500 to-orange-400 text-white rounded-t-lg">
-                  <CardTitle className="text-xl font-semibold">
-                    Top 10 Produk Berdasarkan Nilai Stok
-                  </CardTitle>
-                  <CardDescription className="text-gray-100">
-                    Produk dengan nilai stok tertinggi (harga beli × kuantitas)
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6">
-                  <div className="h-[500px] w-full">
-                    {loading ? (
-                      <div className="flex items-center justify-center h-full">
-                        <div className="space-y-4 w-full">
-                          <Skeleton className="h-[500px] w-full rounded-lg" />
-                        </div>
-                      </div>
-                    ) : (
-                      <Bar data={topProductsData} options={barChartOptions} />
-                    )}
-                  </div>
-                  
-                  <div className="mt-6 space-y-4">
-                    <h3 className="text-lg font-medium">Detail Top 10 Produk</h3>
-                    <div className="overflow-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-red-50">
-                          <tr>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Produk</th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kategori</th>
-                            <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Harga Beli</th>
-                            <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Stok</th>
-                            <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Nilai Total</th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                          {loading ? (
-                            Array(10).fill(0).map((_, index) => (
-                              <tr key={`skeleton-${index}`}>
-                                <td className="px-6 py-4 whitespace-nowrap"><Skeleton className="h-4 w-40" /></td>
-                                <td className="px-6 py-4 whitespace-nowrap"><Skeleton className="h-4 w-28" /></td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right"><Skeleton className="h-4 w-16 ml-auto" /></td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
-                              </tr>
-                            ))
-                          ) : (
-                            this.getMockTopProductsData().map((product) => (
-                              <tr key={product.id}>
-                                <td className="px-6 py-4 whitespace-nowrap">{product.name}</td>
-                                <td className="px-6 py-4 whitespace-nowrap">{product.category}</td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right">
-                                  {formatRupiah(product.cost)}
-                                </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right">
-                                  {product.stockQuantity}
-                                </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right font-medium">
-                                  {formatRupiah(product.totalValue)}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
           </Tabs>
-        </div>
-      </InventoryPageLayout>
-    );
-  }
-}
+        </CardHeader>
+        <CardContent>
+          {/* Category Distribution Chart */}
+          <TabsContent value="category" className="mt-0">
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900">Distribusi Nilai Stok berdasarkan Kategori</h3>
+              
+              {isLoading ? (
+                <div className="h-[400px] w-full flex items-center justify-center">
+                  <Skeleton className="h-[300px] w-[300px] rounded-full" />
+                </div>
+              ) : (
+                <div className="h-[400px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={categoryPurchases}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        label={renderCustomizedLabel}
+                        outerRadius={150}
+                        fill="#8884d8"
+                        dataKey="totalPurchase"
+                      >
+                        {categoryPurchases.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={categoryColors.backgroundColors[index % categoryColors.backgroundColors.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={formatTooltipValue} />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              
+              {/* Category table */}
+              <div className="rounded-md border border-red-100">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-red-50">
+                        <th className="px-4 py-3 text-left font-medium text-gray-900">Kategori</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Nilai Stok</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Persentase</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {isLoading ? (
+                        Array.from({ length: 6 }).map((_, i) => (
+                          <tr key={i} className="border-t border-red-100">
+                            <td className="px-4 py-3"><Skeleton className="h-4 w-32" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-20 ml-auto" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-16 ml-auto" /></td>
+                          </tr>
+                        ))
+                      ) : (
+                        categoryPurchases.map((category, i) => (
+                          <tr key={i} className="border-t border-red-100">
+                            <td className="px-4 py-3 flex items-center">
+                              <span 
+                                className="w-3 h-3 rounded-full mr-2"
+                                style={{ backgroundColor: categoryColors.backgroundColors[i % categoryColors.backgroundColors.length] }}
+                              ></span>
+                              {category.category}
+                            </td>
+                            <td className="px-4 py-3 text-right font-medium">{formatRupiah(category.totalPurchase)}</td>
+                            <td className="px-4 py-3 text-right">{category.percentageOfTotal}%</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+          
+          {/* Top Products Chart */}
+          <TabsContent value="topProducts" className="mt-0">
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900">10 Produk dengan Nilai Stok Tertinggi</h3>
+              
+              {isLoading ? (
+                <div className="h-[400px] w-full">
+                  <Skeleton className="h-full w-full" />
+                </div>
+              ) : (
+                <div className="h-[400px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={topProducts}
+                      layout="vertical"
+                      margin={{ top: 20, right: 30, left: 100, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis type="number" domain={[0, 'dataMax']} tickFormatter={formatTooltipValue} />
+                      <YAxis 
+                        type="category" 
+                        dataKey="name" 
+                        width={100}
+                        tick={{ fontSize: 12 }}
+                      />
+                      <Tooltip formatter={formatTooltipValue} />
+                      <Bar 
+                        dataKey="totalValue" 
+                        name="Nilai Stok"
+                        fill="url(#colorGradient)" 
+                        barSize={20}
+                      />
+                      <defs>
+                        <linearGradient id="colorGradient" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#ef4444" />
+                          <stop offset="100%" stopColor="#f97316" />
+                        </linearGradient>
+                      </defs>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              
+              {/* Top products table */}
+              <div className="rounded-md border border-red-100">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-red-50">
+                        <th className="px-4 py-3 text-left font-medium text-gray-900">Nama Produk</th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-900">Kategori</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Kuantitas</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">HPP</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Nilai Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {isLoading ? (
+                        Array.from({ length: 5 }).map((_, i) => (
+                          <tr key={i} className="border-t border-red-100">
+                            <td className="px-4 py-3"><Skeleton className="h-4 w-32" /></td>
+                            <td className="px-4 py-3"><Skeleton className="h-4 w-24" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-16 ml-auto" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-20 ml-auto" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
+                          </tr>
+                        ))
+                      ) : (
+                        topProducts.map((product, i) => (
+                          <tr key={i} className="border-t border-red-100">
+                            <td className="px-4 py-3 font-medium">{product.name}</td>
+                            <td className="px-4 py-3">{product.category}</td>
+                            <td className="px-4 py-3 text-right">{product.stockQuantity} {product.unit || ''}</td>
+                            <td className="px-4 py-3 text-right">{formatRupiah(product.cost)}</td>
+                            <td className="px-4 py-3 text-right font-medium">{formatRupiah(product.totalValue)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+          
+          {/* Stock Movement Chart */}
+          <TabsContent value="stockMovement" className="mt-0">
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900">Pergerakan Nilai Stok: Pembelian vs Penjualan</h3>
+              
+              {isLoading ? (
+                <div className="h-[400px] w-full">
+                  <Skeleton className="h-full w-full" />
+                </div>
+              ) : (
+                <div className="h-[400px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={stockMovementChartData}
+                      margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis tickFormatter={formatTooltipValue} />
+                      <Tooltip formatter={formatTooltipValue} />
+                      <Legend />
+                      <Line 
+                        type="monotone" 
+                        dataKey="pembelian" 
+                        name="Pembelian" 
+                        stroke="#ef4444" 
+                        activeDot={{ r: 8 }} 
+                        strokeWidth={2}
+                      />
+                      <Line 
+                        type="monotone" 
+                        dataKey="penjualan" 
+                        name="Penjualan" 
+                        stroke="#f97316" 
+                        strokeWidth={2}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              
+              {/* Stock movement table */}
+              <div className="rounded-md border border-red-100">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-red-50">
+                        <th className="px-4 py-3 text-left font-medium text-gray-900">Bulan</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Pembelian</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Penjualan</th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-900">Selisih</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {isLoading ? (
+                        Array.from({ length: 6 }).map((_, i) => (
+                          <tr key={i} className="border-t border-red-100">
+                            <td className="px-4 py-3"><Skeleton className="h-4 w-20" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
+                            <td className="px-4 py-3 text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
+                          </tr>
+                        ))
+                      ) : (
+                        stockMovementChartData.map((item, i) => {
+                          const difference = item.pembelian - item.penjualan;
+                          return (
+                            <tr key={i} className="border-t border-red-100">
+                              <td className="px-4 py-3">{item.name}</td>
+                              <td className="px-4 py-3 text-right">{formatRupiah(item.pembelian)}</td>
+                              <td className="px-4 py-3 text-right">{formatRupiah(item.penjualan)}</td>
+                              <td className={`px-4 py-3 text-right font-medium ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {formatRupiah(difference)}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+        </CardContent>
+      </Card>
+    </InventoryPageLayout>
+  );
+};
 
 export default StockGraphPage;
