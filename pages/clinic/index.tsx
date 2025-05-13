@@ -146,7 +146,7 @@ export default function ClinicHome() {
           <TabsContent value="modules" className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {featureCards.map((card, index) => (
-                <Link href={card.path} key={index}>
+                <Link href={card.path} key={index} className="block">
                   <Card className={`hover:shadow-md transition-all ${card.borderColor} overflow-hidden h-full`}>
                     <div className={`h-1.5 w-full bg-gradient-to-r ${card.color}`}></div>
                     <CardHeader className="pb-2">

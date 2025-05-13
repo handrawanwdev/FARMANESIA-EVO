@@ -1,6 +1,13 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import toast from 'react-hot-toast';
+import { useSession } from 'next-auth/react';
+
+// Interface for error response from API
+interface ApiErrorResponse {
+  error?: string;
+  success: boolean;
+}
 
 // Types
 export interface SubscriptionFeature {
@@ -107,6 +114,7 @@ const MOCK_SUBSCRIPTION_PACKAGES: SubscriptionPackage[] = [
 ];
 
 export function useSubscriptions(): UseSubscriptionsReturn {
+  const { data: session, status } = useSession();
   const [packages, setPackages] = useState<SubscriptionPackage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,17 +124,49 @@ export function useSubscriptions(): UseSubscriptionsReturn {
     setIsLoading(true);
     setError(null);
 
+    // If no session yet and still loading, use mock data and wait
+    if (status === 'loading') {
+      console.log('Session loading, using mock data temporarily');
+      setPackages(MOCK_SUBSCRIPTION_PACKAGES);
+      setIsLoading(false);
+      return;
+    }
+    
+    // If no session at all, use mock data
+    if (!session) {
+      console.warn('No active session found, using mock data');
+      setError('Silakan login untuk mengakses data langganan');
+      setPackages(MOCK_SUBSCRIPTION_PACKAGES);
+      setIsLoading(false);
+      return;
+    }
+
     try {
-      const response = await axios.get('/api/partner-admin/subscriptions');
+      // Include session token in the request
+      const response = await axios.get('/api/partner-admin/subscriptions', {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.user?.id || ''}`
+        }
+      });
       
       if (response.data.success) {
         setPackages(response.data.data);
       } else {
         throw new Error(response.data.error || 'Failed to fetch subscription packages');
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Error fetching subscription packages:', err);
-      setError('Terjadi kesalahan saat mengambil data paket langganan');
+      
+      // More detailed error message
+      const axiosError = err as AxiosError<ApiErrorResponse>;
+      if (axiosError.response?.status === 401) {
+        setError('Akses tidak sah: Silakan login kembali');
+      } else if (axiosError.response?.status === 403) {
+        setError('Akses ditolak: Anda tidak memiliki izin untuk melihat data langganan');
+      } else {
+        setError('Terjadi kesalahan saat mengambil data paket langganan');
+      }
       
       // Data Mock First approach - fall back to mock data
       setPackages(MOCK_SUBSCRIPTION_PACKAGES);
@@ -138,7 +178,12 @@ export function useSubscriptions(): UseSubscriptionsReturn {
   // Create a new subscription package
   const createPackage = async (packageData: Partial<SubscriptionPackage>): Promise<boolean> => {
     try {
-      const response = await axios.post('/api/partner-admin/subscriptions', packageData);
+      const response = await axios.post('/api/partner-admin/subscriptions', packageData, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.user?.id || ''}`
+        }
+      });
       
       if (response.data.success) {
         await fetchPackages();
@@ -147,8 +192,9 @@ export function useSubscriptions(): UseSubscriptionsReturn {
       } else {
         throw new Error(response.data.error || 'Failed to create subscription package');
       }
-    } catch (err) {
-      const errorMessage = err.response?.data?.error || 'Terjadi kesalahan saat membuat paket langganan';
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<ApiErrorResponse>;
+      const errorMessage = axiosError.response?.data?.error || 'Terjadi kesalahan saat membuat paket langganan';
       toast.error(errorMessage);
       return false;
     }
@@ -157,7 +203,12 @@ export function useSubscriptions(): UseSubscriptionsReturn {
   // Update an existing subscription package
   const updatePackage = async (id: string, packageData: Partial<SubscriptionPackage>): Promise<boolean> => {
     try {
-      const response = await axios.put(`/api/partner-admin/subscriptions/${id}`, packageData);
+      const response = await axios.put(`/api/partner-admin/subscriptions/${id}`, packageData, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.user?.id || ''}`
+        }
+      });
       
       if (response.data.success) {
         await fetchPackages();
@@ -166,8 +217,9 @@ export function useSubscriptions(): UseSubscriptionsReturn {
       } else {
         throw new Error(response.data.error || 'Failed to update subscription package');
       }
-    } catch (err) {
-      const errorMessage = err.response?.data?.error || 'Terjadi kesalahan saat memperbarui paket langganan';
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<ApiErrorResponse>;
+      const errorMessage = axiosError.response?.data?.error || 'Terjadi kesalahan saat memperbarui paket langganan';
       toast.error(errorMessage);
       return false;
     }
@@ -176,7 +228,12 @@ export function useSubscriptions(): UseSubscriptionsReturn {
   // Delete a subscription package
   const deletePackage = async (id: string): Promise<boolean> => {
     try {
-      const response = await axios.delete(`/api/partner-admin/subscriptions/${id}`);
+      const response = await axios.delete(`/api/partner-admin/subscriptions/${id}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.user?.id || ''}`
+        }
+      });
       
       if (response.data.success) {
         await fetchPackages();
@@ -185,17 +242,20 @@ export function useSubscriptions(): UseSubscriptionsReturn {
       } else {
         throw new Error(response.data.error || 'Failed to delete subscription package');
       }
-    } catch (err) {
-      const errorMessage = err.response?.data?.error || 'Terjadi kesalahan saat menghapus paket langganan';
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<ApiErrorResponse>;
+      const errorMessage = axiosError.response?.data?.error || 'Terjadi kesalahan saat menghapus paket langganan';
       toast.error(errorMessage);
       return false;
     }
   };
 
-  // Initial fetch
+  // Initial fetch - only fetch when session is ready
   useEffect(() => {
-    fetchPackages();
-  }, []);
+    if (status !== 'loading') {
+      fetchPackages();
+    }
+  }, [status]);
 
   return {
     packages,

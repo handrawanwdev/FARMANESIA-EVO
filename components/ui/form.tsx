@@ -42,15 +42,44 @@ const FormField = <
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext)
   const itemContext = React.useContext(FormItemContext)
-  const { getFieldState, formState } = useFormContext()
+  const form = useFormContext()
+  
+  // If no form context is available, return a fallback field state
+  if (!form) {
+    // This provides basic functionality when no form is present
+    // rather than throwing an error
+    const id = itemContext?.id || React.useId()
+    
+    return {
+      id,
+      name: fieldContext?.name || '',
+      formItemId: `${id}-form-item`,
+      formDescriptionId: `${id}-form-item-description`,
+      formMessageId: `${id}-form-item-message`,
+      error: undefined,
+    }
+  }
+  
+  const { getFieldState, formState } = form
 
-  const fieldState = getFieldState(fieldContext.name, formState)
+  const fieldState = fieldContext?.name ? 
+    getFieldState(fieldContext.name, formState) : 
+    { error: undefined }
 
   if (!fieldContext) {
-    throw new Error("useFormField should be used within <FormField>")
+    // Handle missing field context with fallback
+    const id = itemContext?.id || React.useId()
+    return {
+      id,
+      name: '',
+      formItemId: `${id}-form-item`,
+      formDescriptionId: `${id}-form-item-description`,
+      formMessageId: `${id}-form-item-message`,
+      error: undefined,
+    }
   }
 
-  const { id } = itemContext
+  const { id } = itemContext || { id: React.useId() }
 
   return {
     id,

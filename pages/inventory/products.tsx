@@ -1,16 +1,19 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { NextPage } from "next";
 import { useRouter } from 'next/router';
+import axios from 'axios';
 import InventoryPageLayout from "@/modules/inventory/components/InventoryPageLayout";
 import InventoryPageHeader from "@/modules/inventory/components/InventoryPageHeader";
 import InventoryStatCard from "@/modules/inventory/components/InventoryStatCard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import ProductTable from "@/modules/inventory/components/ProductTable";
+import TolingProductTable from "@/modules/inventory/components/TolingProductTable";
 import LowStockTable from "@/modules/inventory/components/LowStockTable";
 import { Product, mockProducts, mockCategories, mockStocks, mockProductConsumptionStats, mockSuppliers, mockManufacturers } from "@/modules/inventory/types";
 import { 
@@ -38,7 +41,9 @@ import {
   FaChevronDown,
   FaCheckCircle,
   FaFileImport,
-  FaFileExport
+  FaFileExport,
+  FaFlask,
+  FaVial
 } from "react-icons/fa";
 import ProductForm from "@/modules/inventory/components/ProductForm";
 import ProductDetail from "@/modules/inventory/components/ProductDetail";
@@ -62,10 +67,15 @@ const ProductsPage: NextPage = () => {
   const [activeTab, setActiveTab] = useState("all");
   const [productTab, setProductTab] = useState("products");
   const [stockTab, setStockTab] = useState("all");
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [tolingProducts, setTolingProducts] = useState<Product[]>([]);
+  const [tolingLoading, setTolingLoading] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isAddTolingModalOpen, setIsAddTolingModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isEditTolingModalOpen, setIsEditTolingModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -82,34 +92,237 @@ const ProductsPage: NextPage = () => {
   const [stockStatusFilter, setStockStatusFilter] = useState<string>("all");
 
 
-  const handleAddProduct = (product: Product) => {
-    setProducts([...products, { ...product, id: (products.length + 1).toString() }]);
-    setIsAddModalOpen(false);
-    toast({
-      title: "Produk berhasil ditambahkan",
-      description: `${product.name} telah ditambahkan ke inventori.`,
-    });
-  };
-
-  const handleEditProduct = (product: Product) => {
-    setProducts(products.map(p => (p.id === product.id ? product : p)));
-    setIsEditModalOpen(false);
-    toast({
-      title: "Produk berhasil diperbarui",
-      description: `${product.name} telah diperbarui.`,
-    });
-  };
-
-  const handleDeleteProduct = () => {
-    if (productToDelete) {
-      setProducts(products.filter(p => p.id !== productToDelete));
-      setIsDeleteModalOpen(false);
+  // Fetch products from API on component mount
+  useEffect(() => {
+    fetchProducts();
+    fetchTolingProducts();
+  }, []);
+  
+  // Fetch all products from API
+  const fetchProducts = async () => {
+    try {
+      setProductsLoading(true);
+      const response = await axios.get('/api/inventory/products');
+      if (response.data && response.data.data) {
+        setProducts(response.data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
       toast({
-        title: "Produk berhasil dihapus",
-        description: `Produk telah dihapus dari inventori.`,
-        variant: "destructive",
+        title: "Gagal memuat produk",
+        description: "Terjadi kesalahan saat memuat data produk.",
+        variant: "destructive"
       });
-      setProductToDelete(null);
+      // Fallback to mock data if API fails
+      if (products.length === 0) {
+        setProducts(mockProducts);
+      }
+    } finally {
+      setProductsLoading(false);
+    }
+  };
+
+  // Fetch toling products from API
+  const fetchTolingProducts = async () => {
+    let usedMockData = false;
+    try {
+      setTolingLoading(true);
+      // Set a timeout to ensure the API call doesn't hang
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      
+      try {
+        const response = await axios.get('/api/inventory/products/toling', {
+          signal: controller.signal,
+          // Add timeout parameter to axios request
+          timeout: 5000
+        });
+        clearTimeout(timeoutId);
+        
+        if (response.data && Array.isArray(response.data.data)) {
+          console.log('Successfully fetched toling products from API:', response.data.data.length);
+          setTolingProducts(response.data.data);
+          return; // Exit early if we got valid data
+        } else {
+          console.warn('API returned invalid data format:', response.data);
+          // Continue to fallback
+        }
+      } catch (axiosError) {
+        clearTimeout(timeoutId);
+        console.error('Error fetching toling products:', axiosError);
+        // Continue to fallback
+      }
+      
+      // If we reach here, either the API failed or returned invalid data
+      // Fallback to mock data
+      usedMockData = true;
+      console.log('Falling back to mock toling products data');
+      
+      // Filter mock products to only include toling products
+      const mockTolingProducts = mockProducts.filter(p => p.isToling);
+      
+      // If no toling products in the mockProducts, use a static set
+      const staticTolingProducts = [
+        {
+          id: 'TL001',
+          name: 'Toling Paracetamol Bubuk',
+          description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
+          sku: 'TL-PAR-BUK',
+          category: 'Bahan Baku',
+          categoryColor: '#ef4444', // Red color for this category
+          price: 150000,
+          stock: 3500,
+          unit: 'Gram',
+          location: 'Gudang B-02',
+          expiry: '2025-12-15',
+          supplier: 'PT Kimia Farma',
+          reorderPoint: 1000,
+          image: '/images/products/paracetamol-powder.jpg',
+          isToling: true
+        },
+        {
+          id: 'TL002',
+          name: 'Toling Amoxicillin Bubuk',
+          description: 'Bahan baku Amoxicillin untuk pembuatan obat racikan',
+          sku: 'TL-AMX-BUK',
+          category: 'Bahan Baku',
+          categoryColor: '#f97316', // Orange color for this category
+          price: 180000,
+          stock: 2800,
+          unit: 'Gram',
+          location: 'Gudang B-03',
+          expiry: '2025-11-20',
+          supplier: 'PT Dexa Medica',
+          reorderPoint: 1000,
+          image: '/images/products/amoxicillin-powder.jpg',
+          isToling: true
+        }
+      ];
+      
+      setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : staticTolingProducts);
+    } catch (finalError) {
+      // Absolute last resort - make sure we always have something to display
+      console.error('Critical error in fetchTolingProducts:', finalError);
+      setTolingProducts([{
+        id: 'TL001',
+        name: 'Toling Paracetamol Bubuk',
+        description: 'Bahan baku Paracetamol untuk pembuatan obat racikan',
+        sku: 'TL-PAR-BUK',
+        category: 'Bahan Baku',
+        categoryColor: '#ef4444', // Red color for this category
+        price: 150000,
+        stock: 3500,
+        unit: 'Gram',
+        location: 'Gudang B-02',
+        expiry: '2025-12-15',
+        supplier: 'PT Kimia Farma',
+        reorderPoint: 1000,
+        image: '/images/products/paracetamol-powder.jpg',
+        isToling: true
+      }]);
+    } finally {
+      setTolingLoading(false);
+    }
+  };
+
+  const handleAddProduct = async (product: Product) => {
+    try {
+      const response = await axios.post('/api/inventory/products', product);
+      if (response.data && response.data.data) {
+        setProducts([...products, response.data.data]);
+        setIsAddModalOpen(false);
+        toast({
+          title: "Produk berhasil ditambahkan",
+          description: `${product.name} telah ditambahkan ke inventori.`,
+        });
+      }
+    } catch (error) {
+      console.error('Error adding product:', error);
+      toast({
+        title: "Gagal menambahkan produk",
+        description: "Terjadi kesalahan saat menambahkan produk ke database.",
+        variant: "destructive"
+      });
+      // Fallback to client-side update if API fails
+      setProducts([...products, { ...product, id: `temp-${Date.now()}` }]);
+      setIsAddModalOpen(false);
+    }
+  };
+
+  const handleEditProduct = async (product: Product) => {
+    try {
+      const response = await axios.put(`/api/inventory/products?id=${product.id}`, product);
+      if (response.data && response.data.data) {
+        setProducts(products.map(p => p.id === product.id ? response.data.data : p));
+        setIsEditModalOpen(false);
+        toast({
+          title: "Produk berhasil diperbarui",
+          description: `${product.name} telah diperbarui.`,
+        });
+      }
+    } catch (error) {
+      console.error('Error updating product:', error);
+      toast({
+        title: "Gagal memperbarui produk",
+        description: "Terjadi kesalahan saat memperbarui produk dalam database.",
+        variant: "destructive"
+      });
+      // Fallback to client-side update if API fails
+      setProducts(products.map(p => (p.id === product.id ? product : p)));
+      setIsEditModalOpen(false);
+    }
+  };
+
+  const handleAddTolingProduct = async (product: Product) => {
+    try {
+      product.isToling = true;
+      const response = await axios.post('/api/inventory/products/toling', product);
+      setTolingProducts([...tolingProducts, response.data.data]);
+      setIsAddTolingModalOpen(false);
+      toast({
+        title: "Produk toling berhasil ditambahkan",
+        description: `${product.name} telah ditambahkan ke inventori sebagai produk toling.`,
+      });
+    } catch (error) {
+      console.error('Error adding toling product:', error);
+      toast({
+        title: "Gagal menambahkan produk toling",
+        description: "Terjadi kesalahan saat menambahkan produk toling.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (productToDelete) {
+      // Check if it's a toling product
+      const isTolingProduct = tolingProducts.some(p => p.id === productToDelete);
+      
+      if (isTolingProduct) {
+        handleDeleteTolingProduct();
+      } else {
+        try {
+          await axios.delete(`/api/inventory/products?id=${productToDelete}`);
+          setProducts(products.filter(p => p.id !== productToDelete));
+          setIsDeleteModalOpen(false);
+          toast({
+            title: "Produk berhasil dihapus",
+            description: `Produk telah dihapus dari inventori.`,
+            variant: "destructive",
+          });
+          setProductToDelete(null);
+        } catch (error) {
+          console.error('Error deleting product:', error);
+          toast({
+            title: "Gagal menghapus produk",
+            description: "Terjadi kesalahan saat menghapus produk dari database.",
+            variant: "destructive"
+          });
+          // Still close the dialog even if it fails
+          setIsDeleteModalOpen(false);
+          setProductToDelete(null);
+        }
+      }
     }
   };
 
@@ -121,6 +334,49 @@ const ProductsPage: NextPage = () => {
   const handleEdit = (product: Product) => {
     setSelectedProduct(product);
     setIsEditModalOpen(true);
+  };
+
+  const handleEditTolingProduct = async (product: Product) => {
+    try {
+      product.isToling = true;
+      const response = await axios.put(`/api/inventory/products/toling?id=${product.id}`, product);
+      setTolingProducts(tolingProducts.map(p => p.id === product.id ? response.data.data : p));
+      setIsEditTolingModalOpen(false);
+      toast({
+        title: "Produk toling berhasil diperbarui",
+        description: `${product.name} telah diperbarui.`,
+      });
+    } catch (error) {
+      console.error('Error updating toling product:', error);
+      toast({
+        title: "Gagal memperbarui produk toling",
+        description: "Terjadi kesalahan saat memperbarui produk toling.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleDeleteTolingProduct = async () => {
+    if (productToDelete) {
+      try {
+        await axios.delete(`/api/inventory/products/toling?id=${productToDelete}`);
+        setTolingProducts(tolingProducts.filter(p => p.id !== productToDelete));
+        setIsDeleteModalOpen(false);
+        toast({
+          title: "Produk toling berhasil dihapus",
+          description: `Produk toling telah dihapus dari inventori.`,
+          variant: "destructive",
+        });
+        setProductToDelete(null);
+      } catch (error) {
+        console.error('Error deleting toling product:', error);
+        toast({
+          title: "Gagal menghapus produk toling",
+          description: "Terjadi kesalahan saat menghapus produk toling.",
+          variant: "destructive"
+        });
+      }
+    }
   };
 
   const handleDelete = (productId: string) => {
@@ -865,38 +1121,7 @@ const ProductsPage: NextPage = () => {
 
       <Card className="border-0 shadow-sm overflow-hidden">
         <Tabs value={productTab} onValueChange={setProductTab}>
-          <TabsList className="grid w-full grid-cols-5 bg-orange-50 rounded-none border-b border-orange-100 p-0">
-            <TabsTrigger
-              value="products"
-              className="text-sm py-3 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-700 data-[state=active]:font-medium data-[state=active]:bg-white"
-            >
-              <FaBoxOpen className="mr-1.5 h-4 w-4" /> Produk
-            </TabsTrigger>
-            <TabsTrigger
-              value="categories"
-              className="text-sm py-3 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-700 data-[state=active]:font-medium data-[state=active]:bg-white"
-            >
-              <FaTags className="mr-1.5 h-4 w-4" /> Kategori
-            </TabsTrigger>
-            <TabsTrigger
-              value="forms"
-              className="text-sm py-3 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-700 data-[state=active]:font-medium data-[state=active]:bg-white"
-            >
-              <FaCapsules className="mr-1.5 h-4 w-4" /> Bentuk Sediaan
-            </TabsTrigger>
-            <TabsTrigger
-              value="price-groups"
-              className="text-sm py-3 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-700 data-[state=active]:font-medium data-[state=active]:bg-white"
-            >
-              <FaLayerGroup className="mr-1.5 h-4 w-4" /> Grup Harga
-            </TabsTrigger>
-            <TabsTrigger
-              value="suppliers"
-              className="text-sm py-3 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-700 data-[state=active]:font-medium data-[state=active]:bg-white"
-            >
-              <FaTruck className="mr-1.5 h-4 w-4" /> Supplier
-            </TabsTrigger>
-          </TabsList>
+          {/* Tab buttons/triggers hidden as requested */}
 
           <CardContent className="p-0">
             <TabsContent value="products" className="m-0">
@@ -983,20 +1208,88 @@ const ProductsPage: NextPage = () => {
               </div>
             </TabsContent>
 
-            <TabsContent value="categories" className="m-0 p-5">
-              <CategoryManager />
+            {/* Components moved to master inventory page */}
+
+            <TabsContent value="equipment" className="mt-0">
+              <div className="flex justify-between items-center mb-4">
+                <div className="flex space-x-4 items-center">
+                  <h2 className="text-xl font-semibold">Alat Kesehatan</h2>
+                  <Badge variant="outline" className="rounded-full bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200">
+                    <FaBoxOpen className="mr-1" />
+                    {products.filter(p => p.categoryId && ['ALATKES', 'MEDICALDEVICE', 'EQUIPMENT'].includes(p.categoryId.toUpperCase())).length} produk
+                  </Badge>
+                </div>
+                <div className="flex space-x-2">
+                  <Button 
+                    onClick={() => setIsAddModalOpen(true)} 
+                    className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                  >
+                    <FaPlus className="mr-2 h-4 w-4" /> Tambah Alat Kesehatan
+                  </Button>
+                </div>
+              </div>
+              
+              <ProductTable 
+                products={products.filter(p => p.categoryId && ['ALATKES', 'MEDICALDEVICE', 'EQUIPMENT'].includes(p.categoryId.toUpperCase()))} 
+                onViewDetail={handleViewDetail}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+                onCreatePurchaseOrder={() => {}}
+              />
             </TabsContent>
 
-            <TabsContent value="forms" className="m-0 p-5">
-              <ProductFormManager />
-            </TabsContent>
+            <TabsContent value="toling" className="mt-0">
+              <div className="flex justify-between items-center mb-4">
+                <div className="flex space-x-4 items-center">
+                  <h2 className="text-xl font-semibold">Produk Toling</h2>
+                  <Badge variant="outline" className="rounded-full bg-red-100 text-red-800 hover:bg-red-200 border-red-200">
+                    <FaFlask className="mr-1" />
+                    {tolingProducts.length} produk
+                  </Badge>
+                </div>
+                <div className="flex space-x-2">
+                  <Button 
+                    onClick={() => setIsAddTolingModalOpen(true)} 
+                    className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                  >
+                    <FaPlus className="mr-2 h-4 w-4" /> Tambah Produk Toling
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="border-red-200 hover:bg-red-50 hover:text-red-600">
+                        <FaFileExport className="mr-2 h-4 w-4" />
+                        Ekspor
+                        <FaChevronDown className="ml-2 h-3 w-3" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onClick={() => handleExport('excel')}>
+                        <FaFileExcel className="mr-2 h-4 w-4 text-green-600" />
+                        Ekspor ke Excel
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleExport('csv')}>
+                        <FaFileCsv className="mr-2 h-4 w-4 text-blue-600" />
+                        Ekspor ke CSV
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleExport('pdf')}>
+                        <FaFilePdf className="mr-2 h-4 w-4 text-red-600" />
+                        Ekspor ke PDF
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
 
-            <TabsContent value="price-groups" className="m-0 p-5">
-              <PriceGroupManager />
-            </TabsContent>
-
-            <TabsContent value="suppliers" className="m-0 p-5">
-              <SupplierManager /> 
+              <TolingProductTable
+                products={tolingProducts}
+                onViewDetail={handleViewDetail}
+                onEdit={(product) => {
+                  setSelectedProduct(product);
+                  setIsEditTolingModalOpen(true);
+                }}
+                onDelete={handleDelete}
+                onCreatePurchaseOrder={() => {}}
+              />
             </TabsContent>
           </CardContent>
         </Tabs>

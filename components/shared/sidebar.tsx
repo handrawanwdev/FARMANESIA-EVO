@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { useState } from 'react'
 import { 
   FaHome, 
   FaShoppingCart, 
@@ -9,11 +10,55 @@ import {
   FaCog, 
   FaSignOutAlt,
   FaMoneyBillWave,
-  FaTruck
+  FaTruck,
+  FaHandshake,
+  FaPlusCircle,
+  FaUserPlus
 } from 'react-icons/fa'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useToast } from '@/components/ui/use-toast'
+import { Separator } from '@/components/ui/separator'
 
 const Sidebar = () => {
   const router = useRouter()
+  const { toast } = useToast()
+  const [showPartnerForm, setShowPartnerForm] = useState(false)
+  const [partnerForm, setPartnerForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    address: '',
+    businessType: ''
+  })
+  
+  const handlePartnerFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    setPartnerForm(prev => ({
+      ...prev,
+      [name]: value
+    }))
+  }
+  
+  const handlePartnerSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    // Simulasi pengiriman data
+    console.log('Partner data:', partnerForm)
+    toast({
+      title: "Permintaan Terkirim",
+      description: "Data partner baru telah berhasil dikirim untuk diproses.",
+      variant: "default",
+    })
+    setPartnerForm({
+      name: '',
+      email: '',
+      phone: '',
+      address: '',
+      businessType: ''
+    })
+    setShowPartnerForm(false)
+  }
   
   const menuItems = [
     { icon: FaHome, label: 'Dashboard', path: '/dashboard' },
@@ -54,6 +99,91 @@ const Sidebar = () => {
           })}
         </ul>
       </nav>
+      
+      {/* Partner Registration Form */}
+      <div className="px-4 pb-2 pt-4 border-t border-amber-800">
+        <button 
+          onClick={() => setShowPartnerForm(!showPartnerForm)}
+          className="flex items-center w-full p-2 rounded-md bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 transition-colors"
+        >
+          <FaHandshake className="mr-3 text-lg" />
+          <span>{showPartnerForm ? 'Tutup Form Partner' : 'Daftar Partner'}</span>
+        </button>
+        
+        {showPartnerForm && (
+          <div className="mt-3 bg-white rounded-md p-3 text-gray-800 border border-red-100 shadow-sm">
+            <h3 className="font-medium text-center text-red-600 mb-2 flex items-center justify-center">
+              <FaUserPlus className="mr-2" />
+              Pendaftaran Partner
+            </h3>
+            <Separator className="bg-red-100 my-2" />
+            <form onSubmit={handlePartnerSubmit} className="space-y-2">
+              <div>
+                <Label htmlFor="name" className="text-xs text-gray-600">Nama</Label>
+                <Input 
+                  id="name" 
+                  name="name" 
+                  value={partnerForm.name} 
+                  onChange={handlePartnerFormChange} 
+                  className="h-8 text-sm" 
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="email" className="text-xs text-gray-600">Email</Label>
+                <Input 
+                  id="email" 
+                  name="email" 
+                  type="email" 
+                  value={partnerForm.email} 
+                  onChange={handlePartnerFormChange} 
+                  className="h-8 text-sm" 
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone" className="text-xs text-gray-600">Telepon</Label>
+                <Input 
+                  id="phone" 
+                  name="phone" 
+                  value={partnerForm.phone} 
+                  onChange={handlePartnerFormChange} 
+                  className="h-8 text-sm" 
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="address" className="text-xs text-gray-600">Alamat</Label>
+                <Input 
+                  id="address" 
+                  name="address" 
+                  value={partnerForm.address} 
+                  onChange={handlePartnerFormChange} 
+                  className="h-8 text-sm" 
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="businessType" className="text-xs text-gray-600">Jenis Usaha</Label>
+                <Input 
+                  id="businessType" 
+                  name="businessType" 
+                  value={partnerForm.businessType} 
+                  onChange={handlePartnerFormChange} 
+                  className="h-8 text-sm" 
+                  required
+                />
+              </div>
+              <Button 
+                type="submit" 
+                className="w-full h-8 text-sm bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+              >
+                <FaPlusCircle className="mr-1 h-3 w-3" /> Kirim
+              </Button>
+            </form>
+          </div>
+        )}
+      </div>
       
       <div className="p-4 border-t border-amber-800">
         <button className="flex items-center w-full p-2 rounded-md hover:bg-orange-700 transition-colors">

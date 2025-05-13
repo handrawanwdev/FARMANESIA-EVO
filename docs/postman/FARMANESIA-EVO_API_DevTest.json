@@ -1,0 +1,290 @@
+{
+  "info": {
+    "name": "FARMANESIA-EVO Development Test API",
+    "description": "Endpoints pengujian untuk API FARMANESIA-EVO yang bisa diakses tanpa autentikasi (khusus mode development)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Test Currency API",
+      "description": "Endpoint pengujian untuk Currency API",
+      "item": [
+        {
+          "name": "Test Get Currencies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-currency",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-currency"]
+            },
+            "description": "Mendapatkan daftar mata uang untuk pengujian (tanpa autentikasi)"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-currency"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"curr_001\",\n      \"code\": \"IDR\",\n      \"name\": \"Indonesian Rupiah\",\n      \"symbol\": \"Rp\",\n      \"rate\": 1,\n      \"isDefault\": true\n    },\n    {\n      \"id\": \"curr_002\",\n      \"code\": \"USD\",\n      \"name\": \"US Dollar\",\n      \"symbol\": \"$\",\n      \"rate\": 15500,\n      \"isDefault\": false\n    },\n    {\n      \"id\": \"curr_003\",\n      \"code\": \"EUR\",\n      \"name\": \"Euro\",\n      \"symbol\": \"€\",\n      \"rate\": 17000,\n      \"isDefault\": false\n    }\n  ],\n  \"isFromMock\": true,\n  \"message\": \"Test mock currency data\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Test Get Currency by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-currency/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-currency", "1"]
+            },
+            "description": "Mendapatkan detail mata uang berdasarkan ID untuk pengujian (tanpa autentikasi)"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-currency/1"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"curr_001\",\n    \"code\": \"IDR\",\n    \"name\": \"Indonesian Rupiah\",\n    \"symbol\": \"Rp\",\n    \"rate\": 1,\n    \"isDefault\": true\n  },\n  \"isFromMock\": true,\n  \"message\": \"Test mock currency data\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Test Tax API",
+      "description": "Endpoint pengujian untuk Tax API",
+      "item": [
+        {
+          "name": "Test Tax API Info",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-tax",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-tax"]
+            },
+            "description": "Mendapatkan informasi tentang endpoint pengujian Tax API yang tersedia"
+          }
+        },
+        {
+          "name": "Test Tax Employees",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-tax/employees",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-tax", "employees"]
+            },
+            "description": "Mendapatkan daftar pajak karyawan untuk pengujian (tanpa autentikasi)"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-tax/employees"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"tx_emp_001\",\n      \"employeeId\": \"emp_001\",\n      \"employeeName\": \"Budi Santoso\",\n      \"taxId\": \"tax001\",\n      \"taxName\": \"PPh 21\",\n      \"amount\": 500000,\n      \"period\": \"2025-05\",\n      \"status\": \"PENDING\",\n      \"dueDate\": \"2025-06-10\",\n      \"notes\": \"Pajak penghasilan karyawan bulan Mei 2025\",\n      \"paymentDate\": null,\n      \"paymentMethod\": null,\n      \"paymentReference\": null,\n      \"createdAt\": \"2025-05-01T10:00:00.000Z\",\n      \"updatedAt\": \"2025-05-01T10:00:00.000Z\",\n      \"tenantId\": \"default-tenant\"\n    },\n    {\n      \"id\": \"tx_emp_002\",\n      \"employeeId\": \"emp_002\",\n      \"employeeName\": \"Siti Aminah\",\n      \"taxId\": \"tax001\",\n      \"taxName\": \"PPh 21\",\n      \"amount\": 350000,\n      \"period\": \"2025-05\",\n      \"status\": \"PAID\",\n      \"dueDate\": \"2025-06-10\",\n      \"notes\": \"Pajak penghasilan karyawan bulan Mei 2025\",\n      \"paymentDate\": \"2025-05-05T14:30:00.000Z\",\n      \"paymentMethod\": \"BANK_TRANSFER\",\n      \"paymentReference\": \"REF123456\",\n      \"createdAt\": \"2025-05-01T10:00:00.000Z\",\n      \"updatedAt\": \"2025-05-05T14:30:00.000Z\",\n      \"tenantId\": \"default-tenant\"\n    }\n  ],\n  \"isFromMock\": true,\n  \"message\": \"Test mock tax employees data\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Test Tax Payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-tax/payments",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-tax", "payments"]
+            },
+            "description": "Mendapatkan daftar pembayaran pajak untuk pengujian (tanpa autentikasi)"
+          }
+        },
+        {
+          "name": "Test Tax Transactions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-tax/transactions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-tax", "transactions"]
+            },
+            "description": "Mendapatkan daftar transaksi pajak untuk pengujian (tanpa autentikasi)"
+          }
+        },
+        {
+          "name": "Test Tax Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-tax/summary",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-tax", "summary"]
+            },
+            "description": "Mendapatkan ringkasan pajak untuk pengujian (tanpa autentikasi)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test Expenses API",
+      "description": "Endpoint pengujian untuk Expenses API",
+      "item": [
+        {
+          "name": "Test Expenses API Info",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-expenses",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-expenses"]
+            },
+            "description": "Mendapatkan informasi tentang endpoint pengujian Expenses API yang tersedia"
+          }
+        },
+        {
+          "name": "Test Get Expenses",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-expenses/list",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-expenses", "list"]
+            },
+            "description": "Mendapatkan daftar pengeluaran untuk pengujian (tanpa autentikasi)"
+          }
+        },
+        {
+          "name": "Test Get Expense Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-expenses/categories",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-expenses", "categories"]
+            },
+            "description": "Mendapatkan daftar kategori pengeluaran untuk pengujian (tanpa autentikasi)"
+          }
+        },
+        {
+          "name": "Test Create Expense",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Tagihan internet\",\n  \"amount\": 500000,\n  \"date\": \"2025-05-10\",\n  \"categoryId\": \"cat_utilities\",\n  \"status\": \"PAID\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/dev/test-expenses/create",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dev", "test-expenses", "create"]
+            },
+            "description": "Membuat data pengeluaran baru untuk pengujian (tanpa autentikasi)"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ]
+}

@@ -30,10 +30,8 @@ export default function BasicClinicPage() {
                 <div className="px-4 py-5 sm:p-6">
                   <h3 className="text-lg font-medium text-orange-800">Rekam Medis</h3>
                   <div className="mt-4">
-                    <Link href="/clinic/medical-records">
-                      <span className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-orange-600 hover:bg-orange-700">
+                    <Link href="/clinic/medical-records" className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-orange-600 hover:bg-orange-700">
                         Akses Rekam Medis
-                      </span>
                     </Link>
                   </div>
                 </div>
@@ -43,10 +41,8 @@ export default function BasicClinicPage() {
                 <div className="px-4 py-5 sm:p-6">
                   <h3 className="text-lg font-medium text-red-800">Janji Temu</h3>
                   <div className="mt-4">
-                    <Link href="/clinic/appointments">
-                      <span className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700">
+                    <Link href="/clinic/appointments" className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700">
                         Kelola Janji Temu
-                      </span>
                     </Link>
                   </div>
                 </div>
@@ -70,18 +66,18 @@ export default function BasicClinicPage() {
               </p>
               <ul className="mt-2 space-y-1 text-sm text-gray-700 list-disc list-inside">
                 <li>
-                  <Link href="/clinic/medical-records/new">
-                    <span className="text-blue-600 hover:text-blue-800">Buat Rekam Medis Baru</span>
+                  <Link href="/clinic/medical-records/new" className="text-blue-600 hover:text-blue-800">
+                    Buat Rekam Medis Baru
                   </Link>
                 </li>
                 <li>
-                  <Link href="/clinic/patients">
-                    <span className="text-blue-600 hover:text-blue-800">Daftar Pasien</span>
+                  <Link href="/clinic/patients" className="text-blue-600 hover:text-blue-800">
+                    Daftar Pasien
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard">
-                    <span className="text-blue-600 hover:text-blue-800">Dashboard Utama</span>
+                  <Link href="/dashboard" className="text-blue-600 hover:text-blue-800">
+                    Dashboard Utama
                   </Link>
                 </li>
               </ul>

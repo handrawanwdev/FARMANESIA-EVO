@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
 import MainLayout from '@/components/layouts/main-layout'
-import ModulePurchasing from '@/modules/purchasing/module-purchasing-fixed'
+import ModulePurchasingWithRedux from '@/modules/purchasing/module-purchasing-with-redux'
 import { Button } from '@/components/ui/button'
-import { FaShoppingCart, FaClipboardList, FaFileInvoice, FaNotesMedical } from 'react-icons/fa'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { FaShoppingCart, FaClipboardList, FaFileInvoice, FaNotesMedical, FaBoxes, FaTruckLoading, FaChartLine, FaHandshake } from 'react-icons/fa'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 
@@ -35,34 +37,66 @@ const PurchasingPage = () => {
   return (
     <MainLayout title="Manajemen Pemesanan | FARMAX" description="Manajemen pemesanan dan pembelian produk dari supplier">
       <div className="container mx-auto px-4 py-6 max-w-[1280px]">
-        {/* Page Title */}
-        <div className="mb-6 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Manajemen Pemesanan</h1>
-            <p className="text-sm text-gray-500">Kelola pemesanan dan pembelian produk dari supplier</p>
-          </div>
-          <div className="flex space-x-2">
-            <Button 
-              variant="outline" 
-              className="text-sm h-9 px-4 border-red-200 hover:bg-red-50 text-red-700"
-              onClick={handleReportClick}
-            >
-              <FaNotesMedical className="mr-1.5 h-4 w-4" />
-              Laporan
-            </Button>
-            <Button 
-              className="text-sm h-9 px-4 bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500 text-white border-none"
-              onClick={handleNewOrderClick}
-            >
-              <FaShoppingCart className="mr-1.5 h-4 w-4" />
-              Pesanan Baru
-            </Button>
-          </div>
-        </div>
+        {/* Header Card dengan gradient merah-orange */}
+        <Card className="mb-6 overflow-hidden bg-gradient-to-r from-red-600 to-orange-500 border-none shadow-lg">
+          <div className="absolute right-0 top-0 w-72 h-72 rounded-full bg-gradient-to-br from-orange-300 to-red-400 opacity-20 blur-2xl transform translate-x-16 -translate-y-16"></div>
+          <div className="absolute left-0 bottom-0 w-48 h-48 rounded-full bg-gradient-to-tr from-red-400 to-orange-300 opacity-20 blur-xl transform -translate-x-8 translate-y-12"></div>
+          
+          <CardContent className="p-6 relative z-10">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h2 className="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center">
+                  <FaBoxes className="mr-3 h-7 w-7" />
+                  Manajemen Pemesanan
+                </h2>
+                <p className="text-red-50 max-w-lg">
+                  Kelola pemesanan, penerimaan dan pembelian produk dari supplier untuk memastikan ketersediaan stok yang optimal
+                </p>
+                
+                <div className="flex flex-wrap gap-3 mt-4">
+                  <Badge className="bg-white/20 hover:bg-white/30 text-white py-1.5 flex items-center gap-1.5">
+                    <FaTruckLoading className="h-3.5 w-3.5" />
+                    Pemesanan Aktif: 5
+                  </Badge>
+                  <Badge className="bg-white/20 hover:bg-white/30 text-white py-1.5 flex items-center gap-1.5">
+                    <FaChartLine className="h-3.5 w-3.5" />
+                    Supplier Aktif: 12
+                  </Badge>
+                  <Badge className="bg-white/20 hover:bg-white/30 text-white py-1.5 flex items-center gap-1.5">
+                    <FaHandshake className="h-3.5 w-3.5" />
+                    Perlu Persetujuan: 2
+                  </Badge>
+                </div>
+              </div>
+              
+              <div className="flex flex-wrap gap-2 mt-4 md:mt-0">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  className="bg-red-700/20 text-white border-red-400/30 hover:bg-red-700/30 hover:text-white gap-1"
+                  onClick={handleReportClick}
+                >
+                  <FaNotesMedical className="h-4 w-4" />
+                  Laporan
+                </Button>
+                <Button 
+                  size="sm"
+                  className="bg-white text-red-600 hover:bg-red-50 gap-1"
+                  onClick={handleNewOrderClick}
+                >
+                  <FaShoppingCart className="h-4 w-4" />
+                  Pesanan Baru
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
         
-        {/* Purchasing Module */}
+        {/* Page Title - Digantikan oleh header card */}
+        
+        {/* Purchasing Module with Redux Integration */}
         <div id="purchasing-module">
-          <ModulePurchasing />
+          <ModulePurchasingWithRedux />
         </div>
       </div>
     </MainLayout>

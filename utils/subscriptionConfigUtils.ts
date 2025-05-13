@@ -1,4 +1,4 @@
-/**
+ /**
  * Subscription Configuration Utilities
  * Provides types and helper functions for managing subscription configurations
  */

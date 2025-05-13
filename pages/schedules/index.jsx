@@ -25,17 +25,13 @@ const NavBar = ({ active }) => {
     <div className="mb-6 border-red-100 bg-white shadow-sm rounded-lg overflow-hidden">
       <div className="flex overflow-x-auto">
         {links.map((link) => (
-          <Link href={link.href} key={link.name}>
-            <a
-              className={`py-3 px-6 text-sm font-medium whitespace-nowrap ${
+          <Link href={link.href} key={link.name} className={`py-3 px-6 text-sm font-medium whitespace-nowrap ${
                 active === link.name
                   ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
                   : 'hover:bg-red-50 hover:text-red-600'
-              }`}
-            >
+              }`}>
               {link.name}
-            </a>
-          </Link>
+            </Link>
         ))}
       </div>
     </div>

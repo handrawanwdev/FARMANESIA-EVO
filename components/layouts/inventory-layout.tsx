@@ -13,7 +13,9 @@ import {
   FaExchangeAlt, 
   FaArrowLeft,
   FaHome,
-  FaTruck
+  FaTruck,
+  FaCog,
+  FaDatabase
 } from 'react-icons/fa';
 
 interface InventoryLayoutProps {
@@ -47,7 +49,8 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
     { name: 'Kadaluarsa', path: '/inventory/expiry', icon: <FaCalendarAlt className="w-4 h-4" /> },
     { name: 'Laporan', path: '/inventory/reports', icon: <FaChartBar className="w-4 h-4" /> },
     { name: 'Penerimaan dan Retur', path: '/inventory/receive', icon: <FaTruck className="w-4 h-4" /> },
-    { name: 'Penyesuaian', path: '/inventory/adjustment', icon: <FaExchangeAlt className="w-4 h-4" /> }
+    { name: 'Penyesuaian', path: '/inventory/adjustment', icon: <FaExchangeAlt className="w-4 h-4" /> },
+    { name: 'Master Inventory', path: '/inventory/master', icon: <FaDatabase className="w-4 h-4" /> }
   ];
 
   return (

@@ -7,7 +7,8 @@ import {
   FaTachometerAlt, FaShoppingCart, FaBoxOpen, FaChartBar,
   FaFileInvoiceDollar, FaUserFriends, FaCog, FaCalendarAlt,
   FaUsers, FaStore, FaClipboardList, FaChevronDown, FaChevronRight,
-  FaBars, FaTimes, FaSignOutAlt, FaUserCircle, FaEnvelope, FaBell
+  FaBars, FaTimes, FaSignOutAlt, FaUserCircle, FaEnvelope, FaBell,
+  FaHospital, FaProcedures, FaStethoscope
 } from 'react-icons/fa';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,15 @@ const menuItems: MenuItem[] = [
     title: 'POS',
     icon: <FaShoppingCart />,
     path: '/pos',
+  },
+  {
+    title: 'Klinik',
+    icon: <FaHospital />,
+    children: [
+      { title: 'Pendaftaran', icon: <FaUserFriends />, path: '/klinik/pendaftaran' },
+      { title: 'Pemeriksaan', icon: <FaStethoscope />, path: '/klinik/pemeriksaan' },
+      { title: 'Rawat Inap', icon: <FaProcedures />, path: '/klinik/rawat-inap' },
+    ]
   },
   {
     title: 'Inventory',

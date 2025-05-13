@@ -11,7 +11,8 @@ import {
   FaExclamationTriangle,
   FaClock,
   FaSpinner,
-  FaCheckCircle
+  FaCheckCircle,
+  FaInfoCircle
 } from 'react-icons/fa';
 import { format, addDays } from 'date-fns';
 import { 
@@ -675,136 +676,156 @@ export function AlignedPurchasingDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left column - Defecta List with drag & drop */}
         <div>
-          <Card className="border-red-100 shadow-md bg-gradient-to-br from-white to-red-50/50 overflow-hidden relative h-full">
-            <div className="absolute top-0 right-0 h-40 w-40 bg-gradient-to-bl from-red-500/10 to-orange-400/5 rounded-full blur-xl -z-0"></div>
-            <div className="absolute bottom-0 left-0 h-32 w-32 bg-gradient-to-tr from-orange-400/10 to-red-500/5 rounded-full blur-xl -z-0"></div>
-            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <Card className="border-red-100 shadow-md overflow-hidden relative h-full">
+            {/* Dekoratif elements */}
+            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-red-600 to-orange-500"></div>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-red-600/5 to-orange-500/20 rounded-bl-full blur-xl"></div>
+            <div className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-gradient-to-tr from-red-500/10 to-orange-400/5 blur-xl"></div>
+            <div className="absolute bottom-0 right-1/4 w-24 h-24 rounded-full bg-gradient-to-r from-orange-500/10 to-red-500/5 blur-lg"></div>
             
-            <CardHeader className="pb-2 border-b border-red-100/50 relative z-10">
-              <div className="flex justify-between items-center">
-                <div>
-                  <CardTitle className="text-xl font-bold bg-gradient-to-r from-red-500 to-orange-400 text-transparent bg-clip-text">
-                    Daftar Defekta
-                  </CardTitle>
-                  <CardDescription>
-                    Drag & drop item ke form PO untuk menambahkan
-                  </CardDescription>
+            <CardHeader className="pb-3 relative z-10 bg-white">
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center">
+                  <div className="flex items-center justify-center h-9 w-9 rounded-lg mr-3 bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-sm">
+                    <FaExclamationTriangle className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-lg md:text-xl font-bold text-gray-800">
+                      Daftar Defekta
+                    </CardTitle>
+                    <CardDescription className="text-gray-500 text-sm mt-0.5">
+                      Produk yang perlu dipesan kembali
+                    </CardDescription>
+                  </div>
                 </div>
                 <Button 
                   size="sm" 
-                  className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
+                  variant="outline"
+                  className="bg-white border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300 gap-1 shadow-sm"
                   onClick={() => setIsProductDialogOpen(true)}
                 >
-                  Tambah Item
+                  <FaPlus className="h-3 w-3" /> Tambah Item
                 </Button>
+              </div>
+              <div className="flex justify-between items-center mt-3 px-1">
+                <p className="text-xs text-gray-500 italic flex items-center">
+                  <FaInfoCircle className="h-3 w-3 mr-1 text-red-400" /> Tarik item ke form PO untuk menambahkan
+                </p>
+                <Badge className="bg-gradient-to-r from-red-600 to-orange-500 text-white text-xs">
+                  {defectaActiveTab === 'all' ? `${mockDefectItems.length} Item` : `${(mockDefectItemsBySupplier[defectaActiveTab] || []).length} Item`}
+                </Badge>
               </div>
             </CardHeader>
             
             <CardContent className="p-0 relative z-10">
-              <Tabs value={defectaActiveTab} onValueChange={setDefectaActiveTab}>
-                <TabsList className="w-full bg-red-50/80 overflow-x-auto flex-nowrap p-1 gap-1">
-                  <TabsTrigger 
-                    value="all"
-                    className="flex-shrink-0 text-red-700 hover:bg-red-100
-                    data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 
-                    data-[state=active]:text-white data-[state=active]:font-medium
-                    data-[state=active]:shadow-sm data-[state=active]:shadow-orange-500/20
-                    rounded-md px-4 py-2"
-                  >
-                    Semua
-                  </TabsTrigger>
-                  {allSuppliers.map(supplier => (
-                    <TabsTrigger 
-                      key={supplier}
-                      value={supplier}
-                      className="flex-shrink-0 text-red-700 hover:bg-red-100
-                      data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 
-                      data-[state=active]:text-white data-[state=active]:font-medium
-                      data-[state=active]:shadow-sm data-[state=active]:shadow-orange-500/20
-                      rounded-md px-4 py-2"
-                    >
-                      {supplier}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                
-                {defectaActiveTab !== 'all' && (
-                  <div className="p-2 bg-red-50/50 border-b border-red-100 flex justify-end">
-                    <Button 
-                      size="sm" 
-                      onClick={() => addAllItemsFromSupplier(defectaActiveTab)}
-                      className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
-                    >
-                      Tambahkan Semua ke PO
-                    </Button>
-                  </div>
-                )}
-                
-                <Table>
-                  <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
-                    <TableRow>
-                      <TableHead>Nama Produk</TableHead>
-                      <TableHead>SKU</TableHead>
-                      <TableHead className="text-center">Prioritas</TableHead>
-                      <TableHead className="text-center">Jumlah</TableHead>
-                      <TableHead>Harga</TableHead>
-                      <TableHead>Supplier</TableHead>
-                      <TableHead>Harga Beli Terakhir</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {getDefectaItems().map((item: DefectItem) => (
-                      <TableRow 
-                        key={item.id} 
-                        className="hover:bg-orange-50/30 cursor-move"
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, item)}
+              <div className="space-y-4">
+                {/* El filtro de proveedores y otras acciones */}
+                <div className="border-t border-b border-red-100 bg-white">
+                  <div className="px-4 py-2 overflow-x-auto scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-red-50">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant={defectaActiveTab === 'all' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setDefectaActiveTab('all')}
+                        className={`text-sm font-medium ${defectaActiveTab === 'all' ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'border-red-100 text-red-700 hover:bg-red-50'}`}
                       >
-                        <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell>{item.sku}</TableCell>
-                        <TableCell className="text-center">
-                          <Badge className={
-                            item.priority === 'high' 
-                              ? "border-red-200 text-red-700 bg-red-50" 
-                              : item.priority === 'medium'
-                              ? "border-amber-200 text-amber-700 bg-amber-50"
-                              : "border-green-200 text-green-700 bg-green-50"
-                          }>
-                            {item.priority === 'high' ? 'Tinggi' : item.priority === 'medium' ? 'Sedang' : 'Rendah'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-center">{item.quantity}</TableCell>
-                        <TableCell>Rp{item.price.toLocaleString('id-ID')}</TableCell>
-                        <TableCell>{item.supplier}</TableCell>
-                        <TableCell>Rp{item.lastPurchasePrice.toLocaleString('id-ID')}</TableCell>
+                        Semua
+                      </Button>
+                      
+                      {allSuppliers.map(supplier => (
+                        <Button
+                          key={supplier}
+                          variant={defectaActiveTab === supplier ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setDefectaActiveTab(supplier)}
+                          className={`text-sm font-medium whitespace-nowrap ${defectaActiveTab === supplier ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'border-red-100 text-red-700 hover:bg-red-50'}`}
+                        >
+                          {supplier}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  {defectaActiveTab !== 'all' && (
+                    <div className="px-4 py-2 bg-gradient-to-r from-red-50/80 to-orange-50/80 border-t border-red-100/50 flex justify-between items-center">
+                      <p className="text-sm text-red-700 font-medium">{defectaActiveTab}</p>
+                      <Button 
+                        size="sm" 
+                        onClick={() => addAllItemsFromSupplier(defectaActiveTab)}
+                        className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-xs gap-1 h-8"
+                      >
+                        <FaPlus className="h-3 w-3" /> Tambahkan Semua
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                
+                {/* La tabla de productos */}
+                <div className="overflow-auto max-h-[360px] bg-white border-t border-red-100 scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-red-50">
+                  <Table>
+                    <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50 sticky top-0 z-10">
+                      <TableRow className="border-b-0">
+                        <TableHead className="font-semibold text-red-700 py-3">Nama Produk</TableHead>
+                        <TableHead className="font-semibold text-red-700 py-3">SKU</TableHead>
+                        <TableHead className="text-center font-semibold text-red-700 py-3">Prioritas</TableHead>
+                        <TableHead className="text-center font-semibold text-red-700 py-3">Jumlah</TableHead>
+                        <TableHead className="font-semibold text-red-700 py-3">Harga</TableHead>
+                        <TableHead className="font-semibold text-red-700 py-3">Supplier</TableHead>
+                        <TableHead className="font-semibold text-red-700 py-3">Harga Beli Terakhir</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Tabs>
+                    </TableHeader>
+                    <TableBody>
+                      {getDefectaItems().map((item: DefectItem) => (
+                        <TableRow 
+                          key={item.id} 
+                          className="hover:bg-orange-50/30 cursor-move"
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, item)}
+                        >
+                          <TableCell className="font-medium">{item.name}</TableCell>
+                          <TableCell>{item.sku}</TableCell>
+                          <TableCell className="text-center">
+                            <Badge className={
+                              item.priority === 'high' 
+                                ? "border-red-200 text-red-700 bg-red-50" 
+                                : item.priority === 'medium'
+                                ? "border-amber-200 text-amber-700 bg-amber-50"
+                                : "border-green-200 text-green-700 bg-green-50"
+                            }>
+                              {item.priority === 'high' ? 'Tinggi' : item.priority === 'medium' ? 'Sedang' : 'Rendah'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">{item.quantity}</TableCell>
+                          <TableCell>Rp{item.price.toLocaleString('id-ID')}</TableCell>
+                          <TableCell>{item.supplier}</TableCell>
+                          <TableCell>Rp{item.lastPurchasePrice.toLocaleString('id-ID')}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
         
         {/* Right column - Multi-form PO with drag & drop target */}
         <div>
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <div className="space-y-4">
             <div className="flex justify-between items-center mb-2">
-              <TabsList className="bg-red-50/80 p-1 gap-1">
+              <div className="bg-red-50/80 p-1 rounded-lg border border-red-100/50 shadow-sm flex flex-wrap gap-1">
                 {poForms.map((form) => (
-                  <TabsTrigger 
+                  <Button 
                     key={form.id} 
-                    value={form.id}
-                    className="text-red-700 hover:bg-red-100
-                    data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-500 data-[state=active]:to-orange-400 
-                    data-[state=active]:text-white data-[state=active]:font-medium
-                    data-[state=active]:shadow-sm data-[state=active]:shadow-orange-500/20
-                    rounded-md px-4 py-2"
+                    variant={activeTab === form.id ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setActiveTab(form.id)}
+                    className={`text-sm font-medium ${activeTab === form.id ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'border-red-100 text-red-700 hover:bg-red-50'}`}
                   >
                     PO {form.id.replace('po', '')}
-                  </TabsTrigger>
+                  </Button>
                 ))}
-              </TabsList>
+              </div>
               <div className="flex space-x-2">
                 <Button 
                   size="sm" 
@@ -842,7 +863,7 @@ export function AlignedPurchasingDashboard() {
             </div>
             
             {poForms.map((form) => (
-              <TabsContent key={form.id} value={form.id} className="m-0">
+              <div key={form.id} className={activeTab === form.id ? "block" : "hidden"}>
                 <Card 
                   className={`border-orange-100 shadow-md bg-gradient-to-br from-white to-orange-50/50 overflow-hidden relative`}
                   onDragOver={handleDragOver}
@@ -1036,9 +1057,9 @@ export function AlignedPurchasingDashboard() {
                     </div>
                   </CardContent>
                 </Card>
-              </TabsContent>
+              </div>
             ))}
-          </Tabs>
+          </div>
         </div>
       </div>
       

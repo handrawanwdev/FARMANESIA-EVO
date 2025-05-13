@@ -33,10 +33,8 @@ import {
   FaPlus,
   FaSearch,
   FaFilter,
-  FaSortAmountDown,
-  FaSortAmountUp,
-  FaTrash,
   FaEdit,
+  FaTrash,
   FaEye,
   FaExclamationTriangle,
   FaCalendarAlt,
@@ -44,6 +42,8 @@ import {
   FaFilePdf,
   FaFileDownload,
   FaPills,
+  FaBoxOpen,
+  FaTimes,
 } from "react-icons/fa";
 import { formatRupiah } from "@/lib/utils";
 import { inventoryAPI, Product } from "../services/inventory-api";
@@ -115,7 +115,7 @@ const DrugClassificationSymbol = ({
       {getSymbolContent()}
     </div>
   );
-};
+}
 
 export default function ProductList() {
   const router = useRouter();
@@ -399,8 +399,8 @@ export default function ProductList() {
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header dengan gradien orange/amber */}
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 p-8 text-white shadow-md">
+      {/* Header dengan gradien merah-oranye */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-red-600 to-orange-500 p-8 text-white shadow-md">
         {/* Elemen dekoratif */}
         <div className="absolute top-0 right-0 w-64 h-64 rounded-full bg-white opacity-10 blur-xl transform translate-x-20 -translate-y-20"></div>
         <div className="absolute bottom-0 left-0 w-48 h-48 rounded-full bg-white opacity-10 blur-xl transform -translate-x-20 translate-y-20"></div>
@@ -414,7 +414,7 @@ export default function ProductList() {
       </div>
 
       {/* Action Bar */}
-      <Card className="border-orange-100">
+      <Card className="border-red-100 shadow-sm">
         <CardContent className="p-4">
           <div className="flex flex-col md:flex-row justify-between space-y-3 md:space-y-0 md:space-x-2">
             <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
@@ -576,403 +576,574 @@ export default function ProductList() {
                   onClick={toggleExportOptions}
                   className="flex items-center gap-1 bg-green-50 hover:bg-green-100 text-green-600 border-green-300"
                 >
-                  <FaFileDownload className="h-4 w-4" />
-                  <span className="hidden md:inline">Export</span>
-                </Button>
-                
-                {showExportOptions && (
-                  <div
-                    className="absolute right-0 mt-2 w-48 bg-white shadow-lg rounded-md overflow-hidden z-50"
-                    id="export-options"
-                  >
-                    <div className="py-1">
-                      <Button 
-                        variant="ghost" 
-                        className="w-full flex justify-start px-4 py-2 text-sm hover:bg-green-50"
-                        onClick={handleExportToExcel}
-                      >
-                        <FaFileExcel className="h-4 w-4 mr-2 text-green-600" />
-                        Export ke Excel
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        className="w-full flex justify-start px-4 py-2 text-sm hover:bg-red-50"
-                        onClick={() => {
-                          alert("Fitur export ke PDF akan segera tersedia");
-                          setShowExportOptions(false);
-                        }}
-                      >
-                        <FaFilePdf className="h-4 w-4 mr-2 text-red-600" />
-                        Export ke PDF
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
+              >
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Kategori" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Semua Kategori</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={filter.supplier}
+                onValueChange={(value) =>
+                  setFilter({ ...filter, supplier: value })
+                }
+              >
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Supplier" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Semua Supplier</SelectItem>
+                  {suppliers.map((supplier) => (
+                    <SelectItem key={supplier} value={supplier}>
+                      {supplier}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={filter.manufacturer}
+                onValueChange={(value) =>
+                  setFilter({ ...filter, manufacturer: value })
+                }
+              >
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Pabrikan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Semua Pabrikan</SelectItem>
+                  {manufacturers.map((manufacturer) => (
+                    <SelectItem key={manufacturer} value={manufacturer}>
+                      {manufacturer}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={filter.stockRange}
+                onValueChange={(value) =>
+                  setFilter({ ...filter, stockRange: value, lowStock: false })
+                }
+              >
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Kondisi Stok" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Stok</SelectItem>
+                  <SelectItem value="out">Stok Habis</SelectItem>
+                  <SelectItem value="low">Stok Rendah</SelectItem>
+                  <SelectItem value="normal">Stok Normal</SelectItem>
+                  <SelectItem value="high">Stok Tinggi</SelectItem>
+                </SelectContent>
+              </Select>
 
               <Button
-                className="bg-orange-600 hover:bg-orange-700 text-white"
-                onClick={() => router.push("/inventory/products/new")}
+                variant={filter.lowStock ? "default" : "outline"}
+                className={
+                  filter.lowStock
+                    ? "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-600"
+                    : "border-orange-200 text-orange-600"
+                }
+                onClick={() =>
+                  setFilter({ ...filter, lowStock: !filter.lowStock, stockRange: "all" })
+                }
               >
-                <FaPlus className="mr-1 h-4 w-4" />
-                Produk Baru
+                <FaExclamationTriangle className="mr-1 h-4 w-4" />
+                <span className="hidden sm:inline">Stok Rendah</span>
               </Button>
+
+              <Button
+                variant={filter.nearExpiry ? "default" : "outline"}
+                className={
+                  filter.nearExpiry
+                    ? "bg-red-500 hover:bg-red-600 text-white border-red-600"
+                    : "border-orange-200 text-orange-600"
+                }
+                onClick={() =>
+                  setFilter({ ...filter, nearExpiry: !filter.nearExpiry })
+                }
+              >
+                <FaCalendarAlt className="mr-1 h-4 w-4" />
+                <span className="hidden sm:inline">Mendekati Kadaluarsa</span>
+              </Button>
+
+              <Select
+                value={filter.drugClass}
+                onValueChange={(value) =>
+                  setFilter({ ...filter, drugClass: value })
+                }
+              >
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Klasifikasi Obat" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Semua Klasifikasi</SelectItem>
+                  <SelectItem value={DrugClassification.FREE}>Obat Bebas</SelectItem>
+                  <SelectItem value={DrugClassification.LIMITED_FREE}>Obat Bebas Terbatas</SelectItem>
+                  <SelectItem value={DrugClassification.PRESCRIPTION}>Obat Keras</SelectItem>
+                  <SelectItem value={DrugClassification.PSYCHOTROPIC}>Obat Psikotropika</SelectItem>
+                  <SelectItem value={DrugClassification.NARCOTICS}>Obat Narkotika</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Products Table */}
-      <Card className="border-orange-100 overflow-hidden">
-        <div className="h-2 bg-gradient-to-r from-orange-500 to-amber-500"></div>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-orange-50/50 border-b border-orange-100">
-                  <TableHead className="w-12">
-                    <Checkbox
-                      checked={
-                        selectedProducts.length === products.length &&
-                        products.length > 0
-                      }
-                      onCheckedChange={handleSelectAllProducts}
-                      aria-label="Pilih semua produk"
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => handleSort("code")}
-                  >
-                    <div className="flex items-center">
-                      Kode
-                      {filter.sortBy === "code" && (
-                        <>
-                          {filter.sortOrder === "asc" ? (
-                            <FaSortAmountUp className="ml-1 h-3 w-3" />
-                          ) : (
-                            <FaSortAmountDown className="ml-1 h-3 w-3" />
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => handleSort("name")}
-                  >
-                    <div className="flex items-center">
-                      Nama Produk
-                      {filter.sortBy === "name" && (
-                        <>
-                          {filter.sortOrder === "asc" ? (
-                            <FaSortAmountUp className="ml-1 h-3 w-3" />
-                          ) : (
-                            <FaSortAmountDown className="ml-1 h-3 w-3" />
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableHead>
-                  <TableHead>Kategori</TableHead>
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => handleSort("stockQty")}
-                  >
-                    <div className="flex items-center">
-                      Stok
-                      {filter.sortBy === "stockQty" && (
-                        <>
-                          {filter.sortOrder === "asc" ? (
-                            <FaSortAmountUp className="ml-1 h-3 w-3" />
-                          ) : (
-                            <FaSortAmountDown className="ml-1 h-3 w-3" />
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableHead>
-                  <TableHead>Kondisi Stok</TableHead>
-                  <TableHead>Klasifikasi</TableHead>
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => handleSort("buyPrice")}
-                  >
-                    <div className="flex items-center">
-                      Harga Beli
-                      {filter.sortBy === "buyPrice" && (
-                        <>
-                          {filter.sortOrder === "asc" ? (
-                            <FaSortAmountUp className="ml-1 h-3 w-3" />
-                          ) : (
-                            <FaSortAmountDown className="ml-1 h-3 w-3" />
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => handleSort("sellPrice")}
-                  >
-                    <div className="flex items-center">
-                      Harga Jual
-                      {filter.sortBy === "sellPrice" && (
-                        <>
-                          {filter.sortOrder === "asc" ? (
-                            <FaSortAmountUp className="ml-1 h-3 w-3" />
-                          ) : (
-                            <FaSortAmountDown className="ml-1 h-3 w-3" />
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => handleSort("expiryDate")}
-                  >
-                    <div className="flex items-center">
-                      Kadaluarsa
-                      {filter.sortBy === "expiryDate" && (
-                        <>
-                          {filter.sortOrder === "asc" ? (
-                            <FaSortAmountUp className="ml-1 h-3 w-3" />
-                          ) : (
-                            <FaSortAmountDown className="ml-1 h-3 w-3" />
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  // Loading skeleton
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={`skeleton-${i}`}>
-                      <TableCell>
-                        <Skeleton className="h-4 w-4" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-16" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-32" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-12" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-24" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-16" />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end space-x-1">
-                          <Skeleton className="h-8 w-8 rounded-full" />
-                          <Skeleton className="h-8 w-8 rounded-full" />
-                          <Skeleton className="h-8 w-8 rounded-full" />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : products.length > 0 ? (
-                  products.map((product) => (
-                    <TableRow
-                      key={product.id}
-                      className="hover:bg-orange-50/50 border-b border-orange-100"
+          <div className="flex space-x-2">
+            {selectedProducts.length > 0 && (
+              <Button
+                variant="destructive"
+                onClick={handleDeleteSelected}
+                disabled={loading}
+                className="flex items-center gap-1"
+              >
+                <FaTrash className="h-4 w-4" />
+                <span className="hidden md:inline">Hapus Terpilih</span>
+              </Button>
+            )}
+
+            <div className="relative">
+              <Button
+                variant="outline"
+                size="sm"
+                id="export-options-button"
+                onClick={toggleExportOptions}
+                className="flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 border-red-300"
+              >
+              
+              {showExportOptions && (
+                <div
+                  className="absolute top-full right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-orange-100 z-10"
+                >
+                  <div className="p-1">
+                    <Button
+                      onClick={() => handleExportData("excel")}
+                      className="w-full justify-start px-3 py-2 text-left text-sm hover:bg-orange-50 text-gray-700 rounded-md"
+                      variant="ghost"
                     >
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedProducts.includes(product.id)}
-                          onCheckedChange={(checked) =>
-                            handleSelectProduct(
-                              product.id,
-                              checked as boolean
-                            )
-                          }
-                          aria-label={`Pilih ${product.name}`}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">{product.code}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {product.drugClassification && (
-                            <DrugClassificationSymbol classification={product.drugClassification} />
-                          )}
-                          <span>
-                            {product.name}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>{product.category}</TableCell>
-                      <TableCell>
-                        {product.stockQty.toLocaleString('id-ID')} {product.unit}
-                      </TableCell>
-                      <TableCell>
-                        {product.stockQty === 0 ? (
-                          <Badge variant="destructive" className="bg-red-500">Habis</Badge>
-                        ) : product.stockQty <= product.minStockQty ? (
-                          <Badge variant="outline" className="border-yellow-500 text-yellow-700 bg-yellow-50">Rendah</Badge>
-                        ) : product.stockQty >= product.minStockQty * 3 ? (
-                          <Badge variant="outline" className="border-green-500 text-green-700 bg-green-50">Tinggi</Badge>
+                      <FaFileExcel className="h-4 w-4 mr-2 text-green-600" />
+                      Export ke Excel
+                    </Button>
+                    <Button
+                      onClick={() => handleExportData("pdf")}
+                      className="w-full justify-start px-3 py-2 text-left text-sm hover:bg-orange-50 text-gray-700 rounded-md"
+                      variant="ghost"
+                    >
+                      <FaFilePdf className="h-4 w-4 mr-2 text-orange-600" />
+                      Export ke PDF
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <Button
+              className="bg-orange-600 hover:bg-orange-700 text-white"
+              onClick={() => router.push("/inventory/products/new")}
+            >
+              <FaPlus className="mr-1 h-4 w-4" />
+              Produk Baru
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    {/* Products Table */}
+    <Card className="border-orange-100 overflow-hidden">
+      <div className="h-2 bg-gradient-to-r from-orange-600 to-red-500"></div>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-orange-50/50 border-b border-orange-100">
+                <TableHead className="w-12">
+                  <Checkbox
+                    checked={
+                      selectedProducts.length === products.length &&
+                      products.length > 0
+                    }
+                    onCheckedChange={handleSelectAllProducts}
+                    aria-label="Pilih semua produk"
+                  />
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer"
+                  onClick={() => handleSort("code")}
+                >
+                  <div className="flex items-center">
+                    Kode
+                    {filter.sortBy === "code" && (
+                      <>
+                        {filter.sortOrder === "asc" ? (
+                          <FaSortAmountUp className="ml-1 h-3 w-3" />
                         ) : (
-                          <Badge variant="outline" className="border-blue-500 text-blue-700 bg-blue-50">Normal</Badge>
+                          <FaSortAmountDown className="ml-1 h-3 w-3" />
                         )}
-                      </TableCell>
-                      <TableCell>
-                        {product.drugClassification ? (
-                          <Badge className={`${getDrugClassBadgeStyles(product.drugClassification)} flex items-center gap-1`}>
-                            <FaPills className="h-3 w-3" />
-                            {getDrugClassInfo(product.drugClassification)?.name || product.drugClassification}
-                          </Badge>
+                      </>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer"
+                  onClick={() => handleSort("name")}
+                >
+                  <div className="flex items-center">
+                    Nama Produk
+                    {filter.sortBy === "name" && (
+                      <>
+                        {filter.sortOrder === "asc" ? (
+                          <FaSortAmountUp className="ml-1 h-3 w-3" />
                         ) : (
-                          <Badge variant="outline" className="text-gray-500 border-gray-300 bg-gray-50">
-                            Belum Diklasifikasi
-                          </Badge>
+                          <FaSortAmountDown className="ml-1 h-3 w-3" />
                         )}
-                      </TableCell>
-                      <TableCell>{formatRupiah(product.buyPrice)}</TableCell>
-                      <TableCell>{formatRupiah(product.sellPrice)}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center">
-                          {product.expiryDate
-                            ? new Date(product.expiryDate).toLocaleDateString(
-                                "id-ID"
-                              )
-                            : "-"}
-                          {isNearExpiry(product) && (
-                            <FaCalendarAlt className="ml-1 text-red-500" />
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            product.isActive
-                              ? "bg-green-100 text-green-800 hover:bg-green-200"
-                              : "bg-gray-100 text-gray-800 hover:bg-gray-200"
-                          }
-                        >
-                          {product.isActive ? "Aktif" : "Tidak Aktif"}
+                      </>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead>Kategori</TableHead>
+                <TableHead
+                  className="cursor-pointer"
+                  onClick={() => handleSort("stockQty")}
+                >
+                  <div className="flex items-center">
+                    Stok
+                    {filter.sortBy === "stockQty" && (
+                      <>
+                        {filter.sortOrder === "asc" ? (
+                          <FaSortAmountUp className="ml-1 h-3 w-3" />
+                        ) : (
+                          <FaSortAmountDown className="ml-1 h-3 w-3" />
+                        )}
+                      </>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead>Kondisi Stok</TableHead>
+                <TableHead>Klasifikasi</TableHead>
+                <TableHead
+                  className="cursor-pointer"
+                  onClick={() => handleSort("buyPrice")}
+                >
+                  <div className="flex items-center">
+                    Harga Beli
+                    {filter.sortBy === "buyPrice" && (
+                      <>
+                        {filter.sortOrder === "asc" ? (
+                          <FaSortAmountUp className="ml-1 h-3 w-3" />
+                        ) : (
+                          <FaSortAmountDown className="ml-1 h-3 w-3" />
+                        )}
+                      </>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer"
+                  onClick={() => handleSort("sellPrice")}
+                >
+                  <div className="flex items-center">
+                    Harga Jual
+                    {filter.sortBy === "sellPrice" && (
+                      <>
+                        {filter.sortOrder === "asc" ? (
+                          <FaSortAmountUp className="ml-1 h-3 w-3" />
+                        ) : (
+                          <FaSortAmountDown className="ml-1 h-3 w-3" />
+                        )}
+                      </>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer"
+                  onClick={() => handleSort("expiryDate")}
+                >
+                  <div className="flex items-center">
+                    Kadaluarsa
+                    {filter.sortBy === "expiryDate" && (
+                      <>
+                        {filter.sortOrder === "asc" ? (
+                          <FaSortAmountUp className="ml-1 h-3 w-3" />
+                        ) : (
+                          <FaSortAmountDown className="ml-1 h-3 w-3" />
+                        )}
+                      </>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                // Loading skeleton
+                Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={`skeleton-${i}`}>
+                    <TableCell>
+                      <Skeleton className="h-4 w-4" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-16" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-32" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-20" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-12" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-20" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-20" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-24" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-4 w-16" />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end space-x-1">
+                        <Skeleton className="h-8 w-8 rounded-full" />
+                        <Skeleton className="h-8 w-8 rounded-full" />
+                        <Skeleton className="h-8 w-8 rounded-full" />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : products.length > 0 ? (
+                products.map((product) => (
+                  <TableRow
+                    key={product.id}
+                    className="hover:bg-orange-50/50 border-b border-orange-100"
+                  >
+                    <TableCell>
+                      <Checkbox
+                        checked={selectedProducts.includes(product.id)}
+                        onCheckedChange={(checked) =>
+                          handleSelectProduct(
+                            product.id,
+                            checked as boolean
+                          )
+                        }
+                        aria-label={`Pilih ${product.name}`}
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium">{product.code}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {product.drugClassification && (
+                          <DrugClassificationSymbol classification={product.drugClassification} />
+                        )}
+                        <span>
+                          {product.name}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>{product.category}</TableCell>
+                    <TableCell>
+                      {product.stockQty.toLocaleString('id-ID')} {product.unit}
+                    </TableCell>
+                    <TableCell>
+                      {product.stockQty === 0 ? (
+                        <Badge variant="destructive" className="bg-orange-500">Habis</Badge>
+                      ) : product.stockQty <= product.minStockQty ? (
+                        <Badge variant="outline" className="border-yellow-500 text-yellow-700 bg-yellow-50">Rendah</Badge>
+                      ) : product.stockQty >= product.minStockQty * 3 ? (
+                        <Badge variant="outline" className="border-green-500 text-green-700 bg-green-50">Tinggi</Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-blue-500 text-blue-700 bg-blue-50">Normal</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {product.drugClassification ? (
+                        <Badge className={`${getDrugClassBadgeStyles(product.drugClassification)} flex items-center gap-1`}>
+                          <FaPills className="h-3 w-3" />
+                          {getDrugClassInfo(product.drugClassification)?.name || product.drugClassification}
                         </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end space-x-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
-                            onClick={() =>
-                              router.push(`/inventory/products/${product.id}`)
-                            }
-                          >
-                            <FaEye className="h-4 w-4" />
-                            <span className="sr-only">Lihat</span>
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
-                            onClick={() =>
-                              router.push(`/inventory/products/${product.id}/edit`)
-                            }
-                          >
-                            <FaEdit className="h-4 w-4" />
-                            <span className="sr-only">Edit</span>
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-100"
-                            onClick={async () => {
-                              if (
-                                window.confirm(
-                                  `Anda yakin ingin menghapus produk ${product.name}?`
-                                )
-                              ) {
-                                try {
-                                  await inventoryAPI.deleteProduct(product.id);
-                                  // Refresh product list
-                                  const response = await inventoryAPI.getProducts({
-                                    page: pagination.page,
-                                    limit: pagination.limit,
-                                  });
-                                  setProducts(response.data);
-                                } catch (error) {
-                                  console.error(
-                                    "Error deleting product:",
-                                    error
-                                  );
-                                  alert(
-                                    "Terjadi kesalahan saat menghapus produk"
-                                  );
-                                }
-                              }
-                            }}
-                          >
-                            <FaTrash className="h-4 w-4" />
-                            <span className="sr-only">Hapus</span>
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={10} className="h-24 text-center">
-                      <div className="flex flex-col items-center justify-center text-gray-500">
-                        <div className="p-3 rounded-full bg-orange-50">
-                          <FaSearch className="h-6 w-6 text-orange-300" />
-                        </div>
-                        <h3 className="mt-2 text-sm font-medium">
-                          Tidak ada produk
-                        </h3>
-                        <p className="text-xs mt-1">
-                          {search
-                            ? `Tidak ada produk yang cocok dengan "${search}"`
-                            : "Belum ada produk yang terdaftar"}
-                        </p>
+                      ) : (
+                        <Badge variant="outline" className="text-gray-500 border-gray-300 bg-gray-50">
+                          Belum Diklasifikasi
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>{formatRupiah(product.buyPrice)}</TableCell>
+                    <TableCell>{formatRupiah(product.sellPrice)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center">
+                        {product.expiryDate
+                          ? new Date(product.expiryDate).toLocaleDateString(
+                              "id-ID"
+                            )
+                          : "-"}
+                        {isNearExpiry(product) && (
+                          <FaCalendarAlt className="ml-1 text-orange-500" />
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        className={
+                          product.isActive
+                            ? "bg-green-100 text-green-800 hover:bg-green-200"
+                            : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+                        }
+                      >
+                        {product.isActive ? "Aktif" : "Tidak Aktif"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end space-x-1">
                         <Button
-                          className="mt-3 bg-orange-600 hover:bg-orange-700 text-white"
-                          onClick={() => router.push("/inventory/products/new")}
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
+                          onClick={() =>
+                            router.push(`/inventory/products/${product.id}`)
+                          }
                         >
-                          <FaPlus className="mr-1 h-4 w-4" />
-                          Tambah Produk Baru
+                          <FaEye className="h-4 w-4" />
+                          <span className="sr-only">Lihat</span>
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
+                          onClick={() =>
+                            router.push(`/inventory/products/${product.id}/edit`)
+                          }
+                        >
+                          <FaEdit className="h-4 w-4" />
+                          <span className="sr-only">Edit</span>
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
+                          onClick={async () => {
+                            if (
+                              window.confirm(
+                                `Anda yakin ingin menghapus produk ${product.name}?`
+                              )
+                            ) {
+                              try {
+                                await inventoryAPI.deleteProduct(product.id);
+                                // Refresh product list
+                                const response = await inventoryAPI.getProducts({
+                                  page: pagination.page,
+                                  limit: pagination.limit,
+                                });
+                                setProducts(response.data);
+                              } catch (error) {
+                                console.error(
+                                  "Error deleting product:",
+                                  error
+                                );
+                                alert(
+                                  "Terjadi kesalahan saat menghapus produk"
+                                );
+                              }
+                            }
+                          }}
+                        >
+                          <FaTrash className="h-4 w-4" />
+                          <span className="sr-only">Hapus</span>
                         </Button>
                       </div>
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={10} className="h-60 text-center">
+                    <div className="flex flex-col items-center justify-center space-y-4">
+                      <div className="relative">
+                        <div className="absolute inset-0 bg-gradient-to-r from-red-600 to-orange-500 rounded-full opacity-10 blur-md"></div>
+                        <div className="p-6 rounded-full bg-gradient-to-r from-red-100 to-orange-100 relative">
+                          <FaBoxOpen className="h-10 w-10 text-orange-500" />
+                        </div>
+                      </div>
+                      <h3 className="text-lg font-medium text-gray-800">
+                        Belum Ada Produk
+                      </h3>
+                      <div className="max-w-md text-center">
+                        <p className="text-sm text-gray-600 mb-2">
+                          {search
+                            ? `Tidak ada produk yang cocok dengan pencarian "${search}"`
+                            : filter.category || filter.supplier || filter.manufacturer || filter.lowStock || filter.nearExpiry || filter.stockRange || filter.drugClass 
+                              ? "Tidak ada produk yang sesuai dengan filter yang dipilih"
+                              : "Anda belum menambahkan produk apapun ke inventaris. Mulai tambahkan produk untuk mengelola stok inventaris Anda."}
+                        </p>
+                        {(filter.category || filter.supplier || filter.manufacturer || filter.lowStock || filter.nearExpiry || filter.stockRange || filter.drugClass) && !search && (
+                          <Button
+                            variant="outline" 
+                            className="text-red-600 border-red-200 hover:bg-red-50 mt-2"
+                            onClick={() => {
+                              setFilter({
+                                category: '',
+                                supplier: '',
+                                manufacturer: '',
+                                lowStock: false,
+                                nearExpiry: false,
+                                stockRange: '',
+                                drugClass: '',
+                                sortBy: 'updatedAt',
+                                sortOrder: 'desc'
+                              });
+                              setSearch('');
+                            }}
+                          >
+                            <FaTimes className="mr-1 h-3 w-3" />
+                            Hapus Filter
+                          </Button>
+                        )}
+                      </div>
+                      <Button
+                        className="mt-2 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 text-white shadow-md hover:shadow-lg transition-all"
+                        onClick={() => router.push("/inventory/products/new")}
+                      >
+                        <FaPlus className="mr-2 h-4 w-4" />
+                        Tambah Produk Baru
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
 
       {/* Pagination */}
       {!loading && products.length > 0 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Menampilkan {products.length} dari {pagination.total} produk
-          </p>
-          
-          <Pagination>
-            <PaginationContent>
+        <Card className="border-orange-100 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex justify-between items-center">
+              <div className="text-sm text-gray-500">
+                {loading ? (
+                  <Skeleton className="h-4 w-48" />
+                ) : (
+                  `Menampilkan ${products.length} dari ${pagination.total} produk`
+                )}
+              </div>
+
+              <Pagination>
+                <PaginationContent>
               <PaginationItem>
                 <PaginationPrevious
                   href="#"

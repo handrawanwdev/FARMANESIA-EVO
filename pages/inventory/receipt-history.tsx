@@ -450,11 +450,13 @@ const ReceiptHistoryPage: NextPage<ReceiptHistoryPageProps> = () => {
                       >
                         Refresh Data
                       </Button>
-                      <Button
-                        className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
-                      >
-                        <Link href="/inventory/receive">Buat Penerimaan</Link>
-                      </Button>
+                      <Link href="/inventory/receive">
+                        <Button
+                          className="bg-gradient-to-r from-red-500 to-orange-400 hover:from-red-600 hover:to-orange-500"
+                        >
+                          Buat Penerimaan
+                        </Button>
+                      </Link>
                     </div>
                   </div>
                 </CardContent>

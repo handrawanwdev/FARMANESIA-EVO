@@ -1,0 +1,1743 @@
+{
+  "info": {
+    "name": "FARMANESIA-EVO API Documentation",
+    "description": "Dokumentasi API lengkap untuk aplikasi FARMANESIA-EVO termasuk semua endpoint API, interaksi backend, dan migrasi dari Prisma ke Sequelize",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "POS",
+      "description": "API untuk modul Point of Sale (Kasir)",
+      "item": [
+        {
+          "name": "Transactions",
+          "description": "Endpoints untuk transaksi kasir",
+          "item": [
+            {
+              "name": "Get All Transactions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/pos/transactions",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "transactions"]
+                },
+                "description": "Mendapatkan daftar semua transaksi"
+              }
+            },
+            {
+              "name": "Create Transaction",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"cust_001\",\n  \"cashierId\": \"user_002\",\n  \"paymentMethod\": \"CASH\",\n  \"items\": [\n    {\n      \"productId\": \"prod_001\",\n      \"quantity\": 2,\n      \"price\": 15000,\n      \"discount\": 0\n    },\n    {\n      \"productId\": \"prod_003\",\n      \"quantity\": 1,\n      \"price\": 25000,\n      \"discount\": 5000\n    }\n  ],\n  \"totalAmount\": 50000,\n  \"paidAmount\": 50000,\n  \"changeAmount\": 0,\n  \"notes\": \"Transaksi normal\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/pos/transactions",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "transactions"]
+                },
+                "description": "Membuat transaksi baru"
+              }
+            },
+            {
+              "name": "Create Prescription Invoice",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"prescriptionId\": \"presc_001\",\n  \"cashierId\": \"user_002\",\n  \"paymentMethod\": \"CASH\",\n  \"paidAmount\": 75000\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/pos/transactions/prescription-invoice",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "transactions", "prescription-invoice"]
+                },
+                "description": "Membuat invoice dari resep"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invoices",
+          "description": "Endpoints untuk manajemen invoice",
+          "item": [
+            {
+              "name": "Get Invoice by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/pos/invoices/{{invoice_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "invoices", "{{invoice_id}}"]
+                },
+                "description": "Mendapatkan detail invoice berdasarkan ID"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shifts",
+          "description": "Endpoints untuk manajemen shift kasir",
+          "item": [
+            {
+              "name": "Get Shift Status",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/pos/shifts/status",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "shifts", "status"]
+                },
+                "description": "Mendapatkan status shift saat ini"
+              }
+            },
+            {
+              "name": "Start Shift",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cashierId\": \"user_002\",\n  \"startingCash\": 500000,\n  \"notes\": \"Shift pagi\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/pos/shifts/start",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "shifts", "start"]
+                },
+                "description": "Memulai shift kasir baru"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analytics",
+          "description": "Endpoints untuk analitik POS",
+          "item": [
+            {
+              "name": "Get Sales Performance",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/pos/analytics/sales-performance",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "pos", "analytics", "sales-performance"]
+                },
+                "description": "Mendapatkan data performa penjualan"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Purchasing",
+      "description": "API untuk modul Purchasing",
+      "item": [
+        {
+          "name": "Purchase Orders",
+          "description": "Endpoints untuk manajemen pesanan pembelian",
+          "item": [
+            {
+              "name": "Get All Purchase Orders",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/orders",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "orders"]
+                },
+                "description": "Mendapatkan daftar semua pesanan pembelian"
+              }
+            },
+            {
+              "name": "Get Purchase Order by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/orders/{{order_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "orders", "{{order_id}}"]
+                },
+                "description": "Mendapatkan detail pesanan pembelian berdasarkan ID"
+              }
+            },
+            {
+              "name": "Create Purchase Order",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"supplierId\": \"sup_001\",\n  \"orderDate\": \"2025-05-09\",\n  \"expectedDeliveryDate\": \"2025-05-15\",\n  \"status\": \"DRAFT\",\n  \"notes\": \"Pesanan rutin bulanan\",\n  \"items\": [\n    {\n      \"productId\": \"prod_001\",\n      \"quantity\": 20,\n      \"costPerUnit\": 10000\n    },\n    {\n      \"productId\": \"prod_002\",\n      \"quantity\": 30,\n      \"costPerUnit\": 15000\n    }\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/orders",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "orders"]
+                },
+                "description": "Membuat pesanan pembelian baru"
+              }
+            },
+            {
+              "name": "Approve Purchase Order",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/orders/approve/{{order_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "orders", "approve", "{{order_id}}"]
+                },
+                "description": "Menyetujui pesanan pembelian"
+              }
+            },
+            {
+              "name": "Reject Purchase Order",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Anggaran tidak mencukupi\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/orders/reject/{{order_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "orders", "reject", "{{order_id}}"]
+                },
+                "description": "Menolak pesanan pembelian"
+              }
+            },
+            {
+              "name": "Receive Purchase Order",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"receivedDate\": \"2025-05-14\",\n  \"receivedBy\": \"user_001\",\n  \"notes\": \"Diterima dengan kondisi baik\",\n  \"items\": [\n    {\n      \"orderItemId\": \"item_001\",\n      \"receivedQuantity\": 20,\n      \"expiryDate\": \"2026-05-14\"\n    },\n    {\n      \"orderItemId\": \"item_002\",\n      \"receivedQuantity\": 30,\n      \"expiryDate\": \"2026-03-10\"\n    }\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/orders/receive/{{order_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "orders", "receive", "{{order_id}}"]
+                },
+                "description": "Menerima barang dari pesanan pembelian"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suppliers",
+          "description": "Endpoints untuk manajemen supplier",
+          "item": [
+            {
+              "name": "Get All Suppliers",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/suppliers",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "suppliers"]
+                },
+                "description": "Mendapatkan daftar semua supplier"
+              }
+            },
+            {
+              "name": "Create Supplier",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"PT Supplier Farma\",\n  \"contactPerson\": \"John Doe\",\n  \"phoneNumber\": \"+6281234567890\",\n  \"email\": \"contact@supplier.com\",\n  \"address\": \"Jl. Supplier No. 123, Jakarta\",\n  \"taxId\": \"123456789012345\",\n  \"paymentTerms\": \"NET 30\",\n  \"isActive\": true,\n  \"notes\": \"Supplier obat generik\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/suppliers",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "suppliers"]
+                },
+                "description": "Membuat supplier baru"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Defecta",
+          "description": "Endpoints untuk defecta (daftar kebutuhan barang)",
+          "item": [
+            {
+              "name": "Get Defecta List",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/defecta",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "defecta"]
+                },
+                "description": "Mendapatkan daftar kebutuhan barang (defecta)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analytics",
+          "description": "Endpoints untuk analitik purchasing",
+          "item": [
+            {
+              "name": "Get Supplier Analytics",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/purchasing/analytics/suppliers",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "purchasing", "analytics", "suppliers"]
+                },
+                "description": "Mendapatkan analitik kinerja supplier"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Inventory",
+      "description": "API untuk modul Inventory",
+      "item": [
+        {
+          "name": "Products",
+          "description": "Endpoints untuk manajemen produk",
+          "item": [
+            {
+              "name": "Get All Products",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/products",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "products"]
+                },
+                "description": "Mendapatkan daftar semua produk yang tersedia"
+              }
+            },
+            {
+              "name": "Search Products",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/products?search=paracetamol",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "products"],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "paracetamol"
+                    }
+                  ]
+                },
+                "description": "Mencari produk berdasarkan keyword"
+              }
+            },
+            {
+              "name": "Create Product",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Paracetamol 500mg\",\n  \"sku\": \"PCM500\",\n  \"barcode\": \"8992123456789\",\n  \"categoryId\": \"cat_001\",\n  \"price\": 15000,\n  \"cost\": 10000,\n  \"stock\": 100,\n  \"minimumStock\": 20,\n  \"isActive\": true,\n  \"expiryDate\": \"2025-12-31\",\n  \"manufacturerId\": \"mfr_001\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/products",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "products"]
+                },
+                "description": "Membuat produk baru"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock Operations",
+          "description": "Endpoints untuk operasi stok",
+          "item": [
+            {
+              "name": "Get Stock Movements",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/stock-movements",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "stock-movements"]
+                },
+                "description": "Mendapatkan riwayat pergerakan stok"
+              }
+            },
+            {
+              "name": "Adjust Stock",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"prod_001\",\n  \"quantity\": 10,\n  \"reason\": \"Penyesuaian stok manual\",\n  \"type\": \"ADJUSTMENT\",\n  \"notes\": \"Selisih pada stock opname\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/movements",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "movements"]
+                },
+                "description": "Menyesuaikan jumlah stok produk"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expired Products",
+          "description": "Endpoints untuk produk kadaluarsa",
+          "item": [
+            {
+              "name": "Get Expired Products",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/expired",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "expired"]
+                },
+                "description": "Mendapatkan daftar produk yang sudah kadaluarsa atau akan kadaluarsa"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock Opname",
+          "description": "Endpoints untuk stock opname",
+          "item": [
+            {
+              "name": "Get Stock Opname Sessions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/stockopname",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "stockopname"]
+                },
+                "description": "Mendapatkan daftar sesi stock opname"
+              }
+            },
+            {
+              "name": "Create Stock Opname Session",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Stock Opname Q2 2025\",\n  \"description\": \"Penghitungan ulang stok untuk kuartal kedua\",\n  \"scheduledDate\": \"2025-06-01\",\n  \"categoryIds\": [\"cat_001\", \"cat_002\"]\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/stockopname",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "stockopname"]
+                },
+                "description": "Membuat sesi stock opname baru"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analytics",
+          "description": "Endpoints untuk analitik inventory",
+          "item": [
+            {
+              "name": "Get Dashboard Analytics",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/analytics/dashboard",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "analytics", "dashboard"]
+                },
+                "description": "Mendapatkan data analitik untuk dashboard inventory"
+              }
+            },
+            {
+              "name": "Get Stock Performance",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/inventory/analytics/stock-performance",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "inventory", "analytics", "stock-performance"]
+                },
+                "description": "Mendapatkan analisis performa stok produk"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "description": "API untuk modul Customers",
+      "item": [
+        {
+          "name": "Customer Management",
+          "description": "Endpoints untuk manajemen pelanggan",
+          "item": [
+            {
+              "name": "Get All Customers",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/customers",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers"]
+                },
+                "description": "Mendapatkan daftar semua pelanggan yang terdaftar dalam sistem"
+              }
+            },
+            {
+              "name": "Get Customer by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/customers/{{customer_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "{{customer_id}}"]
+                },
+                "description": "Mendapatkan detail pelanggan berdasarkan ID"
+              }
+            },
+            {
+              "name": "Create New Customer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Pelanggan Baru\",\n  \"phoneNumber\": \"+6281234567890\",\n  \"email\": \"pelanggan@example.com\",\n  \"address\": \"Jl. Contoh No. 123, Jakarta\",\n  \"notes\": \"Catatan pelanggan baru\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/customers",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers"]
+                },
+                "description": "Menambahkan pelanggan baru ke dalam sistem"
+              }
+            },
+            {
+              "name": "Update Customer",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Pelanggan Update\",\n  \"phoneNumber\": \"+6287654321098\",\n  \"email\": \"update@example.com\",\n  \"address\": \"Jl. Update No. 456, Jakarta\",\n  \"notes\": \"Catatan pelanggan yang diupdate\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/customers/{{customer_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "{{customer_id}}"]
+                },
+                "description": "Memperbarui data pelanggan yang sudah ada"
+              }
+            },
+            {
+              "name": "Delete Customer",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/customers/{{customer_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "{{customer_id}}"]
+                },
+                "description": "Menghapus pelanggan dari sistem"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer Statistics",
+          "description": "Endpoints untuk statistik pelanggan",
+          "item": [
+            {
+              "name": "Get Customer Statistics",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/customers/statistics",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "statistics"]
+                },
+                "description": "Mendapatkan statistik dan ringkasan pelanggan"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Purchase History",
+          "description": "Endpoints untuk riwayat pembelian pelanggan",
+          "item": [
+            {
+              "name": "Get Customer Purchase History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/customers/purchase-history?customerId={{customer_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "purchase-history"],
+                  "query": [
+                    {
+                      "key": "customerId",
+                      "value": "{{customer_id}}"
+                    }
+                  ]
+                },
+                "description": "Mendapatkan riwayat pembelian pelanggan"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Loyalty Programs",
+          "description": "Endpoints untuk program loyalitas pelanggan",
+          "item": [
+            {
+              "name": "Get All Loyalty Programs",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/customers/loyalty-programs",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "loyalty-programs"]
+                },
+                "description": "Mendapatkan semua program loyalitas yang tersedia"
+              }
+            },
+            {
+              "name": "Add Points to Customer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customer_id}}\",\n  \"points\": 100,\n  \"reason\": \"Pembelian produk\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/customers/loyalty-programs/add-points",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "loyalty-programs", "add-points"]
+                },
+                "description": "Menambahkan poin loyalitas ke pelanggan"
+              }
+            },
+            {
+              "name": "Redeem Loyalty Points",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customer_id}}\",\n  \"programId\": \"{{program_id}}\",\n  \"notes\": \"Penukaran poin untuk diskon\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/customers/loyalty-programs/redeem",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "customers", "loyalty-programs", "redeem"]
+                },
+                "description": "Menukarkan poin loyalitas pelanggan dengan hadiah"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Finance",
+      "description": "API untuk modul Finance",
+      "item": [
+        {
+          "name": "Currency",
+          "description": "Endpoints untuk manajemen mata uang",
+          "item": [
+            {
+              "name": "Get All Currencies",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "currency"]
+                },
+                "description": "Mendapatkan daftar semua mata uang yang tersedia dalam sistem"
+              }
+            },
+            {
+              "name": "Create Currency",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"EUR\",\n  \"name\": \"Euro\",\n  \"symbol\": \"€\",\n  \"rate\": 17000,\n  \"isDefault\": false\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "currency"]
+                },
+                "description": "Membuat data mata uang baru"
+              }
+            },
+            {
+              "name": "Get Currency by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency/{{currency_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "currency", "{{currency_id}}"]
+                },
+                "description": "Mendapatkan detail mata uang berdasarkan ID"
+              }
+            },
+            {
+              "name": "Update Currency",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"EUR\",\n  \"name\": \"Euro\",\n  \"symbol\": \"€\",\n  \"rate\": 17500,\n  \"isDefault\": false\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency/{{currency_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "currency", "{{currency_id}}"]
+                },
+                "description": "Memperbarui data mata uang yang sudah ada"
+              }
+            },
+            {
+              "name": "Delete Currency",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/currency/{{currency_id}}",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "currency", "{{currency_id}}"]
+                },
+                "description": "Menghapus data mata uang berdasarkan ID"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tax",
+          "description": "Endpoints untuk manajemen pajak",
+          "item": [
+            {
+              "name": "Tax Employees",
+              "item": [
+                {
+                  "name": "Get Tax Employees",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{auth_token}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/api/finance/tax/employees?limit=10&offset=0",
+                      "host": ["{{base_url}}"],
+                      "path": ["api", "finance", "tax", "employees"],
+                      "query": [
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        }
+                      ]
+                    },
+                    "description": "Mendapatkan daftar pajak karyawan"
+                  }
+                },
+                {
+                  "name": "Create Tax Employee",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{auth_token}}",
+                        "type": "text"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"employeeId\": \"emp_123\",\n  \"employeeName\": \"Budi Santoso\",\n  \"taxId\": \"tax001\",\n  \"amount\": 500000,\n  \"period\": \"2025-05\",\n  \"dueDate\": \"2025-06-10\",\n  \"notes\": \"Pajak penghasilan karyawan bulan Mei 2025\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/api/finance/tax/employees",
+                      "host": ["{{base_url}}"],
+                      "path": ["api", "finance", "tax", "employees"]
+                    },
+                    "description": "Membuat data pajak karyawan baru"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tax Payments",
+              "item": [
+                {
+                  "name": "Get Tax Payments",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{auth_token}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/api/finance/tax/payments?limit=10&offset=0",
+                      "host": ["{{base_url}}"],
+                      "path": ["api", "finance", "tax", "payments"],
+                      "query": [
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        }
+                      ]
+                    },
+                    "description": "Mendapatkan daftar pembayaran pajak"
+                  }
+                },
+                {
+                  "name": "Create Tax Payment",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{auth_token}}",
+                        "type": "text"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"taxId\": \"tax001\",\n  \"amount\": 1100000,\n  \"paymentDate\": \"2025-05-15\",\n  \"period\": \"2025-04\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"paymentReference\": \"TRF/25/05/0123\",\n  \"notes\": \"Pembayaran PPN April 2025\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/api/finance/tax/payments",
+                      "host": ["{{base_url}}"],
+                      "path": ["api", "finance", "tax", "payments"]
+                    },
+                    "description": "Membuat data pembayaran pajak baru"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tax Summary",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/tax/summary",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "tax", "summary"]
+                },
+                "description": "Mendapatkan ringkasan pajak"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expenses",
+          "description": "Endpoints untuk manajemen pengeluaran",
+          "item": [
+            {
+              "name": "Get Expenses",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/expenses?limit=10&offset=0&startDate=2025-05-01&endDate=2025-05-31",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "expenses"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "startDate",
+                      "value": "2025-05-01"
+                    },
+                    {
+                      "key": "endDate",
+                      "value": "2025-05-31"
+                    }
+                  ]
+                },
+                "description": "Mendapatkan daftar pengeluaran dengan filter opsional"
+              }
+            },
+            {
+              "name": "Create Expense",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Tagihan listrik bulanan\",\n  \"amount\": 1500000,\n  \"date\": \"2025-05-05\",\n  \"categoryId\": \"cat_utilities\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"status\": \"PAID\",\n  \"note\": \"Pembayaran listrik untuk bulan Mei 2025\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/expenses",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "expenses"]
+                },
+                "description": "Membuat data pengeluaran baru"
+              }
+            },
+            {
+              "name": "Get Expense Categories",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/expenses?categories=true",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "expenses"],
+                  "query": [
+                    {
+                      "key": "categories",
+                      "value": "true"
+                    }
+                  ]
+                },
+                "description": "Mendapatkan daftar kategori pengeluaran"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ledger",
+          "description": "Endpoints untuk manajemen buku besar keuangan",
+          "item": [
+            {
+              "name": "Get Ledger Entries",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/finance/ledger?limit=10&offset=0&startDate=2025-05-01&endDate=2025-05-31",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "ledger"],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "startDate",
+                      "value": "2025-05-01"
+                    },
+                    {
+                      "key": "endDate",
+                      "value": "2025-05-31"
+                    }
+                  ]
+                },
+                "description": "Mendapatkan daftar entri buku besar dengan filter opsional"
+              }
+            },
+            {
+              "name": "Create Ledger Entry",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{auth_token}}",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"2025-05-09\",\n  \"amount\": 1000000,\n  \"type\": \"INCOME\",\n  \"categoryId\": \"cat_sales\",\n  \"description\": \"Penjualan obat\",\n  \"referenceId\": \"inv_001\",\n  \"referenceType\": \"INVOICE\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/finance/ledger",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "finance", "ledger"]
+                },
+                "description": "Membuat entri buku besar baru"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Development Test",
+      "description": "Endpoints untuk pengujian development tanpa autentikasi",
+      "item": [
+        {
+          "name": "Test Currency API",
+          "item": [
+            {
+              "name": "Test Get Currencies",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-currency",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-currency"]
+                },
+                "description": "Mendapatkan daftar mata uang untuk pengujian (tanpa autentikasi)"
+              }
+            },
+            {
+              "name": "Test Get Currency by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-currency/1",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-currency", "1"]
+                },
+                "description": "Mendapatkan detail mata uang berdasarkan ID untuk pengujian (tanpa autentikasi)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test Tax API",
+          "item": [
+            {
+              "name": "Test Tax Employees",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-tax/employees",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-tax", "employees"]
+                },
+                "description": "Mendapatkan daftar pajak karyawan untuk pengujian (tanpa autentikasi)"
+              }
+            },
+            {
+              "name": "Test Tax Payments",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-tax/payments",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-tax", "payments"]
+                },
+                "description": "Mendapatkan daftar pembayaran pajak untuk pengujian (tanpa autentikasi)"
+              }
+            },
+            {
+              "name": "Test Tax Summary",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-tax/summary",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-tax", "summary"]
+                },
+                "description": "Mendapatkan ringkasan pajak untuk pengujian (tanpa autentikasi)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test Expenses API",
+          "item": [
+            {
+              "name": "Test Get Expenses",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-expenses/list",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-expenses", "list"]
+                },
+                "description": "Mendapatkan daftar pengeluaran untuk pengujian (tanpa autentikasi)"
+              }
+            },
+            {
+              "name": "Test Get Expense Categories",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/dev/test-expenses/categories",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "dev", "test-expenses", "categories"]
+                },
+                "description": "Mendapatkan daftar kategori pengeluaran untuk pengujian (tanpa autentikasi)"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Endpoints untuk autentikasi",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@farmanesia.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/callback/credentials",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "callback", "credentials"]
+            },
+            "description": "Login ke sistem dan mendapatkan token autentikasi"
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Set timestamp",
+          "pm.variables.set(\"timestamp\", new Date().getTime());"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test for JSON response",
+          "if (pm.response.headers.get(\"Content-Type\") && pm.response.headers.get(\"Content-Type\").includes(\"application/json\")) {",
+          "    pm.test(\"Response is valid JSON\", function() {",
+          "        pm.response.to.be.json;",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "currency_id",
+      "value": "curr_001",
+      "type": "string"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

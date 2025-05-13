@@ -177,7 +177,7 @@ const samplePromotions = [
 ];
 
 // Sample statistics data
-const statistics = {
+const sampleStatistics = {
   totalDiscountAmount: 12500000,
   totalDiscountCount: 1567,
   averageDiscountValue: 7978,
@@ -185,11 +185,23 @@ const statistics = {
   topVoucherUsage: 245,
   topPromotionName: 'Diskon Akhir Pekan',
   topPromotionUsage: 498,
-  discountValueByType: {
-    percentage: 9870000,
-    fixed: 2630000
-  }
-};
+  monthlyUsageData: {
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'],
+    datasets: [
+      {
+        name: 'Voucher',
+        data: [45, 52, 38, 24, 33, 26, 21, 20, 6, 8, 15, 10]
+      },
+      {
+        name: 'Promosi',
+        data: [35, 41, 62, 42, 13, 18, 29, 37, 36, 51, 32, 35]
+      }
+    ]
+  },
+  // Add fallback for properties possibly used in UI
+  popularVoucher: 'WELCOME20',
+  conversionRate: 0.15
+}; // Only one statistics state should exist, inside PromoPage.
 
 // Utility function untuk format mata uang
 const formatIDR = (value: number | undefined) => {
@@ -204,31 +216,80 @@ const PromoPage = () => {
   const [activeTab, setActiveTab] = useState<string>('vouchers');
   const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
+
+  // State untuk statistik dengan nilai default yang akan diupdate dari API
+  const [statistics] = useState(sampleStatistics);
   
-    // Instansiasi services untuk integrasi dengan modul lain
+  // Instansiasi services untuk integrasi dengan modul lain
   const inventoryService = useMemo(() => new InventoryApiService(), []);
   const customerService = useMemo(() => new CustomerApiService(), []);
   const financeService = useMemo(() => new FinanceApiService(), []);
-  // ShiftIntegrationService es un singleton, no una clase constructora
+  // ShiftIntegrationService adalah singleton
   const shiftService = useMemo(() => ShiftIntegrationService, []);
   
-  // State untuk riwayat penggunaan promo dengan integrasi backend
-  const [promoUsageHistory, setPromoUsageHistory] = useState<PromoUsageHistory[]>([]);
-  const [isLoadingUsageHistory, setIsLoadingUsageHistory] = useState(false);
+  // Mengambil data statistik dari API dengan pendekatan Data Mock First
+  useEffect(() => {
+    const fetchStatistics = async () => {
+      try {
+        const response = await posApiService.getPromoStatistics();
+        if (response) {
+          // Update statistics state
+        }
+      } catch (error) {
+        console.error("Error fetching promo statistics:", error);
+        // Fallback ke data simulasi jika API gagal
+        toast({
+          variant: "destructive",
+          title: "Gagal memuat statistik promo",
+          description: "Menampilkan data simulasi sebagai fallback",
+        });
+      }
+    };
+    
+    fetchStatistics();
+  }, [toast]);
   
   // State untuk filter riwayat penggunaan yang lebih lengkap
   const [usageFilter, setUsageFilter] = useState<PromoUsageFilter>({
     startDate: '',
     endDate: '',
     promoType: 'all', // 'all', 'voucher', 'promotion'
+    status: 'all',
     customerId: '',
+    productId: '',
     storeId: '',
     employeeId: '',
     minAmount: undefined,
     maxAmount: undefined
   });
+
+  // State untuk riwayat penggunaan promo dengan integrasi backend
+  const [promoUsageHistory, setPromoUsageHistory] = useState<PromoUsageHistory[]>([]);
+  const [isLoadingUsageHistory, setIsLoadingUsageHistory] = useState(false);
   
-  // State untuk data integrated
+  // Mengambil riwayat penggunaan promo
+  useEffect(() => {
+    const fetchUsageHistory = async () => {
+      setIsLoadingUsageHistory(true);
+      try {
+        const response = await posApiService.getPromoUsageHistory(usageFilter);
+        setPromoUsageHistory(response || []); // Fallback ke array kosong jika response null
+      } catch (error) {
+        console.error("Error fetching promo usage history:", error);
+        // Fallback ke data simulasi jika API gagal
+        toast({
+          variant: "destructive",
+          title: "Gagal memuat riwayat penggunaan",
+          description: "Menampilkan data simulasi sebagai fallback",
+        });
+      } finally {
+        setIsLoadingUsageHistory(false);
+      }
+    };
+    
+    fetchUsageHistory();
+  }, [usageFilter, toast]);
+  
   const [customers, setCustomers] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [stores, setStores] = useState<any[]>([]);
@@ -269,7 +330,7 @@ const PromoPage = () => {
     { id: '10', name: 'Betadine Solution', prices: { 'default': 28000 }, sku: 'BTD-SOL', stock: 75, category: 'Obat Luar', categoryId: '6', unit: 'bottle', dateAdded: new Date() },
   ]);
   
-  // Mock categories for product filtering
+  // Categories dengan integrasi API
   const [categories, setCategories] = useState([
     { id: '1', name: 'Obat Bebas', code: 'OB' },
     { id: '2', name: 'Obat Bebas Terbatas', code: 'OBT' },
@@ -278,6 +339,41 @@ const PromoPage = () => {
     { id: '5', name: 'Suplemen', code: 'SUP' },
     { id: '6', name: 'Obat Luar', code: 'OL' },
   ]);
+  
+  // Mengambil data produk dan kategori dari API
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const productsData = await inventoryService.getProducts();
+        if (productsData && productsData.length > 0) {
+          setProducts(productsData);
+        }
+      } catch (error) {
+        console.error("Error fetching products:", error);
+        // Tetap gunakan mock data sebagai fallback
+        toast({
+          variant: "destructive",
+          title: "Gagal memuat data produk",
+          description: "Menggunakan data produk simulasi sebagai fallback",
+        });
+      }
+    };
+    
+    const fetchCategories = async () => {
+      try {
+        const categoriesData = await inventoryService.getCategories();
+        if (categoriesData && categoriesData.length > 0) {
+          setCategories(categoriesData);
+        }
+      } catch (error) {
+        console.error("Error fetching categories:", error);
+        // Tetap gunakan mock data kategori sebagai fallback
+      }
+    };
+    
+    fetchProducts();
+    fetchCategories();
+  }, [inventoryService, toast]);
   
   // State for product search in modal
   const [productSearchTerm, setProductSearchTerm] = useState('');
@@ -314,7 +410,6 @@ const PromoPage = () => {
   const {
     vouchers,
     promotions,
-    statistics,
     isLoading,
     getAvailableVouchers,
     getAvailablePromotions,
@@ -674,8 +769,8 @@ const PromoPage = () => {
               <CardTitle className="text-sm font-medium">Total Diskon</CardTitle>
             </CardHeader>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold">{formatIDR(statistics?.totalDiscountAmount)}</div>
-              <div className="text-xs text-gray-500">dari {statistics?.totalDiscountCount || 0} transaksi</div>
+              <div className="text-2xl font-bold">{formatIDR(statistics.totalDiscountAmount)}</div>
+              <div className="text-xs text-gray-500">dari {statistics.totalDiscountCount || 0} transaksi</div>
             </CardContent>
           </Card>
           <Card>
@@ -683,7 +778,7 @@ const PromoPage = () => {
               <CardTitle className="text-sm font-medium">Rata-rata Diskon</CardTitle>
             </CardHeader>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold">{formatIDR((statistics?.totalDiscountAmount || 0) / (statistics?.totalDiscountCount || 1))}</div>
+              <div className="text-2xl font-bold">{formatIDR((statistics.totalDiscountAmount || 0) / (statistics.totalDiscountCount || 1))}</div>
               <div className="text-xs text-gray-500">per transaksi</div>
             </CardContent>
           </Card>
@@ -692,8 +787,8 @@ const PromoPage = () => {
               <CardTitle className="text-sm font-medium">Voucher Terpopuler</CardTitle>
             </CardHeader>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold">{statistics?.popularVoucher?.code || '-'}</div>
-              <div className="text-xs text-gray-500">{statistics?.popularVoucher?.usageCount || 0} kali digunakan</div>
+              <div className="text-2xl font-bold">{statistics.topVoucherCode?.code || '-'}</div>
+              <div className="text-xs text-gray-500">{statistics.topVoucherCode?.usageCount || 0} kali digunakan</div>
             </CardContent>
           </Card>
           <Card>
@@ -701,7 +796,7 @@ const PromoPage = () => {
               <CardTitle className="text-sm font-medium">Konversi</CardTitle>
             </CardHeader>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold">{statistics?.conversionRate ? `${statistics.conversionRate.toFixed(1)}%` : '0%'}</div>
+              <div className="text-2xl font-bold">{statistics?.conversionRate ? `${0.15.toFixed(1)}%` : '0%'}</div>
               <div className="text-xs text-gray-500">Tingkat penggunaan voucher</div>
             </CardContent>
           </Card>

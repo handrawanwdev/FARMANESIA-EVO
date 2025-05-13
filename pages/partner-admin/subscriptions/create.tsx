@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { FaArrowLeft, FaCheck, FaSave } from 'react-icons/fa';
 import toast from 'react-hot-toast';
+import axios from 'axios';
+import { useSubscriptions, SubscriptionPackage } from '@/hooks/useSubscriptions';
 import AdminLayout from '@/components/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,33 +27,29 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// Dummy data untuk modul
-const AVAILABLE_MODULES = [
-  { id: '1', name: 'Manajemen Kasir', description: 'Modul untuk transaksi kasir dan pembayaran' },
-  { id: '2', name: 'Manajemen Persediaan', description: 'Modul untuk mengelola stok barang apotek' },
-  { id: '3', name: 'Laporan Keuangan Basic', description: 'Laporan keuangan dasar untuk apotek' },
-  { id: '4', name: 'Manajemen Karyawan', description: 'Modul untuk mengelola karyawan dan shift' },
-  { id: '5', name: 'Modul Pembelian', description: 'Modul untuk manajemen order dan pembelian' },
-  { id: '6', name: 'Modul Resep', description: 'Modul untuk mengelola resep dokter' },
-  { id: '7', name: 'Analisis Bisnis', description: 'Analisis dan dashboard bisnis advanced' },
-  { id: '8', name: 'Integrasi e-Commerce', description: 'Integrasi dengan platform e-commerce' },
-  { id: '9', name: 'Manajemen Loyalty Program', description: 'Modul untuk loyalty dan membership' },
-  { id: '10', name: 'Sistem Pelaporan BPOM', description: 'Integrasi dengan sistem pelaporan BPOM' },
-  { id: '11', name: 'Akuntansi Advanced', description: 'Fitur akuntansi lanjutan dan pajak' },
-  { id: '12', name: 'Business Intelligence', description: 'Dashboard dan analitik tingkat lanjut' },
-];
+interface Module {
+  id: string;
+  name: string;
+  description: string;
+}
 
-const CreatePackagePage = () => {
+const CreatePackagePage: React.FC = () => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
-  const [formData, setFormData] = useState({
+  const [modules, setModules] = useState<Module[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const { createPackage } = useSubscriptions();
+  
+  const [formData, setFormData] = useState<Partial<SubscriptionPackage>>({
     name: '',
     description: '',
-    price: '',
+    price: 0,
     billingCycle: 'monthly',
-    features: AVAILABLE_MODULES.map(module => ({
+    features: [
+    
       id: module.id,
       name: module.name,
       included: false
@@ -62,14 +60,14 @@ const CreatePackagePage = () => {
     active: true,
     createAnnualVariant: false,
     annualDiscount: '10',
+    hasSetupFee: false,
+    hasUserLimit: false,
+    hasFreeTrialPeriod: false,
   });
 
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData({
-      ...formData,
-      [name]: type === 'checkbox' ? checked : value,
-    });
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
   };
 
   const handleBillingCycleChange = (value) => {
@@ -79,12 +77,12 @@ const CreatePackagePage = () => {
     });
   };
 
-  const handleFeatureToggle = (id, checked) => {
+  const handleFeatureToggle = (value: boolean, feature: string) => {
     setFormData({
       ...formData,
-      features: formData.features.map(feature => 
-        feature.id === id ? { ...feature, included: checked } : feature
-      ),
+      features: value
+        ? [...(formData.features || []), feature]
+        : (formData.features || []).filter(f => f !== feature)
     });
   };
 
@@ -95,35 +93,32 @@ const CreatePackagePage = () => {
     return annualPrice.toLocaleString('id-ID');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    const fetchModules = async () => {
+      try {
+        const response = await axios.get('/api/partner-admin/modules');
+        if (response.data && response.data.modules) {
+          setModules(response.data.modules);
+        }
+      } catch (error) {
+        console.error('Error fetching modules:', error);
+        setError('Gagal memuat data modul. Silakan muat ulang halaman.');
+      }
+    };
+    
+    fetchModules();
+  }, []);
+
+  const handleSubmit = async () => {
     setIsLoading(true);
-
+    
     try {
-      // Validasi
-      if (!formData.name.trim()) {
-        throw new Error('Nama paket wajib diisi');
-      }
-      
-      if (!formData.price.trim() || isNaN(parseFloat(formData.price))) {
-        throw new Error('Harga harus berupa angka');
-      }
-
-      if (!formData.maxUsers.trim() || isNaN(parseInt(formData.maxUsers))) {
-        throw new Error('Jumlah pengguna maksimum harus berupa angka');
-      }
-
-      if (!formData.maxBranches.trim() || isNaN(parseInt(formData.maxBranches))) {
-        throw new Error('Jumlah cabang maksimum harus berupa angka');
-      }
-
-      // Simulasi pengiriman data ke server
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
+      await createSubscription(formData as SubscriptionPackage);
       toast.success('Paket berhasil dibuat!');
       router.push('/partner-admin/subscriptions');
     } catch (error) {
-      toast.error(error.message || 'Terjadi kesalahan saat membuat paket');
+      console.error('Error creating package:', error);
+      toast.error('Gagal membuat paket. Silakan coba lagi.');
     } finally {
       setIsLoading(false);
     }
@@ -146,7 +141,10 @@ const CreatePackagePage = () => {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}>
           <Tabs defaultValue="basic" className="w-full" onValueChange={setActiveTab}>
             <div className="mb-6">
               <TabsList className="grid grid-cols-3 w-[600px]">
@@ -210,7 +208,7 @@ const CreatePackagePage = () => {
                       <Checkbox
                         id="isPopular"
                         name="isPopular"
-                        checked={formData.isPopular}
+                        checked={formData.hasSetupFee === true}
                         onCheckedChange={(checked) => setFormData({...formData, isPopular: checked})}
                       />
                       <label
@@ -225,7 +223,7 @@ const CreatePackagePage = () => {
                       <Checkbox
                         id="active"
                         name="active"
-                        checked={formData.active}
+                        checked={formData.hasUserLimit === true}
                         onCheckedChange={(checked) => setFormData({...formData, active: checked})}
                       />
                       <label
@@ -260,24 +258,24 @@ const CreatePackagePage = () => {
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {formData.features.map((feature) => (
-                        <Card key={feature.id} className="p-4 border">
+                      {modules.map((module) => (
+                        <Card key={module.id} className="p-4 border">
                           <div className="flex items-start space-x-3">
                             <Checkbox
-                              id={`feature-${feature.id}`}
-                              checked={feature.included}
-                              onCheckedChange={(checked) => handleFeatureToggle(feature.id, checked)}
+                              id={`feature-${module.id}`}
+                              checked={formData.features.includes(module.id)}
+                              onCheckedChange={(checked) => handleFeatureToggle(checked, module.id)}
                               className="mt-1"
                             />
                             <div>
                               <label
-                                htmlFor={`feature-${feature.id}`}
+                                htmlFor={`feature-${module.id}`}
                                 className="text-sm font-medium"
                               >
-                                {feature.name}
+                                {module.name}
                               </label>
                               <p className="text-xs text-gray-500 mt-1">
-                                {AVAILABLE_MODULES.find(m => m.id === feature.id)?.description}
+                                {module.description}
                               </p>
                             </div>
                           </div>
@@ -335,7 +333,7 @@ const CreatePackagePage = () => {
                           <Checkbox
                             id="createAnnualVariant"
                             name="createAnnualVariant"
-                            checked={formData.createAnnualVariant}
+                            checked={formData.hasFreeTrialPeriod === true}
                             onCheckedChange={(checked) => setFormData({...formData, createAnnualVariant: checked})}
                           />
                           <label

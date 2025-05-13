@@ -53,6 +53,11 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW
+    },
+    shelfPositionId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'shelf_position_id'
     }
   }, {
     tableName: 'products',
@@ -62,6 +67,16 @@ module.exports = (sequelize, DataTypes) => {
   Product.associate = function(models) {
     Product.belongsTo(models.Tenant, { foreignKey: 'tenantId' });
     Product.hasMany(models.TransactionItem, { foreignKey: 'productId' });
+    
+    // Asosiasi dengan model ShelfPosition
+    if (models.ShelfPosition) {
+      Product.belongsTo(models.ShelfPosition, { 
+        foreignKey: 'shelfPositionId', 
+        as: 'shelfPosition',
+        onDelete: 'SET NULL',
+        onUpdate: 'CASCADE'
+      });
+    }
   };
 
   return Product;

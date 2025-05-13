@@ -2,15 +2,8 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { FaBoxOpen } from 'react-icons/fa';
 
-// Gambar default untuk obat-obatan diwakili oleh beberapa kategori
-const DEFAULT_IMAGES = {
-  default: '/images/defaults/medicine-default.svg',
-  capsule: '/images/defaults/medicine-capsule.svg',
-  tablet: '/images/defaults/medicine-tablet.svg',
-  syrup: '/images/defaults/medicine-syrup.svg',
-  injection: '/images/defaults/medicine-injection.svg',
-  cream: '/images/defaults/medicine-cream.svg'
-};
+// Default image path for all products
+const DEFAULT_IMAGE = '/images/obat-image.jpg';
 
 type ProductImageSize = 'small' | 'medium' | 'large' | 'full';
 
@@ -49,8 +42,8 @@ const ProductImage: React.FC<ProductImageProps> = ({
   const [imageError, setImageError] = useState(false);
   const dimensions = getImageDimensions(size);
   
-  // Menentukan gambar default berdasarkan tipe produk
-  const defaultImage = DEFAULT_IMAGES[productType] || DEFAULT_IMAGES.default;
+  // Use the single default image for all products
+  const defaultImage = DEFAULT_IMAGE;
   
   // Jika tidak ada imageUrl atau terjadi error saat memuat gambar
   const shouldUseDefault = !imageUrl || imageError;

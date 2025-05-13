@@ -13,10 +13,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-interface DateRangePickerProps extends React.HTMLAttributes<HTMLDivElement> {
+interface DateRangePickerProps {
   from: Date | undefined;
   to: Date | undefined;
-  onSelect: (range: { from: Date | undefined; to: Date | undefined }) => void;
+  onSelect: (range: DateRange | undefined) => void;
+  className?: string;
 }
 
 export function DateRangePicker({
@@ -32,15 +33,15 @@ export function DateRangePicker({
 
   // Update local state when props change
   React.useEffect(() => {
-    setDate({ from, to });
+    if (from !== undefined) {
+      setDate({ from, to });
+    }
   }, [from, to]);
 
   // Handle selection and call parent callback
   const handleSelect = (range: DateRange | undefined) => {
     setDate(range);
-    if (range) {
-      onSelect(range);
-    }
+    onSelect(range);
   };
 
   return (
@@ -100,6 +101,7 @@ interface DateRangePickerInputProps {
   onChange: (value: DateRange) => void;
   locale?: Locale;
   className?: string;
+  formContext?: boolean; // Add option to specify if using inside form context
 }
 
 export function DateRangePickerInput({
@@ -107,7 +109,9 @@ export function DateRangePickerInput({
   onChange,
   locale = id,
   className,
+  formContext = false, // Default to not using form context
 }: DateRangePickerInputProps) {
+  // This standalone component doesn't depend on FormContext from react-hook-form
   return (
     <div className={cn("grid gap-2", className)}>
       <Popover>

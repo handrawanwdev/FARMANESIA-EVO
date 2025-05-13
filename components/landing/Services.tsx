@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaBoxes, FaDesktop, FaChartLine, FaUsers, FaShoppingCart, FaColumns } from 'react-icons/fa';
+import { FaBoxes, FaDesktop, FaChartLine, FaUsers, FaShoppingCart, FaColumns, FaUserMd, FaClipboardList, FaFlask } from 'react-icons/fa';
 import { StaggerContainer, StaggerItem } from './AnimatedElements';
 
 interface ServiceProps {
@@ -8,19 +8,15 @@ interface ServiceProps {
   icon: React.ReactNode;
 }
 
-const ServiceCard = ({ title, description, icon }: ServiceProps) => {
+const ServiceCard = ({ title, description, icon, onClick }: ServiceProps & { onClick?: () => void }) => {
   return (
-    <StaggerItem direction="up" className="bg-white p-8 rounded-xl shadow-md hover:shadow-xl transition-shadow duration-300 relative group overflow-hidden border border-red-100">
+    <StaggerItem direction="up" className="bg-white p-8 rounded-xl shadow-md hover:shadow-xl transition-shadow duration-300 relative group overflow-hidden border border-red-100 cursor-pointer" onClick={onClick}>
       <div className="absolute inset-0 bg-gradient-to-br from-red-500 to-orange-400 transform origin-bottom scale-y-0 group-hover:scale-y-100 transition-transform duration-500 opacity-0 group-hover:opacity-10" />
-      
       <div className="relative z-10">
-        {/* Icon with animated background */}
         <div className="h-16 w-16 rounded-lg bg-gradient-to-br from-red-50 to-orange-50 flex items-center justify-center mb-6 text-red-600 relative overflow-hidden border border-red-100">
-          {/* Animated line */}
           <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-400 group-hover:opacity-100 opacity-0 transition-opacity duration-300" />
           {icon}
         </div>
-        
         <h3 className="text-xl font-bold mb-3 text-red-700 group-hover:text-red-600 transition-colors duration-300">{title}</h3>
         <p className="text-gray-600">{description}</p>
       </div>
@@ -30,38 +26,84 @@ const ServiceCard = ({ title, description, icon }: ServiceProps) => {
 
 const services = [
   {
-    title: 'Point of Sale (POS)',
-    description: 'Sistem kasir yang mudah digunakan, dapat mengelola transaksi penjualan dengan cepat dan efisien.',
-    icon: <FaDesktop className="h-7 w-7" />
+    title: 'Klinik',
+    description: 'Modul klinik untuk manajemen rekam medis, pemeriksaan pasien, dan riwayat kunjungan secara terintegrasi.',
+    icon: <FaUserMd className="h-7 w-7" />,
+    details: 'Klinik digital dengan fitur lengkap mulai dari pendaftaran, rekam medis elektronik (RME), monitoring riwayat kunjungan, hingga integrasi dengan laboratorium dan apotek.',
+    advantages: [
+      'Rekam medis terpusat dan mudah diakses',
+      'Integrasi dengan lab, apotek, dan pembayaran',
+      'Akses riwayat pasien lintas poli',
+      'Mendukung telemedicine dan konsultasi online'
+    ]
   },
   {
-    title: 'Manajemen Inventori',
-    description: 'Kelola stok produk, pantau persediaan, dan dapatkan peringatan untuk stok menipis.',
-    icon: <FaBoxes className="h-7 w-7" />
+    title: 'Poli',
+    description: 'Kelola layanan poliklinik, jadwal dokter, antrian pasien, dan kunjungan secara efisien.',
+    icon: <FaClipboardList className="h-7 w-7" />,
+    details: 'Manajemen poliklinik dengan fitur pengaturan jadwal dokter, pengelolaan antrian pasien, serta monitoring kunjungan dan tindakan medis.',
+    advantages: [
+      'Jadwal dokter fleksibel',
+      'Antrian otomatis dan real-time',
+      'Laporan kunjungan per poli',
+      'Integrasi dengan sistem RME'
+    ]
   },
   {
-    title: 'Manajemen Pembelian',
-    description: 'Buat pesanan pembelian, kelola supplier, dan lacak status pesanan dengan mudah.',
-    icon: <FaShoppingCart className="h-7 w-7" />
+    title: 'Pembayaran Terintegrasi',
+    description: 'Sistem pembayaran klinik, apotek, dan laboratorium yang terhubung langsung ke keuangan.',
+    icon: <FaChartLine className="h-7 w-7" />,
+    details: 'Transaksi pembayaran pasien dari berbagai layanan (klinik, apotek, lab) langsung terhubung ke modul keuangan. Mendukung pembayaran digital dan BPJS.',
+    advantages: [
+      'Pembayaran multi-layanan',
+      'Rekonsiliasi otomatis keuangan',
+      'Mendukung e-money & BPJS',
+      'Riwayat transaksi transparan'
+    ]
   },
   {
-    title: 'Laporan & Analisis',
-    description: 'Akses laporan penjualan, inventori, keuangan, dan metrik bisnis penting lainnya.',
-    icon: <FaChartLine className="h-7 w-7" />
+    title: 'Apotek',
+    description: 'Manajemen resep, stok obat, transaksi apotek, dan pelaporan farmasi.',
+    icon: <FaBoxes className="h-7 w-7" />,
+    details: 'Pengelolaan resep elektronik, stok obat, transaksi penjualan apotek, dan pelaporan farmasi terintegrasi dengan klinik.',
+    advantages: [
+      'Integrasi resep digital',
+      'Stok real-time',
+      'Transaksi cepat',
+      'Laporan farmasi otomatis'
+    ]
   },
   {
-    title: 'Manajemen Pengguna',
-    description: 'Kelola akun pengguna, atur peran, dan tentukan izin akses untuk tim Anda.',
-    icon: <FaUsers className="h-7 w-7" />
+    title: 'Laboratorium',
+    description: 'Pencatatan hasil pemeriksaan laboratorium, integrasi dengan rekam medis, dan notifikasi hasil.',
+    icon: <FaFlask className="h-7 w-7" />,
+    details: 'Sistem pencatatan hasil lab, pengelolaan permintaan pemeriksaan, dan notifikasi hasil langsung ke dokter/pasien.',
+    advantages: [
+      'Permintaan & hasil lab digital',
+      'Integrasi dengan RME',
+      'Notifikasi hasil otomatis',
+      'Laporan laboratorium lengkap'
+    ]
   },
   {
-    title: 'Dashboard',
-    description: 'Lihat ringkasan bisnis Anda, performa penjualan, dan metrik penting lainnya.',
-    icon: <FaColumns className="h-7 w-7" />
-  }
+    title: 'Keuangan',
+    description: 'Pantau pemasukan, pengeluaran, laporan keuangan, dan integrasi pembayaran digital.',
+    icon: <FaChartLine className="h-7 w-7" />,
+    details: 'Manajemen keuangan klinik & apotek, pelaporan pemasukan-pengeluaran, serta integrasi dengan pembayaran digital.',
+    advantages: [
+      'Laporan keuangan real-time',
+      'Integrasi pembayaran digital',
+      'Pantau kas & transaksi',
+      'Analitik keuangan otomatis'
+    ]
+  },
+  // ...modul lain tetap seperti sebelumnya
 ];
 
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+
 const Services = () => {
+  const [selected, setSelected] = React.useState<any | null>(null);
   return (
     <section className="py-20 bg-gray-50 relative overflow-hidden">
       {/* Background decorations */}
@@ -78,7 +120,6 @@ const Services = () => {
             Kami menyediakan berbagai solusi terintegrasi untuk membantu mengelola apotek Anda dengan lebih efisien
           </p>
         </div>
-        
         <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {services.map((service, index) => (
             <ServiceCard 
@@ -86,10 +127,42 @@ const Services = () => {
               title={service.title}
               description={service.description}
               icon={service.icon}
+              onClick={() => setSelected(service)}
             />
           ))}
         </StaggerContainer>
       </div>
+      {/* Modal popup detail modul - hanya dirender pada client-side */}
+      {typeof window !== 'undefined' && (
+        <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
+          <DialogContent className="max-w-lg">
+            {selected && (
+              <>
+                <DialogHeader>
+                  <div className="flex items-center gap-4 mb-2">
+                    <span className="text-3xl text-red-600">{selected.icon}</span>
+                    <DialogTitle className="text-2xl">{selected.title}</DialogTitle>
+                  </div>
+                  <DialogDescription className="mb-2 text-base text-gray-700">
+                    {selected.details || selected.description}
+                  </DialogDescription>
+                </DialogHeader>
+                {selected.advantages && (
+                  <div className="mb-2">
+                    <div className="font-semibold text-red-600 mb-1">Kelebihan:</div>
+                    <ul className="list-disc ml-6 text-gray-700">
+                      {selected.advantages.map((adv: string, i: number) => (
+                        <li key={i}>{adv}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {/* Bisa tambahkan info lain di sini */}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   );
 };

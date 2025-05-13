@@ -74,14 +74,25 @@ export default function UserProfileModal({ open, onOpenChange, user }: UserProfi
   const saveProfileChanges = async () => {
     setIsSubmitting(true);
     try {
-      // API call to save profile changes would go here
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulating API call
+      const res = await fetch(`/api/users/${user.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: profileData.name,
+          email: profileData.email,
+          phone: profileData.phone,
+          imageUrl: profileData.imageUrl,
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to update profile');
+      const data = await res.json();
       toast({
         title: "Profil diperbarui",
         description: "Informasi profil Anda telah berhasil diperbarui.",
         variant: "default",
       });
       setIsEditing(false);
+      // Optionally update parent/user state here if needed
     } catch (error) {
       toast({
         title: "Gagal",
@@ -102,7 +113,7 @@ export default function UserProfileModal({ open, onOpenChange, user }: UserProfi
       });
       return;
     }
-    
+
     if (passwordData.newPassword.length < 8) {
       toast({
         title: "Kesalahan",
@@ -111,11 +122,19 @@ export default function UserProfileModal({ open, onOpenChange, user }: UserProfi
       });
       return;
     }
-    
+
     setIsSubmitting(true);
     try {
-      // API call to change password would go here
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulating API call
+      const res = await fetch('/api/users/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal mengubah password');
       toast({
         title: "Password diperbarui",
         description: "Password Anda telah berhasil diubah.",
@@ -126,10 +145,10 @@ export default function UserProfileModal({ open, onOpenChange, user }: UserProfi
         newPassword: "",
         confirmPassword: "",
       });
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Gagal",
-        description: "Terjadi kesalahan saat mengubah password.",
+        description: error.message || "Terjadi kesalahan saat mengubah password.",
         variant: "destructive",
       });
     } finally {

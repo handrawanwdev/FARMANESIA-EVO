@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { FaHome, FaChevronLeft, FaChevronRight, FaShoppingCart, FaList, 
-  FaChartLine, FaUsers, FaCogs, FaReceipt, FaBoxes, FaTag, FaPercentage } from 'react-icons/fa';
+  FaChartLine, FaUsers, FaCogs, FaReceipt, FaBoxes, FaTag, FaPercentage, FaStethoscope } from 'react-icons/fa';
 
 interface POSSidebarProps {
   isCollapsed: boolean;
@@ -19,6 +19,7 @@ const POSSidebar: React.FC<POSSidebarProps> = ({ isCollapsed, toggleSidebar }) =
     { icon: <FaPercentage />, label: 'Diskon', path: '/pos/discounts' },
     { icon: <FaBoxes />, label: 'Produk', path: '/inventory/products' },
     { icon: <FaUsers />, label: 'Pelanggan', path: '/customers' },
+    { icon: <FaStethoscope />, label: 'Klinik', path: '/klinik' },
     { icon: <FaChartLine />, label: 'Laporan', path: '/pos/reports' },
     { icon: <FaCogs />, label: 'Pengaturan', path: '/pos/settings' },
   ];
