@@ -9,10 +9,10 @@ import {
   FaArrowUp, FaArrowDown, FaSyncAlt, FaEllipsisH, FaBell, FaSearch,
   FaFilter, FaCog, FaClock, FaBoxes
 } from "react-icons/fa";
-import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend, BarChart, Bar, LineChart, Line
-} from 'recharts';
+// import { 
+//   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+//   PieChart, Pie, Cell, Legend, BarChart, Bar, LineChart, Line
+// } from 'recharts';
 
 // Import layout and dashboard components
 const FarmanesiaDashboardLayout = dynamic(

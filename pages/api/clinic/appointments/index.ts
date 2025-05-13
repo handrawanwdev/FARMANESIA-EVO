@@ -193,7 +193,7 @@ async function getAppointmentsFromDatabase(query: any) {
     });
     
     // Transformasi data untuk response
-    const formattedAppointments = appointments.map(appointment => ({
+    const formattedAppointments = appointments.map((appointment: any) => ({
       id: appointment.id,
       patientId: appointment.patientId,
       patientName: appointment.patient.name,
@@ -240,7 +240,7 @@ export default async function handler(
 
   // Cek jika user memiliki izin akses
   const allowedRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'CLINICIAN'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!allowedRoles.includes(session?.user?.role ?? '')) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -330,7 +330,7 @@ export default async function handler(
           type,
           notes: notes || '',
           status: 'SCHEDULED',
-          createdBy: session.user.role,
+          createdBy: session?.user?.role ?? '',
           createdAt: new Date()
         },
         include: {

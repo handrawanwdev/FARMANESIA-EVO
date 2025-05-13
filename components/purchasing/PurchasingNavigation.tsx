@@ -1,10 +1,10 @@
 import React from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
-import { 
-  FaShoppingBag, 
-  FaUsers, 
-  FaFileAlt, 
+import {
+  FaShoppingBag,
+  FaUsers,
+  FaFileAlt,
   FaReceipt,
   FaChartBar,
   FaTruck,
@@ -22,40 +22,40 @@ const PurchasingNavigation: React.FC = () => {
   const currentPath = router.pathname;
 
   const navItems: NavItem[] = [
-    { 
-      name: 'Dashboard', 
-      href: '/purchasing', 
-      icon: FaChartBar 
+    {
+      name: 'Dashboard',
+      href: '/purchasing',
+      icon: FaChartBar
     },
-    { 
-      name: 'Pemasok', 
-      href: '/purchasing/suppliers', 
-      icon: FaUsers 
+    {
+      name: 'Pemasok',
+      href: '/purchasing/suppliers',
+      icon: FaUsers
     },
-    { 
-      name: 'Purchase Order', 
-      href: '/purchasing/orders', 
-      icon: FaShoppingBag 
+    {
+      name: 'Purchase Order',
+      href: '/purchasing/orders',
+      icon: FaShoppingBag
     },
-    { 
-      name: 'Penerimaan Barang', 
-      href: '/purchasing/receipts', 
-      icon: FaTruck 
+    {
+      name: 'Penerimaan Barang',
+      href: '/purchasing/receipts',
+      icon: FaTruck
     },
-    { 
-      name: 'Riwayat Pembelian', 
-      href: '/purchasing/history', 
-      icon: FaClipboardList 
+    {
+      name: 'Riwayat Pembelian',
+      href: '/purchasing/history',
+      icon: FaClipboardList
     },
-    { 
-      name: 'Laporan', 
-      href: '/purchasing/reports', 
-      icon: FaFileAlt 
+    {
+      name: 'Laporan',
+      href: '/purchasing/reports',
+      icon: FaFileAlt
     },
-    { 
-      name: 'Analisis', 
-      href: '/purchasing/analytics', 
-      icon: FaChartBar 
+    {
+      name: 'Analisis',
+      href: '/purchasing/analytics',
+      icon: FaChartBar
     }
   ];
 
@@ -70,17 +70,14 @@ const PurchasingNavigation: React.FC = () => {
           {navItems.map((item) => {
             const active = isActive(item.href);
             return (
-              <Link href={item.href} key={item.name}>
-                <a
-                  className={`flex items-center px-4 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-                      : 'text-gray-600 hover:bg-red-50 hover:text-red-600'
+              <Link href={item.href} key={item.name}
+                className={`flex items-center px-4 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors ${active
+                    ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+                    : 'text-gray-600 hover:bg-red-50 hover:text-red-600'
                   }`}
-                >
-                  <item.icon className={`mr-2 h-5 w-5 ${active ? 'text-white' : 'text-gray-400'}`} />
-                  {item.name}
-                </a>
+              >
+                <item.icon className={`mr-2 h-5 w-5 ${active ? 'text-white' : 'text-gray-400'}`} />
+                {item.name}
               </Link>
             );
           })}

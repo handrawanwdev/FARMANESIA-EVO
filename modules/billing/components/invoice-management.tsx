@@ -29,7 +29,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { FaFilePdf, FaFileInvoice, FaDownload, FaEye, FaSearch, FaCreditCard, FaHistory, FaCalendarAlt, FaFilter, FaPrint } from 'react-icons/fa';
-import { AlertCircle, ArrowDown, ArrowUp, Calendar, Check, CreditCard, ExternalLink, Eye, FileText, Filter, Printer, Receipt, X, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, Calendar, Check, CreditCard, ExternalLink, Eye, FileText, Filter, Printer, Receipt, X, RefreshCw, Clock } from 'lucide-react';
 import axios from 'axios';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { toast } from 'react-hot-toast';
@@ -48,6 +48,8 @@ interface InvoiceDetails {
 }
 
 interface Invoice {
+  paymentMethod: string;
+  transactionId: string;
   id: string;
   tenantId?: string;
   date?: string;
@@ -247,7 +249,7 @@ export function InvoiceManagement() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <LoadingSpinner size="large" text="Memuat data faktur..." />
+        <LoadingSpinner size="lg" text="Memuat data faktur..." />
       </div>
     );
   }
