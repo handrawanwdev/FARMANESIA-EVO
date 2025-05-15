@@ -49,23 +49,30 @@ module.exports = (sequelize, DataTypes) => {
   });
 
   Module.associate = (models) => {
-    // Relasi dengan EnabledModule
-    Module.hasMany(models.EnabledModule, {
-      foreignKey: 'moduleId',
-      as: 'enabledIn'
-    });
+    // Periksa apakah model terkait ada sebelum membuat asosiasi
+    if (models.EnabledModule) {
+      // Relasi dengan EnabledModule
+      Module.hasMany(models.EnabledModule, {
+        foreignKey: 'moduleId',
+        as: 'enabledIn'
+      });
+    }
 
-    // Relasi dengan ModuleFeature
-    Module.hasMany(models.ModuleFeature, {
-      foreignKey: 'moduleId',
-      as: 'features'
-    });
+    if (models.ModuleFeature) {
+      // Relasi dengan ModuleFeature
+      Module.hasMany(models.ModuleFeature, {
+        foreignKey: 'moduleId',
+        as: 'features'
+      });
+    }
 
-    // Relasi dengan CustomizationOption
-    Module.hasMany(models.CustomizationOption, {
-      foreignKey: 'moduleId',
-      as: 'customizationOptions'
-    });
+    if (models.CustomizationOption) {
+      // Relasi dengan CustomizationOption
+      Module.hasMany(models.CustomizationOption, {
+        foreignKey: 'moduleId',
+        as: 'customizationOptions'
+      });
+    }
   };
 
   return Module;

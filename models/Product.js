@@ -1,4 +1,5 @@
 'use strict';
+const { Op } = require('sequelize');
 
 module.exports = (sequelize, DataTypes) => {
   const Product = sequelize.define('Product', {
@@ -99,7 +100,7 @@ module.exports = (sequelize, DataTypes) => {
         fields: ['sku'],
         unique: true,
         where: {
-          sku: { [sequelize.Op.ne]: null }
+          sku: { [Op.ne]: null }
         }
       },
       {
