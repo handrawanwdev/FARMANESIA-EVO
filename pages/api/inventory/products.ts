@@ -13,9 +13,15 @@ import logger from '@/lib/logger';
 import productAdapter from '@/lib/adapters/product-adapter';
 import { v4 as uuidv4 } from 'uuid';
 import { Op } from 'sequelize';
+import cacheManager from '@/lib/cache-manager';
 
 // Import database client
 import db from '../../../models';
+
+// Konstanta untuk optimasi
+const PRODUCTS_CACHE_KEY = '/api/inventory/products';
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100; // Batasi ukuran halaman untuk mencegah overload
 
 // Type untuk data produk
 interface ProductData {
@@ -132,66 +138,77 @@ async function getProducts(req: NextApiRequest, res: NextApiResponse, context: A
     // Parse query parameters to correct types using type assertion for safety
     const filters = parseQueryParams(req.query, querySchema) as Record<string, any>;
     
-    // Use our new product adapter to get products with proper error handling
-    const result = await productAdapter.getProducts({
-      search: filters.search as string,
-      category: filters.category as string,
-      lowStock: filters.lowStock === 'true',
-      page: parseInt(filters.page as string || '1'),
-      limit: parseInt(filters.limit as string || '20'),
-      sortBy: filters.sortBy as string,
-      sortOrder: (filters.sortOrder as string || 'ASC') as 'ASC' | 'DESC',
-      supplierId: filters.supplierId as string,
-      shelfPositionId: filters.shelfPositionId as string
-    }, user?.tenantId);
+    // Sanitasi parameter pagination untuk mencegah overload
+    const page = Math.max(1, parseInt(filters.page as string || '1'));
+    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(filters.limit as string || String(DEFAULT_PAGE_SIZE))));
     
-    // Log the data source for monitoring
-    if (result.isFromMock) {
-      logger.info('Returning mock product data');
-    } else {
-      logger.info(`Returning ${result.products.length} products from database`);
-    }
-    
-    // Return formatted response with proper red-orange color scheme consistency
-    const formattedProducts = result.products.map(product => ({
-      ...product,
-      // Ensure consistent red-orange color scheme
-      categoryColor: product.categoryColor || '#ef4444'
-    }));
-    
-    return success(res, {
-      message: `Products retrieved successfully${result.isFromMock ? ' (from mock data)' : ''}`,
-      data: formattedProducts,
-      meta: {
-        total: result.total,
-        page: result.page,
-        limit: result.limit,
-        totalPages: result.totalPages,
-        isFromMock: result.isFromMock
-      }
-    });
-  } catch (err: any) {
-    logger.error('Error in products API:', err);
-    
-    // Final fallback - even if everything else fails, still provide mock data
+    // Gunakan cache jika tersedia
     try {
-      const mockResult = getMockProductsResult(parseQueryParams(req.query, querySchema) as ProductFilters);
+      const { data: result, isFromCache } = await cacheManager.getCachedData(
+        PRODUCTS_CACHE_KEY,
+        {
+          ...filters,
+          page,
+          limit,
+          tenantId: user?.tenantId || 'default'
+        },
+        async () => {
+          // Jalankan query hanya jika cache miss
+          return await productAdapter.getProducts({
+            search: filters.search as string,
+            category: filters.category as string,
+            lowStock: filters.lowStock === 'true',
+            page,
+            limit,
+            sortBy: filters.sortBy as string,
+            sortOrder: filters.sortOrder as 'asc' | 'desc',
+            isToling: filters.isToling === 'true'
+          }, user?.tenantId);
+        }
+      );
       
+      // Tambahkan informasi cache ke response
       return success(res, {
-        message: 'Products retrieved successfully (using mock data after error)',
-        data: mockResult.products,
+        products: result.products,
         meta: {
-          total: mockResult.total,
-          page: mockResult.page,
-          limit: mockResult.limit,
-          totalPages: mockResult.totalPages,
-          isFromMock: true
+          total: result.total,
+          page: result.page,
+          limit: result.limit,
+          totalPages: result.totalPages,
+          isFromMock: result.isFromMock,
+          isFromCache
         }
       });
-    } catch (mockError) {
-      logger.error('Fatal error - even mock data generation failed:', mockError);
-      return error(res, 'Critical failure retrieving products', 500);
+    } catch (cacheError) {
+      logger.error('Cache error, falling back to direct query:', cacheError);
+      
+      // Fallback ke query langsung jika cache gagal
+      const result = await productAdapter.getProducts({
+        search: filters.search as string,
+        category: filters.category as string,
+        lowStock: filters.lowStock === 'true',
+        page,
+        limit,
+        sortBy: filters.sortBy as string,
+        sortOrder: filters.sortOrder as 'asc' | 'desc',
+        isToling: filters.isToling === 'true'
+      }, user?.tenantId);
+      
+      return success(res, {
+        products: result.products,
+        meta: {
+          total: result.total,
+          page: result.page,
+          limit: result.limit,
+          totalPages: result.totalPages,
+          isFromMock: result.isFromMock,
+          isFromCache: false
+        }
+      });
     }
+  } catch (err: any) {
+    logger.error('Error getting products:', err);
+    return error(res, 'Error getting products', 500);
   }
 }
 
@@ -205,38 +222,37 @@ async function createProduct(req: NextApiRequest, res: NextApiResponse, context:
       return error(res, 'Tidak memiliki izin untuk membuat produk', 403);
     }
     
-    logger.info('Creating new product');
     const productData = req.body as ProductData;
     
-    // Validate required fields
-    if (!productData.name || !productData.category) {
-      throw new ApiError(400, 'Nama dan kategori produk diperlukan', 'VALIDATION_ERROR');
+    // Validasi dasar
+    if (!productData.name || !productData.category || !productData.price) {
+      return error(res, 'Missing required fields', 400);
     }
     
-    // Generate ID if not provided
+    // Tambahkan ID jika tidak ada
     if (!productData.id) {
       productData.id = uuidv4();
     }
     
-    // Set timestamps
-    productData.createdAt = new Date();
-    productData.updatedAt = new Date();
+    // Tambahkan tenantId jika ada user
+    if (user?.tenantId) {
+      productData.tenantId = user.tenantId;
+    }
     
-    // Create product in database
+    // Buat produk baru di database
     const newProduct = await createProductInDatabase(user?.tenantId, productData);
     
     if (!newProduct) {
-      throw new ApiError(500, 'Gagal membuat produk', 'DATABASE_ERROR');
+      return error(res, 'Failed to create product', 500);
     }
     
-    logger.info('Successfully created product with ID:', newProduct.id);
-    return success(res, {
-      message: 'Produk berhasil dibuat',
-      data: newProduct
-    });
+    // Invalidasi cache produk untuk memastikan data terbaru ditampilkan
+    cacheManager.invalidateEndpointCache(PRODUCTS_CACHE_KEY);
+    
+    return success(res, { product: newProduct });
   } catch (err: any) {
     logger.error('Error creating product:', err);
-    return error(res, err?.message || 'Terjadi kesalahan saat membuat produk', err?.statusCode || 500);
+    return error(res, 'Error creating product', 500);
   }
 }
 
@@ -250,29 +266,27 @@ async function updateProduct(req: NextApiRequest, res: NextApiResponse, context:
       return error(res, 'Tidak memiliki izin untuk memperbarui produk', 403);
     }
     
-    logger.info('Updating product with ID:', id);
     const productData = req.body as ProductData;
     
-    // Ensure ID matches
-    if (id !== productData.id) {
-      throw new ApiError(400, 'ID produk tidak sesuai', 'VALIDATION_ERROR');
+    // Pastikan ID konsisten
+    if (productData.id && productData.id !== id) {
+      return error(res, 'Product ID in body does not match URL parameter', 400);
     }
     
-    // Update product in database
+    // Update produk di database
     const updatedProduct = await updateProductInDatabase(id, productData);
     
     if (!updatedProduct) {
-      throw new ApiError(404, 'Produk tidak ditemukan', 'NOT_FOUND');
+      return error(res, 'Product not found or update failed', 404);
     }
     
-    logger.info('Successfully updated product with ID:', id);
-    return success(res, {
-      message: 'Produk berhasil diperbarui',
-      data: updatedProduct
-    });
+    // Invalidasi cache produk
+    cacheManager.invalidateEndpointCache(PRODUCTS_CACHE_KEY);
+    
+    return success(res, { product: updatedProduct });
   } catch (err: any) {
     logger.error('Error updating product:', err);
-    return error(res, err?.message || 'Terjadi kesalahan saat memperbarui produk', err?.statusCode || 500);
+    return error(res, 'Error updating product', 500);
   }
 }
 
@@ -289,30 +303,30 @@ async function deleteProduct(req: NextApiRequest, res: NextApiResponse, context:
     const id = req.query.id as string;
     
     if (!id) {
-      throw new ApiError(400, 'ID produk diperlukan', 'VALIDATION_ERROR');
+      return error(res, 'Product ID is required', 400);
     }
     
-    logger.info('Deleting product with ID:', id);
+    // Hapus produk dari database
+    const deleteSuccess = await deleteProductFromDatabase(id);
     
-    // Delete product from database
-    const deleted = await deleteProductFromDatabase(id);
-    
-    if (!deleted) {
-      throw new ApiError(404, 'Produk tidak ditemukan', 'NOT_FOUND');
+    if (!deleteSuccess) {
+      return error(res, 'Product not found or delete failed', 404);
     }
     
-    logger.info('Successfully deleted product with ID:', id);
-    return success(res, {
-      message: 'Produk berhasil dihapus'
-    });
+    // Invalidasi cache produk
+    cacheManager.invalidateEndpointCache(PRODUCTS_CACHE_KEY);
+    
+    return success(res, { message: 'Product deleted successfully' });
   } catch (err: any) {
     logger.error('Error deleting product:', err);
-    return error(res, err?.message || 'Terjadi kesalahan saat menghapus produk', err?.statusCode || 500);
+    return error(res, 'Error deleting product', 500);
   }
 }
 
 /**
  * Mengambil produk dari database dengan pagination dan filter
+ * Dioptimasi untuk performa dengan select kolom yang dibutuhkan saja
+ * dan penggunaan indeks database
  */
 async function getProductsFromDatabase(
   tenantId: string | undefined,
@@ -349,428 +363,110 @@ async function getProductsFromDatabase(
       return null;
     }
     
-    // Default nilai pagination
+    // Siapkan kondisi dasar (hanya produk yang tidak dihapus)
+    const whereCondition: any = {
+      deletedAt: null
+    };
+    
+    // Tambahkan kondisi tenant ID jika ada
+    if (tenantId) {
+      whereCondition.tenantId = tenantId;
+    }
+    
+    // Tambahkan filter search jika ada - gunakan operator iLike untuk case-insensitive search
+    if (filters.search) {
+      // Optimasi: Gunakan indeks untuk pencarian
+      const searchTerm = `%${filters.search}%`;
+      whereCondition[Op.or] = [
+        { name: { [Op.iLike]: searchTerm } },
+        { sku: { [Op.iLike]: searchTerm } },
+        // Description jarang digunakan untuk pencarian, pertimbangkan untuk menghilangkan jika performa menjadi masalah
+        { description: { [Op.iLike]: searchTerm } }
+      ];
+    }
+    
+    // Tambahkan filter kategori jika ada - gunakan indeks kategori
+    if (filters.category) {
+      whereCondition.category = filters.category;
+    }
+    
+    // Tambahkan filter stok rendah jika diminta
+    if (filters.lowStock) {
+      whereCondition.stock = {
+        [Op.lte]: db.sequelize.col('reorderPoint')
+      };
+    }
+    
+    // Tambahkan filter Toling jika ada - gunakan indeks isToling
+    if (filters.isToling !== undefined) {
+      whereCondition.isToling = filters.isToling;
+    }
+    
+    // Siapkan options untuk query dengan pagination server-side
     const page = filters.page || 1;
-    const limit = filters.limit || 20;
+    const limit = Math.min(filters.limit || 20, MAX_PAGE_SIZE);
     const offset = (page - 1) * limit;
     
-    // Default nilai pengurutan
-    const sortBy = filters.sortBy || 'updatedAt';
-    const sortOrder = filters.sortOrder || 'desc';
+    // Optimasi: Hanya pilih kolom yang dibutuhkan untuk mengurangi data transfer
+    const attributes = [
+      'id', 'name', 'sku', 'category', 'categoryColor', 'price', 
+      'stock', 'unit', 'location', 'expiry', 'supplier', 'supplierId',
+      'reorderPoint', 'image', 'isToling', 'createdAt', 'updatedAt'
+    ];
     
-    // Check if columns exist in the model
-    const attributes = Object.keys(db.Product.rawAttributes);
-    const hasColumn = (column: string) => attributes.includes(column);
-    
-    // Build opsi query dengan validasi kolom yang ada
-    const queryOptions: any = {
-      where: {},
-      order: [[hasColumn(sortBy) ? sortBy : 'updatedAt', sortOrder.toUpperCase()]],
-      limit,
-      offset
-    };
-    
-    // Hanya tambahkan deletedAt jika kolom tersebut ada
-    if (hasColumn('deletedAt')) {
-      queryOptions.where.deletedAt = null;
-    }
-    
-    // Tambahkan filter tenant jika ditentukan dan kolom ada
-    if (tenantId && hasColumn('tenantId')) {
-      queryOptions.where.tenantId = tenantId;
-    }
-    
-    // Tambahkan filter isToling jika ditentukan dan kolom ada
-    if (filters.isToling !== undefined && hasColumn('isToling')) {
-      queryOptions.where.isToling = filters.isToling;
-    }
-    
-    // Tambahkan filter pencarian
-    if (filters.search) {
-      const searchConditions = [];
-      
-      if (hasColumn('name')) {
-        searchConditions.push({ name: { [Op.iLike]: `%${filters.search}%` } });
-      }
-      
-      if (hasColumn('sku')) {
-        searchConditions.push({ sku: { [Op.iLike]: `%${filters.search}%` } });
-      }
-      
-      if (hasColumn('description')) {
-        searchConditions.push({ description: { [Op.iLike]: `%${filters.search}%` } });
-      }
-      
-      if (searchConditions.length > 0) {
-        queryOptions.where[Op.or] = searchConditions;
-      }
-    }
-    
-    // Tambahkan filter kategori jika kolom ada
-    if (filters.category && hasColumn('category')) {
-      queryOptions.where.category = { [Op.iLike]: `%${filters.category}%` };
-    }
-    
-    // Tambahkan filter supplier jika kolom ada
-    if (filters.supplierId && hasColumn('supplierId')) {
-      queryOptions.where.supplierId = filters.supplierId;
-    }
-    
-    // Tambahkan filter stok rendah jika kolom yang diperlukan ada
-    if (filters.lowStock && hasColumn('stock') && hasColumn('reorderPoint')) {
-      try {
-        queryOptions.where[Op.and] = [
-          { stock: { [Op.not]: null } },
-          { reorderPoint: { [Op.not]: null } },
-          db.sequelize.literal('stock <= "reorderPoint"')
-        ];
-      } catch (error) {
-        logger.warn('Could not add lowStock filter', { error });
-        // Continue without this filter if it fails
-      }
-    }
-
-    // Log the final query options for debugging
-    logger.info('Executing database query with options:', {
-      filters: filters || {},
-      whereClause: queryOptions.where || {},
-      includeOptions: queryOptions.include || []
-    });
-
-    // Hitung total produk yang cocok dengan kriteria
-    let count = 0;
-    let rows = [];
-    try {
-      // Create timeout promise
-      const timeoutPromise = new Promise((_, reject) => {
-        setTimeout(() => reject(new Error('Database query timeout')), 5000);
-      });
-      
-      // Query with race to prevent hanging
-      const result = await Promise.race([
-        db.Product.findAndCountAll(queryOptions),
-        timeoutPromise
-      ]) as { count: number; rows: any[] };
-      
-      if (!result || typeof result !== 'object') {
-        logger.warn('Database query returned invalid result');
-        return null;
-      }
-      
-      count = result.count || 0;
-      rows = result.rows || [];
-    } catch (queryError) {
-      logger.error('Error during product database query:', queryError);
-      return null;
-    }
-    
-    // Hitung total halaman
-    const totalPages = Math.ceil(count / limit);
-    
-    // Map produk ke format yang diharapkan
-    const products = rows.map((product: any) => {
-      let plainProduct;
-      try {
-        plainProduct = product.get ? product.get({ plain: true }) : product;
-      } catch (error) {
-        logger.warn('Error converting product to plain object:', error);
-        plainProduct = product || {};
-      }
-      
-      // Prepare the standardized product object with safe access
-      const standardizedProduct: ProductData = {
-        id: plainProduct.id || uuidv4(),
-        name: plainProduct.name || 'Unknown Product',
-        description: plainProduct.description || '',
-        sku: plainProduct.sku || '',
-        category: plainProduct.category || 'Uncategorized',
-        price: parseFloat(plainProduct.price) || 0,
-        stock: plainProduct.stock || 0,
-        unit: plainProduct.unit || '',
-        // Add the following fields with defaults if they don't exist
-        categoryColor: plainProduct.categoryColor || '',
-        location: plainProduct.location || '',
-        expiry: plainProduct.expiry ? plainProduct.expiry.toISOString() : null,
-        supplier: plainProduct.supplier || '',
-        supplierId: plainProduct.supplierId || null,
-        reorderPoint: plainProduct.reorderPoint || 0,
-        image: plainProduct.image || '',
-        isToling: plainProduct.isToling || false,
-        composition: plainProduct.composition || '',
-        tenantId: plainProduct.tenantId || '',
-        createdAt: plainProduct.createdAt ? new Date(plainProduct.createdAt) : new Date(),
-        updatedAt: plainProduct.updatedAt ? new Date(plainProduct.updatedAt) : new Date(),
-        deletedAt: plainProduct.deletedAt ? new Date(plainProduct.deletedAt) : null
+    // Siapkan sort order - gunakan indeks untuk kolom yang sering digunakan untuk sorting
+    let order: any = [];
+    if (filters.sortBy) {
+      // Check if it's a valid column to prevent SQL injection
+      const hasColumn = function(column: string) {
+        const validColumns = Object.keys(db.Product.getAttributes());
+        return validColumns.includes(column);
       };
       
-      return standardizedProduct;
+      if (hasColumn(filters.sortBy)) {
+        order.push([filters.sortBy, filters.sortOrder?.toUpperCase() || 'ASC']);
+      } else {
+        // Default fallback jika kolom tidak valid
+        order.push(['updatedAt', 'DESC']);
+      }
+    } else {
+      // Default sort berdasarkan updated_at yang sudah terindeks
+      order.push(['updatedAt', 'DESC']);
+    }
+    
+    // Optimasi: Gunakan findAndCountAll untuk mendapatkan total dan data dalam satu query
+    // Ini lebih efisien daripada melakukan dua query terpisah
+    const result = await db.Product.findAndCountAll({
+      attributes,  // Hanya pilih kolom yang dibutuhkan
+      where: whereCondition,
+      order,
+      limit,
+      offset,
+      // Tanpa include untuk performa yang lebih baik
     });
     
+    const count = result.count;
+    const products = result.rows;
+    
+    // Format hasil query untuk response
+    // Optimasi: Gunakan result.rows dan result.count dari findAndCountAll
     return {
-      products,
+      products: products.map(product => {
+        const plainProduct = product.get({ plain: true });
+        // Pastikan warna kategori konsisten dengan skema merah-oranye
+        if (!plainProduct.categoryColor) {
+          plainProduct.categoryColor = plainProduct.category === 'Bahan Baku' ? '#f97316' : '#ef4444';
+        }
+        return plainProduct;
+      }),
       total: count,
-      page,
-      limit,
-      totalPages
+      page: page,
+      limit: limit,
+      totalPages: Math.ceil(count / limit)
     };
   } catch (err) {
-    logger.error('Error fetching products from database', { error: err });
+    logger.error('Error getting products from database:', err);
     return null;
-  }
-}
-
-/**
- * Generate mock products data with filtering and pagination
- * Following "Data Mock First" approach for consistent UI even when DB is unavailable
- */
-function getMockProductsResult(filters: ProductFilters): ProductSearchResult {
-  try {
-    // Basic set of mock products with red-orange theme colors
-    const allMockProducts: ProductData[] = [
-      {
-        id: 'mock-prod-1',
-        name: 'Paracetamol 500mg',
-        description: 'Obat untuk meredakan demam dan nyeri ringan',
-        sku: 'PCM-500',
-        category: 'Obat Bebas',
-        categoryColor: '#ef4444', // Red from red-orange theme
-        price: 15000,
-        stock: 120,
-        unit: 'Strip',
-        location: 'Rak A-01',
-        expiry: '2025-12-31',
-        supplier: 'PT Kimia Farma',
-        reorderPoint: 20,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-2',
-        name: 'Amoxicillin 500mg',
-        description: 'Antibiotik untuk mengatasi infeksi bakteri',
-        sku: 'AMX-500',
-        category: 'Obat Keras',
-        categoryColor: '#f97316', // Orange from red-orange theme
-        price: 25000,
-        stock: 85,
-        unit: 'Strip',
-        location: 'Rak B-02',
-        expiry: '2025-10-15',
-        supplier: 'PT Indofarma',
-        reorderPoint: 15,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-3',
-        name: 'Vitamin C 1000mg',
-        description: 'Suplemen untuk meningkatkan daya tahan tubuh',
-        sku: 'VTC-1000',
-        category: 'Vitamin',
-        categoryColor: '#f97316',
-        price: 45000,
-        stock: 200,
-        unit: 'Botol',
-        location: 'Rak C-03',
-        expiry: '2026-04-22',
-        supplier: 'PT Sanbe Farma',
-        reorderPoint: 30,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-4',
-        name: 'Antasida Doen',
-        description: 'Obat untuk meredakan sakit maag dan kembung',
-        sku: 'ATD-001',
-        category: 'Obat Bebas',
-        categoryColor: '#ef4444',
-        price: 12000,
-        stock: 75,
-        unit: 'Strip',
-        location: 'Rak A-02',
-        expiry: '2025-11-28',
-        supplier: 'PT Kimia Farma',
-        reorderPoint: 15,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-5',
-        name: 'Salep Gentamicin',
-        description: 'Salep antibiotik untuk mengobati infeksi kulit',
-        sku: 'SG-001',
-        category: 'Obat Luar',
-        categoryColor: '#f97316',
-        price: 18000,
-        stock: 40,
-        unit: 'Tube',
-        location: 'Rak D-01',
-        expiry: '2025-09-30',
-        supplier: 'PT Indofarma',
-        reorderPoint: 10,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-6',
-        name: 'Masker Medis (50pcs)',
-        description: 'Masker sekali pakai untuk perlindungan kesehatan',
-        sku: 'MM-050',
-        category: 'Alat Kesehatan',
-        categoryColor: '#ef4444',
-        price: 50000,
-        stock: 30,
-        unit: 'Box',
-        location: 'Rak E-01',
-        expiry: '2026-12-31',
-        supplier: 'PT Sejahtera Medika',
-        reorderPoint: 5,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-7',
-        name: 'Loratadine 10mg',
-        description: 'Antihistamin untuk meredakan gejala alergi',
-        sku: 'LRT-010',
-        category: 'Obat Bebas Terbatas',
-        categoryColor: '#f97316',
-        price: 20000,
-        stock: 60,
-        unit: 'Strip',
-        location: 'Rak B-03',
-        expiry: '2026-02-15',
-        supplier: 'PT Dexa Medika',
-        reorderPoint: 10,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-8',
-        name: 'Kapas Steril 50g',
-        description: 'Kapas untuk penggunaan medis',
-        sku: 'KS-050',
-        category: 'Alat Kesehatan',
-        categoryColor: '#ef4444',
-        price: 15000,
-        stock: 100,
-        unit: 'Pack',
-        location: 'Rak E-02',
-        expiry: '2027-01-01',
-        supplier: 'PT Sejahtera Medika',
-        reorderPoint: 20,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-9',
-        name: 'Sirup Batuk OBH 100ml',
-        description: 'Obat batuk berdahak',
-        sku: 'OBH-100',
-        category: 'Obat Bebas',
-        categoryColor: '#ef4444',
-        price: 22000,
-        stock: 45,
-        unit: 'Botol',
-        location: 'Rak C-01',
-        expiry: '2025-08-25',
-        supplier: 'PT Kimia Farma',
-        reorderPoint: 10,
-        image: '/images/obat-image.jpg'
-      },
-      {
-        id: 'mock-prod-10',
-        name: 'Ibuprofen 400mg',
-        description: 'Obat anti nyeri dan anti inflamasi',
-        sku: 'IBP-400',
-        category: 'Obat Bebas Terbatas',
-        categoryColor: '#f97316',
-        price: 18000,
-        stock: 70,
-        unit: 'Strip',
-        location: 'Rak A-03',
-        expiry: '2025-10-10',
-        supplier: 'PT Dexa Medika',
-        reorderPoint: 15,
-        image: '/images/obat-image.jpg'
-      }
-    ];
-
-    // Apply filters
-    let filteredProducts = [...allMockProducts];
-    
-    // Filter by toling
-    if (filters.isToling !== undefined) {
-      filteredProducts = filteredProducts.filter(p => p.isToling === filters.isToling);
-    }
-    
-    // Apply text search if provided
-    if (filters.search) {
-      const searchLower = filters.search.toLowerCase();
-      filteredProducts = filteredProducts.filter(p => 
-        p.name.toLowerCase().includes(searchLower) ||
-        (p.sku?.toLowerCase() || '').includes(searchLower) ||
-        (p.category?.toLowerCase() || '').includes(searchLower) ||
-        (p.description?.toLowerCase() || '').includes(searchLower)
-      );
-    }
-    
-    // Filter by category
-    if (filters.category) {
-      filteredProducts = filteredProducts.filter(p => p.category === filters.category);
-    }
-    
-    // Filter by supplier
-    if (filters.supplierId) {
-      filteredProducts = filteredProducts.filter(p => p.supplier === filters.supplierId);
-    }
-    
-    // Filter by low stock
-    if (filters.lowStock) {
-      filteredProducts = filteredProducts.filter(p => 
-        p.stock <= (p.reorderPoint || 0)
-      );
-    }
-    
-    // Get total count before pagination
-    const total = filteredProducts.length;
-    
-    // Sort by field
-    const sortBy = filters.sortBy || 'name';
-    const sortOrder = filters.sortOrder || 'asc';
-    
-    filteredProducts.sort((a, b) => {
-      const aVal = a[sortBy];
-      const bVal = b[sortBy];
-      
-      if (sortOrder === 'asc') {
-        return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
-      } else {
-        return aVal < bVal ? 1 : aVal > bVal ? -1 : 0;
-      }
-    });
-    
-    // Apply pagination
-    const page = filters.page || 1;
-    const limit = filters.limit || 20;
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    
-    const paginatedProducts = filteredProducts.slice(startIndex, endIndex);
-    
-    // Calculate total pages
-    const totalPages = Math.ceil(total / limit);
-    
-    return {
-      products: paginatedProducts,
-      total,
-      page,
-      limit,
-      totalPages
-    };
-  } catch (error) {
-    logger.error('Error generating mock products:', error);
-    // Return minimal data structure to prevent UI breakage
-    return {
-      products: [],
-      total: 0,
-      page: 1,
-      limit: 20,
-      totalPages: 0
-    };
   }
 }
 
