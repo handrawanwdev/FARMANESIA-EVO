@@ -123,7 +123,7 @@ async function handler(
         return error(res, 'Method not allowed', 405);
     }
   } catch (err: any) {
-    logger.error('Error handling request:', err);
+    logger.warn('Error in database query:', { error: String(err) });
     return error(res, 'Internal server error', 500);
   }
 }
@@ -500,7 +500,11 @@ async function createProductInDatabase(
     productData.deletedAt = null;
     
     // Buat produk baru di database
-    const newProduct = await db.Product.create(productData);
+    const productToCreate = {
+      ...productData,
+      isActive: true // Añadir campo requerido isActive
+    };
+    const newProduct = await db.models.Product.create(productToCreate);
     
     // Dapatkan data produk yang simple
     const plainProduct = newProduct.get ? newProduct.get({ plain: true }) : newProduct;
