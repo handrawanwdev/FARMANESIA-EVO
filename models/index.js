@@ -16,21 +16,32 @@ if (config.use_env_variable) {
   sequelize = new Sequelize(config.database, config.username, config.password, config);
 }
 
-// Dynamically import all models
-fs
-  .readdirSync(__dirname)
-  .filter(file => {
-    return (
-      file.indexOf('.') !== 0 &&
-      file !== basename &&
-      file.slice(-3) === '.js' &&
-      file.indexOf('.test.js') === -1
-    );
-  })
-  .forEach(file => {
-    const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
-    db[model.name] = model;
-  });
+// Function to recursively load models from directories
+const loadModels = (directory) => {
+  fs.readdirSync(directory)
+    .filter(file => {
+      return (
+        file.indexOf('.') !== 0 &&
+        file !== basename &&
+        file.slice(-3) === '.js' &&
+        file.indexOf('.test.js') === -1
+      );
+    })
+    .forEach(file => {
+      const filePath = path.join(directory, file);
+      if (fs.statSync(filePath).isDirectory()) {
+        // If it's a directory, recursively load models from it
+        loadModels(filePath);
+      } else {
+        // If it's a file, load it as a model
+        const model = require(filePath)(sequelize, Sequelize.DataTypes);
+        db[model.name] = model;
+      }
+    });
+};
+
+// Load all models, including from subdirectories
+loadModels(__dirname);
 
 // Set up associations
 Object.keys(db).forEach(modelName => {

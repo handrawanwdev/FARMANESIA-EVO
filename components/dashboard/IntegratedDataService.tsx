@@ -248,10 +248,23 @@ const mockIntegratedData: IntegratedDashboardData = {
 };
 
 export function useIntegratedDashboardData() {
-  const [data, setData] = useState<IntegratedDashboardData | null>(null);
+  const [data, setData] = useState<IntegratedDashboardData>(mockIntegratedData);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState<number>(0);
+  const [systemStatus, setSystemStatus] = useState<{
+    apiReady: boolean;
+    sequelizeReady: boolean;
+    cacheReady: boolean;
+    modulesReady: Record<string, boolean>;
+    lastRefresh: string;
+  }>({
+    apiReady: false,
+    sequelizeReady: false,
+    cacheReady: false,
+    modulesReady: {},
+    lastRefresh: new Date().toISOString()
+  });
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -266,81 +279,194 @@ export function useIntegratedDashboardData() {
           success: boolean;
           data: any;
           message?: string;
+          isFromCache?: boolean;
         }
         
-        // Sesuai standar FARMANESIA-EVO, semua API memerlukan session authentication
-        // Kita gunakan axios dengan withCredentials true untuk mengirim cookies
-        const axiosConfig = {
-          withCredentials: true, // Penting: mengirim cookies dengan permintaan
-          headers: {
-            'Content-Type': 'application/json'
+        // Fungsi helper untuk fetching dengan retry mechanism dan exponential backoff
+        const fetchWithRetry = async (url: string, config: any, retries: number = 3): Promise<AxiosResponse<ApiResponse>> => {
+          let lastError: any;
+          let baseDelay = 1000; // 1 detik delay awal
+          
+          for (let i = 0; i <= retries; i++) {
+            try {
+              // Tambah timeout untuk mencegah request yang terlalu lama
+              const requestConfig = {
+                ...config,
+                timeout: 15000, // 15 detik timeout
+              };
+              
+              return await axios.get(url, requestConfig);
+            } catch (error: any) {
+              console.warn(`Attempt ${i+1}/${retries+1} failed for ${url}:`, error);
+              lastError = error;
+              
+              // Ambil informasi error lebih detail untuk logging
+              const errorInfo = {
+                message: error.message,
+                url,
+                status: error.response?.status,
+                isNetworkError: error.message === 'Network Error',
+                timestamp: new Date().toISOString()
+              };
+              
+              console.warn('Detailed error info:', errorInfo);
+              
+              if (i < retries) {
+                // Exponential backoff: 1s, 2s, 4s...
+                const delay = baseDelay * Math.pow(2, i);
+                console.log(`Retrying in ${delay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
           }
+          
+          throw lastError;
+        };
+        
+        // Helper untuk memeriksa apakah error adalah Network Error
+        const isNetworkError = (error: any): boolean => {
+          return error?.message === 'Network Error' || 
+                 error?.code === 'ECONNABORTED' || 
+                 error?.code === 'ETIMEDOUT' ||
+                 !navigator.onLine;
+        };
+        
+        // Helper untuk mengganti endpoint ke Sequelize jika yang lain gagal
+        const trySequelizeEndpoint = async (originalUrl: string, config: any): Promise<AxiosResponse<ApiResponse>> => {
+          // Jika URL sudah menggunakan endpoint Sequelize, jangan ganti
+          if (originalUrl.includes('sequelize')) {
+            throw new Error('Sequelize endpoint already used and failed');
+          }
+          
+          // Ganti URL untuk menggunakan endpoint Sequelize
+          const sequelizeUrl = originalUrl.replace('/integrated-dashboard', '/integrated-dashboard-sequelize');
+          console.log(`Trying Sequelize endpoint: ${sequelizeUrl}`);
+          
+          return await axios.get(sequelizeUrl, config);
+        };
+        
+        // Sesuai standar FARMANESIA-EVO, semua API memerlukan session authentication
+        const session = await getSession();
+        
+        // Siapkan konfigurasi axios dengan headers dan timeout
+        const axiosConfig = {
+          headers: {
+            Authorization: session ? `Bearer ${session.accessToken}` : '',
+            'Content-Type': 'application/json'
+          },
+          timeout: 10000 // 10 detik
         };
 
-        // Menggunakan timeout untuk memastikan request tidak tergantung terlalu lama
-        const timeoutPromise = new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error('Request timeout')), 8000)
-        );
-        
-        // Mencoba fetch dengan timeout
+        // Check if API server is available first before making multiple calls
         try {
-          // Membuat array promise untuk semua request API
-          // Gunakan endpoint Sequelize untuk integrasi dengan database
-          const apiPromises = [
-            axios.get<ApiResponse>('/api/reports/integrated-dashboard-sequelize?module=finance', axiosConfig),
-            axios.get<ApiResponse>('/api/reports/integrated-dashboard-sequelize?module=inventory', axiosConfig),
-            axios.get<ApiResponse>('/api/reports/integrated-dashboard-sequelize?module=purchasing', axiosConfig),
-            axios.get<ApiResponse>('/api/reports/integrated-dashboard-sequelize?module=sales', axiosConfig),
-            axios.get<ApiResponse>('/api/reports/integrated-dashboard-sequelize?module=employees', axiosConfig),
-            axios.get<ApiResponse>('/api/reports/integrated-dashboard-sequelize?module=schedule', axiosConfig)
-          ];
+          // Ping API server health endpoint first
+          await axios.get('/api/health', { timeout: 5000 }).catch(() => {
+            // Jika health endpoint tidak tersedia, coba endpoint alternatif
+            return axios.get('/api', { timeout: 5000 });
+          });
           
-          // Membungkus semua request dalam Promise.race dengan timeout
-          const responses = await Promise.all(
-            apiPromises.map(promise => Promise.race([promise, timeoutPromise]) as Promise<AxiosResponse<ApiResponse>>)
-          );
+          // Definisikan modules untuk dashboard
+          const modules = ['finance', 'inventory', 'purchasing', 'sales', 'employees', 'schedule'];
           
-          // Destructure responses
-          const [financeRes, inventoryRes, purchasingRes, salesRes, employeesRes, scheduleRes] = responses;
+          // Gunakan individual try-catch untuk setiap request untuk mengisolasi error
+          const results: Record<string, any> = {};
+          const errors: string[] = [];
+          const moduleSources: Record<string, string> = {}; // Untuk melacak sumber data (API/mock/cache)
           
-          // Jika semua API calls berhasil, gabungkan data real
-          const allSuccess = responses.every(res => res.data && res.data.success);
-          
-          if (allSuccess) {
-            setData({
-              finance: financeRes.data.data,
-              inventory: inventoryRes.data.data,
-              purchasing: purchasingRes.data.data,
-              sales: salesRes.data.data,
-              employees: employeesRes.data.data,
-              schedule: scheduleRes.data.data
-            });
-            
-            // Log success message jika ada
-            const messages = responses.map(res => res.data.message).filter(Boolean);
-            if (messages.length > 0) {
-              console.log('API Messages:', messages);
+          // Fungsi untuk mencoba mengambil data modul dengan fallback dan logging yang lebih baik
+          const fetchModuleData = async (module: string): Promise<any> => {
+            try {
+              // Coba endpoint Sequelize terlebih dahulu (yang sudah dioptimasi)
+              const sequelizeEndpoint = `/api/reports/integrated-dashboard-sequelize?module=${module}`;
+              try {
+                const response = await fetchWithRetry(sequelizeEndpoint, axiosConfig);
+                
+                if (response.data?.success) {
+                  moduleSources[module] = response.data.isFromCache ? 'cache' : 'api-sequelize';
+                  return response.data.data;
+                }
+              } catch (sequelizeError) {
+                console.warn(`Sequelize endpoint failed for ${module}:`, sequelizeError);
+                
+                // Jika gagal dengan error jaringan, coba endpoint alternatif
+                if (isNetworkError(sequelizeError)) {
+                  try {
+                    // Coba endpoint non-Sequelize sebagai fallback
+                    const legacyEndpoint = `/api/reports/integrated-dashboard?module=${module}`;
+                    const legacyResponse = await fetchWithRetry(legacyEndpoint, axiosConfig);
+                    
+                    if (legacyResponse.data?.success) {
+                      moduleSources[module] = 'api-legacy';
+                      return legacyResponse.data.data;
+                    }
+                  } catch (legacyError) {
+                    console.warn(`Legacy endpoint also failed for ${module}:`, legacyError);
+                    // Fallback ke mock data akan dilakukan di bawah
+                  }
+                }
+              }
+              
+              // Jika kedua endpoint gagal, gunakan data mock
+              console.warn(`Using mock data for ${module} module`);
+              moduleSources[module] = 'mock';
+              return mockIntegratedData[module as keyof IntegratedDashboardData];
+            } catch (error) {
+              // Catch-all untuk error yang tidak tertangani
+              console.error(`Unexpected error fetching ${module} data:`, error);
+              errors.push(`Module ${module}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+              moduleSources[module] = 'mock-error';
+              return mockIntegratedData[module as keyof IntegratedDashboardData];
             }
-            
-            setError(null);
+          };
+          
+          // Fetch data untuk setiap modul secara paralel tapi dengan penanganan error yang terisolasi
+          const modulePromises = modules.map(async (module) => {
+            const moduleData = await fetchModuleData(module);
+            results[module] = moduleData;
+            return { module, data: moduleData };
+          });
+          
+          // Tunggu semua modul selesai diproses
+          await Promise.all(modulePromises);
+          
+          // Log sumber data untuk setiap modul
+          console.log('Module data sources:', moduleSources);
+          
+          // Hitung statistik untuk reporting
+          const stats = {
+            fromApi: Object.values(moduleSources).filter(src => src.includes('api')).length,
+            fromCache: Object.values(moduleSources).filter(src => src === 'cache').length,
+            fromMock: Object.values(moduleSources).filter(src => src.includes('mock')).length
+          };
+          console.log('Data source stats:', stats);
+          
+          // Bangun integrated data dari hasil yang berhasil diambil dan fallback ke mock data untuk yang gagal
+          const integratedData: IntegratedDashboardData = {
+            finance: results.finance || mockIntegratedData.finance,
+            inventory: results.inventory || mockIntegratedData.inventory,
+            purchasing: results.purchasing || mockIntegratedData.purchasing,
+            sales: results.sales || mockIntegratedData.sales,
+            employees: results.employees || mockIntegratedData.employees,
+            schedule: results.schedule || mockIntegratedData.schedule
+          };
+          
+          setData(integratedData);
+          
+          // Set error message jika ada modul yang gagal
+          if (errors.length > 0) {
+            if (errors.length === modules.length) {
+              setError('Gagal memuat semua data. Menampilkan data demo.');
+            } else {
+              setError(`${errors.length} dari ${modules.length} modul gagal dimuat. Menampilkan data demo untuk modul tersebut.`);
+            }
+            console.warn('Module errors:', errors);
           } else {
-            // Jika ada yang gagal tapi beberapa berhasil, gabungkan data yang berhasil dengan mock data
-            const combinedData = { ...mockIntegratedData };
-            
-            if (financeRes.data?.success) combinedData.finance = financeRes.data.data;
-            if (inventoryRes.data?.success) combinedData.inventory = inventoryRes.data.data;
-            if (purchasingRes.data?.success) combinedData.purchasing = purchasingRes.data.data;
-            if (salesRes.data?.success) combinedData.sales = salesRes.data.data;
-            if (employeesRes.data?.success) combinedData.employees = employeesRes.data.data;
-            if (scheduleRes.data?.success) combinedData.schedule = scheduleRes.data.data;
-            
-            setData(combinedData);
-            setError('Beberapa data tidak tersedia. Menampilkan data demo untuk sebagian modul.');
+            setError(null);
           }
-        } catch (fetchError) {
-          console.error('Error fetching data:', fetchError);
-          // Jika gagal, tetap gunakan mock data sesuai pola error resilience
-          setError('Gagal memuat data dari server. Menampilkan data demo.');
+        } catch (serverError) {
+          console.error('Server tidak tersedia:', serverError);
+          setError('Server tidak dapat dijangkau. Menampilkan data demo.');
+          // Tetap gunakan mock data jika server tidak tersedia
         }
       } catch (err) {
         console.error('Critical error in integrated dashboard data:', err);

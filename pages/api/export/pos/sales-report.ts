@@ -1,11 +1,20 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../../auth/[...nextauth]';
 import { parse, format } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { Op } from 'sequelize';
+import db from '@/models';
 
-const prisma = new PrismaClient();
+// Definisi tipe untuk Session
+interface UserSession {
+  user: {
+    name?: string;
+    email?: string;
+    role?: string;
+    [key: string]: any;
+  };
+}
 
 // Mock data untuk fallback
 const mockSalesReport = {
@@ -180,51 +189,63 @@ async function getSalesReportFromDatabase(params: any) {
     // Prepare filters
     const filters: any = {
       createdAt: {
-        gte: start,
-        lte: end
+        [Op.gte]: start,
+        [Op.lte]: end
       }
     };
     
     // Add cashier filter if specified
     if (cashiers && cashiers.length > 0 && !cashiers.includes('ALL')) {
-      filters.cashierId = { in: cashiers };
+      filters.cashierId = { [Op.in]: cashiers };
     }
     
     // Add payment method filter if specified
     if (paymentMethods && paymentMethods.length > 0 && !paymentMethods.includes('ALL')) {
-      filters.paymentMethod = { in: paymentMethods };
+      filters.paymentMethod = { [Op.in]: paymentMethods };
     }
     
     // Get all sales transactions
-    const sales = await prisma.sale.findMany({
+    const sales = await db.Sale.findAll({
       where: filters,
-      include: {
-        items: {
-          include: {
-            product: true
-          }
+      include: [
+        {
+          model: db.SaleItem,
+          as: 'items',
+          include: [{
+            model: db.Product,
+            as: 'product'
+          }]
         },
-        cashier: true,
-        customer: true
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit
+        {
+          model: db.User,
+          as: 'cashier'
+        },
+        {
+          model: db.Customer,
+          as: 'customer'
+        }
+      ],
+      order: [['createdAt', 'DESC']],
+      limit: limit
     });
     
+    // Convert sales to plain objects for easier manipulation
+    const plainSales = sales.map(sale => sale.get({ plain: true }));
+    
     // Calculate totals
-    const totalSales = sales.reduce((sum, sale) => sum + sale.total, 0);
-    const totalTransactions = sales.length;
+    const totalSales = plainSales.reduce((sum, sale) => sum + parseFloat(sale.total || 0), 0);
+    const totalTransactions = plainSales.length;
     const averageTransaction = totalTransactions > 0 ? totalSales / totalTransactions : 0;
     
     // Transform sales data
-    const transformedSales = sales.map(sale => {
+    const transformedSales = plainSales.map(sale => {
       return {
-        date: format(sale.createdAt, 'yyyy-MM-dd'),
+        date: format(new Date(sale.createdAt), 'yyyy-MM-dd'),
         transactionId: sale.id,
-        cashier: sale.cashier.name,
+        cashier: sale.cashier?.name || 'Unknown',
         customer: sale.customer ? sale.customer.name : 'Walk-in Customer',
-        items: sale.items.map(item => {
-          const category = item.product.category;
+        items: (sale.items || []).map(item => {
+          const category = item.product?.categoryId || 'UNCATEGORIZED';
           
           // Apply category filter if specified
           if (categories && 
@@ -236,10 +257,10 @@ async function getSalesReportFromDatabase(params: any) {
           
           return {
             productId: item.productId,
-            name: item.product.name,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            total: item.total,
+            name: item.product?.name || 'Unknown Product',
+            quantity: parseInt(item.quantity || '0'),
+            unitPrice: parseFloat(item.unitPrice || '0'),
+            total: parseFloat(item.total || '0'),
             category: category
           };
         }).filter(Boolean), // Remove null items (filtered out by category)
@@ -440,14 +461,14 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as UserSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
   // Check if user has permission to access reports
   const allowedRoles = ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER_SUPERVISOR'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 

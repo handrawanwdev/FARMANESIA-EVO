@@ -1,9 +1,18 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op } from 'sequelize';
+import db from '@/models';
 
-const prisma = new PrismaClient();
+// Menggunakan type assertion untuk mengatasi error TypeScript
+// @ts-ignore - Mengabaikan error TypeScript untuk akses model yang dinamis
+const Prescription = db.Prescription;
+// @ts-ignore
+const PrescriptionItem = db.PrescriptionItem;
+// @ts-ignore
+const User = db.User;
+// @ts-ignore
+const MedicalRecord = db.MedicalRecord;
 
 // Mock data untuk resep obat
 const mockPrescriptions = [
@@ -55,7 +64,7 @@ export default async function handler(
 
   // Cek jika user memiliki izin akses
   const allowedRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'PHARMACIST'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user || !allowedRoles.includes(session.user.role as string)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -165,9 +174,7 @@ export default async function handler(
       let patientExists = true;
       let patientName = '';
       try {
-        const patient = await prisma.patient.findUnique({
-          where: { id: patientId as string }
-        });
+        const patient = await User.findByPk(patientId as string);
         patientExists = !!patient;
         if (patient) patientName = patient.name;
       } catch (error) {
@@ -185,9 +192,7 @@ export default async function handler(
       if (medicalRecordId) {
         let recordExists = true;
         try {
-          const record = await prisma.medicalRecord.findUnique({
-            where: { id: medicalRecordId as string }
-          });
+          const record = await MedicalRecord.findByPk(medicalRecordId as string);
           recordExists = !!record;
         } catch (error) {
           console.log('Error checking medical record:', error);
@@ -200,20 +205,20 @@ export default async function handler(
         }
       }
       
-      // Buat resep baru
-      const newPrescription = await prisma.prescription.create({
-        data: {
-          patientId,
-          doctorId: session.user.id,
-          medicalRecordId: medicalRecordId || undefined,
-          status: 'ACTIVE',
-          notes: notes || '',
-          items: items,
-          dispensingStatus: 'PENDING',
-          createdBy: session.user.role,
-          createdAt: new Date()
-        }
-      }).catch(error => {
+      // Dapatkan tenant ID dari user session
+      const tenantId = session?.user?.tenantId || 'default-tenant';
+
+      // Buat resep baru menggunakan Sequelize
+      const newPrescription = await Prescription.create({
+        patientId,
+        doctorId: session?.user?.id,
+        medicalRecordId: medicalRecordId || null,
+        status: 'active',
+        notes: notes || '',
+        dispensingStatus: 'pending',
+        createdBy: session?.user?.role || 'SYSTEM',
+        tenantId
+      }).catch((error: any) => {
         console.error('Error creating prescription in database:', error);
         
         // Fallback untuk membuat mock prescription
@@ -223,8 +228,8 @@ export default async function handler(
           id: mockId,
           patientId,
           patientName: patientName || 'Pasien',
-          doctorId: session.user.id,
-          doctorName: `dr. ${session.user.name}`,
+          doctorId: session?.user?.id || 'unknown',
+          doctorName: `dr. ${session?.user?.name || 'Unknown'}`,
           medicalRecordId: medicalRecordId || undefined,
           status: 'ACTIVE',
           prescriptionDate: new Date().toISOString().split('T')[0],
@@ -252,7 +257,7 @@ export default async function handler(
 }
 
 /**
- * Mengambil daftar resep dari database
+ * Mengambil daftar resep dari database menggunakan Sequelize
  */
 async function getPrescriptionsFromDatabase(
   filter: any, 
@@ -260,46 +265,49 @@ async function getPrescriptionsFromDatabase(
   page: number
 ) {
   try {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     
-    // Hitung total resep
-    const total = await prisma.prescription.count({
-      where: filter
-    });
-    
-    // Ambil resep
-    const prescriptions = await prisma.prescription.findMany({
-      where: filter,
-      include: {
-        patient: {
-          select: {
-            name: true
-          }
-        },
-        doctor: {
-          select: {
-            name: true,
-            specialization: true
-          }
-        }
+    // Persiapkan include untuk join dengan user dan items
+    const includeOptions = [
+      {
+        model: User,
+        as: 'patient',
+        attributes: ['id', 'name']
       },
-      orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit
+      {
+        model: User,
+        as: 'doctor',
+        attributes: ['id', 'name', 'specialization']
+      },
+      {
+        model: PrescriptionItem,
+        as: 'items',
+        attributes: ['id', 'medicationName', 'dosage', 'frequency', 'quantity', 'instructions', 'isFilled']
+      }
+    ];
+    
+    // Ambil resep dengan count total
+    const { count, rows: prescriptions } = await Prescription.findAndCountAll({
+      where: filter,
+      include: includeOptions,
+      order: [['createdAt', 'DESC']],
+      offset,
+      limit,
+      distinct: true
     });
     
     // Format data untuk response
-    const formattedPrescriptions = prescriptions.map(prescription => ({
+    const formattedPrescriptions = prescriptions.map((prescription: any) => ({
       id: prescription.id,
       patientId: prescription.patientId,
-      patientName: prescription.patient.name,
+      patientName: prescription.patient?.name || 'Unknown Patient',
       doctorId: prescription.doctorId,
-      doctorName: `dr. ${prescription.doctor.name}${prescription.doctor.specialization ? `, ${prescription.doctor.specialization}` : ''}`,
+      doctorName: `dr. ${prescription.doctor?.name || 'Unknown'}${prescription.doctor?.specialization ? `, ${prescription.doctor.specialization}` : ''}`,
       medicalRecordId: prescription.medicalRecordId,
       status: prescription.status,
       prescriptionDate: prescription.createdAt.toISOString().split('T')[0],
       notes: prescription.notes,
-      items: prescription.items,
+      items: prescription.items || [],
       dispensingStatus: prescription.dispensingStatus,
       createdAt: prescription.createdAt.toISOString(),
       createdBy: prescription.createdBy,
@@ -308,12 +316,12 @@ async function getPrescriptionsFromDatabase(
     }));
     
     // Hitung total halaman
-    const totalPages = Math.ceil(total / limit);
+    const totalPages = Math.ceil(count / limit);
     
     return {
       prescriptions: formattedPrescriptions,
       pagination: {
-        total,
+        total: count,
         page,
         limit,
         totalPages

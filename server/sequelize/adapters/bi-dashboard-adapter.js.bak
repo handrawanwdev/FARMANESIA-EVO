@@ -1,0 +1,1070 @@
+const { Sequelize, Op } = require('sequelize');
+const models = require('../models');
+
+// Impor cache manager jika tersedia, atau buat simple cache
+let cacheManager;
+try {
+  cacheManager = require('../../../lib/cache-manager');
+  console.log('Cache manager berhasil dimuat');
+} catch (error) {
+  console.log('Cache manager tidak tersedia, menggunakan cache sederhana');
+  // Membuat cache sederhana jika cache manager tidak tersedia
+  cacheManager = {
+    cache: new Map(),
+    getCachedData: async (key, params, fetchData) => {
+      const cacheKey = `${key}-${JSON.stringify(params)}`;
+      if (cacheManager.cache.has(cacheKey)) {
+        return { 
+          data: cacheManager.cache.get(cacheKey), 
+          isFromCache: true 
+        };
+      }
+      const data = await fetchData();
+      cacheManager.cache.set(cacheKey, data);
+      setTimeout(() => cacheManager.cache.delete(cacheKey), 5 * 60 * 1000); // Cache 5 menit
+      return { data, isFromCache: false };
+    },
+    invalidateEndpointCache: (key) => {
+      // Menghapus semua cache yang dimulai dengan key
+      for (const cacheKey of cacheManager.cache.keys()) {
+        if (cacheKey.startsWith(key)) {
+          cacheManager.cache.delete(cacheKey);
+        }
+      }
+    }
+  };
+}
+
+// Konstanta untuk caching
+const DASHBOARD_CACHE_KEY = '/api/reports/integrated-dashboard';
+const CACHE_TTL = 5 * 60; // 5 menit dalam detik
+
+// Tambahkan debug log untuk memeriksa koneksi database
+console.log('Models yang tersedia:', Object.keys(models));
+console.log('Sequelize connection status:', models.sequelize ? 'Tersedia' : 'Tidak tersedia');
+
+/**
+ * Coba koneksi terlebih dahulu dan handle fallback
+ * @param {number} retries - Jumlah percobaan ulang (default: 2)
+ * @param {number} delay - Jeda antara percobaan dalam milidetik (default: 1000ms)
+ * @returns {Promise<boolean>} - Status koneksi (true jika berhasil)
+ */
+const checkDatabaseConnection = async (retries = 2, delay = 1000) => {
+  let lastError = null;
+  
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      if (!models.sequelize) {
+        console.error('Sequelize connection not available');
+        return false;
+      }
+      
+      await models.sequelize.authenticate({ timeout: 5000 });
+      console.log('Connection to database has been established successfully.');
+      return true;
+    } catch (err) {
+      lastError = err;
+      console.error(`Attempt ${attempt + 1}/${retries + 1} failed:`, err.message);
+      
+      if (attempt < retries) {
+        console.log(`Retrying in ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        // Exponential backoff - increase delay for next retry
+        delay *= 2;
+      }
+    }
+  }
+  
+  console.error('All connection attempts failed. Last error:', lastError);
+  return false;
+};
+
+/**
+ * Fungsi helper untuk memeriksa apakah model tersedia
+ * @param {string} modelName - Nama model yang ingin diperiksa
+ * @returns {boolean} - True jika model tersedia, false jika tidak
+ */
+const isModelAvailable = (modelName) => {
+  return Boolean(models[modelName]);
+};
+
+/**
+ * Wrapper untuk eksekusi query dengan retry dan timeout
+ * @param {Function} queryFn - Fungsi yang melakukan query
+ * @param {string} operationName - Nama operasi untuk logging
+ * @param {number} retries - Jumlah percobaan ulang
+ * @param {number} timeout - Timeout dalam milidetik
+ * @returns {Promise<any>} - Hasil query
+ */
+async function executeWithRetry(queryFn, operationName, retries = 2, timeout = 15000) {
+  let lastError;
+  
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      // Buat promise dengan timeout
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error(`${operationName} timeout after ${timeout}ms`)), timeout)
+      );
+      
+      // Race antara query dan timeout
+      const result = await Promise.race([queryFn(), timeoutPromise]);
+      return result;
+    } catch (error) {
+      lastError = error;
+      console.error(`${operationName} attempt ${attempt + 1}/${retries + 1} failed:`, error.message);
+      
+      if (attempt < retries) {
+        const delay = 1000 * Math.pow(2, attempt); // Exponential backoff
+        console.log(`Retrying ${operationName} in ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+  }
+  
+  console.error(`All ${operationName} attempts failed. Last error:`, lastError);
+  throw lastError;
+};
+
+/**
+ * Mendapatkan data finansial untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data finansial
+ */
+async function getFinancialData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'finance' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/finance`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock financial data due to database connection issues');
+          return null;
+        }
+        
+        // Periksa ketersediaan model
+        if (!isModelAvailable('transaction') || !isModelAvailable('finance-transaction')) {
+          console.error('Required models not available for financial data');
+          return null;
+        }
+        
+        // Lanjutkan dengan mengambil data dari database
+        const financialData = await fetchFinancialData(tenantId);
+        return financialData;
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Finance data loaded from cache');
+    }
+    
+    return cachedData;
+  } catch (error) {
+    console.error('Error in getFinancialData:', error);
+    return null;
+  }
+
+
+/**
+ * Fungsi internal untuk mengambil data keuangan dari database
+ */
+async function fetchFinancialData(tenantId) {
+  try {
+    
+    // Menggunakan nama model yang sesuai dengan file model (lowercase)
+    const transactions = await models.transaction.findAll({
+      where: { tenantId },
+      attributes: [
+        [Sequelize.fn('SUM', Sequelize.col('amount')), 'totalRevenue'],
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'transactionCount']
+      ],
+      raw: true
+    });
+    
+    const expenses = await models['finance-transaction'].findAll({
+      where: { 
+        tenantId,
+        type: 'expense' 
+      },
+      attributes: [
+        [Sequelize.fn('SUM', Sequelize.col('amount')), 'totalExpenses']
+      ],
+      raw: true
+    });
+    
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+    
+    const monthlyData = await models.transaction.findAll({
+      where: { 
+        tenantId,
+        createdAt: { [Op.gte]: sixMonthsAgo }
+      },
+      attributes: [
+        [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m'), 'month'],
+        [Sequelize.fn('SUM', Sequelize.col('amount')), 'revenue']
+      ],
+      group: [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m')],
+      order: [[Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m'), 'ASC']],
+      raw: true
+    });
+    
+    const monthlyExpenses = await models['finance-transaction'].findAll({
+      where: { 
+        tenantId,
+        type: 'expense',
+        createdAt: { [Op.gte]: sixMonthsAgo }
+      },
+      attributes: [
+        [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m'), 'month'],
+        [Sequelize.fn('SUM', Sequelize.col('amount')), 'expenses']
+      ],
+      group: [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m')],
+      order: [[Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m'), 'ASC']],
+      raw: true
+    });
+    
+    const combinedMonthlyData = monthlyData.map(item => {
+      const matchingExpense = monthlyExpenses.find(exp => exp.month === item.month) || { expenses: 0 };
+      return {
+        month: item.month,
+        revenue: parseFloat(item.revenue || 0),
+        expenses: parseFloat(matchingExpense.expenses || 0)
+      };
+    });
+    
+    const expenseCategories = await models['finance-transaction'].findAll({
+      where: { 
+        tenantId,
+        type: 'expense'
+      },
+      attributes: [
+        'category',
+        [Sequelize.fn('SUM', Sequelize.col('amount')), 'amount']
+      ],
+      group: ['category'],
+      order: [[Sequelize.fn('SUM', Sequelize.col('amount')), 'DESC']],
+      limit: 5,
+      raw: true
+    });
+    
+    const totalExpenseAmount = expenseCategories.reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
+    
+    return {
+      totalRevenue: parseFloat(transactions[0]?.totalRevenue || 0),
+      totalExpenses: parseFloat(expenses[0]?.totalExpenses || 0),
+      profit: parseFloat(transactions[0]?.totalRevenue || 0) - parseFloat(expenses[0]?.totalExpenses || 0),
+      cashflow: parseFloat(transactions[0]?.totalRevenue || 0) - parseFloat(expenses[0]?.totalExpenses || 0),
+      accounts: {
+        receivable: 0, 
+        payable: 0     
+      },
+      monthlyData: combinedMonthlyData,
+      topExpenseCategories: expenseCategories.map(category => ({
+        category: category.category,
+        amount: parseFloat(category.amount || 0),
+        percentage: totalExpenseAmount ? (parseFloat(category.amount || 0) / totalExpenseAmount) * 100 : 0
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching financial data:', error);
+    throw error; // Re-throw untuk diproses oleh getFinancialData
+  }
+
+}
+
+/**
+ * Mendapatkan data inventory untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data inventory
+ */
+async function getInventoryData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'inventory' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/inventory`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock inventory data due to database connection issues');
+          return null;
+        }
+        
+        // Gunakan executeWithRetry untuk mengambil data dengan retry mechanism
+        return await executeWithRetry(() => fetchInventoryData(tenantId), 'fetchInventoryData');
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Inventory data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error in getInventoryData:', error);
+    return null;
+  }
+}
+
+/**
+ * Fungsi internal untuk mengambil data inventory dari database
+ */
+async function fetchInventoryData(tenantId) {
+  try {
+    // Periksa ketersediaan model
+    if (!isModelAvailable('product')) {
+      console.error('Required models not available for inventory data');
+      return null;
+    }
+    
+    const inventory = await models.product.findAll({
+      where: { tenantId },
+      attributes: [
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'totalItems'],
+        [Sequelize.fn('SUM', Sequelize.col('stockValue')), 'totalValue']
+      ],
+      raw: true
+    });
+    
+    const lowStockItems = await models.product.count({
+      where: { 
+        tenantId,
+        currentStock: { [Op.lt]: Sequelize.col('minStock') }
+      }
+    });
+    
+    const expiringItems = await models.product.count({
+      where: { 
+        tenantId,
+        expiryDate: { 
+          [Op.ne]: null,
+          [Op.lt]: Sequelize.literal('DATE_ADD(CURDATE(), INTERVAL 30 DAY)')
+        }
+      }
+    });
+    
+    const movingProducts = await models.product.findAll({
+      where: { tenantId },
+      attributes: [
+        'id',
+        'name',
+        'currentStock',
+        'stockValue'
+      ],
+      order: [['salesCount', 'DESC']],
+      limit: 5,
+      raw: true
+    });
+    
+    const categoryDistribution = await models.product.findAll({
+      where: { tenantId },
+      attributes: [
+        'category',
+        [Sequelize.fn('SUM', Sequelize.col('stockValue')), 'value']
+      ],
+      group: ['category'],
+      order: [[Sequelize.fn('SUM', Sequelize.col('stockValue')), 'DESC']],
+      raw: true
+    });
+    
+    const totalStockValue = parseFloat(inventory[0]?.totalValue || 0);
+    
+    return {
+      totalValue: totalStockValue,
+      totalItems: parseInt(inventory[0]?.totalItems || 0),
+      lowStockItems,
+      expiringSoon: expiringItems,
+      mostMoving: movingProducts.map(product => ({
+        productId: product.id,
+        name: product.name,
+        quantity: parseInt(product.currentStock || 0),
+        value: parseFloat(product.stockValue || 0)
+      })),
+      inventoryDistribution: categoryDistribution.map(category => ({
+        category: category.category,
+        value: parseFloat(category.value || 0),
+        percentage: totalStockValue ? (parseFloat(category.value || 0) / totalStockValue) * 100 : 0
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching inventory data:', error);
+    throw error; // Re-throw untuk diproses oleh getInventoryData
+  }
+}
+
+/**
+ * Mendapatkan data purchasing untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data purchasing
+ */
+async function getPurchasingData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'purchasing' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/purchasing`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock purchasing data due to database connection issues');
+          return null;
+        }
+        
+        // Gunakan executeWithRetry untuk mengambil data dengan retry mechanism
+        return await executeWithRetry(() => fetchPurchasingData(tenantId), 'fetchPurchasingData');
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Purchasing data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error in getPurchasingData:', error);
+    return null;
+  }
+}
+
+/**
+ * Fungsi internal untuk mengambil data purchasing dari database
+ */
+async function fetchPurchasingData(tenantId) {
+  try {
+    // Periksa ketersediaan model
+    if (!isModelAvailable('purchase-order') || !isModelAvailable('supplier')) {
+      console.error('Required models not available for purchasing data');
+      return null;
+    }
+    
+    const orders = await models['purchase-order'].findAll({
+      where: { tenantId },
+      attributes: [
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'totalOrders'],
+        [Sequelize.fn('SUM', Sequelize.col('totalAmount')), 'orderValue']
+      ],
+      raw: true
+    });
+    
+    const pendingOrders = await models['purchase-order'].count({
+      where: { 
+        tenantId,
+        status: 'pending'
+      }
+    });
+    
+    const pendingDeliveries = await models['purchase-order'].count({
+      where: { 
+        tenantId,
+        status: 'approved',
+        deliveryStatus: { [Op.ne]: 'delivered' }
+      }
+    });
+    
+    const suppliers = await models['purchase-order'].findAll({
+      where: { tenantId },
+      attributes: [
+        'supplierId',
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'orderCount'],
+        [Sequelize.fn('SUM', Sequelize.col('totalAmount')), 'totalValue']
+      ],
+      include: [{
+        model: models.supplier,
+        attributes: ['name'],
+        required: true
+      }],
+      group: ['supplierId'],
+      order: [[Sequelize.fn('SUM', Sequelize.col('totalAmount')), 'DESC']],
+      limit: 5,
+      raw: true
+    });
+    
+    const monthlyPurchases = await models['purchase-order'].findAll({
+      where: { 
+        tenantId,
+        createdAt: { [Op.gte]: new Date(new Date().setMonth(new Date().getMonth() - 5)) }
+      },
+      attributes: [
+        [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m'), 'month'],
+        [Sequelize.fn('SUM', Sequelize.col('totalAmount')), 'value']
+      ],
+      group: [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m')],
+      order: [[Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m'), 'ASC']],
+      raw: true
+    });
+    
+    return {
+      totalOrders: parseInt(orders[0]?.totalOrders || 0),
+      pendingOrders,
+      orderValue: parseFloat(orders[0]?.orderValue || 0),
+      pendingDeliveries,
+      topSuppliers: suppliers.map(supplier => ({
+        supplierId: supplier.supplierId,
+        name: supplier['Supplier.name'],
+        orderCount: parseInt(supplier.orderCount || 0),
+        totalValue: parseFloat(supplier.totalValue || 0)
+      })),
+      monthlyPurchases: monthlyPurchases.map(item => ({
+        month: item.month,
+        value: parseFloat(item.value || 0)
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching purchasing data:', error);
+    throw error; // Re-throw untuk diproses oleh getPurchasingData
+  }
+}
+
+/**
+ * Mendapatkan data sales untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data sales
+ */
+async function getSalesData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'sales' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/sales`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock sales data due to database connection issues');
+          return null;
+        }
+        
+        // Gunakan executeWithRetry untuk mengambil data dengan retry mechanism
+        return await executeWithRetry(() => fetchSalesData(tenantId), 'fetchSalesData');
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Sales data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error in getSalesData:', error);
+    return null;
+  }
+}
+
+/**
+ * Fungsi internal untuk mengambil data sales dari database
+ */
+async function fetchSalesData(tenantId) {
+  try {
+    
+    // Periksa ketersediaan model
+    if (!isModelAvailable('sale') || !isModelAvailable('sale-detail') || !isModelAvailable('product')) {
+      console.error('Required models not available for sales data');
+      return null;
+    }
+    
+    const sales = await models.sale.findAll({
+      where: { tenantId },
+      attributes: [
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'salesCount'],
+        [Sequelize.fn('SUM', Sequelize.col('totalAmount')), 'totalSales']
+      ],
+      raw: true
+    });
+    
+    const totalSales = parseFloat(sales[0]?.totalSales || 0);
+    const salesCount = parseInt(sales[0]?.salesCount || 0);
+    
+    const topProducts = await models['sale-detail'].findAll({
+      where: { tenantId },
+      attributes: [
+        'productId',
+        [Sequelize.fn('SUM', Sequelize.col('quantity')), 'quantity'],
+        [Sequelize.fn('SUM', Sequelize.col('subtotal')), 'value']
+      ],
+      include: [{
+        model: models.product,
+        attributes: ['name'],
+        required: true
+      }],
+      group: ['productId'],
+      order: [[Sequelize.fn('SUM', Sequelize.col('subtotal')), 'DESC']],
+      limit: 5,
+      raw: true
+    });
+    
+    const dailySales = await models.sale.findAll({
+      where: { 
+        tenantId,
+        createdAt: { [Op.gte]: new Date(new Date().setDate(new Date().getDate() - 29)) }
+      },
+      attributes: [
+        [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m-%d'), 'date'],
+        [Sequelize.fn('SUM', Sequelize.col('totalAmount')), 'value'],
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'transactions']
+      ],
+      group: [Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m-%d')],
+      order: [[Sequelize.fn('DATE_FORMAT', Sequelize.col('createdAt'), '%Y-%m-%d'), 'ASC']],
+      raw: true
+    });
+    
+    return {
+      totalSales,
+      salesCount,
+      averageTransactionValue: salesCount ? totalSales / salesCount : 0,
+      topProducts: topProducts.map(product => ({
+        productId: product.productId,
+        name: product['Product.name'],
+        quantity: parseInt(product.quantity || 0),
+        value: parseFloat(product.value || 0)
+      })),
+      dailySales: dailySales.map(item => ({
+        date: item.date,
+        value: parseFloat(item.value || 0),
+        transactions: parseInt(item.transactions || 0)
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching sales data:', error);
+    throw error; // Re-throw untuk diproses oleh getSalesData
+  }
+}
+
+/**
+ * Mendapatkan data employees untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data employees
+ */
+async function getEmployeesData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'employees' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/employees`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock employees data due to database connection issues');
+          return null;
+        }
+        
+        // Gunakan executeWithRetry untuk mengambil data dengan retry mechanism
+        return await executeWithRetry(() => fetchEmployeesData(tenantId), 'fetchEmployeesData');
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Employees data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error in getEmployeesData:', error);
+    return null;
+  }
+}
+
+/**
+ * Fungsi internal untuk mengambil data employees dari database
+ */
+async function fetchEmployeesData(tenantId) {
+  try {
+    
+    // Periksa ketersediaan model
+    if (!isModelAvailable('employee') || !isModelAvailable('attendance')) {
+      console.error('Required models not available for employees data');
+      return null;
+    }
+    
+    const totalEmployees = await models.employee.count({
+      where: { tenantId }
+    });
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const attendance = await models.attendance.findAll({
+      where: { 
+        tenantId,
+        date: today
+      },
+      attributes: [
+        'status',
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'count']
+      ],
+      group: ['status'],
+      raw: true
+    });
+    
+    const present = attendance.find(a => a.status === 'present')?.count || 0;
+    const absent = attendance.find(a => a.status === 'absent')?.count || 0;
+    const leave = attendance.find(a => a.status === 'leave')?.count || 0;
+    
+    const departmentDistribution = await models.employee.findAll({
+      where: { tenantId },
+      attributes: [
+        'department',
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'count']
+      ],
+      group: ['department'],
+      raw: true
+    });
+    
+    const topPerformers = await models.employee.findAll({
+      where: { tenantId },
+      attributes: [
+        'id',
+        'name',
+        'department',
+        'performanceRating'
+      ],
+      order: [['performanceRating', 'DESC']],
+      limit: 5,
+      raw: true
+    });
+    
+    return {
+      totalEmployees,
+      attendance: {
+        present: parseInt(present),
+        absent: parseInt(absent),
+        leave: parseInt(leave),
+        percentage: totalEmployees ? (parseInt(present) / totalEmployees) * 100 : 0
+      },
+      departmentDistribution: departmentDistribution.map(dept => ({
+        department: dept.department,
+        count: parseInt(dept.count || 0),
+        percentage: totalEmployees ? (parseInt(dept.count || 0) / totalEmployees) * 100 : 0
+      })),
+      topPerformers: topPerformers.map(employee => ({
+        employeeId: employee.id,
+        name: employee.name,
+        department: employee.department,
+        performance: parseFloat(employee.performanceRating || 0)
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching employees data:', error);
+    throw error; // Re-throw untuk diproses oleh getEmployeesData
+  }
+}
+
+/**
+ * Mendapatkan data employees untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data employees
+ */
+async function getEmployeesData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'employees' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/employees`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock employees data due to database connection issues');
+          return null;
+        }
+        
+        // Gunakan executeWithRetry untuk mengambil data dengan retry mechanism
+        return await executeWithRetry(() => fetchEmployeesData(tenantId), 'fetchEmployeesData');
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Employees data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error in getEmployeesData:', error);
+    return null;
+  }
+}
+
+/**
+ * Mendapatkan data schedule untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @returns {Promise<Object>} - Data schedule
+ */
+async function getScheduleData(tenantId) {
+  try {
+    // Gunakan cache jika tersedia
+    const cacheParams = { tenantId, module: 'schedule' };
+    const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+      `${DASHBOARD_CACHE_KEY}/schedule`,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock schedule data due to database connection issues');
+          return null;
+        }
+        
+        // Gunakan executeWithRetry untuk mengambil data dengan retry mechanism
+        return await executeWithRetry(() => fetchScheduleData(tenantId), 'fetchScheduleData');
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Schedule data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error in getScheduleData:', error);
+    return null;
+  }
+}
+
+/**
+ * Fungsi internal untuk mengambil data schedule dari database
+ */
+async function fetchScheduleData(tenantId) {
+  try {
+    
+    // Periksa ketersediaan model
+    if (!isModelAvailable('appointment')) {
+      console.error('Required models not available for schedule data');
+      return null;
+    }
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const todayAppointments = await models.appointment.count({
+      where: { 
+        tenantId,
+        date: today
+      }
+    });
+    
+    const upcomingAppointments = await models.appointment.count({
+      where: { 
+        tenantId,
+        date: { [Op.gt]: today }
+      }
+    });
+    
+    const completedAppointments = await models.appointment.count({
+      where: { 
+        tenantId,
+        date: today,
+        status: 'completed'
+      }
+    });
+    
+    const cancelledAppointments = await models.appointment.count({
+      where: { 
+        tenantId,
+        status: 'cancelled'
+      }
+    });
+    
+    const totalAppointments = await models.appointment.count({
+      where: { tenantId }
+    });
+    
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    
+    const appointmentsByDay = await models.appointment.findAll({
+      where: { tenantId },
+      attributes: [
+        [Sequelize.fn('DAYOFWEEK', Sequelize.col('date')), 'dayOfWeek'],
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'count']
+      ],
+      group: [Sequelize.fn('DAYOFWEEK', Sequelize.col('date'))],
+      raw: true
+    });
+    
+    return {
+      todayAppointments,
+      upcomingAppointments,
+      completedAppointments,
+      cancellationRate: totalAppointments ? (cancelledAppointments / totalAppointments) * 100 : 0,
+      appointmentsByDay: appointmentsByDay.map(item => ({
+        day: dayNames[parseInt(item.dayOfWeek) - 1],
+        count: parseInt(item.count || 0)
+      }))
+    };
+  } catch (error) {
+    console.error('Error fetching schedule data:', error);
+    throw error; // Re-throw untuk diproses oleh getScheduleData
+  }
+}
+
+/**
+ * Mendapatkan data terintegrasi untuk BI dashboard
+ * @param {string} tenantId - ID tenant
+ * @param {string} module - Nama modul (opsional)
+ * @returns {Promise<Object>} - Data terintegrasi
+ */
+async function getIntegratedDashboardData(tenantId, module) {
+  try {
+    // Parameter untuk cache
+    const cacheParams = { tenantId, module };
+    
+    // Gunakan cache jika mengambil data per modul
+    if (module) {
+      const cacheKey = `${DASHBOARD_CACHE_KEY}/${module.toLowerCase()}`;
+      const { data: cachedData, isFromCache } = await cacheManager.getCachedData(
+        cacheKey,
+        cacheParams,
+        async () => {
+          // Periksa koneksi database terlebih dahulu
+          const isConnected = await checkDatabaseConnection();
+          if (!isConnected) {
+            console.log(`Using mock ${module} data due to database connection issues`);
+            return null;
+          }
+          
+          try {
+            let result = null;
+            switch (module.toLowerCase()) {
+              case 'finance':
+                result = await getFinancialData(tenantId);
+                break;
+              case 'inventory':
+                result = await getInventoryData(tenantId);
+                break;
+              case 'purchasing':
+                result = await getPurchasingData(tenantId);
+                break;
+              case 'sales':
+                result = await getSalesData(tenantId);
+                break;
+              case 'employees':
+                result = await getEmployeesData(tenantId);
+                break;
+              case 'schedule':
+                result = await getScheduleData(tenantId);
+                break;
+            }
+            return result;
+          } catch (moduleError) {
+            console.error(`Error fetching ${module} data:`, moduleError);
+            return null;
+          }
+        }
+      );
+      
+      if (isFromCache) {
+        console.log(`${module} data loaded from cache`);
+      }
+      
+      // Tambahkan flag isFromCache ke respons
+      return {
+        ...cachedData,
+        isFromCache
+      };
+    }
+    
+    // Jika mengambil semua data, gunakan Promise.allSettled untuk menjalankan semua query secara paralel
+    // dengan penanganan error yang terisolasi untuk setiap modul
+    const { data: cachedFullData, isFromCache } = await cacheManager.getCachedData(
+      DASHBOARD_CACHE_KEY,
+      cacheParams,
+      async () => {
+        // Periksa koneksi database terlebih dahulu
+        const isConnected = await checkDatabaseConnection();
+        if (!isConnected) {
+          console.log('Using mock integrated data due to database connection issues');
+          return null;
+        }
+        
+        // Menggunakan Promise.allSettled untuk mengisolasi error
+        const moduleResults = await Promise.allSettled([
+          executeWithRetry(() => getFinancialData(tenantId), 'finance_data'),
+          executeWithRetry(() => getInventoryData(tenantId), 'inventory_data'),
+          executeWithRetry(() => getPurchasingData(tenantId), 'purchasing_data'),
+          executeWithRetry(() => getSalesData(tenantId), 'sales_data'),
+          executeWithRetry(() => getEmployeesData(tenantId), 'employees_data'),
+          executeWithRetry(() => getScheduleData(tenantId), 'schedule_data')
+        ]);
+        
+        // Log jumlah modul yang berhasil dan gagal
+        const successful = moduleResults.filter(result => result.status === 'fulfilled' && result.value !== null).length;
+        const failed = moduleResults.length - successful;
+        console.log(`Dashboard data fetch complete: ${successful} modules successful, ${failed} modules failed`);
+        
+        // Hasil akan tetap dikembalikan meskipun beberapa modul gagal
+        return {
+          finance: moduleResults[0].status === 'fulfilled' ? moduleResults[0].value : null,
+          inventory: moduleResults[1].status === 'fulfilled' ? moduleResults[1].value : null,
+          purchasing: moduleResults[2].status === 'fulfilled' ? moduleResults[2].value : null,
+          sales: moduleResults[3].status === 'fulfilled' ? moduleResults[3].value : null,
+          employees: moduleResults[4].status === 'fulfilled' ? moduleResults[4].value : null,
+          schedule: moduleResults[5].status === 'fulfilled' ? moduleResults[5].value : null
+        };
+      }
+    );
+    
+    if (isFromCache) {
+      console.log('Full dashboard data loaded from cache');
+    }
+    
+    // Tambahkan flag isFromCache ke respons
+    return {
+      ...cachedFullData,
+      isFromCache
+    };
+  } catch (error) {
+    console.error('Error getting integrated dashboard data:', error);
+    return null;
+  }
+
+
+}
+
+
+
+module.exports = {
+  getFinancialData,
+  getInventoryData,
+  getPurchasingData,
+  getSalesData,
+  getEmployeesData,
+  getScheduleData,
+  getIntegratedDashboardData
+};

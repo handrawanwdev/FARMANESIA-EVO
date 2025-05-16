@@ -1,10 +1,50 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
 import { formatCurrency } from '../../../utils/formatters';
+import { Op } from 'sequelize';
+import db from '@/models';
 
-const prisma = new PrismaClient();
+// Definición de tipo para Session
+interface UserSession {
+  user: {
+    name: string;
+    role: string;
+    [key: string]: any;
+  };
+}
+
+// Interface untuk Product dengan properti tambahan
+interface ProductWithBatches {
+  id: string;
+  name: string;
+  currentStock: number;
+  minimumStock: number;
+  inventoryValue: number;
+  categoryId: string;
+  category?: {
+    id: string;
+    name: string;
+  };
+  batches?: Array<{
+    id: string;
+    expiryDate: Date;
+    quantity: number;
+    [key: string]: any;
+  }>;
+  [key: string]: any;
+}
+
+// Interface untuk kategori
+interface CategorySummary {
+  count: number;
+  value: number;
+}
+
+// Interface untuk status priority
+interface StatusPriority {
+  [key: string]: number;
+}
 
 // Mock data untuk fallback
 const mockInventoryReport = {
@@ -54,9 +94,7 @@ async function generateInventoryReportFromDatabase(
     const whereConditions: any = {};
     
     if (categoryFilter) {
-      whereConditions.category = {
-        equals: categoryFilter
-      };
+      whereConditions.categoryId = categoryFilter;
     }
     
     // Get current date for expiry calculations
@@ -64,65 +102,81 @@ async function generateInventoryReportFromDatabase(
     const thirtyDaysFromNow = new Date();
     thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
     
-    // Get all products
-    const products = await prisma.product.findMany({
-      include: {
-        category: true,
-        batches: {
+    // Get all products with the correct includes
+    // We'll handle the type issues by using any and then casting to our interface
+    const products = await (db as any).Product.findAll({
+      include: [
+        { 
+          model: (db as any).ProductCategory, 
+          as: 'category'
+        },
+        {
+          model: (db as any).ProductBatch,
+          as: 'batches',
           where: {
             quantity: {
-              gt: 0
+              [Op.gt]: 0
             }
           },
-          orderBy: {
-            expiryDate: 'asc'
-          }
+          order: [['expiryDate', 'ASC']],
+          required: false
         }
-      },
+      ],
       where: whereConditions
     });
     
+    // Process products to plain objects
+    const plainProducts = products.map((p: any) => p.get({ plain: true })) as ProductWithBatches[];
+    
     // Calculate summaries
-    const totalProducts = products.length;
-    const lowStockProducts = products.filter(p => p.currentStock <= p.minimumStock && p.currentStock > 0);
-    const outOfStockProducts = products.filter(p => p.currentStock === 0);
+    const totalProducts = plainProducts.length;
+    const lowStockProducts = plainProducts.filter((p: ProductWithBatches) => 
+      parseFloat(String(p.currentStock)) <= parseFloat(String(p.minimumStock)) && parseFloat(String(p.currentStock)) > 0
+    );
+    const outOfStockProducts = plainProducts.filter((p: ProductWithBatches) => parseFloat(String(p.currentStock)) === 0);
     
     // Calculate expiring products
-    const expiringProducts = products.filter(p => 
-      p.batches.some(b => 
-        b.expiryDate <= thirtyDaysFromNow && b.expiryDate > currentDate
-      )
-    );
+    const expiringProducts = plainProducts.filter((p: ProductWithBatches) => {
+      if (!p.batches || !p.batches.length) return false;
+      return p.batches.some((b: any) => {
+        const expiryDate = new Date(b.expiryDate);
+        return expiryDate <= thirtyDaysFromNow && expiryDate > currentDate;
+      });
+    });
     
-    const expiredProducts = products.filter(p => 
-      p.batches.some(b => b.expiryDate <= currentDate)
-    );
+    const expiredProducts = plainProducts.filter((p: ProductWithBatches) => {
+      if (!p.batches || !p.batches.length) return false;
+      return p.batches.some((b: any) => new Date(b.expiryDate) <= currentDate);
+    });
     
     // Calculate total value
-    const totalValue = products.reduce((sum, p) => sum + p.inventoryValue, 0);
+    const totalValue = plainProducts.reduce((sum: number, p: ProductWithBatches) => sum + parseFloat(String(p.inventoryValue || 0)), 0);
     
     // Group by category
-    const categoriesMap = new Map();
-    products.forEach(product => {
+    const categoriesMap = new Map<string, CategorySummary>();
+    plainProducts.forEach((product: ProductWithBatches) => {
+      if (!product.category) return;
+      
       const categoryName = product.category.name;
       if (!categoriesMap.has(categoryName)) {
         categoriesMap.set(categoryName, { count: 0, value: 0 });
       }
       
       const categoryData = categoriesMap.get(categoryName);
-      categoryData.count += 1;
-      categoryData.value += product.inventoryValue;
-      categoriesMap.set(categoryName, categoryData);
+      if (categoryData) {
+        categoryData.count += 1;
+        categoryData.value += parseFloat(String(product.inventoryValue || 0));
+      }
     });
     
     const categoryBreakdown = Array.from(categoriesMap.entries()).map(([category, data]) => ({
       category,
       count: data.count,
       value: data.value
-    })).sort((a, b) => b.value - a.value);
+    })).sort((a: {value: number}, b: {value: number}) => b.value - a.value);
     
     // Format product list with status
-    const formattedProducts = products.map(product => {
+    const formattedProducts = products.map((product: any) => {
       let status = 'Optimal';
       let nearestExpiryDate = null;
       
@@ -134,7 +188,7 @@ async function generateInventoryReportFromDatabase(
       }
       
       // Check for expiry
-      if (product.batches.length > 0) {
+      if (product.batches && product.batches.length > 0) {
         const earliestBatch = product.batches[0]; // Already ordered by expiryDate asc
         nearestExpiryDate = earliestBatch.expiryDate;
         
@@ -148,11 +202,11 @@ async function generateInventoryReportFromDatabase(
       return {
         id: product.id,
         name: product.name,
-        category: product.category.name,
+        category: product.category ? product.category.name : 'Uncategorized',
         currentStock: product.currentStock,
         minimumStock: product.minimumStock,
         value: product.inventoryValue,
-        expiryDate: nearestExpiryDate ? nearestExpiryDate.toISOString().split('T')[0] : null,
+        expiryDate: nearestExpiryDate ? new Date(nearestExpiryDate).toISOString().split('T')[0] : null,
         status
       };
     });
@@ -164,7 +218,7 @@ async function generateInventoryReportFromDatabase(
     }
     
     // Sort products: critical issues first, then alphabetical
-    const statusPriority = {
+    const statusPriority: StatusPriority = {
       'Expired': 1,
       'Out of Stock': 2,
       'Expiring Soon': 3,
@@ -173,7 +227,8 @@ async function generateInventoryReportFromDatabase(
     };
     
     filteredProducts.sort((a, b) => {
-      const priorityDiff = statusPriority[a.status] - statusPriority[b.status];
+      // Use type assertion to handle indexing with string keys
+      const priorityDiff = statusPriority[a.status as keyof StatusPriority] - statusPriority[b.status as keyof StatusPriority];
       if (priorityDiff !== 0) return priorityDiff;
       return a.name.localeCompare(b.name);
     });
@@ -228,7 +283,7 @@ function convertToCSV(reportData: any) {
   // Generate category breakdown section
   csvContent += `"Category Breakdown"\n`;
   csvContent += `"Category","Product Count","Total Value"\n`;
-  reportData.categoryBreakdown.forEach(item => {
+  reportData.categoryBreakdown.forEach((item: { category: string; count: number; value: number }) => {
     csvContent += `"${item.category}","${item.count}","${formatCurrency(item.value)}"\n`;
   });
   csvContent += `\n`;
@@ -236,7 +291,7 @@ function convertToCSV(reportData: any) {
   // Generate products section
   csvContent += `"Product List"\n`;
   csvContent += `"ID","Name","Category","Current Stock","Minimum Stock","Value","Expiry Date","Status"\n`;
-  reportData.products.forEach(product => {
+  reportData.products.forEach((product: any) => {
     csvContent += `"${product.id}","${product.name}","${product.category}","${product.currentStock}","${product.minimumStock}","${formatCurrency(product.value)}","${product.expiryDate || 'N/A'}","${product.status}"\n`;
   });
 
@@ -255,14 +310,14 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as UserSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
   // Check if user has permission
   const allowedRoles = ['ADMIN', 'MANAGER', 'PHARMACIST'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -314,9 +369,10 @@ export default async function handler(
         // Default to returning JSON response
         return res.status(200).json({ reportData });
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error in inventory report export:', error);
-      return res.status(500).json({ message: 'Failed to generate report', error: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ message: 'Failed to generate report', error: errorMessage });
     }
   }
   

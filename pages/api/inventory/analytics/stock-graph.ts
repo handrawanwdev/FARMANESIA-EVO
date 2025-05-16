@@ -3,12 +3,18 @@ import { authenticateUser, isAuthorized } from '../../../../middleware/auth';
 import { withApiHandler, success, error, ApiContext } from '@/utils/api-utils';
 import { ApiError } from '@/middleware/error-handler';
 import logger from '@/lib/logger';
+import db from '@/models';
+import { Op, fn, col, literal, Sequelize } from 'sequelize';
 
 // Extend ApiContext to include session
 interface ExtendedApiContext extends ApiContext {
   session?: {
     user?: {
       tenantId?: string;
+      role?: string;
+      name?: string;
+      email?: string;
+      [key: string]: any;
     };
   };
 }
@@ -206,16 +212,55 @@ async function getStockAnalytics(req: NextApiRequest, res: NextApiResponse, cont
       userId: context.session?.user?.tenantId
     });
     
-    // Coba mendapatkan data dari database (simulasi)
-    const databaseConnected = process.env.NODE_ENV === 'production' ? true : Math.random() > 0.3;
-    let isFromMock = !databaseConnected;
-    
-    // Jika dalam mode development atau koneksi database gagal, gunakan data mock
-    if (isFromMock) {
-      logger.warn('Using mock data for stock analytics', {
-        reason: 'Database connection failed or in development mode',
+    // Coba mendapatkan data dari database
+    try {
+      const actualData = await fetchStockAnalyticsData(dataType as string, context.session?.user?.tenantId as string);
+      let isFromMock = false;
+      
+      logger.info('Successfully fetched stock analytics from database', {
         dataType
       });
+      
+      if (dataType === 'category') {
+        return success(res, {
+          success: true,
+          data: actualData,
+          message: 'Data analisis kategori produk',
+          isFromMock
+        });
+      } 
+      else if (dataType === 'topProducts') {
+        return success(res, {
+          success: true,
+          data: actualData,
+          message: 'Data produk dengan nilai stok tertinggi',
+          isFromMock
+        });
+      } 
+      else if (dataType === 'stockMovement') {
+        return success(res, {
+          success: true,
+          data: actualData,
+          message: 'Data pergerakan stok',
+          isFromMock
+        });
+      }
+      else {
+        return success(res, {
+          success: true,
+          data: actualData,
+          message: 'Data analisis stok',
+          isFromMock
+        });
+      }
+    } catch (dbError) {
+      // Jika terjadi error dengan database, gunakan data mock
+      logger.warn('Using mock data for stock analytics', {
+        reason: 'Database error: ' + (dbError instanceof Error ? dbError.message : 'Unknown error'),
+        dataType
+      });
+      
+      let isFromMock = true;
       
       if (dataType === 'category') {
         // Return category purchase data
@@ -257,59 +302,179 @@ async function getStockAnalytics(req: NextApiRequest, res: NextApiResponse, cont
           isFromMock
         });
       }
-    } else {
-      // Ini adalah titik di mana kita akan mendapatkan data dari database dalam produksi
-      // Untuk saat ini, kita tetap mengembalikan data mock tetapi dengan flag isFromMock = false
-      // untuk mensimulasikan akses database yang berhasil
-      
-      logger.info('Successfully fetched stock analytics from database', {
-        dataType
-      });
-      
-      if (dataType === 'category') {
-        // Return category purchase data
-        return success(res, {
-          success: true,
-          data: mockCategoryPurchaseData,
-          message: 'Data analisis kategori produk',
-          isFromMock: false
-        });
-      } 
-      else if (dataType === 'topProducts') {
-        // Return top products by stock value
-        return success(res, {
-          success: true,
-          data: mockTopProductsData,
-          message: 'Data produk dengan nilai stok tertinggi',
-          isFromMock: false
-        });
-      } 
-      else if (dataType === 'stockMovement') {
-        // Return stock movement data
-        return success(res, {
-          success: true,
-          data: mockStockMovementData,
-          message: 'Data pergerakan stok',
-          isFromMock: false
-        });
-      }
-      else {
-        // If no valid dataType is provided, return all data
-        return success(res, {
-          success: true,
-          data: {
-            categoryPurchases: mockCategoryPurchaseData,
-            topProducts: mockTopProductsData,
-            stockMovement: mockStockMovementData
-          },
-          message: 'Data analisis stok',
-          isFromMock: false
-        });
-      }
     }
   } catch (err) {
     logger.error('Error fetching stock analytics data:', err);
-    return error(res, 'Terjadi kesalahan saat mengambil data analisis stok', 500);
+    return error(res, 'Terjadi kesalahan saat mengambil data analisis stok: ' + (err instanceof Error ? err.message : 'Unknown error'), 500);
+  }
+}
+
+/**
+ * Fungsi untuk mengambil data analitik stok dari database menggunakan Sequelize
+ */
+async function fetchStockAnalyticsData(dataType: string, tenantId: string): Promise<any> {
+  try {
+    if (dataType === 'category') {
+      // Ambil data kategori pembelian dari database
+      const categoryPurchases = await (db as any).Purchase.findAll({
+        attributes: [
+          [col('Product.category'), 'category'],
+          [fn('SUM', col('totalAmount')), 'totalPurchase']
+        ],
+        include: [{
+          model: (db as any).Product,
+          as: 'Product',
+          attributes: [],
+          required: true
+        }],
+        where: { tenantId },
+        group: [col('Product.category')],
+        raw: true
+      });
+      
+      // Hitung persentase
+      const totalAmount = categoryPurchases.reduce((sum: number, item: any) => 
+        sum + parseFloat(item.totalPurchase || 0), 0);
+        
+      return categoryPurchases.map((item: any) => ({
+        category: item.category,
+        totalPurchase: parseFloat(item.totalPurchase || 0),
+        percentageOfTotal: totalAmount > 0 
+          ? Math.round((parseFloat(item.totalPurchase || 0) / totalAmount) * 100) 
+          : 0
+      }));
+    }
+    else if (dataType === 'topProducts') {
+      // Ambil data produk dengan nilai stok tertinggi
+      const topProducts = await (db as any).Product.findAll({
+        attributes: [
+          'id',
+          'name',
+          'category',
+          'price',
+          'cost',
+          [col('currentStock'), 'stockQuantity'],
+          [literal('cost * currentStock'), 'totalValue']
+        ],
+        where: { tenantId },
+        order: [[literal('cost * currentStock'), 'DESC']],
+        limit: 10,
+        raw: true
+      });
+      
+      return topProducts.map((product: any) => ({
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        price: parseFloat(product.price || 0),
+        cost: parseFloat(product.cost || 0),
+        stockQuantity: parseInt(product.stockQuantity || 0),
+        totalValue: parseFloat(product.totalValue || 0)
+      }));
+    }
+    else if (dataType === 'stockMovement') {
+      // Untuk data pergerakan stok, kita perlu data 6 bulan terakhir
+      const date = new Date();
+      const sixMonthsAgo = new Date(date.getFullYear(), date.getMonth() - 6, 1);
+      
+      // Ambil data pembelian per bulan
+      const purchases = await (db as any).Purchase.findAll({
+        attributes: [
+          [fn('MONTH', col('createdAt')), 'month'],
+          [fn('YEAR', col('createdAt')), 'year'],
+          [fn('SUM', col('totalAmount')), 'amount']
+        ],
+        where: {
+          tenantId,
+          createdAt: { [Op.gte]: sixMonthsAgo }
+        },
+        group: [fn('MONTH', col('createdAt')), fn('YEAR', col('createdAt'))],
+        order: [[fn('YEAR', col('createdAt')), 'ASC'], [fn('MONTH', col('createdAt')), 'ASC']],
+        raw: true
+      });
+      
+      // Ambil data penjualan per bulan
+      const sales = await (db as any).Sale.findAll({
+        attributes: [
+          [fn('MONTH', col('createdAt')), 'month'],
+          [fn('YEAR', col('createdAt')), 'year'],
+          [fn('SUM', col('totalAmount')), 'amount']
+        ],
+        where: {
+          tenantId,
+          createdAt: { [Op.gte]: sixMonthsAgo }
+        },
+        group: [fn('MONTH', col('createdAt')), fn('YEAR', col('createdAt'))],
+        order: [[fn('YEAR', col('createdAt')), 'ASC'], [fn('MONTH', col('createdAt')), 'ASC']],
+        raw: true
+      });
+      
+      // Format nama bulan
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const labels = [];
+      const purchaseData = [];
+      const salesData = [];
+      
+      // Generate array untuk 6 bulan terakhir
+      for (let i = 0; i < 6; i++) {
+        const monthIndex = (date.getMonth() - 5 + i) % 12;
+        const year = date.getFullYear() - (date.getMonth() < monthIndex ? 1 : 0);
+        
+        labels.push(monthNames[monthIndex]);
+        
+        // Cari data pembelian untuk bulan ini
+        const purchaseMonth = purchases.find((p: any) => 
+          parseInt(p.month) === monthIndex + 1 && parseInt(p.year) === year);
+        purchaseData.push(purchaseMonth ? parseFloat(purchaseMonth.amount || 0) : 0);
+        
+        // Cari data penjualan untuk bulan ini
+        const saleMonth = sales.find((s: any) => 
+          parseInt(s.month) === monthIndex + 1 && parseInt(s.year) === year);
+        salesData.push(saleMonth ? parseFloat(saleMonth.amount || 0) : 0);
+      }
+      
+      return {
+        labels,
+        purchaseData,
+        salesData
+      };
+    }
+    else {
+      // Jika tidak ada tipe data yang spesifik, kembalikan semua data
+      const categoryPromise: Promise<any> = fetchStockAnalyticsData('category', tenantId);
+      const topProductsPromise: Promise<any> = fetchStockAnalyticsData('topProducts', tenantId);
+      const stockMovementPromise: Promise<any> = fetchStockAnalyticsData('stockMovement', tenantId);
+      
+      const [categoryPurchases, topProducts, stockMovement]: [any, any, any] = await Promise.all([
+        categoryPromise, topProductsPromise, stockMovementPromise
+      ]);
+      
+      return {
+        categoryPurchases,
+        topProducts,
+        stockMovement
+      };
+    }
+  } catch (error: unknown) {
+    logger.error('Error fetching stock analytics from database:', error instanceof Error ? error : String(error));
+    
+    // Fallback ke data mock sesuai tipe yang diminta
+    if (dataType === 'category') {
+      return mockCategoryPurchaseData;
+    } 
+    else if (dataType === 'topProducts') {
+      return mockTopProductsData;
+    } 
+    else if (dataType === 'stockMovement') {
+      return mockStockMovementData;
+    }
+    else {
+      return {
+        categoryPurchases: mockCategoryPurchaseData,
+        topProducts: mockTopProductsData,
+        stockMovement: mockStockMovementData
+      };
+    }
   }
 }
 

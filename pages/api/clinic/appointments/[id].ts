@@ -1,9 +1,27 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op } from 'sequelize';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models
+const models = require('../../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+  tenantId?: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
 
 // Mock data untuk fallback
 const getMockAppointmentDetail = (id: string) => ({
@@ -41,7 +59,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
@@ -101,7 +119,7 @@ export default async function handler(
       }
       
       // Periksa apakah janji temu ada
-      const existingAppointment = await prisma.appointment.findUnique({
+      const existingAppointment = await db.Appointment.findOne({
         where: { id }
       });
       
@@ -122,9 +140,9 @@ export default async function handler(
           appointmentTime !== existingAppointment.appointmentTime.toString().substring(0, 5)) {
         
         // Cek ketersediaan jadwal hanya jika ada perubahan dokter/waktu
-        const conflictAppointment = await prisma.appointment.findFirst({
+        const conflictAppointment = await db.Appointment.findOne({
           where: {
-            id: { not: id },
+            id: { [Op.ne]: id },
             doctorId,
             appointmentDate: new Date(appointmentDate),
             appointmentTime: appointmentTime,
@@ -142,34 +160,53 @@ export default async function handler(
       }
       
       // Update janji temu
-      const updatedAppointment = await prisma.appointment.update({
+      const updatedAppointment = await db.Appointment.update({
+        doctorId,
+        appointmentDate: new Date(appointmentDate),
+        appointmentTime,
+        duration,
+        type,
+        notes,
+        updatedAt: new Date(),
+        updatedBy: session.user.role
+      }, {
         where: { id },
-        data: {
-          doctorId,
-          appointmentDate: new Date(appointmentDate),
-          appointmentTime,
-          duration: duration || 30,
-          type,
-          notes: notes || '',
-          updatedAt: new Date(),
-          updatedBy: session.user.role
-        },
-        include: {
-          patient: true,
-          doctor: true
-        }
+        returning: true
+      });
+      
+      // Fetch complete updated appointment with relations
+      const completeAppointment = await db.Appointment.findOne({
+        where: { id },
+        include: [
+          {
+            model: db.Patient,
+            as: 'patient',
+            attributes: ['name']
+          },
+          {
+            model: db.User,
+            as: 'doctor',
+            attributes: ['name', 'specialization']
+          }
+        ]
       });
       
       // Format response
       const formattedAppointment = {
-        id: updatedAppointment.id,
-        patientId: updatedAppointment.patientId,
-        patientName: updatedAppointment.patient.name,
-        doctorId: updatedAppointment.doctorId,
-        doctorName: `dr. ${updatedAppointment.doctor.name}${updatedAppointment.doctor.specialization ? `, ${updatedAppointment.doctor.specialization}` : ''}`,
-        appointmentDate: updatedAppointment.appointmentDate.toISOString().split('T')[0],
-        appointmentTime: updatedAppointment.appointmentTime.toString().substring(0, 5),
-        duration: updatedAppointment.duration,
+        id: completeAppointment.id,
+        patientId: completeAppointment.patientId,
+        patientName: completeAppointment.patient.name,
+        doctorId: completeAppointment.doctorId,
+        doctorName: `dr. ${completeAppointment.doctor.name}${completeAppointment.doctor.specialization ? `, ${completeAppointment.doctor.specialization}` : ''}`,
+        appointmentDate: completeAppointment.appointmentDate.toISOString().split('T')[0],
+        appointmentTime: completeAppointment.appointmentTime.toString().substring(0, 5),
+        duration: completeAppointment.duration,
+        type: completeAppointment.type,
+        status: completeAppointment.status,
+        notes: completeAppointment.notes,
+        createdAt: completeAppointment.createdAt.toISOString(),
+        updatedAt: completeAppointment.updatedAt.toISOString(),
+        updatedBy: completeAppointment.updatedBy
         type: updatedAppointment.type,
         status: updatedAppointment.status,
         notes: updatedAppointment.notes,
@@ -189,7 +226,7 @@ export default async function handler(
   if (req.method === 'DELETE') {
     try {
       // Periksa apakah janji temu ada
-      const existingAppointment = await prisma.appointment.findUnique({
+      const existingAppointment = await db.Appointment.findOne({
         where: { id }
       });
       
@@ -205,13 +242,12 @@ export default async function handler(
       }
       
       // Update status janji temu menjadi CANCELLED
-      await prisma.appointment.update({
-        where: { id },
-        data: {
-          status: 'CANCELLED',
-          updatedAt: new Date(),
-          updatedBy: session.user.role
-        }
+      await db.Appointment.update({
+        status: 'CANCELLED',
+        updatedAt: new Date(),
+        updatedBy: session.user.role
+      }, {
+        where: { id }
       });
       
       return res.status(200).json({ 
@@ -230,59 +266,60 @@ export default async function handler(
 }
 
 /**
- * Mengambil detail janji temu dari database
+ * Mengambil detail janji temu dari database menggunakan Sequelize
  */
 async function getAppointmentDetail(id: string) {
   try {
     // Cari janji temu berdasarkan ID
-    const appointment = await prisma.appointment.findUnique({
+    const appointment = await db.Appointment.findOne({
       where: { id },
-      include: {
-        patient: {
-          select: {
-            id: true,
-            name: true,
-            gender: true,
-            birthDate: true,
-            phone: true,
-            address: true,
-            medicalRecordNumber: true
-          }
+      include: [
+        {
+          model: db.Patient,
+          as: 'patient',
+          attributes: ['id', 'name', 'gender', 'dateOfBirth', 'phone', 'address', 'medicalRecordNumber']
         },
-        doctor: {
-          select: {
-            id: true,
-            name: true,
-            specialization: true,
-            phone: true
-          }
+        {
+          model: db.User,
+          as: 'doctor',
+          attributes: ['id', 'name', 'specialization', 'phone']
         },
-        medicalRecords: {
-          orderBy: { createdAt: 'desc' },
-          take: 1
+        {
+          model: db.MedicalRecord,
+          as: 'medicalRecords',
+          limit: 1,
+          order: [['createdAt', 'DESC']],
+          required: false
         },
-        prescriptions: {
-          include: {
-            items: true
-          }
+        {
+          model: db.Prescription,
+          as: 'prescriptions',
+          include: [{
+            model: db.PrescriptionItem,
+            as: 'items'
+          }],
+          required: false
         }
-      }
+      ]
     });
     
     if (!appointment) {
       throw new Error('Appointment not found');
     }
     
+    // Convert to JSON for easier manipulation
+    const appointmentData = appointment.toJSON();
+    
     // Hitung usia pasien dari birthDate
-    const age = appointment.patient.birthDate 
-      ? Math.floor((new Date().getTime() - new Date(appointment.patient.birthDate).getTime()) / 31536000000) 
+    const age = appointmentData.patient.dateOfBirth 
+      ? Math.floor((new Date().getTime() - new Date(appointmentData.patient.dateOfBirth).getTime()) / 31536000000) 
       : null;
     
     // Format prescription items jika ada
-    const formattedPrescriptions = appointment.prescriptions.map(prescription => ({
+    const formattedPrescriptions = (appointmentData.prescriptions || []).map((prescription: any) => ({
       id: prescription.id,
-      date: prescription.createdAt.toISOString().split('T')[0],
-      items: prescription.items.map(item => ({
+      date: new Date(prescription.createdAt).toISOString().split('T')[0],
+      items: (prescription.items || []).map((item: any) => ({
         medicine: item.medicine,
         dosage: item.dosage,
         instructions: item.instructions
@@ -291,32 +328,32 @@ async function getAppointmentDetail(id: string) {
     
     // Format response
     return {
-      id: appointment.id,
-      patientId: appointment.patientId,
-      patientName: appointment.patient.name,
+      id: appointmentData.id,
+      patientId: appointmentData.patientId,
+      patientName: appointmentData.patient.name,
       patientInfo: {
         age: age || 'N/A',
-        gender: appointment.patient.gender || 'N/A',
-        phone: appointment.patient.phone || 'N/A',
-        address: appointment.patient.address || 'N/A',
-        medicalRecordNumber: appointment.patient.medicalRecordNumber || 'N/A'
+        gender: appointmentData.patient.gender || 'N/A',
+        phone: appointmentData.patient.phone || 'N/A',
+        address: appointmentData.patient.address || 'N/A',
+        medicalRecordNumber: appointmentData.patient.medicalRecordNumber || 'N/A'
       },
-      doctorId: appointment.doctorId,
-      doctorName: `dr. ${appointment.doctor.name}${appointment.doctor.specialization ? `, ${appointment.doctor.specialization}` : ''}`,
+      doctorId: appointmentData.doctorId,
+      doctorName: `dr. ${appointmentData.doctor.name}${appointmentData.doctor.specialization ? `, ${appointmentData.doctor.specialization}` : ''}`,
       doctorInfo: {
-        specialization: appointment.doctor.specialization || 'Dokter Umum',
-        phone: appointment.doctor.phone || 'N/A'
+        specialization: appointmentData.doctor.specialization || 'Dokter Umum',
+        phone: appointmentData.doctor.phone || 'N/A'
       },
-      appointmentDate: appointment.appointmentDate.toISOString().split('T')[0],
-      appointmentTime: appointment.appointmentTime.toString().substring(0, 5),
-      duration: appointment.duration,
-      type: appointment.type,
-      status: appointment.status,
-      notes: appointment.notes,
-      medicalNotes: appointment.medicalRecords[0]?.notes || '',
+      appointmentDate: new Date(appointmentData.appointmentDate).toISOString().split('T')[0],
+      appointmentTime: appointmentData.appointmentTime.toString().substring(0, 5),
+      duration: appointmentData.duration,
+      type: appointmentData.type,
+      status: appointmentData.status,
+      notes: appointmentData.notes,
+      medicalNotes: appointmentData.medicalRecords && appointmentData.medicalRecords[0] ? appointmentData.medicalRecords[0].notes || '' : '',
       prescriptions: formattedPrescriptions,
-      createdAt: appointment.createdAt.toISOString(),
-      createdBy: appointment.createdBy,
+      createdAt: new Date(appointmentData.createdAt).toISOString(),
+      createdBy: appointmentData.createdBy,
       isLive: true
     };
   } catch (error) {

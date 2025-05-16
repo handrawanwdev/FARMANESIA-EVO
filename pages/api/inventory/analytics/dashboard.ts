@@ -1,6 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getSession } from 'next-auth/react';
-import prisma from '@/lib/prisma';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import db from '@/models';
+import { Op, Sequelize, fn, col, literal } from 'sequelize';
+import { logger } from '@/server/monitoring';
+
+const apiLogger = logger.child({ service: 'api-inventory-dashboard' });
 
 // Mock data
 const mockStockSummary = {
@@ -52,7 +57,7 @@ export default async function handler(
   }
 
   // Cek autentikasi
-  const session = await getSession({ req });
+  const session = await getServerSession(req, res, authOptions);
   if (!session) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -64,67 +69,103 @@ export default async function handler(
   }
 
   try {
-    // Coba akses database untuk data dashboard
-    const stockSummary = await getStockSummary();
-    const topDrugs = await getTopDrugsData();
-    const stockAlerts = await getStockAlerts();
-    const monthlyUsage = await getMonthlyUsageData();
-    const categoryDistribution = await getCategoryDistribution();
+    // Setup timeout promise untuk memastikan API tidak blocking terlalu lama
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Database timeout')), 10000)
+    );
 
-    // Kirim respons dengan data lengkap
-    return res.status(200).json({
-      stockSummary,
-      topDrugs,
-      stockAlerts,
-      monthlyUsage,
-      categoryDistribution,
-      isLive: true // Menandakan ini data live, bukan mock
-    });
+    // Coba akses database untuk data dashboard
+    const stockSummaryPromise = getStockSummary();
+    const topDrugsPromise = getTopDrugsData();
+    const stockAlertsPromise = getStockAlerts();
+    const monthlyUsagePromise = getMonthlyUsageData();
+    const categoryDistributionPromise = getCategoryDistribution();
+
+    try {
+      // Jalankan semua query secara parallel dan race dengan timeout
+      const [stockSummary, topDrugs, stockAlerts, monthlyUsage, categoryDistribution] = 
+        await Promise.all([
+          Promise.race([stockSummaryPromise, timeoutPromise]),
+          Promise.race([topDrugsPromise, timeoutPromise]),
+          Promise.race([stockAlertsPromise, timeoutPromise]),
+          Promise.race([monthlyUsagePromise, timeoutPromise]),
+          Promise.race([categoryDistributionPromise, timeoutPromise])
+        ]);
+
+      // Kirim respons dengan data lengkap
+      return res.status(200).json({
+        stockSummary,
+        topDrugs,
+        stockAlerts,
+        monthlyUsage,
+        categoryDistribution,
+        isLive: true, // Menandakan ini data live, bukan mock
+        isFromMock: false
+      });
+    } catch (error) {
+      // Jika salah satu query timeout atau error, fallback ke mock data
+      apiLogger.error('Dashboard data fetch error:', error instanceof Error ? error.message : 'Unknown error');
+      
+      // Fallback ke mock data jika terjadi error
+      return res.status(200).json({
+        stockSummary: mockStockSummary,
+        topDrugs: mockTopDrugs,
+        stockAlerts: mockStockAlerts,
+        monthlyUsage: mockMonthlyUsage,
+        categoryDistribution: mockCategoryDistribution,
+        isLive: false, // Menandakan ini data mock, bukan live
+        isFromMock: true
+      });
+    }
   } catch (error) {
-    console.error('Dashboard data error:', error);
+    apiLogger.error('Dashboard handler error:', error instanceof Error ? error.message : 'Unknown error');
     
-    // Fallback ke mock data jika terjadi error
+    // Final fallback ke mock data
     return res.status(200).json({
       stockSummary: mockStockSummary,
       topDrugs: mockTopDrugs,
       stockAlerts: mockStockAlerts,
       monthlyUsage: mockMonthlyUsage,
       categoryDistribution: mockCategoryDistribution,
-      isLive: false // Menandakan ini data mock, bukan live
+      isLive: false,
+      isFromMock: true,
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 }
 
-// Function untuk mendapatkan ringkasan stok
-async function getStockSummary() {
+// Function untuk mendapatkan ringkasan stok menggunakan Sequelize
+async function getStockSummary(): Promise<any> {
   try {
-    // Contoh query dengan prisma (sesuaikan dengan model dan kebutuhan aktual)
-    const totalItems = await prisma.drug.count();
+    // Hitung total produk di inventory
+    const totalItems = await db.Product.count();
     
-    const totalValueResult = await prisma.drugInventory.aggregate({
-      _sum: {
-        currentPrice: true
-      }
-    });
-    const totalValue = totalValueResult._sum.currentPrice || 0;
+    // Hitung total nilai persediaan
+    const totalValueResult = await db.Product.findOne({
+      attributes: [
+        [fn('SUM', literal('stock * price')), 'totalValue']
+      ],
+      raw: true
+    }) as unknown as { totalValue: string };
+    const totalValue = Number(totalValueResult?.totalValue || 0);
     
     // Hitung item dengan stok rendah dan kritis
-    const lowStockThreshold = 20; // Threshold untuk stok rendah (contoh)
-    const criticalStockThreshold = 10; // Threshold untuk stok kritis (contoh)
+    const lowStockThreshold = 20; // Threshold untuk stok rendah
+    const criticalStockThreshold = 10; // Threshold untuk stok kritis
     
-    const lowStockCount = await prisma.drugInventory.count({
+    const lowStockCount = await db.Product.count({
       where: {
-        currentStock: {
-          gt: criticalStockThreshold,
-          lte: lowStockThreshold
+        stock: {
+          [Op.gt]: criticalStockThreshold,
+          [Op.lte]: lowStockThreshold
         }
       }
     });
     
-    const criticalStockCount = await prisma.drugInventory.count({
+    const criticalStockCount = await db.Product.count({
       where: {
-        currentStock: {
-          lte: criticalStockThreshold
+        stock: {
+          [Op.lte]: criticalStockThreshold
         }
       }
     });
@@ -136,230 +177,183 @@ async function getStockSummary() {
       criticalStock: criticalStockCount
     };
   } catch (error) {
-    console.error('Stock summary error:', error);
+    apiLogger.error('Stock summary error:', error instanceof Error ? error.message : 'Unknown error');
     throw error;
   }
 }
 
-// Function untuk mendapatkan data 5 obat teratas
-async function getTopDrugsData() {
+// Function untuk mendapatkan data 5 produk teratas menggunakan Sequelize
+async function getTopDrugsData(): Promise<any[]> {
   try {
-    // Contoh query untuk mendapatkan 5 obat yang paling sering digunakan dalam resep
-    const topDrugs = await prisma.prescriptionItem.groupBy({
-      by: ['drugId'],
-      _count: {
-        _all: true
-      },
-      orderBy: {
-        _count: {
-          _all: 'desc'
-        }
-      },
-      take: 5
+    // Gunakan Sequelize untuk mendapatkan produk yang paling sering dijual
+    const topDrugs = await db.TransactionItem.findAll({
+      attributes: [
+        'productId',
+        [fn('SUM', col('quantity')), 'totalQuantity'],
+        [fn('SUM', literal('quantity * price')), 'totalValue']
+      ],
+      include: [{
+        model: db.Product,
+        attributes: ['id', 'name', 'price']
+      }],
+      group: ['TransactionItem.productId', 'Product.id', 'Product.name', 'Product.price'],
+      order: [[literal('totalQuantity'), 'DESC']],
+      limit: 5,
+      raw: true
     });
     
-    // Ambil detail obat untuk setiap ID
-    const drugDetails = await Promise.all(
-      topDrugs.map(async (item) => {
-        const drug = await prisma.drug.findUnique({
-          where: { id: item.drugId },
-          include: {
-            inventory: true
-          }
-        });
-        
-        return {
-          name: drug?.name || 'Unknown Drug',
-          count: item._count._all,
-          value: (drug?.inventory?.currentPrice || 0) * item._count._all
-        };
-      })
-    );
-    
-    return drugDetails;
-  } catch (error) {
-    console.error('Top drugs error:', error);
-    throw error;
-  }
-}
-
-// Function untuk mendapatkan alert stok rendah dan kritis
-async function getStockAlerts() {
-  try {
-    const lowStockThreshold = 20; // Threshold untuk stok rendah (contoh)
-    const criticalStockThreshold = 10; // Threshold untuk stok kritis (contoh)
-    
-    // Ambil data obat dengan stok rendah atau kritis
-    const alertDrugs = await prisma.drug.findMany({
-      where: {
-        inventory: {
-          currentStock: {
-            lte: lowStockThreshold
-          }
-        }
-      },
-      include: {
-        inventory: true
-      },
-      orderBy: {
-        inventory: {
-          currentStock: 'asc'
-        }
-      }
-    });
-    
-    // Format data untuk tampilan UI
-    return alertDrugs.map(drug => ({
-      id: drug.id,
-      name: drug.name,
-      currentStock: drug.inventory?.currentStock || 0,
-      minStock: drug.inventory?.minStockLevel || lowStockThreshold,
-      status: (drug.inventory?.currentStock || 0) <= criticalStockThreshold ? 'CRITICAL' : 'LOW'
+    // Format data untuk response
+    const formattedTopDrugs = topDrugs.map((item: any) => ({
+      name: item['Product.name'] || 'Unknown Product',
+      count: Number(item.totalQuantity),
+      value: Number(item.totalValue)
     }));
+    
+    return formattedTopDrugs;
   } catch (error) {
-    console.error('Stock alerts error:', error);
+    apiLogger.error('Top drugs error:', error instanceof Error ? error.message : 'Unknown error');
     throw error;
   }
 }
 
-// Function untuk mendapatkan data penggunaan bulanan
-async function getMonthlyUsageData() {
+// Function untuk mendapatkan alert stok rendah dan kritis menggunakan Sequelize
+async function getStockAlerts(): Promise<any[]> {
   try {
-    // Ambil data 5 bulan terakhir
-    const startDate = new Date();
-    startDate.setMonth(startDate.getMonth() - 5);
-    startDate.setDate(1); // Mulai dari tanggal 1
+    const lowStockThreshold = 20; // Threshold untuk stok rendah
+    const criticalStockThreshold = 10; // Threshold untuk stok kritis
     
-    // Dapatkan data jumlah resep dan jumlah item obat per bulan
-    const monthlyData = await prisma.prescription.groupBy({
-      by: [
-        {
-          month: {
-            datepart: 'month',
-            date: 'createdAt'
-          }
-        },
-        {
-          year: {
-            datepart: 'year',
-            date: 'createdAt'
-          }
-        }
-      ],
-      _count: {
-        id: true
-      },
+    // Gunakan Sequelize untuk mendapatkan produk dengan stok rendah atau kritis
+    const alertProducts = await db.Product.findAll({
       where: {
-        createdAt: {
-          gte: startDate
+        stock: {
+          [Op.lte]: lowStockThreshold
         }
       },
-      orderBy: [
-        {
-          year: {
-            datepart: 'year',
-            date: 'createdAt'
-          }
-        },
-        {
-          month: {
-            datepart: 'month',
-            date: 'createdAt'
-          }
-        }
-      ]
+      attributes: ['id', 'name', 'stock', 'minimumStock'],
+      order: [[col('stock'), 'ASC']],
+      raw: true
     });
     
-    // Dapatkan juga jumlah item obat untuk setiap bulan
-    const monthlyItems = await prisma.prescriptionItem.groupBy({
-      by: [
-        {
-          month: {
-            datepart: 'month',
-            date: 'createdAt'
-          }
-        },
-        {
-          year: {
-            datepart: 'year',
-            date: 'createdAt'
-          }
-        }
-      ],
-      _count: {
-        id: true
-      },
-      where: {
-        createdAt: {
-          gte: startDate
-        }
-      },
-      orderBy: [
-        {
-          year: {
-            datepart: 'year',
-            date: 'createdAt'
-          }
-        },
-        {
-          month: {
-            datepart: 'month',
-            date: 'createdAt'
-          }
-        }
-      ]
-    });
-    
-    // Gabungkan dan format data
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    
-    const formattedData = monthlyData.map(item => {
-      const monthIndex = item.month - 1;
-      const itemsData = monthlyItems.find(
-        i => i.month === item.month && i.year === item.year
-      );
+    // Format data untuk response
+    const formattedAlerts = alertProducts.map((product: any) => {
+      const currentStock = Number(product.stock || 0);
+      const minStock = Number(product.minimumStock || lowStockThreshold);
+      const status = currentStock <= criticalStockThreshold ? 'CRITICAL' : 'LOW';
       
       return {
-        month: monthNames[monthIndex],
-        year: item.year,
-        prescriptions: item._count.id,
-        items: itemsData?._count.id || 0
+        id: product.id,
+        name: product.name,
+        currentStock,
+        minStock,
+        status
+      };
+    });
+    
+    return formattedAlerts;
+  } catch (error) {
+    apiLogger.error('Stock alerts error:', error instanceof Error ? error.message : 'Unknown error');
+    throw error;
+  }
+}
+
+// Function untuk mendapatkan data penggunaan bulanan menggunakan Sequelize
+async function getMonthlyUsageData(): Promise<any[]> {
+  try {
+    // Dapatkan timestamp 6 bulan ke belakang
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5); // 6 bulan termasuk bulan ini
+    
+    // Gunakan Sequelize untuk mendapatkan data penggunaan produk per bulan
+    const monthlyData = await db.sequelize.query(`
+      SELECT 
+        DATE_TRUNC('month', "createdAt") as month,
+        COUNT(DISTINCT "transactionId") as prescriptions,
+        SUM(quantity) as items
+      FROM "TransactionItems"
+      WHERE "createdAt" >= :startDate
+      GROUP BY month
+      ORDER BY month ASC
+    `, {
+      replacements: { startDate: sixMonthsAgo },
+      type: 'SELECT'
+    });
+    
+    // Format data untuk respons
+    const formattedData = (monthlyData as any[]).map(item => {
+      const date = new Date(item.month);
+      const monthAbbr = date.toLocaleString('en-US', { month: 'short' });
+      
+      return {
+        month: monthAbbr,
+        prescriptions: Number(item.prescriptions),
+        items: Number(item.items)
       };
     });
     
     return formattedData;
   } catch (error) {
-    console.error('Monthly usage error:', error);
+    apiLogger.error('Monthly usage error:', error instanceof Error ? error.message : 'Unknown error');
     throw error;
   }
 }
 
-// Function untuk mendapatkan distribusi kategori obat
-async function getCategoryDistribution() {
+// Function untuk mendapatkan data distribusi kategori menggunakan Sequelize
+async function getCategoryDistribution(): Promise<any[]> {
   try {
-    // Ambil jumlah obat per kategori
-    const categoryData = await prisma.drug.groupBy({
-      by: ['category'],
-      _count: {
-        _all: true
-      },
-      orderBy: {
-        _count: {
-          _all: 'desc'
-        }
+    // Gunakan Sequelize untuk mendapatkan jumlah produk per kategori
+    const categoryCounts = await db.Product.findAll({
+      attributes: [
+        [col('category.name'), 'categoryName'],
+        [fn('COUNT', col('Product.id')), 'count']
+      ],
+      include: [{
+        model: db.Product.associations.category.target,
+        as: 'category',
+        attributes: []
+      }],
+      group: ['category.name'],
+      order: [[literal('count'), 'DESC']],
+      raw: true
+    }) as unknown as { categoryName: string; count: string }[];
+    
+    // Hitung total produk untuk persentase
+    const totalProducts = await db.Product.count();
+    
+    if (totalProducts === 0) {
+      return mockCategoryDistribution; // Fallback ke mock data jika tidak ada produk
+    }
+    
+    // Batasi kategori dan tambahkan 'Lainnya' jika terlalu banyak
+    let formattedCategories: any[] = [];
+    let otherCategoryCount = 0;
+    
+    categoryCounts.forEach((category: any, index: number) => {
+      const categoryCount = Number(category.count);
+      const percentage = (categoryCount / totalProducts) * 100;
+      
+      // Tambahkan 5 kategori teratas, sisanya masuk 'Lainnya'
+      if (index < 5) {
+        formattedCategories.push({
+          name: category.categoryName || 'Uncategorized',
+          value: Math.round(percentage)
+        });
+      } else {
+        otherCategoryCount += categoryCount;
       }
     });
     
-    // Hitung total obat
-    const totalDrugs = await prisma.drug.count();
+    // Tambahkan kategori 'Lainnya' jika ada
+    if (otherCategoryCount > 0) {
+      const otherPercentage = (otherCategoryCount / totalProducts) * 100;
+      formattedCategories.push({
+        name: 'Lainnya',
+        value: Math.round(otherPercentage)
+      });
+    }
     
-    // Format data untuk diagram
-    return categoryData.map(item => ({
-      name: item.category || 'Lainnya',
-      value: Math.round((item._count._all / totalDrugs) * 100)
-    }));
+    return formattedCategories;
   } catch (error) {
-    console.error('Category distribution error:', error);
+    apiLogger.error('Category distribution error:', error instanceof Error ? error.message : 'Unknown error');
     throw error;
   }
 }

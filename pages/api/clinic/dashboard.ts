@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
-
-const prisma = new PrismaClient();
+import { Op, Sequelize } from 'sequelize';
+import db from '@/models';
+import type { ExtendedSession } from '@/types/next-auth';
 
 // Mock data untuk fallback
 const mockDashboardData = {
@@ -69,173 +69,169 @@ async function getDashboardDataFromDatabase() {
     tomorrow.setDate(tomorrow.getDate() + 1);
 
     // Menghitung total appointments
-    const totalAppointments = await prisma.appointment.count();
+    const totalAppointments = await db.Appointment.count();
     
     // Menghitung appointments hari ini
-    const todayAppointments = await prisma.appointment.count({
+    const todayAppointments = await db.Appointment.count({
       where: {
         appointmentDate: {
-          gte: today,
-          lt: tomorrow
+          [Op.gte]: today,
+          [Op.lt]: tomorrow
         }
       }
     });
     
     // Menghitung pending appointments hari ini
-    const pendingAppointments = await prisma.appointment.count({
+    const pendingAppointments = await db.Appointment.count({
       where: {
         appointmentDate: {
-          gte: today,
-          lt: tomorrow
+          [Op.gte]: today,
+          [Op.lt]: tomorrow
         },
         status: 'WAITING'
       }
     });
     
     // Menghitung completed appointments hari ini
-    const completedAppointments = await prisma.appointment.count({
+    const completedAppointments = await db.Appointment.count({
       where: {
         appointmentDate: {
-          gte: today,
-          lt: tomorrow
+          [Op.gte]: today,
+          [Op.lt]: tomorrow
         },
         status: 'COMPLETED'
       }
     });
     
     // Menghitung total patients
-    const totalPatients = await prisma.patient.count();
+    const totalPatients = await db.Patient.count();
     
     // Menghitung active patients
-    const activePatients = await prisma.patient.count({
+    const activePatients = await db.Patient.count({
       where: {
         isActive: true
       }
     });
     
     // Menghitung today patients
-    const todayPatients = await prisma.appointment.count({
+    const todayPatientsQuery = await db.Appointment.findAll({
+      attributes: [
+        [Sequelize.fn('DISTINCT', Sequelize.col('patientId')), 'patientId']
+      ],
       where: {
         appointmentDate: {
-          gte: today,
-          lt: tomorrow
+          [Op.gte]: today,
+          [Op.lt]: tomorrow
         },
         status: {
-          in: ['WAITING', 'IN_PROGRESS', 'COMPLETED']
+          [Op.in]: ['WAITING', 'IN_PROGRESS', 'COMPLETED']
         }
-      },
-      select: {
-        patientId: true
-      },
-      distinct: ['patientId']
-    });
-    
-    // Menghitung total doctors
-    const totalDoctors = await prisma.doctor.count();
-    
-    // Menghitung available doctors hari ini
-    const availableDoctors = await prisma.doctorSchedule.count({
-      where: {
-        date: {
-          gte: today,
-          lt: tomorrow
-        },
-        isAvailable: true
-      },
-      select: {
-        doctorId: true
-      },
-      distinct: ['doctorId']
-    });
-    
-    // Mendapatkan recent appointments
-    const recentAppointments = await prisma.appointment.findMany({
-      where: {
-        appointmentDate: {
-          gte: today,
-          lt: tomorrow
-        }
-      },
-      include: {
-        patient: true,
-        doctor: true
-      },
-      orderBy: {
-        appointmentTime: 'asc'
-      },
-      take: 5
-    });
-    
-    const formattedRecentAppointments = recentAppointments.map(appointment => ({
-      id: appointment.id,
-      patientName: appointment.patient.name,
-      doctorName: `dr. ${appointment.doctor.name}${appointment.doctor.specialization ? `, ${appointment.doctor.specialization}` : ''}`,
-      date: appointment.appointmentDate.toISOString().split('T')[0],
-      time: appointment.appointmentTime.toString().substring(0, 5),
-      status: appointment.status,
-      type: appointment.type
-    }));
-    
-    // Mendapatkan appointments by type
-    const appointmentTypes = await prisma.appointment.groupBy({
-      by: ['type'],
-      _count: {
-        type: true
       }
     });
     
-    const appointmentsByType = appointmentTypes.map(type => ({
+    const todayPatients = todayPatientsQuery.length;
+    
+    // Menghitung total doctors
+    const totalDoctors = await db.User.count({
+      where: {
+        role: 'DOCTOR'
+      }
+    });
+    
+    // Menghitung available doctors hari ini
+    const availableDoctorsQuery = await db.DoctorSchedule.findAll({
+      attributes: [
+        [Sequelize.fn('DISTINCT', Sequelize.col('doctorId')), 'doctorId']
+      ],
+      where: {
+        date: {
+          [Op.gte]: today,
+          [Op.lt]: tomorrow
+        },
+        isAvailable: true
+      }
+    });
+    
+    const availableDoctors = availableDoctorsQuery.length;
+    
+    // Mendapatkan recent appointments
+    const recentAppointments = await db.Appointment.findAll({
+      where: {
+        appointmentDate: {
+          [Op.gte]: today,
+          [Op.lt]: tomorrow
+        }
+      },
+      include: [
+        { model: db.Patient, as: 'patient' },
+        { model: db.User, as: 'doctor' }
+      ],
+      order: [['appointmentTime', 'ASC']],
+      limit: 5
+    });
+    
+    const formattedRecentAppointments = recentAppointments.map(appointment => {
+      const plainAppointment = appointment.get({ plain: true });
+      return {
+        id: plainAppointment.id,
+        patientName: plainAppointment.patient?.name || 'Unknown',
+        doctorName: plainAppointment.doctor ? 
+          `dr. ${plainAppointment.doctor.name}${plainAppointment.doctor.specialization ? `, ${plainAppointment.doctor.specialization}` : ''}` : 
+          'Unknown',
+        date: plainAppointment.appointmentDate ? new Date(plainAppointment.appointmentDate).toISOString().split('T')[0] : '',
+        time: plainAppointment.appointmentTime ? plainAppointment.appointmentTime.toString().substring(0, 5) : '',
+        status: plainAppointment.status,
+        type: plainAppointment.type
+      };
+    });
+    
+    // Mendapatkan appointments by type
+    const appointmentTypesQuery = await db.sequelize.query(
+      `SELECT type, COUNT(*) as count FROM Appointments GROUP BY type`,
+      { type: db.sequelize.QueryTypes.SELECT }
+    );
+    
+    const appointmentsByType = appointmentTypesQuery.map((type: any) => ({
       name: type.type,
-      count: type._count.type
+      count: parseInt(type.count, 10)
     }));
     
     // Mendapatkan patients by gender
-    const patientsByGender = await prisma.patient.groupBy({
-      by: ['gender'],
-      _count: {
-        gender: true
-      }
-    });
+    const patientsByGenderQuery = await db.sequelize.query(
+      `SELECT gender, COUNT(*) as count FROM Patients GROUP BY gender`,
+      { type: db.sequelize.QueryTypes.SELECT }
+    );
     
-    const formattedPatientsByGender = patientsByGender.map(gender => ({
+    const formattedPatientsByGender = patientsByGenderQuery.map((gender: any) => ({
       name: gender.gender === 'MALE' ? 'Laki-laki' : 'Perempuan',
-      value: gender._count.gender
+      value: parseInt(gender.count, 10)
     }));
     
-    // Mendapatkan patients by age
-    // Ini memerlukan kalkulasi di level aplikasi karena data umur dihitung dari tanggal lahir
-    
     // Mendapatkan appointments by doctor
-    const appointmentsByDoctorData = await prisma.appointment.groupBy({
-      by: ['doctorId'],
-      _count: {
-        id: true
-      }
-    });
+    const appointmentsByDoctorQuery = await db.sequelize.query(
+      `SELECT doctorId, COUNT(*) as count FROM Appointments GROUP BY doctorId`,
+      { type: db.sequelize.QueryTypes.SELECT }
+    );
     
     // Mengambil nama dokter
-    const doctorNames = await prisma.doctor.findMany({
-      select: {
-        id: true,
-        name: true
-      }
+    const doctorNames = await db.User.findAll({
+      where: { role: 'DOCTOR' },
+      attributes: ['id', 'name']
     });
     
     const doctorMap = new Map();
-    doctorNames.forEach(doctor => {
-      doctorMap.set(doctor.id, doctor.name);
+    doctorNames.forEach((doctor: any) => {
+      doctorMap.set(doctor.id, doctor.get('name'));
     });
     
-    const appointmentsByDoctor = appointmentsByDoctorData.map(item => ({
+    const appointmentsByDoctor = appointmentsByDoctorQuery.map((item: any) => ({
       name: `dr. ${doctorMap.get(item.doctorId) || 'Unknown'}`,
-      count: item._count.id
+      count: parseInt(item.count, 10)
     }));
     
     // Menghitung patients by age berdasarkan tanggal lahir
-    const patients = await prisma.patient.findMany({
-      select: {
-        birthDate: true
-      }
+    const patients = await db.Patient.findAll({
+      attributes: ['birthdate']
     });
     
     const ageGroups = {
@@ -247,8 +243,11 @@ async function getDashboardDataFromDatabase() {
       '65+': 0
     };
     
-    patients.forEach(patient => {
-      const birthDate = new Date(patient.birthDate);
+    patients.forEach((patient) => {
+      const patientData = patient.get({ plain: true });
+      if (!patientData.birthdate) return;
+      
+      const birthDate = new Date(patientData.birthdate);
       const ageDate = new Date(Date.now() - birthDate.getTime());
       const age = Math.abs(ageDate.getUTCFullYear() - 1970);
       
@@ -296,14 +295,14 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
   // Cek jika user memiliki izin akses
   const allowedRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'CLINICIAN'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 

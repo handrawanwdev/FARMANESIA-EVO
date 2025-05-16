@@ -1,9 +1,20 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op } from 'sequelize';
+import db from '@/models';
 
-const prisma = new PrismaClient();
+// Definisikan type untuk User yang diextend dengan field specialization
+interface UserWithSpecialization {
+  id: string;
+  name: string;
+  specialization?: string;
+}
+
+// Akses model dengan type assertion untuk mengatasi error TypeScript
+const Appointment = db.Appointment as any;
+const User = db.User as any;
+const DoctorSchedule = db.DoctorSchedule as any;
 
 // Mock data untuk fallback
 const mockAppointments = {
@@ -109,7 +120,7 @@ const mockAppointments = {
 };
 
 /**
- * Mengambil daftar janji temu dari database
+ * Mengambil daftar janji temu dari database menggunakan Sequelize
  */
 async function getAppointmentsFromDatabase(query: any) {
   try {
@@ -123,30 +134,15 @@ async function getAppointmentsFromDatabase(query: any) {
       limit = 20 
     } = query;
     
-    const pageNumber = parseInt(page);
-    const limitNumber = parseInt(limit);
-    const skip = (pageNumber - 1) * limitNumber;
+    const pageNumber = parseInt(page as string);
+    const limitNumber = parseInt(limit as string);
+    const offset = (pageNumber - 1) * limitNumber;
     
     // Menyiapkan filter berdasarkan parameter
     const whereClause: any = {};
     
-    if (search) {
-      whereClause.OR = [
-        {
-          patient: {
-            name: { contains: search, mode: 'insensitive' }
-          }
-        },
-        {
-          doctor: {
-            name: { contains: search, mode: 'insensitive' }
-          }
-        }
-      ];
-    }
-    
     if (date) {
-      whereClause.appointmentDate = new Date(date);
+      whereClause.date = new Date(date as string);
     }
     
     if (status) {
@@ -160,62 +156,75 @@ async function getAppointmentsFromDatabase(query: any) {
     if (patientId) {
       whereClause.patientId = patientId;
     }
+
+    // Mencari berdasarkan nama pasien atau dokter
+    const includeOptions: any[] = [
+      {
+        model: User,
+        as: 'patient',
+        attributes: ['id', 'name']
+      },
+      {
+        model: User,
+        as: 'doctor',
+        attributes: ['id', 'name', 'specialization']
+      }
+    ];
+
+    // Tambahan kondisi pencarian jika ada search query
+    if (search) {
+      includeOptions.forEach(include => {
+        include.where = {
+          name: {
+            [Op.iLike]: `%${search}%`
+          }
+        };
+      });
+    }
     
     // Menghitung total janji temu
-    const total = await prisma.appointment.count({
-      where: whereClause
-    });
-    
-    // Mengambil data janji temu
-    const appointments = await prisma.appointment.findMany({
+    const { count, rows: appointments } = await Appointment.findAndCountAll({
       where: whereClause,
-      include: {
-        patient: {
-          select: {
-            id: true,
-            name: true
-          }
-        },
-        doctor: {
-          select: {
-            id: true,
-            name: true,
-            specialization: true
-          }
-        }
-      },
-      orderBy: [
-        { appointmentDate: 'asc' },
-        { appointmentTime: 'asc' }
+      include: includeOptions,
+      order: [
+        ['date', 'ASC'],
+        ['timeSlot', 'ASC']
       ],
-      skip,
-      take: limitNumber
+      offset,
+      limit: limitNumber,
+      distinct: true
     });
     
     // Transformasi data untuk response
-    const formattedAppointments = appointments.map(appointment => ({
-      id: appointment.id,
-      patientId: appointment.patientId,
-      patientName: appointment.patient.name,
-      doctorId: appointment.doctorId,
-      doctorName: `dr. ${appointment.doctor.name}${appointment.doctor.specialization ? `, ${appointment.doctor.specialization}` : ''}`,
-      appointmentDate: appointment.appointmentDate.toISOString().split('T')[0],
-      appointmentTime: appointment.appointmentTime.toString().substring(0, 5),
-      duration: appointment.duration,
-      type: appointment.type,
-      status: appointment.status,
-      notes: appointment.notes,
-      createdAt: appointment.createdAt.toISOString(),
-      createdBy: appointment.createdBy
-    }));
+    const formattedAppointments = appointments.map((appointment: any) => {
+      const appointmentDate = appointment.date instanceof Date ? 
+        appointment.date.toISOString().split('T')[0] : 
+        new Date(appointment.date).toISOString().split('T')[0];
+
+      return {
+        id: appointment.id,
+        patientId: appointment.patientId,
+        patientName: appointment.patient?.name || 'Unknown Patient',
+        doctorId: appointment.doctorId,
+        doctorName: `dr. ${appointment.doctor?.name || 'Unknown'}${appointment.doctor?.specialization ? `, ${appointment.doctor.specialization}` : ''}`,
+        appointmentDate,
+        appointmentTime: appointment.timeSlot,
+        duration: appointment.duration,
+        type: appointment.appointmentType,
+        status: appointment.status,
+        notes: appointment.notes,
+        createdAt: appointment.createdAt.toISOString(),
+        createdBy: appointment.createdBy || 'SYSTEM'
+      };
+    });
     
     // Menghitung total halaman
-    const totalPages = Math.ceil(total / limitNumber);
+    const totalPages = Math.ceil(count / limitNumber);
     
     return {
       appointments: formattedAppointments,
       pagination: {
-        total,
+        total: count,
         page: pageNumber,
         limit: limitNumber,
         totalPages
@@ -240,7 +249,7 @@ export default async function handler(
 
   // Cek jika user memiliki izin akses
   const allowedRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'CLINICIAN'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user || !allowedRoles.includes(session.user.role as string)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -286,14 +295,14 @@ export default async function handler(
         });
       }
       
-      // Periksa apakah jadwal dokter tersedia
-      const existingAppointment = await prisma.appointment.findFirst({
+      // Periksa apakah jadwal dokter tersedia menggunakan Sequelize
+      const existingAppointment = await Appointment.findOne({
         where: {
           doctorId,
-          appointmentDate: new Date(appointmentDate),
-          appointmentTime: appointmentTime,
+          date: new Date(appointmentDate),
+          timeSlot: appointmentTime,
           status: {
-            in: ['SCHEDULED', 'WAITING', 'IN_PROGRESS']
+            [Op.in]: ['scheduled', 'confirmed', 'in-progress']
           }
         }
       });
@@ -305,7 +314,7 @@ export default async function handler(
       }
       
       // Periksa ketersediaan jadwal dokter
-      const doctorSchedule = await prisma.doctorSchedule.findFirst({
+      const doctorSchedule = await DoctorSchedule.findOne({
         where: {
           doctorId,
           date: new Date(appointmentDate),
@@ -319,37 +328,38 @@ export default async function handler(
         });
       }
       
-      // Buat janji temu baru
-      const newAppointment = await prisma.appointment.create({
-        data: {
-          patientId,
-          doctorId,
-          appointmentDate: new Date(appointmentDate),
-          appointmentTime,
-          duration: duration || 30, // Default 30 menit jika tidak disebutkan
-          type,
-          notes: notes || '',
-          status: 'SCHEDULED',
-          createdBy: session.user.role,
-          createdAt: new Date()
-        },
-        include: {
-          patient: true,
-          doctor: true
-        }
+      // Dapatkan tenant ID dari user session
+      const tenantId = session?.user?.tenantId || 'default-tenant';
+      
+      // Buat janji temu baru menggunakan Sequelize
+      const newAppointment = await Appointment.create({
+        patientId,
+        doctorId,
+        date: new Date(appointmentDate),
+        timeSlot: appointmentTime,
+        duration: duration || 30, // Default 30 menit jika tidak disebutkan
+        appointmentType: type,
+        notes: notes || '',
+        status: 'scheduled',
+        createdBy: session?.user?.role || 'SYSTEM',
+        tenantId
       });
+      
+      // Ambil detail pasien dan dokter
+      const patient = await User.findByPk(patientId);
+      const doctor = await User.findByPk(doctorId);
       
       // Format response
       const formattedAppointment = {
         id: newAppointment.id,
         patientId: newAppointment.patientId,
-        patientName: newAppointment.patient.name,
+        patientName: patient?.name || 'Unknown Patient',
         doctorId: newAppointment.doctorId,
-        doctorName: `dr. ${newAppointment.doctor.name}${newAppointment.doctor.specialization ? `, ${newAppointment.doctor.specialization}` : ''}`,
-        appointmentDate: newAppointment.appointmentDate.toISOString().split('T')[0],
-        appointmentTime: newAppointment.appointmentTime.toString().substring(0, 5),
+        doctorName: `dr. ${doctor?.name || 'Unknown'}${doctor?.specialization ? `, ${doctor.specialization}` : ''}`,
+        appointmentDate: newAppointment.date.toISOString().split('T')[0],
+        appointmentTime: newAppointment.timeSlot,
         duration: newAppointment.duration,
-        type: newAppointment.type,
+        type: newAppointment.appointmentType,
         status: newAppointment.status,
         notes: newAppointment.notes,
         createdAt: newAppointment.createdAt.toISOString(),

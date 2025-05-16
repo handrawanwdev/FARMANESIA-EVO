@@ -35,13 +35,13 @@ export interface UserListResponse {
  * Update user profile by ID
  * @param id - User ID
  * @param tenantId - Tenant ID
- * @param data - Fields to update (name, email, phone, image)
+ * @param data - Fields to update (name, email, phone, image, role, department)
  * @returns Updated user data or null if not found
  */
 export async function updateUserById(
   id: string,
   tenantId: string,
-  data: Partial<{ name: string; email: string; phone?: string; image?: string }>
+  data: Partial<{ name: string; email: string; phone?: string; image?: string; role?: string; department?: string }>
 ): Promise<UserData | null> {
   try {
     if (!User) {
@@ -56,6 +56,8 @@ export async function updateUserById(
     if (data.email !== undefined) user.email = data.email;
     if (data.phone !== undefined) user.phone = data.phone;
     if (data.image !== undefined) user.image = data.image;
+    if (data.role !== undefined) user.role = data.role;
+    if (data.department !== undefined) user.department = data.department;
     await user.save();
     return user.toJSON();
   } catch (error) {
@@ -243,10 +245,42 @@ function mockUserResponse(limit: number, offset: number): UserListResponse {
   };
 }
 
+/**
+ * Delete user by ID
+ * @param id - User ID
+ * @param tenantId - Tenant ID
+ * @returns true if deleted successfully, false otherwise
+ */
+export async function deleteUserById(
+  id: string,
+  tenantId: string
+): Promise<boolean> {
+  try {
+    // Check if User model is available
+    if (!User) {
+      logger.error('User model not available for deleteUserById');
+      return false;
+    }
+    
+    // Soft delete by setting deletedAt
+    const result = await User.update(
+      { deletedAt: new Date() },
+      { where: { id, tenantId, deletedAt: null } }
+    );
+    
+    // Return true if at least one row was affected
+    return result && result[0] > 0;
+  } catch (error) {
+    logger.error('Error deleting user by ID:', error);
+    return false;
+  }
+}
+
 // For CommonJS compatibility
 export default {
   getUsers,
   getUserById,
   getUserByEmail,
-  updateUserById
+  updateUserById,
+  deleteUserById
 };

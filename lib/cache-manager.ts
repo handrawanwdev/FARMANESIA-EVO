@@ -13,10 +13,15 @@ const cacheDurations: Record<string, { expiryMinutes: number, criticalData: bool
   '/api/inventory/products': { expiryMinutes: 15, criticalData: true },
   '/api/inventory/products/toling': { expiryMinutes: 15, criticalData: true },
   '/api/inventory/expiry': { expiryMinutes: 30, criticalData: false },
+  '/api/inventory/expiry/item': { expiryMinutes: 30, criticalData: false },
+  '/api/inventory/expiry/history': { expiryMinutes: 60, criticalData: false },
   '/api/inventory/receipts': { expiryMinutes: 60, criticalData: false },
   '/api/inventory/returns': { expiryMinutes: 60, criticalData: false },
   '/api/inventory/documents': { expiryMinutes: 60, criticalData: false },
   '/api/inventory/stock': { expiryMinutes: 10, criticalData: true },
+  '/api/inventory/stock/search': { expiryMinutes: 10, criticalData: true },
+  '/api/inventory/stock/item': { expiryMinutes: 10, criticalData: true },
+  '/api/inventory/movements': { expiryMinutes: 15, criticalData: true },
 };
 
 // Buat instance NodeCache

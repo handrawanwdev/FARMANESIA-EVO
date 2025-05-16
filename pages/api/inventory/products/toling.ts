@@ -1,16 +1,42 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { authenticateUser } from '@/middleware/auth';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
 import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
 import { ApiError } from '@/middleware/error-handler';
 import sequelize from '@/lib/db';
 import logger from '@/lib/logger';
-import productAdapter from '@/lib/adapters/product-adapter';
+import productAdapter from '@/server/sequelize/adapters/inventory-product-adapter';
 import cacheManager from '@/lib/cache-manager';
 
-// Constants for optimization
+// Using Sequelize product adapter for consistent backend-frontend integration
+
+// Konstanta untuk optimasi
 const TOLING_PRODUCTS_CACHE_KEY = '/api/inventory/products/toling';
 const DEFAULT_PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 100; // Batasi ukuran halaman untuk mencegah overload
+
+// Interface untuk parameter query
+interface TolingProductQueryParams {
+  search?: string;
+  category?: string;
+  lowStock?: string | boolean;
+  page?: string | number;
+  limit?: string | number;
+  sortBy?: string;
+  sortOrder?: string;
+}
+
+// Interface untuk query parameters dari request
+interface ParsedQueryParams {
+  search?: string;
+  category?: string;
+  lowStock?: string | boolean;
+  page: string;
+  limit: string;
+  sortBy?: string;
+  sortOrder?: string;
+  [key: string]: any;
+}
 
 // Import Sequelize operators
 let Sequelize: any;
@@ -112,128 +138,195 @@ async function handler(
   res: NextApiResponse,
   context: ApiContext
 ) {
+  // Create child logger for this endpoint
+  const childLogger = logger.child({
+    endpoint: '/api/inventory/products/toling',
+    method: req.method,
+    requestId: context.requestId
+  });
+
   try {
-    // Authenticate user
-    const user = await authenticateUser(req);
+    // Get authenticated session with improved security
+    const session = await getServerSession(req, res, authOptions);
     
     // Allow anonymous access in development
     const isProduction = process.env.NODE_ENV === 'production';
     
-    if (!user && isProduction && req.method !== 'GET') {
+    if (!session?.user && isProduction && req.method !== 'GET') {
+      childLogger.warn('Unauthorized access attempt');
       return error(res, 'Unauthorized access to toling products', 401);
     }
     
+    // Extract user from session
+    const user = session?.user;
+    
     // Extract product ID from query if present
     const id = req.query.id as string;
+    const tenantId = session?.user?.tenantId;
     
-    // Handle different HTTP methods
-    switch (req.method) {
-      case 'GET':
-        return await getTolingProducts(req, res, context, user);
-      case 'POST':
-        const newProduct = await createTolingProduct(req, res, context, user);
-        // Invalidate cache on successful creation
-        if (newProduct) {
-          await cacheManager.invalidateEndpointCache(TOLING_PRODUCTS_CACHE_KEY);
-        }
-        return newProduct;
-      case 'PUT':
-        const updatedProduct = await updateTolingProduct(req, res, context, user);
-        // Invalidate cache on successful update
-        if (updatedProduct) {
-          await cacheManager.invalidateEndpointCache(TOLING_PRODUCTS_CACHE_KEY);
-        }
-        return updatedProduct;
-      case 'DELETE':
-        const deleteResult = await deleteTolingProduct(req, res, context, user);
-        // Invalidate cache on successful deletion
-        if (deleteResult) {
-          await cacheManager.invalidateEndpointCache(TOLING_PRODUCTS_CACHE_KEY);
-        }
-        return deleteResult;
-      default:
-        return error(res, 'Method not allowed for toling products', 405);
+    // Setup timeout promise to prevent blocking operations
+    const TIMEOUT_MS = 10000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout after 15 seconds')), 15000)
+    );
+    
+    try {
+      // Handle different HTTP methods
+      let methodPromise: Promise<any>;
+      switch (req.method) {
+        case 'GET':
+          methodPromise = getTolingProducts(req, res, context, user);
+          break;
+        case 'POST':
+          methodPromise = createTolingProduct(req, res, context, user);
+          break;
+        case 'PUT':
+          methodPromise = updateTolingProduct(req, res, context, user);
+          break;
+        case 'DELETE':
+          methodPromise = deleteTolingProduct(req, res, context, user);
+          break;
+        default:
+          return error(res, 'Method not allowed for toling products', 405);
+      }
+      
+      // Race between method handler and timeout
+      const result = await Promise.race([methodPromise, timeoutPromise]);
+      
+      // Invalidate cache on successful mutations
+      if (req.method !== 'GET' && result && result.statusCode === 200) {
+        await cacheManager.invalidateEndpointCache(TOLING_PRODUCTS_CACHE_KEY);
+      }
+      
+      return result;
+    } catch (methodError) {
+      // Log operation-specific error but continue to default error handler
+      logger.error('Error executing toling products operation:', { 
+        error: methodError instanceof Error ? methodError.message : String(methodError),
+        method: req.method,
+        path: req.url
+      });
+      throw methodError; // Let the outer catch handle the response
     }
   } catch (err: any) {
-    logger.error('Error in toling products handler:', { error: String(err) });
+    logger.error('Error in toling products handler:', { 
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined
+    });
     return error(res, 'Internal server error processing toling products request', 500);
   }
 }
 
 /**
  * GET - Retrieves toling products with optimization, caching and pagination
+ * Using Sequelize product adapter for consistency and fallback to mock data
  */
 async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
+  // Create child logger for this specific operation
+  const childLogger = logger.child({
+    endpoint: '/api/inventory/products/toling',
+    method: 'GET',
+    requestId: context.requestId
+  });
   try {
     logger.info('Getting toling products with query parameters');
     
     // Parse and sanitize query parameters
-    const params = parseQueryParams(req.query, querySchema);
+    const parsedQuery = parseQueryParams(req.query, querySchema) as ParsedQueryParams;
     
-    // Sanitize pagination parameters to prevent overload
-    const page = Math.max(1, parseInt(params.page as string || '1'));
-    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(params.limit as string || String(DEFAULT_PAGE_SIZE))));
+    // Setup pagination defaults
+    const page = parseInt(parsedQuery.page || '1');
+    const limit = Math.min(
+      parseInt(parsedQuery.limit || DEFAULT_PAGE_SIZE.toString()),
+      MAX_PAGE_SIZE
+    );
     
-    // Use cache if available
-    try {
-      const { data: result, isFromCache } = await cacheManager.getCachedData(
-        TOLING_PRODUCTS_CACHE_KEY,
-        {
-          ...params,
-          page,
-          limit,
-          tenantId: user?.tenantId || 'default'
-        },
-        async () => {
-          // Fetch from database only on cache miss
-          const dbResult = await fetchTolingProductsFromDatabase(context, {
-            ...params,
-            page: page.toString(),
-            limit: limit.toString()
-          });
-          
-          if (!dbResult) {
-            throw new Error('Database fetch returned null');
-          }
-          
-          return {
-            data: dbResult.data,
-            meta: {
-              ...dbResult.meta,
-              isFromMock: false
-            }
-          };
-        }
-      );
-      
-      // Return optimized response with cache info
+    // Extract search terms
+    const search = parsedQuery.search;
+    const category = parsedQuery.category;
+    const lowStock = parsedQuery.lowStock === 'true' || parsedQuery.lowStock === true;
+    
+    // Extract sorting options
+    const sortBy = parsedQuery.sortBy || 'createdAt';
+    const sortOrder = parsedQuery.sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC' as 'ASC' | 'DESC';
+    
+    // Extract tenant ID from session for multi-tenant support
+    const tenantId = user?.tenantId;
+    
+    // Cache key based on query parameters
+    const cacheKey = `${TOLING_PRODUCTS_CACHE_KEY}:${tenantId || 'global'}:${page}:${limit}:${search || ''}:${category || ''}:${lowStock}:${sortBy}:${sortOrder}`;
+    
+    // Check cache first for optimized performance
+    const cachedData = await cacheManager.get(cacheKey);
+    if (cachedData) {
+      childLogger.info('Returning cached toling products');
       return success(res, {
-        message: `Retrieved ${result.data.length} toling products${result.meta.isFromMock ? ' (from mock data)' : (isFromCache ? ' (from cache)' : '')}`,
-        data: result.data,
-        meta: {
-          ...result.meta,
-          isFromCache
-        }
-      });
-    } catch (cacheError) {
-      logger.warn('Cache or database error, falling back to mock data:', { error: String(cacheError) });
-      
-      // Final fallback to static mock data
-      const mockData = enhanceStaticMockData([...staticMockTolingProducts]);
-      
-      return success(res, {
-        message: 'Retrieved toling products (from fallback mock data)',
-        data: mockData,
-        meta: {
-          total: mockData.length,
-          page,
-          limit,
-          totalPages: Math.ceil(mockData.length / limit),
-          isFromMock: true,
-          isFromCache: false
-        }
+        message: 'Cached toling products retrieved successfully',
+        data: cachedData.data,
+        meta: cachedData.meta
       });
     }
+    
+    // Setup timeout race to prevent blocking operations
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+
+    // Use adapter with built-in fallback to mock data and race with timeout
+    const productPromise = productAdapter.getTolingProducts({
+      search,
+      category,
+      lowStock,
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      tenantId
+    });
+
+    const result = await Promise.race([productPromise, timeoutPromise]);
+    
+    const { products, total, totalPages, isMock } = result;
+    
+    // Prepare response data
+    const responseData = {
+      data: products,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages,
+        isMock: isMock || false
+      }
+    };
+    
+    childLogger.info('Retrieved toling products', { 
+      count: products.length,
+      isMock: isMock || false,
+      page,
+      limit
+    });
+    
+    // Cache result for future requests
+    await cacheManager.set(cacheKey, responseData);
+    
+    return success(res, {
+      message: isMock 
+        ? 'Mock toling products retrieved successfully (fallback mode)' 
+        : 'Toling products retrieved successfully',
+      data: products,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages,
+        isMock: isMock || false
+      }
+    });
   } catch (err: any) {
     logger.error('Error retrieving toling products:', { error: String(err) });
     return error(res, 'Internal server error retrieving toling products', 500);
@@ -241,173 +334,15 @@ async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, cont
 }
 
 /**
- * Optimized database query for toling products
- */
-async function fetchTolingProductsFromDatabase(context: ApiContext, params: Record<string, any>) {
-  try {
-    // Get Sequelize instance
-    const db = sequelize;
-    if (!db) {
-      logger.error('Database connection not available for toling products');
-      return null;
-    }
-    
-    // Build where condition for query
-    const whereCondition: any = {
-      isToling: true,
-      deleted: false
-    };
-    
-    // Add search filter if provided - use indexed columns
-    if (params.search) {
-      const searchTerm = `%${params.search}%`;
-      whereCondition[Op.or] = [
-        { name: { [Op.iLike]: searchTerm } },
-        { sku: { [Op.iLike]: searchTerm } },
-        { description: { [Op.iLike]: searchTerm } }
-      ];
-    }
-    
-    // Add category filter if provided
-    if (params.category) {
-      whereCondition.category = params.category;
-    }
-    
-    // Add low stock filter if provided
-    if (params.lowStock === 'true') {
-      whereCondition.stock = { [Op.lte]: db.literal('"reorderPoint"') };
-    }
-    
-    // Helper to check if field exists
-    const hasField = function(field: string) {
-      try {
-        return !!db.models.Product.rawAttributes[field];
-      } catch (err) {
-        return false;
-      }
-    };
-    
-    // Set up pagination with validation
-    const page = Math.max(1, parseInt(params.page || '1'));
-    const limit = Math.min(parseInt(params.limit || '20'), MAX_PAGE_SIZE);
-    const offset = (page - 1) * limit;
-    
-    // Select only necessary columns for optimization
-    const attributes = [
-      'id', 'name', 'sku', 'category', 'categoryColor', 'price', 
-      'stock', 'unit', 'location', 'expiry', 'supplier', 'supplierId',
-      'reorderPoint', 'image', 'composition', 'purity', 'isToling', 
-      'createdAt', 'updatedAt'
-    ];
-    
-    // Set up sorting - use indexed columns when possible
-    let order: any = [];
-    if (params.sortBy) {
-      // Check if sort field is valid
-      if (hasField(params.sortBy)) {
-        order.push([params.sortBy, params.sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC']);
-      } else {
-        order.push(['updatedAt', 'DESC']);
-      }
-    } else {
-      order.push(['updatedAt', 'DESC']);
-    }
-    
-    try {
-      // Execute optimized query with timeout handling
-      const timeoutPromise = new Promise((_, reject) => {
-        setTimeout(() => reject(new Error('Database query timeout after 5 seconds')), 5000);
-      });
-      
-      // Use findAndCountAll to get data and count in a single query
-      const queryPromise = db.models.Product.findAndCountAll({
-        attributes,
-        where: whereCondition,
-        order,
-        limit,
-        offset,
-        // Only include related models if they exist and are needed
-        include: [
-          ...(db.models.Category ? [{ model: db.models.Category, as: 'category', required: false }] : []),
-          ...(db.models.Supplier ? [{ model: db.models.Supplier, as: 'supplier', required: false }] : []),
-          ...(db.models.ShelfPosition ? [{ model: db.models.ShelfPosition, as: 'shelfPosition', required: false }] : [])
-        ]
-      });
-      
-      // Race between query and timeout
-      const result = await Promise.race([queryPromise, timeoutPromise]) as any;
-      
-      if (!result || !result.rows) {
-        logger.warn('Query returned invalid result structure');
-        return null;
-      }
-      
-      // Format products with enhanced defensive coding
-      const products = result.rows.map((product: any) => {
-        let plainProduct;
-        try {
-          plainProduct = product.get({ plain: true });
-        } catch (error) {
-          logger.warn('Error converting toling product to plain object, using raw:', { error: String(error) });
-          plainProduct = product || {};
-        }
-        
-        // Process with null safety
-        const categoryInfo = plainProduct.category || {};
-        const supplierInfo = plainProduct.supplier || {};
-        const shelfPositionInfo = plainProduct.shelfPosition || {};
-        
-        // Return formatted product with consistent structure
-        return {
-          id: plainProduct.id || '',
-          name: plainProduct.name || 'Unknown Toling Product',
-          sku: plainProduct.sku || '',
-          description: plainProduct.description || '',
-          category: categoryInfo.name || plainProduct.category || 'Bahan Baku',
-          // Maintain red-orange color scheme
-          categoryColor: categoryInfo.color || plainProduct.categoryColor || '#f97316',
-          price: parseFloat(plainProduct.price) || 0,
-          stock: plainProduct.stock || 0,
-          unit: plainProduct.unit || 'Gram',
-          location: plainProduct.location || '',
-          supplier: supplierInfo.name || plainProduct.supplier || '',
-          supplierId: plainProduct.supplierId || null,
-          reorderPoint: plainProduct.reorderPoint || 0,
-          image: plainProduct.image || '',
-          composition: plainProduct.composition || '100% Active Ingredient',
-          purity: plainProduct.purity || '99%',
-          shelfPosition: shelfPositionInfo || null,
-          createdAt: plainProduct.createdAt || new Date(),
-          updatedAt: plainProduct.updatedAt || new Date(),
-          isToling: true
-        };
-      });
-      
-      // Return optimized response
-      return {
-        data: products,
-        meta: {
-          total: result.count,
-          page,
-          limit,
-          totalPages: Math.ceil(result.count / limit),
-          isFromMock: false
-        }
-      };
-    } catch (err) {
-      logger.error('Database query failed for toling products:', { error: String(err) });
-      return null;
-    }
-  } catch (err) {
-    logger.error('Error fetching toling products from database:', { error: String(err) });
-    return null;
-  }
-}
-
-/**
  * POST - Create a new toling product
  */
 async function createTolingProduct(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
+  // Create child logger for this specific operation
+  const childLogger = logger.child({
+    endpoint: '/api/inventory/products/toling',
+    method: 'POST',
+    requestId: context.requestId
+  });
   try {
     // Get product data from request body
     const productData = req.body;
@@ -427,35 +362,26 @@ async function createTolingProduct(req: NextApiRequest, res: NextApiResponse, co
       ? categoryColors[productData.category]
       : '#ef4444';
     
-    // Create product in database
+    // Setup timeout race to prevent blocking operations
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+
+    // Create in database using adapter
     try {
-      const db = sequelize;
-      if (!db || !db.models || !db.models.Product) {
-        throw new Error('Database connection or Product model not available');
-      }
+      // Create product with timeout protection
+      const createPromise = productAdapter.createProduct(productData, user?.tenantId);
+      const result = await Promise.race([createPromise, timeoutPromise]);
       
-      // Ensure product has isActive field
-      const productToCreate = {
-        ...productData,
-        isActive: true,
-        deleted: false,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-      
-      // Create in database
-      const newProduct = await db.models.Product.create(productToCreate);
-      const plainProduct = newProduct.get({ plain: true });
+      childLogger.info('Created new toling product', { id: result.product.id });
       
       return success(res, {
         message: 'Toling product created successfully',
-        data: {
-          ...plainProduct,
-          isToling: true
-        }
+        data: result.product
       });
     } catch (dbError) {
-      logger.error('Error creating toling product in database:', { error: String(dbError) });
+      childLogger.error('Error creating toling product in database:', { error: String(dbError) });
       throw new ApiError(500, 'Failed to create toling product', 'DATABASE_ERROR');
     }
   } catch (err: any) {
@@ -468,6 +394,12 @@ async function createTolingProduct(req: NextApiRequest, res: NextApiResponse, co
  * PUT - Update an existing toling product
  */
 async function updateTolingProduct(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
+  // Create child logger for this specific operation
+  const childLogger = logger.child({
+    endpoint: '/api/inventory/products/toling',
+    method: 'PUT',
+    requestId: context.requestId
+  });
   try {
     // Get ID from query parameters
     const { id } = req.query;
@@ -487,57 +419,46 @@ async function updateTolingProduct(req: NextApiRequest, res: NextApiResponse, co
     // Ensure this is a toling product
     productData.isToling = true;
     
-    // Update in database
+    // Setup timeout race to prevent blocking operations
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+
+    // Update in database using adapter
     try {
-      const db = sequelize;
-      if (!db || !db.models || !db.models.Product) {
-        throw new Error('Database connection or Product model not available');
-      }
+      // Check if product exists first
+      const getProductPromise = productAdapter.getProductById(id, user?.tenantId);
+      const existingResult = await Promise.race([getProductPromise, timeoutPromise]);
       
-      // Find product first
-      const existingProduct = await db.models.Product.findOne({
-        where: { id, isToling: true, deleted: false }
-      });
-      
-      if (!existingProduct) {
+      if (!existingResult.product) {
+        childLogger.warn('Attempted to update non-existent toling product', { id });
         return error(res, 'Toling product not found', 404);
       }
       
-      // Update product
-      productData.updatedAt = new Date();
-      const [updated] = await db.models.Product.update(productData, {
-        where: { id },
-        returning: true
-      });
+      // Ensure this is a toling product
+      productData.isToling = true;
       
-      if (updated === 0) {
+      // Update product with timeout protection
+      const updatePromise = productAdapter.updateProduct(id, productData, user?.tenantId);
+      const result = await Promise.race([updatePromise, timeoutPromise]);
+      
+      if (!result.success) {
         return error(res, 'Failed to update toling product', 500);
       }
       
-      // Get updated product
-      const updatedProduct = await db.models.Product.findOne({
-        where: { id },
-        include: [
-          { model: db.models.Category, as: 'category', required: false },
-          { model: db.models.Supplier, as: 'supplier', required: false }
-        ]
-      });
-      
-      const plainProduct = updatedProduct.get({ plain: true });
+      childLogger.info('Updated toling product', { id });
       
       return success(res, {
         message: 'Toling product updated successfully',
-        data: {
-          ...plainProduct,
-          isToling: true
-        }
+        data: result.product
       });
     } catch (dbError) {
-      logger.error('Error updating toling product in database:', { error: String(dbError) });
+      childLogger.error('Error updating toling product in database:', { error: String(dbError) });
       throw new ApiError(500, 'Failed to update toling product', 'DATABASE_ERROR');
     }
   } catch (err: any) {
-    logger.error('Error in updateTolingProduct:', { error: String(err) });
+    childLogger.error('Error in updateTolingProduct handler:', { error: String(err) });
     return error(res, err.message || 'Error updating toling product', err.statusCode || 500);
   }
 }
@@ -546,6 +467,12 @@ async function updateTolingProduct(req: NextApiRequest, res: NextApiResponse, co
  * DELETE - Delete a toling product (soft delete)
  */
 async function deleteTolingProduct(req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) {
+  // Create child logger for this specific operation
+  const childLogger = logger.child({
+    endpoint: '/api/inventory/products/toling',
+    method: 'DELETE',
+    requestId: context.requestId
+  });
   try {
     // Get ID from query parameters
     const { id } = req.query;
@@ -554,42 +481,49 @@ async function deleteTolingProduct(req: NextApiRequest, res: NextApiResponse, co
       return error(res, 'Product ID is required', 400);
     }
     
-    // Delete from database (soft delete)
+    // Setup timeout race to prevent blocking operations
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+
+    // Delete from database using adapter
     try {
-      const db = sequelize;
-      if (!db || !db.models || !db.models.Product) {
-        throw new Error('Database connection or Product model not available');
-      }
+      // Check if product exists first
+      const getProductPromise = productAdapter.getProductById(id, user?.tenantId);
+      const existingResult = await Promise.race([getProductPromise, timeoutPromise]);
       
-      // Find product first
-      const existingProduct = await db.models.Product.findOne({
-        where: { id, isToling: true, deleted: false }
-      });
-      
-      if (!existingProduct) {
+      if (!existingResult.product) {
+        childLogger.warn('Attempted to delete non-existent toling product', { id });
         return error(res, 'Toling product not found', 404);
       }
       
-      // Soft delete
-      const [updated] = await db.models.Product.update(
-        { deleted: true, updatedAt: new Date() },
-        { where: { id } }
-      );
+      // Ensure this is a toling product
+      if (!existingResult.product.isToling) {
+        childLogger.warn('Attempted to delete non-toling product through toling endpoint', { id });
+        return error(res, 'Product is not a toling product', 400);
+      }
       
-      if (updated === 0) {
+      // Delete product with timeout protection
+      const deletePromise = productAdapter.deleteProduct(id, user?.tenantId);
+      const result = await Promise.race([deletePromise, timeoutPromise]);
+      
+      if (!result.success) {
         return error(res, 'Failed to delete toling product', 500);
       }
+      
+      childLogger.info('Deleted toling product', { id });
       
       return success(res, {
         message: 'Toling product deleted successfully',
         data: { id }
       });
     } catch (dbError) {
-      logger.error('Error deleting toling product from database:', { error: String(dbError) });
+      childLogger.error('Error deleting toling product from database:', { error: String(dbError) });
       throw new ApiError(500, 'Failed to delete toling product', 'DATABASE_ERROR');
     }
   } catch (err: any) {
-    logger.error('Error in deleteTolingProduct:', { error: String(err) });
+    childLogger.error('Error in deleteTolingProduct handler:', { error: String(err) });
     return error(res, err.message || 'Error deleting toling product', err.statusCode || 500);
   }
 }
