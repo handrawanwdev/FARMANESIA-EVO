@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react';
-import axios, { AxiosResponse } from 'axios';
+import axios, { AxiosResponse, AxiosInstance } from 'axios';
 import { getSession } from 'next-auth/react';
+
+// Buat instance axios khusus dengan timeout yang lebih lama
+const apiClient: AxiosInstance = axios.create({
+  timeout: 60000, // 60 detik timeout
+  headers: {
+    'Content-Type': 'application/json'
+  }
+});
 
 // Mendefinisikan tipe data untuk semua modul yang terintegrasi
 export interface IntegratedDashboardData {
@@ -289,13 +297,15 @@ export function useIntegratedDashboardData() {
           
           for (let i = 0; i <= retries; i++) {
             try {
-              // Tambah timeout untuk mencegah request yang terlalu lama
+              // Tambah timeout lebih lama untuk mencegah request timeout
               const requestConfig = {
                 ...config,
-                timeout: 15000, // 15 detik timeout
+                timeout: 60000, // 60 detik timeout untuk memberikan waktu lebih lama
               };
+              console.log('Request config timeout:', requestConfig.timeout);
               
-              return await axios.get(url, requestConfig);
+              // Gunakan instance apiClient khusus bukannya axios global
+              return await apiClient.get(url, requestConfig);
             } catch (error: any) {
               console.warn(`Attempt ${i+1}/${retries+1} failed for ${url}:`, error);
               lastError = error;
@@ -342,19 +352,27 @@ export function useIntegratedDashboardData() {
           const sequelizeUrl = originalUrl.replace('/integrated-dashboard', '/integrated-dashboard-sequelize');
           console.log(`Trying Sequelize endpoint: ${sequelizeUrl}`);
           
-          return await axios.get(sequelizeUrl, config);
+          // Buat instance Axios khusus dengan timeout yang lebih lama
+          const axiosInstance = axios.create({
+            timeout: 60000 // 60 detik timeout
+          });
+          return await axiosInstance.get(sequelizeUrl, config);
         };
         
         // Sesuai standar FARMANESIA-EVO, semua API memerlukan session authentication
         const session = await getSession();
         
+        // Handle session token dengan aman (berbagai versi next-auth)
+        // @ts-ignore - Mengabaikan type error untuk kompatibilitas
+        const token = session?.accessToken || session?.token?.accessToken || '';
+        
         // Siapkan konfigurasi axios dengan headers dan timeout
         const axiosConfig = {
           headers: {
-            Authorization: session ? `Bearer ${session.accessToken}` : '',
+            Authorization: token ? `Bearer ${token}` : '',
             'Content-Type': 'application/json'
           },
-          timeout: 10000 // 10 detik
+          timeout: 60000 // 60 detik timeout yang lebih lama
         };
 
         // Check if API server is available first before making multiple calls
@@ -379,7 +397,13 @@ export function useIntegratedDashboardData() {
               // Coba endpoint Sequelize terlebih dahulu (yang sudah dioptimasi)
               const sequelizeEndpoint = `/api/reports/integrated-dashboard-sequelize?module=${module}`;
               try {
-                const response = await fetchWithRetry(sequelizeEndpoint, axiosConfig);
+                // Set timeout yang lebih lama (60 detik) untuk dashboard yang kompleks
+                const specificConfig = {
+                  ...axiosConfig,
+                  timeout: 60000 // 60 detik timeout untuk memberikan waktu lebih lama
+                };
+                console.log('Using timeout config:', specificConfig.timeout);
+                const response = await fetchWithRetry(sequelizeEndpoint, specificConfig);
                 
                 if (response.data?.success) {
                   moduleSources[module] = response.data.isFromCache ? 'cache' : 'api-sequelize';
@@ -393,7 +417,13 @@ export function useIntegratedDashboardData() {
                   try {
                     // Coba endpoint non-Sequelize sebagai fallback
                     const legacyEndpoint = `/api/reports/integrated-dashboard?module=${module}`;
-                    const legacyResponse = await fetchWithRetry(legacyEndpoint, axiosConfig);
+                    // Set timeout yang lebih lama untuk endpoint legacy
+                    const legacyConfig = {
+                      ...axiosConfig,
+                      timeout: 60000 // 60 detik timeout
+                    };
+                    console.log('Using legacy timeout config:', legacyConfig.timeout);
+                    const legacyResponse = await fetchWithRetry(legacyEndpoint, legacyConfig);
                     
                     if (legacyResponse.data?.success) {
                       moduleSources[module] = 'api-legacy';
@@ -406,16 +436,16 @@ export function useIntegratedDashboardData() {
                 }
               }
               
-              // Jika kedua endpoint gagal, gunakan data mock
-              console.warn(`Using mock data for ${module} module`);
-              moduleSources[module] = 'mock';
-              return mockIntegratedData[module as keyof IntegratedDashboardData];
+              // Jika kedua endpoint gagal, kembalikan null sebagai penanda data tidak ada
+              console.warn(`No data available for ${module} module`);
+              moduleSources[module] = 'empty';
+              return null; // Mengembalikan null alih-alih mock data
             } catch (error) {
               // Catch-all untuk error yang tidak tertangani
               console.error(`Unexpected error fetching ${module} data:`, error);
               errors.push(`Module ${module}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-              moduleSources[module] = 'mock-error';
-              return mockIntegratedData[module as keyof IntegratedDashboardData];
+              moduleSources[module] = 'error';
+              return null; // Mengembalikan null alih-alih mock data
             }
           };
           

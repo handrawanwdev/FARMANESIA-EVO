@@ -273,7 +273,7 @@ const Dashboard: NextPage = () => {
               <div className="h-96 bg-gray-100 rounded"></div>
               <div className="h-96 bg-gray-100 rounded"></div>
             </div>
-          ) : data ? (
+          ) : data && Object.values(data).some(val => val !== null) ? (
             <div className="space-y-6">
               <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
                 <TabsList className="grid w-full grid-cols-1 md:grid-cols-4 mb-6">
@@ -422,13 +422,19 @@ const Dashboard: NextPage = () => {
           ) : (
             <Card className="border-red-100 shadow-sm">
               <CardContent className="p-8 text-center">
-                <div className="text-xl font-medium text-gray-700 mb-2">Tidak dapat memuat data dashboard</div>
-                <p className="text-gray-600 mb-4">Terjadi kesalahan saat mengambil data. Silakan coba lagi nanti.</p>
+                <div className="text-xl font-medium text-gray-700 mb-2">
+                  {dataError ? "Tidak dapat memuat data dashboard" : "Data masih belum ada"}
+                </div>
+                <p className="text-gray-600 mb-4">
+                  {dataError 
+                    ? "Terjadi kesalahan saat mengambil data. Silakan coba lagi nanti." 
+                    : "Belum ada data yang tersedia untuk ditampilkan pada dashboard. Silakan tambahkan data terlebih dahulu."}
+                </p>
                 <Button
                   onClick={handleRefresh}
                   className="bg-gradient-to-r from-red-600 to-orange-500 text-white"
                 >
-                  <FaSyncAlt className="mr-2" /> Coba Lagi
+                  <FaSyncAlt className="mr-2" /> {dataError ? "Coba Lagi" : "Refresh"}
                 </Button>
               </CardContent>
             </Card>
