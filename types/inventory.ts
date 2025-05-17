@@ -45,3 +45,81 @@ export const GoodsOutSchema = z.object({
 
 export type DrugsDataBatch = z.infer<typeof BatchInSchema>
 export type GoodsOut = z.infer<typeof GoodsOutSchema>
+
+// Warehouse and Rack Types
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  isActive: boolean;
+  capacity?: number;
+  usedCapacity?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Rack {
+  id: string;
+  code: string;
+  name: string;
+  warehouseId: string;
+  warehouseName?: string;
+  floor: number;
+  capacity: number;
+  usedCapacity?: number;
+  isActive: boolean;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Form Types
+export interface WarehouseFormData {
+  code: string;
+  name: string;
+  description: string;
+  address: string;
+  phone: string;
+  email: string;
+  isActive: boolean;
+  capacity: number;
+}
+
+export interface RackFormData {
+  code: string;
+  name: string;
+  warehouseId: string;
+  floor: number;
+  capacity: number;
+  description: string;
+  isActive: boolean;
+}
+
+// Validation Schemas
+export const warehouseFormSchema = z.object({
+  code: z.string().min(1, 'Kode gudang harus diisi'),
+  name: z.string().min(1, 'Nama gudang harus diisi'),
+  description: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().email('Format email tidak valid').optional().or(z.literal('')),
+  isActive: z.boolean().default(true),
+  capacity: z.number().min(1, 'Kapasitas harus diisi').default(0)
+});
+
+export const rackFormSchema = z.object({
+  code: z.string().min(1, 'Kode rak harus diisi'),
+  name: z.string().min(1, 'Nama rak harus diisi'),
+  warehouseId: z.string().min(1, 'Gudang harus dipilih'),
+  floor: z.number().min(1, 'Lantai harus diisi'),
+  capacity: z.number().min(1, 'Kapasitas harus diisi'),
+  description: z.string().optional(),
+  isActive: z.boolean().default(true)
+});
+
+export type WarehouseFormValues = z.infer<typeof warehouseFormSchema>;
+export type RackFormValues = z.infer<typeof rackFormSchema>;

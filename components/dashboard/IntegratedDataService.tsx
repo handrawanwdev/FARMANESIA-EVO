@@ -2,13 +2,52 @@ import { useState, useEffect } from 'react';
 import axios, { AxiosResponse, AxiosInstance } from 'axios';
 import { getSession } from 'next-auth/react';
 
-// Buat instance axios khusus dengan timeout yang lebih lama
-const apiClient: AxiosInstance = axios.create({
-  timeout: 60000, // 60 detik timeout
-  headers: {
-    'Content-Type': 'application/json'
-  }
-});
+// Buat instance axios khusus dengan timeout yang lebih lama dan retry logic
+const createApiClient = (baseURL = '') => {
+  const instance = axios.create({
+    baseURL,
+    timeout: 120000, // 120 detik timeout
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    }
+  });
+
+  // Tambah interceptor untuk handle retry
+  instance.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const config = error.config;
+      
+      // Jika error bukan timeout atau 5xx, lewati retry
+      const isTimeoutError = error.code === 'ECONNABORTED';
+      const isServerError = error.response && error.response.status >= 500;
+      
+      if (!isTimeoutError && !isServerError) {
+        return Promise.reject(error);
+      }
+      
+      // Cek apakah sudah melebihi jumlah maksimum percobaan
+      config.__retryCount = config.__retryCount || 0;
+      if (config.__retryCount >= 2) { // Maksimum 2 kali retry
+        return Promise.reject(error);
+      }
+      
+      // Tunggu sebentar sebelum retry (exponential backoff)
+      const delay = Math.pow(2, config.__retryCount) * 1000;
+      config.__retryCount++;
+      
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return instance(config);
+    }
+  );
+
+  return instance;
+};
+
+const apiClient = createApiClient();
 
 // Mendefinisikan tipe data untuk semua modul yang terintegrasi
 export interface IntegratedDashboardData {
@@ -396,68 +435,77 @@ export function useIntegratedDashboardData() {
             try {
               // Coba endpoint Sequelize terlebih dahulu (yang sudah dioptimasi)
               const sequelizeEndpoint = `/api/reports/integrated-dashboard-sequelize?module=${module}`;
+              
+              // Set timeout yang lebih lama (30 detik) untuk dashboard yang kompleks
               try {
-                // Set timeout yang lebih lama (60 detik) untuk dashboard yang kompleks
-                const specificConfig = {
+                // Coba endpoint utama dulu
+                const response = await apiClient.get(sequelizeEndpoint, {
                   ...axiosConfig,
-                  timeout: 60000 // 60 detik timeout untuk memberikan waktu lebih lama
-                };
-                console.log('Using timeout config:', specificConfig.timeout);
-                const response = await fetchWithRetry(sequelizeEndpoint, specificConfig);
+                  headers: {
+                    ...axiosConfig?.headers,
+                    'X-Requested-With': 'XMLHttpRequest'
+                  },
+                  // Set timeout yang lebih spesifik per request
+                  timeout: 45000 // 45 detik per request
+                });
                 
                 if (response.data?.success) {
-                  moduleSources[module] = response.data.isFromCache ? 'cache' : 'api-sequelize';
-                  return response.data.data;
+                  moduleSources[module] = response.data.isFromCache ? 'cache' : 'api';
+                  return response.data.data || null;
                 }
-              } catch (sequelizeError) {
-                console.warn(`Sequelize endpoint failed for ${module}:`, sequelizeError);
                 
-                // Jika gagal dengan error jaringan, coba endpoint alternatif
-                if (isNetworkError(sequelizeError)) {
-                  try {
-                    // Coba endpoint non-Sequelize sebagai fallback
-                    const legacyEndpoint = `/api/reports/integrated-dashboard?module=${module}`;
-                    // Set timeout yang lebih lama untuk endpoint legacy
-                    const legacyConfig = {
-                      ...axiosConfig,
-                      timeout: 60000 // 60 detik timeout
-                    };
-                    console.log('Using legacy timeout config:', legacyConfig.timeout);
-                    const legacyResponse = await fetchWithRetry(legacyEndpoint, legacyConfig);
-                    
-                    if (legacyResponse.data?.success) {
-                      moduleSources[module] = 'api-legacy';
-                      return legacyResponse.data.data;
-                    }
-                  } catch (legacyError) {
-                    console.warn(`Legacy endpoint also failed for ${module}:`, legacyError);
-                    // Fallback ke mock data akan dilakukan di bawah
+                throw new Error('Invalid response format from server');
+              } catch (error) {
+                console.warn(`Primary endpoint failed for ${module}:`, error);
+                
+                // Coba endpoint legacy sebagai fallback
+                try {
+                  const legacyEndpoint = `/api/reports/integrated-dashboard?module=${module}`;
+                  const legacyResponse = await apiClient.get(legacyEndpoint, {
+                    ...axiosConfig,
+                    headers: {
+                      ...axiosConfig?.headers,
+                      'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    timeout: 30000 // 30 detik untuk legacy endpoint
+                  });
+                  
+                  if (legacyResponse.data?.success) {
+                    moduleSources[module] = 'api-legacy';
+                    return legacyResponse.data.data || null;
                   }
+                  
+                  throw new Error('Invalid response format from legacy endpoint');
+                } catch (legacyError) {
+                  console.warn(`Legacy endpoint also failed for ${module}:`, legacyError);
+                  throw error; // Re-throw error as fallback
                 }
               }
-              
-              // Jika kedua endpoint gagal, kembalikan null sebagai penanda data tidak ada
-              console.warn(`No data available for ${module} module`);
-              moduleSources[module] = 'empty';
-              return null; // Mengembalikan null alih-alih mock data
             } catch (error) {
-              // Catch-all untuk error yang tidak tertangani
-              console.error(`Unexpected error fetching ${module} data:`, error);
+              console.warn(`Using fallback data for ${module} due to:`, error);
               errors.push(`Module ${module}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-              moduleSources[module] = 'error';
-              return null; // Mengembalikan null alih-alih mock data
+              moduleSources[module] = 'mock (fallback)';
+              return mockIntegratedData[module as keyof typeof mockIntegratedData] || null;
             }
           };
           
           // Fetch data untuk setiap modul secara paralel tapi dengan penanganan error yang terisolasi
           const modulePromises = modules.map(async (module) => {
-            const moduleData = await fetchModuleData(module);
-            results[module] = moduleData;
-            return { module, data: moduleData };
+            try {
+              const moduleData = await fetchModuleData(module);
+              results[module] = moduleData;
+              return { module, data: moduleData, success: true };
+            } catch (error) {
+              console.error(`Error fetching ${module} data:`, error);
+              return { module, data: null, success: false, error };
+            }
           });
           
-          // Tunggu semua modul selesai diproses
-          await Promise.all(modulePromises);
+          // Tunggu semua modul selesai diproses dengan timeout
+          await Promise.race([
+            Promise.all(modulePromises),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Module data fetch timeout')), 30000))
+          ]);
           
           // Log sumber data untuk setiap modul
           console.log('Module data sources:', moduleSources);

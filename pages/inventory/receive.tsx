@@ -256,6 +256,14 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   
   // Load pending orders on mount
   const loadPendingOrders = async () => {
+    // Don't proceed if receiptService is not available
+    if (!receiptService) {
+      console.warn('Receipt service not available');
+      setPoLoadError("Layanan penerimaan belum siap. Silakan coba lagi.");
+      setIsLoadingPOs(false);
+      return;
+    }
+
     try {
       setIsLoadingPOs(true);
       setPoLoadError(null);
@@ -267,7 +275,7 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
         setPoLoadError("Tidak ada pesanan pembelian yang tertunda ditemukan.");
       }
       
-      setPendingOrders(orders);
+      setPendingOrders(orders || []);
     } catch (error) {
       console.error('Error loading pending orders:', error);
       setPoLoadError(
@@ -850,9 +858,14 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   // La función validatePurchaseOrder ya está definida arriba
   // La función loadPendingOrders ya está definida arriba
 
+  // Load pending orders when component mounts and when receiptService changes
   useEffect(() => {
-    loadPendingOrders();
-  }, []);
+    if (receiptService) {
+      loadPendingOrders();
+    } else {
+      console.log('Receipt service not ready, waiting for initialization...');
+    }
+  }, [receiptService]);
 
   return (
     <DashboardLayout>

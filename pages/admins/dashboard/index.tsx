@@ -1,88 +1,266 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { NextPage } from 'next';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/router';
-import { FaChartBar, FaUsers, FaFileInvoiceDollar, FaClipboardList, FaCalendarCheck, FaWarehouse, FaShoppingCart } from 'react-icons/fa';
+import { 
+  FaChartBar, 
+  FaUsers, 
+  FaFileInvoiceDollar, 
+  FaClipboardList, 
+  FaCalendarCheck, 
+  FaWarehouse, 
+  FaShoppingCart,
+  FaExclamationTriangle,
+  FaSync
+} from 'react-icons/fa';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
+import { toast } from 'react-toastify';
+import EmptyState from '@/components/common/EmptyState';
+
+// Import recharts components directly to avoid dynamic import issues
+import { 
+  Pie, 
+  Cell, 
+  ResponsiveContainer,
+  PieChart as RechartsPieChart 
+} from 'recharts';
+
+// Create a dynamic import for the PieChart component to handle SSR
+const PieChart = dynamic(
+  () => import('recharts').then((mod) => mod.PieChart as any),
+  { ssr: false }
+);
 
 // Dynamically import components
 const Card = dynamic(() => import('@/components/ui/card').then(mod => mod.Card));
 const StatDashboard = dynamic(() => import('@/components/common/stat'));
-const PieChart = dynamic(() => import('recharts').then(mod => mod.PieChart));
-const Pie = dynamic(() => import('recharts').then(mod => mod.Pie));
-const Cell = dynamic(() => import('recharts').then(mod => mod.Cell));
-const ResponsiveContainer = dynamic(() => import('recharts').then(mod => mod.ResponsiveContainer));
 
 // Set of colors matching red-orange theme
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#d97706', '#b45309'];
 
-const SuperAdminDashboard: NextPage = () => {
+interface ErrorState {
+  financial: string | null;
+  tenants: string | null;
+  branches: string | null;
+}
+
+interface LoadingState {
+  financial: boolean;
+  tenants: boolean;
+  branches: boolean;
+}
+
+interface EmptyStateProps {
+  title: string;
+  description?: string;
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+}
+
+interface FinancialData {
+  totalRevenue: number;
+  totalExpenses: number;
+  netProfit: number;
+  totalAssets: number;
+  revenueByCategory: {
+    prescription: number;
+    otc: number;
+    consultation: number;
+    other: number;
+  };
+}
+
+// Function to get redirect path by role
+const getRedirectPathByRole = (role: string): string => {
+  switch (role) {
+    case 'ADMIN':
+      return '/admins/dashboard';
+    case 'MANAGER':
+      return '/admin/dashboard';
+    case 'PHARMACIST':
+      return '/inventory';
+    case 'CASHIER':
+      return '/pos/kasir';
+    default:
+      return '/dashboard';
+  }
+};
+
+const EmptyState: React.FC<EmptyStateProps> = ({ title, description, icon, action }) => (
+  <div className="text-center py-8">
+    <div className="mx-auto h-12 w-12 text-orange-500 mb-3">
+      {icon || <FaExclamationTriangle className="w-full h-full" />}
+    </div>
+    <h3 className="text-lg font-medium text-gray-900">{title}</h3>
+    {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+    {action && <div className="mt-6">{action}</div>}
+  </div>
+);
+
+const SuperAdminDashboard: NextPage = (): JSX.Element => {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const [financialData, setFinancialData] = useState<any>(null);
+  const [financialData, setFinancialData] = useState<FinancialData | null>(null);
   const [tenants, setTenants] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState<LoadingState>({
+    financial: true,
+    tenants: true,
+    branches: true
+  });
+  const [error, setError] = useState<ErrorState>({
+    financial: null,
+    tenants: null,
+    branches: null
+  });
   
+  // Initial data fetch
   useEffect(() => {
+    const loadData = async () => {
+      if (!user) return;
+      
+      try {
+        // Reset loading states
+        setIsLoading(prev => ({ ...prev, financial: true, tenants: true, branches: true }));
+        
+        // Fetch data in parallel
+        const [financialRes, tenantsRes, branchesRes] = await Promise.all([
+          axios.get('/api/finance/summary'),
+          axios.get('/api/tenants'),
+          axios.get('/api/branches')
+        ]);
+        
+        setFinancialData(financialRes.data);
+        setTenants(tenantsRes.data || []);
+        setBranches(branchesRes.data || []);
+        
+        // Clear any previous errors
+        setError({
+          financial: null,
+          tenants: null,
+          branches: null
+        });
+        
+        // Cache the data
+        localStorage.setItem('farmanesia_financial_summary', JSON.stringify(financialRes.data));
+        localStorage.setItem('farmanesia_tenants', JSON.stringify(tenantsRes.data || []));
+        localStorage.setItem('farmanesia_branches', JSON.stringify(branchesRes.data || []));
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat data';
+        
+        // Try to use cached data if available
+        try {
+          const cachedFinancial = localStorage.getItem('farmanesia_financial_summary');
+          const cachedTenants = localStorage.getItem('farmanesia_tenants');
+          const cachedBranches = localStorage.getItem('farmanesia_branches');
+          
+          if (cachedFinancial) setFinancialData(JSON.parse(cachedFinancial));
+          if (cachedTenants) setTenants(JSON.parse(cachedTenants));
+          if (cachedBranches) setBranches(JSON.parse(cachedBranches));
+          
+          // Set error states
+          setError({
+            financial: errorMessage,
+            tenants: errorMessage,
+            branches: errorMessage
+          });
+          
+          toast.error('Gagal memuat beberapa data. Menampilkan data terakhir yang tersedia.');
+        } catch (cacheError) {
+          console.error('Error reading from cache:', cacheError);
+          setError({
+            financial: 'Gagal memuat data',
+            tenants: 'Gagal memuat data',
+            branches: 'Gagal memuat data'
+          });
+        }
+      } finally {
+        setIsLoading({
+          financial: false,
+          tenants: false,
+          branches: false
+        });
+      }
+    };
+    
     // Redirect if not a super admin
     if (!loading && user && user.role !== 'ADMIN') {
-      router.push(getRedirectPathByRole(user.role));
+      const redirectPath = getRedirectPathByRole(user.role);
+      router.push(redirectPath);
+      return;
     }
     
-    // Function to get redirect path by role
-    function getRedirectPathByRole(role: string): string {
-      switch (role) {
-        case 'ADMIN':
-          return '/admins/dashboard';
-        case 'MANAGER':
-          return '/admin/dashboard';
-        case 'PHARMACIST':
-          return '/inventory';
-        case 'CASHIER':
-          return '/pos/kasir';
-        default:
-          return '/dashboard';
-      }
-    }
-    
-    // Load financial data
-    const fetchFinancialData = async () => {
-      try {
-        const cachedData = localStorage.getItem('farmanesia_financial_summary');
-        if (cachedData) {
-          setFinancialData(JSON.parse(cachedData));
-        }
-        
-        // Try to get fresh data
-        const response = await axios.get('/api/finance/summary');
-        setFinancialData(response.data);
-        localStorage.setItem('farmanesia_financial_summary', JSON.stringify(response.data));
-      } catch (error) {
-        console.error('Error fetching financial data:', error);
-      }
-    };
-    
-    // Load tenant/branch data
-    const fetchTenantsAndBranches = async () => {
-      // In a real app, these would be API calls
-      setTenants([
-        { id: 1, name: 'Farmanesia Central', active: true, branches: 5 },
-        { id: 2, name: 'Pharmaplus Network', active: true, branches: 3 },
-        { id: 3, name: 'MediCare Group', active: false, branches: 2 }
-      ]);
+    if (user) {
+      loadData();
       
-      setBranches([
-        { id: 1, name: 'Cabang Pusat', location: 'Jakarta Selatan', status: 'active' },
-        { id: 2, name: 'Cabang Utara', location: 'Jakarta Utara', status: 'active' },
-        { id: 3, name: 'Cabang Barat', location: 'Jakarta Barat', status: 'active' },
-        { id: 4, name: 'Cabang Timur', location: 'Jakarta Timur', status: 'maintenance' }
-      ]);
-    };
-    
-    fetchFinancialData();
-    fetchTenantsAndBranches();
+      // Set up auto-refresh every 5 minutes
+      const interval = setInterval(loadData, 5 * 60 * 1000);
+      
+      return () => clearInterval(interval);
+    }
   }, [user, loading, router]);
+          
+          setFinancialData(financialRes.data);
+          setTenants(tenantsRes.data || []);
+          setBranches(branchesRes.data || []);
+          
+          // Clear any previous errors
+          setError({
+            financial: null,
+            tenants: null,
+            branches: null
+          });
+          
+          // Cache the data
+          localStorage.setItem('farmanesia_financial_summary', JSON.stringify(financialRes.data));
+          localStorage.setItem('farmanesia_tenants', JSON.stringify(tenantsRes.data || []));
+          localStorage.setItem('farmanesia_branches', JSON.stringify(branchesRes.data || []));
+        } catch (error) {
+          console.error('Error fetching data:', error);
+          const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat data';
+          
+          // Try to use cached data if available
+          try {
+            const cachedFinancial = localStorage.getItem('farmanesia_financial_summary');
+            const cachedTenants = localStorage.getItem('farmanesia_tenants');
+            const cachedBranches = localStorage.getItem('farmanesia_branches');
+            
+            if (cachedFinancial) setFinancialData(JSON.parse(cachedFinancial));
+            if (cachedTenants) setTenants(JSON.parse(cachedTenants));
+            if (cachedBranches) setBranches(JSON.parse(cachedBranches));
+            
+            // Set error states
+            setError(prev => ({
+              ...prev,
+              financial: errorMessage,
+              tenants: errorMessage,
+              branches: errorMessage
+            }));
+            
+            toast.error('Gagal memuat beberapa data. Menampilkan data terakhir yang tersedia.');
+          } catch (cacheError) {
+            console.error('Error reading from cache:', cacheError);
+            setError(prev => ({
+              ...prev,
+              financial: 'Gagal memuat data',
+              tenants: 'Gagal memuat data',
+              branches: 'Gagal memuat data'
+            }));
+          }
+        }
+      } finally {
+        setIsLoading({
+          financial: false,
+          tenants: false,
+          branches: false
+        });
+      }
+    }, []);
+    
+    fetchData();
+  }, [user, loading, router, fetchData]);
   
   useEffect(() => {
     // Redirect to unified dashboard
@@ -91,13 +269,54 @@ const SuperAdminDashboard: NextPage = () => {
     }
   }, [router, loading]);
   
+  const renderLoadingState = () => (
+    <div className="flex justify-center items-center py-12">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-500"></div>
+    </div>
+  );
+
   if (loading) {
-    return <div className="flex justify-center items-center h-screen">Loading...</div>;
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-red-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Memuat dashboard...</p>
+        </div>
+      </div>
+    );
   }
   
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      <h1 className="text-2xl font-bold text-gray-800 mb-8">Super Admin Dashboard</h1>
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-2xl font-bold text-gray-800">Super Admin Dashboard</h1>
+        <button
+          onClick={() => {
+            setIsLoading({ financial: true, tenants: true, branches: true });
+            fetchData();
+          }}
+          disabled={isLoading.financial || isLoading.tenants || isLoading.branches}
+          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <FaSync className={`mr-2 ${isLoading.financial || isLoading.tenants || isLoading.branches ? 'animate-spin' : ''}`} />
+          {isLoading.financial || isLoading.tenants || isLoading.branches ? 'Memuat...' : 'Muat Ulang Data'}
+        </button>
+      </div>
+      
+      {error.financial && (
+        <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <FaExclamationTriangle className="h-5 w-5 text-yellow-400" aria-hidden="true" />
+            </div>
+            <div className="ml-3">
+              <p className="text-sm text-yellow-700">
+                {error.financial} Menampilkan data terakhir yang tersedia.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* Stats Overview */}
       <div className="mb-10">

@@ -164,13 +164,10 @@ async function handler(
     const id = req.query.id as string;
     const tenantId = session?.user?.tenantId;
     
-    // Setup timeout promise to prevent blocking operations
+    // Setup timeout promise to prevent blocking operations (10 seconds)
     const TIMEOUT_MS = 10000;
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error(`Operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
-    );
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('API timeout after 15 seconds')), 15000)
     );
     
     try {
@@ -328,8 +325,42 @@ async function getTolingProducts(req: NextApiRequest, res: NextApiResponse, cont
       }
     });
   } catch (err: any) {
-    logger.error('Error retrieving toling products:', { error: String(err) });
-    return error(res, 'Internal server error retrieving toling products', 500);
+    // Enhanced error logging
+    const errorDetails = {
+      error: String(err),
+      stack: err.stack,
+      message: err.message,
+      name: err.name,
+      status: err.status,
+      code: err.code,
+      sql: err.sql,
+      original: err.original,
+      fields: err.fields,
+      parent: err.parent ? {
+        code: err.parent.code,
+        errno: err.parent.errno,
+        sqlState: err.parent.sqlState,
+        sqlMessage: err.parent.sqlMessage
+      } : undefined
+    };
+    
+    logger.error('Error retrieving toling products:', { 
+      error: errorDetails,
+      context: {
+        query: req.query,
+        user: user ? { id: user.id, tenantId: user.tenantId } : 'no user session'
+      }
+    });
+    
+    // Return more detailed error information in development
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    return error(res, 
+      isDevelopment 
+        ? `Error retrieving toling products: ${err.message}` 
+        : 'Internal server error retrieving toling products', 
+      500,
+      isDevelopment ? errorDetails : undefined
+    );
   }
 }
 

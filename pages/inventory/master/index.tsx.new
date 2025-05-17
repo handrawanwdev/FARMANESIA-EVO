@@ -1,0 +1,509 @@
+import { useState, useEffect, ReactNode, ReactElement } from 'react';
+import { NextPage } from 'next';
+import Head from 'next/head';
+import { useRouter } from 'next/router';
+
+// Types
+import { Warehouse, Rack } from '@/types/inventory';
+
+// Services
+import { warehouseService, rackService } from '@/services/inventory.service';
+
+// Hooks
+import { useCategories } from '@/hooks/useCategories';
+
+// Components
+import Layout from '@/components/Layout';
+import { Breadcrumbs } from '@/components/common/breadcrumbs';
+import { CategoryList } from '@/components/inventory/CategoryList';
+
+// UI Components
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+
+// Icons
+import { Plus, Pencil, Trash2, Warehouse as WarehouseIcon, Shelves, Tag } from 'lucide-react';
+
+// Category Management Component
+const CategoryManagement = () => {
+  const {
+    categories,
+    isLoading,
+    searchQuery,
+    setSearchQuery,
+    createCategory,
+    updateCategory,
+    deleteCategory,
+    toggleCategoryStatus,
+  } = useCategories();
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-medium">Kelola Kategori</h2>
+        <p className="text-sm text-muted-foreground">
+          Kelola kategori produk untuk mengorganisir inventaris Anda
+        </p>
+      </div>
+      
+      <CategoryList
+        categories={categories}
+        isLoading={isLoading}
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
+        onCreate={createCategory}
+        onUpdate={updateCategory}
+        onDelete={deleteCategory}
+        onToggleStatus={toggleCategoryStatus}
+      />
+    </div>
+  );
+};
+
+// Warehouse Management Component
+const WarehouseManagement = () => {
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null);
+
+  const fetchWarehouses = async () => {
+    try {
+      setIsLoading(true);
+      const response = await warehouseService.getAll();
+      setWarehouses(response.data);
+    } catch (error) {
+      console.error('Error fetching warehouses:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWarehouses();
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-lg font-medium">Daftar Gudang</h2>
+          <p className="text-sm text-muted-foreground">
+            Kelola daftar gudang untuk penyimpanan inventaris
+          </p>
+        </div>
+        <Button onClick={() => setIsDialogOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" /> Tambah Gudang
+        </Button>
+      </div>
+
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nama</TableHead>
+              <TableHead>Kode</TableHead>
+              <TableHead>Alamat</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={5} className="h-24 text-center">
+                  Memuat data...
+                </TableCell>
+              </TableRow>
+            ) : warehouses.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="h-24 text-center">
+                  Belum ada data gudang
+                </TableCell>
+              </TableRow>
+            ) : (
+              warehouses.map((warehouse) => (
+                <TableRow key={warehouse.id}>
+                  <TableCell className="font-medium">{warehouse.name}</TableCell>
+                  <TableCell>{warehouse.code}</TableCell>
+                  <TableCell>{warehouse.address}</TableCell>
+                  <TableCell>
+                    <Badge variant={warehouse.isActive ? 'default' : 'secondary'}>
+                      {warehouse.isActive ? 'Aktif' : 'Nonaktif'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setSelectedWarehouse(warehouse);
+                        setIsDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* Warehouse Form Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedWarehouse ? 'Edit Gudang' : 'Tambah Gudang Baru'}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedWarehouse
+                ? 'Ubah informasi gudang'
+                : 'Tambahkan gudang baru ke dalam sistem'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="code" className="text-right">
+                Kode
+              </Label>
+              <Input
+                id="code"
+                defaultValue={selectedWarehouse?.code || ''}
+                className="col-span-3"
+                placeholder="Contoh: GDG-001"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">
+                Nama Gudang
+              </Label>
+              <Input
+                id="name"
+                defaultValue={selectedWarehouse?.name || ''}
+                className="col-span-3"
+                placeholder="Contoh: Gudang Utama"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="address" className="text-right">
+                Alamat
+              </Label>
+              <Input
+                id="address"
+                defaultValue={selectedWarehouse?.address || ''}
+                className="col-span-3"
+                placeholder="Alamat lengkap gudang"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSelectedWarehouse(null);
+                setIsDialogOpen(false);
+              }}
+            >
+              Batal
+            </Button>
+            <Button type="submit">
+              {selectedWarehouse ? 'Simpan Perubahan' : 'Tambah Gudang'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+// Rack Management Component
+const RackManagement = () => {
+  const [racks, setRacks] = useState<Rack[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedRack, setSelectedRack] = useState<Rack | null>(null);
+
+  const fetchRacks = async () => {
+    try {
+      setIsLoading(true);
+      const response = await rackService.getAll();
+      setRacks(response.data);
+    } catch (error) {
+      console.error('Error fetching racks:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRacks();
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-lg font-medium">Daftar Rak</h2>
+          <p className="text-sm text-muted-foreground">
+            Kelola daftar rak untuk penyimpanan inventaris
+          </p>
+        </div>
+        <Button onClick={() => setIsDialogOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" /> Tambah Rak
+        </Button>
+      </div>
+
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Kode</TableHead>
+              <TableHead>Nama Rak</TableHead>
+              <TableHead>Gudang</TableHead>
+              <TableHead>Lantai</TableHead>
+              <TableHead>Kapasitas</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center">
+                  Memuat data...
+                </TableCell>
+              </TableRow>
+            ) : racks.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center">
+                  Belum ada data rak
+                </TableCell>
+              </TableRow>
+            ) : (
+              racks.map((rack) => (
+                <TableRow key={rack.id}>
+                  <TableCell>{rack.code}</TableCell>
+                  <TableCell className="font-medium">{rack.name}</TableCell>
+                  <TableCell>{rack.warehouse?.name || '-'}</TableCell>
+                  <TableCell>Lantai {rack.floor}</TableCell>
+                  <TableCell>{rack.capacity} item</TableCell>
+                  <TableCell>
+                    <Badge variant={rack.isActive ? 'default' : 'secondary'}>
+                      {rack.isActive ? 'Aktif' : 'Nonaktif'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setSelectedRack(rack);
+                        setIsDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* Rack Form Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedRack ? 'Edit Rak' : 'Tambah Rak Baru'}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedRack
+                ? 'Ubah informasi rak penyimpanan'
+                : 'Tambahkan rak penyimpanan baru ke dalam sistem'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="code" className="text-right">
+                Kode
+              </Label>
+              <Input
+                id="code"
+                defaultValue={selectedRack?.code || ''}
+                className="col-span-3"
+                placeholder="Contoh: RK-001"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">
+                Nama Rak
+              </Label>
+              <Input
+                id="name"
+                defaultValue={selectedRack?.name || ''}
+                className="col-span-3"
+                placeholder="Contoh: Rak A1"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="warehouse" className="text-right">
+                Gudang
+              </Label>
+              <div className="col-span-3">
+                <select
+                  id="warehouse"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  defaultValue={selectedRack?.warehouseId || ''}
+                >
+                  <option value="">Pilih Gudang</option>
+                  {/* Dynamic options will be added here */}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="floor" className="text-right">
+                Lantai
+              </Label>
+              <Input
+                id="floor"
+                type="number"
+                min="1"
+                defaultValue={selectedRack?.floor || 1}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="capacity" className="text-right">
+                Kapasitas
+              </Label>
+              <Input
+                id="capacity"
+                type="number"
+                min="1"
+                defaultValue={selectedRack?.capacity || 100}
+                className="col-span-3"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSelectedRack(null);
+                setIsDialogOpen(false);
+              }}
+            >
+              Batal
+            </Button>
+            <Button type="submit">
+              {selectedRack ? 'Simpan Perubahan' : 'Tambah Rak'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+const MasterInventoryPage = () => {
+  const router = useRouter();
+  const { tab } = router.query;
+  const [activeTab, setActiveTab] = useState<string>('categories');
+
+  // Update active tab when URL changes
+  useEffect(() => {
+    if (tab && typeof tab === 'string') {
+      setActiveTab(tab);
+    }
+  }, [tab]);
+  
+  // Handle tab change
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    router.push(`/inventory/master?tab=${value}`, undefined, { shallow: true });
+  };
+
+  return (
+    <Layout>
+      <Head>
+        <title>Master Inventory | Farmanesia</title>
+      </Head>
+      
+      <div className="container mx-auto py-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold">Master Inventory</h1>
+          <Breadcrumbs
+            items={[
+              { label: 'Dashboard', href: '/dashboard' },
+              { label: 'Inventory', href: '/inventory' },
+              { label: 'Master', href: '/inventory/master' },
+            ]}
+          />
+        </div>
+
+        <Tabs 
+          value={activeTab} 
+          onValueChange={handleTabChange} 
+          className="space-y-4"
+        >
+          <TabsList>
+            <TabsTrigger value="categories" className="flex items-center gap-2">
+              <Tag className="h-4 w-4" />
+              <span>Kategori</span>
+            </TabsTrigger>
+            <TabsTrigger value="warehouses" className="flex items-center gap-2">
+              <WarehouseIcon className="h-4 w-4" />
+              <span>Gudang</span>
+            </TabsTrigger>
+            <TabsTrigger value="racks" className="flex items-center gap-2">
+              <Shelves className="h-4 w-4" />
+              <span>Rak</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="categories" className="space-y-4">
+            <CategoryManagement />
+          </TabsContent>
+
+          <TabsContent value="warehouses" className="space-y-4">
+            <WarehouseManagement />
+          </TabsContent>
+
+          <TabsContent value="racks" className="space-y-4">
+            <RackManagement />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </Layout>
+  );
+};
+
+// Add getLayout function
+const PageWithLayout = MasterInventoryPage as NextPage & {
+  getLayout: (page: ReactElement) => ReactNode;
+};
+
+PageWithLayout.getLayout = function getLayout(page: ReactElement) {
+  return <Layout>{page}</Layout>;
+};
+
+export default PageWithLayout;

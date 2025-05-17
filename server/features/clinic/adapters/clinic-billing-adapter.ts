@@ -1,7 +1,23 @@
-import { Op, WhereOptions, ModelStatic } from 'sequelize';
-import Transaction from '../models/transaction';
-import { ITransactionAttributes, ITransactionModel } from '../types/models';
+import { Op, WhereOptions, Model } from 'sequelize';
+import Transaction from '../../../../server/sequelize/models/transaction';
 import logger from '@/server/monitoring/logger';
+import { clinicSubscriptionService } from '@/services/clinic-subscription.service';
+import { ApiError } from '@/lib/errors';
+
+// Define the Transaction model type with the methods we need
+type TransactionModel = {
+  count: (options?: any) => Promise<number>;
+  sum: (field: string, options?: any) => Promise<number>;
+  findAll: (options?: any) => Promise<Array<{
+    id: string;
+    amount: number;
+    status: string;
+    paymentMethod: string;
+    paymentStatus: string;
+    date: Date;
+    // Add other fields you need to access
+  }>>;
+} & typeof Model;
 
 // Type definitions for the billing data
 
@@ -112,6 +128,19 @@ export const mockBillingData: IBillingData = {
  * @returns Billing data or mock data if there's an error
  */
 export async function getClinicBillingData(tenantId: string): Promise<IBillingData> {
+  // Check if clinic billing is enabled in subscription
+  const hasAccess = await clinicSubscriptionService.hasClinicAccess(tenantId);
+  if (!hasAccess) {
+    logger.warn(`Clinic billing access denied for tenant: ${tenantId}`);
+    throw new ApiError('Clinic billing feature is not available in your subscription', 403);
+  }
+  
+  // Check if user has billing feature access
+  const features = await clinicSubscriptionService.getClinicFeatures(tenantId);
+  if (!features.hasBilling) {
+    logger.warn(`Clinic billing feature not enabled for tenant: ${tenantId}`);
+    throw new ApiError('Clinic billing feature is not enabled in your subscription', 403);
+  }
   try {
     // Define common where clause
     const clinicWhereClause: WhereOptions = {
@@ -119,8 +148,8 @@ export async function getClinicBillingData(tenantId: string): Promise<IBillingDa
       tenantId
     };
 
-    // Type assertion for Transaction model
-    const TransactionModel = Transaction as unknown as ITransactionModel;
+    // Cast the Transaction model to our typed model
+    const TransactionModel = Transaction as unknown as TransactionModel;
 
     // Get total transactions
     const totalTransactions = await TransactionModel.count({
@@ -191,8 +220,9 @@ export async function getClinicBillingData(tenantId: string): Promise<IBillingDa
       monthlyRevenue,
       isFromMock: false
     };
-  } catch (error) {
-    logger.error('Error in getClinicBillingData, falling back to mock data', { error });
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    logger.error('Error in getClinicBillingData, falling back to mock data', { error: errorMessage });
     return {
       ...mockBillingData,
       isFromMock: true

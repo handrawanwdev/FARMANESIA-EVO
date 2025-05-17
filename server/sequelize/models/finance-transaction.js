@@ -160,5 +160,38 @@ module.exports = (sequelize, DataTypes) => {
     });
   };
 
+  // Definisikan relasi
+  FinanceTransaction.associate = (models) => {
+    FinanceTransaction.belongsTo(models.Tenant, {
+      foreignKey: 'tenantId',
+      as: 'tenant'
+    });
+    
+    FinanceTransaction.belongsTo(models.TransactionCategory, {
+      foreignKey: 'categoryId',
+      as: 'category'
+    });
+    
+    FinanceTransaction.belongsTo(models.BankAccount, {
+      foreignKey: 'accountId',
+      as: 'account'
+    });
+    
+    FinanceTransaction.belongsTo(models.BankAccount, {
+      foreignKey: 'destinationAccountId',
+      as: 'destinationAccount'
+    });
+    
+    FinanceTransaction.belongsTo(models.User, {
+      foreignKey: 'createdBy',
+      as: 'creator'
+    });
+    
+    FinanceTransaction.belongsTo(models.User, {
+      foreignKey: 'updatedBy',
+      as: 'updater'
+    });
+  };
+
   return FinanceTransaction;
 };

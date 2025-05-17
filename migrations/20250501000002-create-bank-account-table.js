@@ -36,11 +36,13 @@ module.exports = {
         },
         createdAt: {
           type: Sequelize.DATE,
-          allowNull: false
+          allowNull: false,
+          field: 'createdAt'
         },
         updatedAt: {
           type: Sequelize.DATE,
-          allowNull: false
+          allowNull: false,
+          field: 'updatedAt'
         }
       });
     }
@@ -99,6 +101,16 @@ module.exports = {
         allowNull: false,
         defaultValue: 0
       },
+      createdAt: {
+        type: Sequelize.DATE,
+        allowNull: false,
+        field: 'createdAt'
+      },
+      updatedAt: {
+        type: Sequelize.DATE,
+        allowNull: false,
+        field: 'updatedAt'
+      },
       currency: {
         type: Sequelize.STRING,
         allowNull: false,
@@ -112,14 +124,6 @@ module.exports = {
       notes: {
         type: Sequelize.TEXT,
         allowNull: true
-      },
-      createdAt: {
-        type: Sequelize.DATE,
-        allowNull: false
-      },
-      updatedAt: {
-        type: Sequelize.DATE,
-        allowNull: false
       }
     });
 
@@ -129,21 +133,22 @@ module.exports = {
     await queryInterface.addIndex('bank_accounts', ['tenant_id']);
     await queryInterface.addIndex('bank_accounts', ['type']);
     
-    // Menambahkan beberapa data contoh untuk akun kas dan bank
+    // Add sample data for cash and bank accounts
+    const now = new Date();
     await queryInterface.bulkInsert('bank_accounts', [
       {
-        id: Sequelize.literal('uuid_generate_v4()'),
+        id: require('crypto').randomUUID(),
         tenant_id: 'default-tenant',
         name: 'Kas Umum',
         type: 'cash',
         balance: 150000000,
         currency: 'IDR',
         is_active: true,
-        createdAt: new Date(),
-        updatedAt: new Date()
+        createdAt: now,
+        updatedAt: now
       },
       {
-        id: Sequelize.literal('uuid_generate_v4()'),
+        id: require('crypto').randomUUID(),
         tenant_id: 'default-tenant',
         name: 'Bank BCA',
         account_number: '1234567890',
@@ -152,8 +157,8 @@ module.exports = {
         balance: 350000000,
         currency: 'IDR',
         is_active: true,
-        createdAt: new Date(),
-        updatedAt: new Date()
+        createdAt: now,
+        updatedAt: now
       }
     ]);
   },

@@ -2,7 +2,8 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
 import logger from '@/server/monitoring/logger';
-import { getClinicBillingData, mockBillingData } from '@/server/sequelize/adapters/clinic-billing-adapter';
+import { getClinicBillingData, mockBillingData } from '@/features/clinic/adapters/clinic-billing-adapter';
+import { withClinic } from '@/middleware/feature-flags';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -12,7 +13,7 @@ interface ApiResponse<T> {
   isFromMock?: boolean;
 }
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ApiResponse<any>>
 ) {
@@ -67,18 +68,16 @@ export default async function handler(
       });
     }
     
-  } catch (error) {
+  } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    logger.error('Error in clinic billing integration API', { 
-      error: errorMessage,
-      stack: error instanceof Error ? error.stack : undefined
-    });
-    
-    return res.status(500).json({ 
-      success: false, 
+    logger.error('Error in clinic billing API:', errorMessage);
+    return res.status(500).json({
+      success: false,
       error: 'Internal server error',
       message: errorMessage,
       isFromMock: false
     });
   }
 }
+
+export default withClinic(handler);

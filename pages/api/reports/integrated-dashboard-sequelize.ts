@@ -85,8 +85,16 @@ export default async function handler(
     const tenantId = session?.user?.tenantId || 'tenant-1';
     
     try {
+      // Set timeout untuk operasi database
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Request timeout')), 30000) // 30 detik timeout
+      );
+
       // Mendapatkan data terintegrasi dari database menggunakan adapter Sequelize
-      const data = await getIntegratedDashboardData(tenantId, moduleStr);
+      const data = await Promise.race([
+        getIntegratedDashboardData(tenantId, moduleStr),
+        timeoutPromise
+      ]) as any;
       
       // Jika data tidak tersedia, kembalikan data kosong
       if (!data) {
@@ -94,7 +102,8 @@ export default async function handler(
           return res.status(200).json({
             success: true,
             data: null,
-            message: 'Data belum tersedia untuk modul ini'
+            message: 'Data belum tersedia untuk modul ini',
+            isFromCache: false
           });
         } else {
           return res.status(200).json({

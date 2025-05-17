@@ -1,241 +1,868 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, ReactNode, ReactElement } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { NextPage } from 'next';
 import Head from 'next/head';
-import axios from 'axios';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
+
+// Types
+import { Warehouse, Rack, WarehouseFormValues, RackFormValues, Category } from '@/types/inventory';
+
+// Services & Hooks
+import { warehouseService, rackService } from '@/services/inventory.service';
+import { useCategories } from '@/hooks/useCategories';
+
+// Components
+import { CategoryList } from '@/components/inventory/CategoryList';
+
+// Components
 import Layout from '@/components/Layout';
 import { Breadcrumbs } from '@/components/common/breadcrumbs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+
+// UI Components
+import { 
+  Tabs, 
+  TabsContent, 
+  TabsList, 
+  TabsTrigger 
+} from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
-import { useToast } from '@/components/ui/use-toast';
-import { useInventoryContext } from '@/modules/inventory/context/inventory-context';
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, 
+  CardFooter, 
+  CardHeader, 
+  CardTitle 
+} from '@/components/ui/card';
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table';
+import { 
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { DashboardLayout } from '@/components/layouts/dashboard-layout';
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { 
+  Alert,
+  AlertDescription,
+  AlertTitle
+} from '@/components/ui/alert';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useRouter } from 'next/router';
-import { Loader, PlusCircle, Search, Filter, RefreshCcw, Edit, Trash2, Clipboard, CheckCircle, Copy, Layers } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { cn } from '@/lib/utils';
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { AlertCircle } from 'lucide-react';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/components/ui/use-toast';
+
+// Icons
 import { 
+  FaPlus, 
+  FaSearch, 
   FaEdit, 
   FaTrash, 
-  FaPlus, 
-  FaTags, 
-  FaBuilding, 
+  FaBox, 
+  FaWarehouse, 
   FaBoxes, 
-  FaTablets, 
-  FaMoneyBillWave, 
-  FaTruck, 
-  FaSearch, 
-  FaCircle,
-  FaCapsules,
+  FaTags,
+  FaBuilding,
+  FaTablets,
+  FaMoneyBillWave,
+  FaTruck,
+  FaSave,
+  FaTimes,
+  FaCheck,
+  FaPills,
   FaLayerGroup,
   FaFilter,
   FaFileExcel,
   FaFilePdf,
   FaFileCsv,
   FaDownload,
-  FaUpload
+  FaUpload,
+  FaBoxesStacked
 } from 'react-icons/fa';
 
-// Import components that were on the products page
-import CategoryManager from '@/modules/inventory/components/CategoryManager';
-import ProductFormManager from '@/modules/inventory/components/ProductFormManager';
-import PriceGroupManager from '@/modules/inventory/components/PriceGroupManager';
-import SupplierManager from '@/modules/inventory/components/SupplierManager';
-import ProductTypeManager from '@/modules/inventory/components/ProductTypeManager';
-import { mockCategories, mockSuppliers, mockManufacturers } from '@/modules/inventory/types';
+import { 
+  Loader2 as Loader, 
+  PlusCircle, 
+  Search, 
+  Filter as FilterIcon, 
+  RefreshCw, 
+  Edit, 
+  Trash2, 
+  Clipboard, 
+  CheckCircle, 
+  Copy, 
+  Layers,
+  AlertCircle
+} from 'lucide-react';
 
-// Buat komponen DashboardLayout sebagai pengganti Layout yang lama
-const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
+// Import the DashboardLayout component
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
+
+// Types
+type BaseEntity = {
+  id: string;
+  name: string;
+  description?: string;
+  productCount: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+  isActive?: boolean;
+};
+
+interface Category extends BaseEntity {
+  color?: string;
+}
+
+interface Warehouse extends BaseEntity {
+  code: string;
+  address: string;
+  phone?: string;
+  email?: string;
+  capacity: number;
+}
+
+interface Rack extends BaseEntity {
+  code: string;
+  warehouseId: string;
+  floor: number;
+  capacity: number;
+  warehouse?: Warehouse;
+}
+
+// Category Management Component
+const CategoryManagement = () => {
+  const {
+    categories,
+    isLoading,
+    searchQuery,
+    setSearchQuery,
+    createCategory,
+    updateCategory,
+    deleteCategory,
+    toggleCategoryStatus,
+  } = useCategories();
+
   return (
-    <Layout>
-      {children}
-    </Layout>
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-medium">Kelola Kategori</h2>
+        <p className="text-sm text-muted-foreground">
+          Kelola kategori produk untuk mengorganisir inventaris Anda
+        </p>
+      </div>
+      
+      <CategoryList
+        categories={categories}
+        isLoading={isLoading}
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
+        onCreate={createCategory}
+        onUpdate={updateCategory}
+        onDelete={deleteCategory}
+        onToggleStatus={toggleCategoryStatus}
+      />
+    </div>
   );
 };
 
-// Interface untuk kategori produk
-interface Category {
-  id: string;
-  name: string;
-  description?: string;
-  color?: string;
-  productCount: number;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-// Interface untuk lokasi produk
-interface Location {
-  id: string;
-  name: string;
-  description?: string;
-  productCount: number;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-// Interface untuk tata letak produk
-interface ProductLayout {
-  id: string;
-  name: string;
-  description?: string;
-  productCount: number;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-// Interface untuk rak/posisi
-interface ShelfPosition {
-  id: string;
-  code: string;          // Kode rak/posisi (contoh: A01, B02)
-  shelfName: string;     // Nama rak (contoh: Rak A)
-  level: number;         // Level/tingkat rak (1, 2, 3, dst)
-  section: string;       // Bagian (depan, tengah, belakang)
-  capacity: number;      // Kapasitas maksimum item
-  currentOccupancy: number; // Jumlah item saat ini
-  productCount: number;  // Jumlah jenis produk
-  description?: string;  // Deskripsi tambahan
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-// Interface untuk bentuk sediaan obat
-interface DosageForm {
-  id: string;
-  name: string;
-  description?: string;
-  productCount: number;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-// Interface untuk grup harga
-interface PriceGroup {
-  id: string;
-  name: string;
-  marginPercentage: number;
-  description?: string;
-  productCount: number;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-// Interface untuk supplier
-interface Supplier {
-  id: string;
-  name: string;
-  contactPerson?: string;
-  phone?: string;
-  email?: string;
-  address?: string;
-  productCount: number;
-}
-
-// Interface untuk props halaman
-interface MasterCategoryProps {}
-
-// Data contoh untuk kategori produk
-const mockCategories: Category[] = [
-  { id: '1', name: 'Analgesik', description: 'Obat pereda nyeri', color: 'red', productCount: 15, createdAt: new Date('2025-01-10'), updatedAt: new Date('2025-03-15') },
-  { id: '2', name: 'Antibiotik', description: 'Obat untuk infeksi bakteri', color: 'blue', productCount: 23, createdAt: new Date('2025-01-15'), updatedAt: new Date('2025-04-10') },
-  { id: '3', name: 'Antasida', description: 'Obat untuk sakit maag', color: 'green', productCount: 8, createdAt: new Date('2025-02-05'), updatedAt: new Date('2025-04-15') },
-  { id: '4', name: 'Vitamin', description: 'Suplemen vitamin', color: 'orange', productCount: 32, createdAt: new Date('2025-02-10'), updatedAt: new Date('2025-03-20') },
-  { id: '5', name: 'Antihistamin', description: 'Obat alergi', color: 'purple', productCount: 12, createdAt: new Date('2025-02-12'), updatedAt: new Date('2025-04-05') },
-  { id: '6', name: 'Kortikosteroid', description: 'Obat anti-inflamasi', color: 'yellow', productCount: 9, createdAt: new Date('2025-03-01'), updatedAt: new Date('2025-04-22') },
-  { id: '7', name: 'Kardiovaskular', description: 'Obat jantung dan pembuluh darah', color: 'pink', productCount: 17, createdAt: new Date('2025-03-10'), updatedAt: new Date('2025-05-01') },
+// Mock data for other sections
+const mockWarehouses: Warehouse[] = [
+  { id: '3', name: 'Antasida', description: 'Obat untuk sakit maag', color: 'green', productCount: 8, isActive: true },
+  { id: '4', name: 'Vitamin', description: 'Suplemen vitamin', color: 'orange', productCount: 32, isActive: true },
+  { id: '5', name: 'Antihistamin', description: 'Obat alergi', color: 'purple', productCount: 12, isActive: true },
 ];
 
-// Data sampel untuk rak/posisi
-const mockShelfPositions: ShelfPosition[] = [
+const mockWarehouses: Warehouse[] = [
   { 
     id: '1', 
-    code: 'A01', 
-    shelfName: 'Rak A', 
-    level: 1, 
-    section: 'Depan', 
-    capacity: 100, 
-    currentOccupancy: 65, 
-    productCount: 12,
-    description: 'Rak untuk obat-obatan keras', 
-    createdAt: new Date('2025-01-15'), 
-    updatedAt: new Date('2025-03-20') 
+    code: 'WH-001', 
+    name: 'Gudang Utama', 
+    address: 'Jl. Contoh No. 123', 
+    phone: '021-1234567',
+    email: 'gudang@example.com',
+    capacity: 1000,
+    productCount: 45,
+    isActive: true 
   },
   { 
     id: '2', 
-    code: 'A02', 
-    shelfName: 'Rak A', 
-    level: 2, 
-    section: 'Depan', 
-    capacity: 100, 
-    currentOccupancy: 45, 
-    productCount: 8,
-    description: 'Rak untuk vitamin dan suplemen', 
-    createdAt: new Date('2025-01-18'), 
-    updatedAt: new Date('2025-03-22') 
-  },
-  { 
-    id: '3', 
-    code: 'B01', 
-    shelfName: 'Rak B', 
-    level: 1, 
-    section: 'Tengah', 
-    capacity: 80, 
-    currentOccupancy: 35, 
-    productCount: 5,
-    description: 'Rak untuk obat resep', 
-    createdAt: new Date('2025-02-10'), 
-    updatedAt: new Date('2025-04-05') 
-  },
-  { 
-    id: '4', 
-    code: 'C03', 
-    shelfName: 'Rak C', 
-    level: 3, 
-    section: 'Belakang', 
-    capacity: 120, 
-    currentOccupancy: 90, 
-    productCount: 15,
-    description: 'Rak untuk produk kecantikan', 
-    createdAt: new Date('2025-02-15'), 
-    updatedAt: new Date('2025-04-10') 
-  },
-  { 
-    id: '5', 
-    code: 'D02', 
-    shelfName: 'Rak D', 
-    level: 2, 
-    section: 'Khusus', 
-    capacity: 50, 
-    currentOccupancy: 20, 
-    productCount: 3,
-    description: 'Rak untuk obat bersyarat', 
-    createdAt: new Date('2025-03-01'), 
-    updatedAt: new Date('2025-04-15') 
+    code: 'WH-002', 
+    name: 'Gudang Cabang', 
+    address: 'Jl. Contoh No. 456',
+    capacity: 500,
+    productCount: 23,
+    isActive: true 
   },
 ];
 
-const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
+const mockRacks: Rack[] = [
+  { 
+    id: '1', 
+    code: 'R-001', 
+    name: 'Rak A1', 
+    warehouseId: '1',
+    floor: 1,
+    capacity: 100,
+    productCount: 15,
+    isActive: true,
+    warehouse: mockWarehouses[0]
+  },
+  { 
+    id: '2', 
+    code: 'R-002', 
+    name: 'Rak B1', 
+    warehouseId: '1',
+    floor: 1,
+    capacity: 80,
+    productCount: 10,
+    isActive: true,
+    warehouse: mockWarehouses[0]
+  },
+];
+const MasterInventoryPage: NextPage = () => {
+  const router = useRouter();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState('kategori');
   
-  // State untuk pengelolaan kategori
+  // UI State
+  const [activeTab, setActiveTab] = useState('warehouses');
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Warehouse State
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(mockWarehouses);
+  const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null);
+  const [isWarehouseDialogOpen, setIsWarehouseDialogOpen] = useState(false);
+  const [isDeleteWarehouseDialogOpen, setIsDeleteWarehouseDialogOpen] = useState(false);
+  const [warehouseToDelete, setWarehouseToDelete] = useState<Warehouse | null>(null);
+  
+  // Rack State
+  const [racks, setRacks] = useState<Rack[]>(mockRacks);
+  const [selectedRack, setSelectedRack] = useState<Rack | null>(null);
+  const [isRackDialogOpen, setIsRackDialogOpen] = useState(false);
+  const [isDeleteRackDialogOpen, setIsDeleteRackDialogOpen] = useState(false);
+  const [rackToDelete, setRackToDelete] = useState<Rack | null>(null);
+  
+  // Category State
   const [categories, setCategories] = useState<Category[]>(mockCategories);
-  const [isAddCategoryDialogOpen, setIsAddCategoryDialogOpen] = useState(false);
-  const [isEditCategoryDialogOpen, setIsEditCategoryDialogOpen] = useState(false);
-  const [isDeleteCategoryAlertOpen, setIsDeleteCategoryAlertOpen] = useState(false);
-  const [categorySearchTerm, setCategorySearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
+  const [isDeleteCategoryDialogOpen, setIsDeleteCategoryDialogOpen] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
+  
+  // Form State
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Load initial data
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        setIsLoading(true);
+        // TODO: Uncomment these when API is ready
+        // const warehousesRes = await warehouseService.getAll();
+        // setWarehouses(warehousesRes.data);
+        
+        // const racksRes = await rackService.getAll();
+        // setRacks(racksRes.data);
+      } catch (error) {
+        console.error('Error loading data:', error);
+        toast({
+          title: 'Error',
+          description: 'Gagal memuat data',
+          variant: 'destructive',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadData();
+  }, [toast]);
+  
+  // Filter data based on search query
+  const filteredWarehouses = useMemo(() => {
+    if (!searchQuery) return warehouses;
+    const query = searchQuery.toLowerCase();
+    return warehouses.filter(warehouse => 
+      warehouse.name.toLowerCase().includes(query) || 
+      warehouse.code.toLowerCase().includes(query)
+    );
+  }, [warehouses, searchQuery]);
+  
+  const filteredRacks = useMemo(() => {
+    if (!searchQuery) return racks;
+    const query = searchQuery.toLowerCase();
+    return racks.filter(rack => 
+      rack.name.toLowerCase().includes(query) || 
+      rack.code.toLowerCase().includes(query)
+    );
+  }, [racks, searchQuery]);
+  
+  const filteredCategories = useMemo(() => {
+    if (!searchQuery) return categories;
+    const query = searchQuery.toLowerCase();
+    return categories.filter(category => 
+      category.name.toLowerCase().includes(query) ||
+      (category.description?.toLowerCase() || '').includes(query)
+    );
+  }, [categories, searchQuery]);
+  
+  // Warehouse Handlers
+  const handleAddWarehouse = () => {
+    setSelectedWarehouse(null);
+    setIsWarehouseDialogOpen(true);
+  };
+  
+  const handleEditWarehouse = (warehouse: Warehouse) => {
+    setSelectedWarehouse(warehouse);
+    setIsWarehouseDialogOpen(true);
+  };
+  
+  const handleDeleteWarehouse = (warehouse: Warehouse) => {
+    setWarehouseToDelete(warehouse);
+    setIsDeleteWarehouseDialogOpen(true);
+  };
+  
+  const confirmDeleteWarehouse = async () => {
+    if (!warehouseToDelete) return;
+    
+    try {
+      setIsSubmitting(true);
+      // await warehouseService.delete(warehouseToDelete.id);
+      setWarehouses(prev => prev.filter(w => w.id !== warehouseToDelete?.id));
+      toast({
+        title: 'Sukses',
+        description: 'Gudang berhasil dihapus',
+        variant: 'default',
+      });
+    } catch (error) {
+      console.error('Gagal menghapus gudang:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menghapus gudang',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+      setIsDeleteWarehouseDialogOpen(false);
+      setWarehouseToDelete(null);
+    }
+  };
+  
+  // Rack Handlers
+  const handleAddRack = () => {
+    setSelectedRack(null);
+    setIsRackDialogOpen(true);
+  };
+  
+  const handleEditRack = (rack: Rack) => {
+    setSelectedRack(rack);
+    setIsRackDialogOpen(true);
+  };
+  
+  const handleDeleteRack = (rack: Rack) => {
+    setRackToDelete(rack);
+    setIsDeleteRackDialogOpen(true);
+  };
+  
+  const confirmDeleteRack = async () => {
+    if (!rackToDelete) return;
+    
+    try {
+      setIsSubmitting(true);
+      // TODO: Uncomment when API is ready
+      // await rackService.delete(rackToDelete.id);
+      setRacks(prev => prev.filter(r => r.id !== rackToDelete.id));
+      toast({
+        title: 'Sukses',
+        description: 'Rak berhasil dihapus',
+        variant: 'default',
+      });
+    } catch (error) {
+      console.error('Gagal menghapus rak:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menghapus rak',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+      setIsDeleteRackDialogOpen(false);
+      setRackToDelete(null);
+    }
+  };
+
+  // Form handlers
+  const handleSaveWarehouse = async (data: Warehouse) => {
+    try {
+      setIsSubmitting(true);
+      if (selectedWarehouse) {
+        // Update existing warehouse
+        // const updated = await warehouseService.update(selectedWarehouse.id, data);
+        setWarehouses(prev => 
+          prev.map(w => w.id === selectedWarehouse.id ? { ...w, ...data } : w)
+        );
+        toast({
+          title: 'Sukses',
+          description: 'Gudang berhasil diperbarui',
+          variant: 'default',
+        });
+      } else {
+        // Create new warehouse
+        // const newWarehouse = await warehouseService.create(data);
+        const newWarehouse = { ...data, id: Date.now().toString(), productCount: 0 };
+        setWarehouses(prev => [...prev, newWarehouse]);
+        toast({
+          title: 'Sukses',
+          description: 'Gudang berhasil ditambahkan',
+          variant: 'default',
+        });
+      }
+      setIsWarehouseDialogOpen(false);
+    } catch (error) {
+      console.error('Gagal menyimpan gudang:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menyimpan gudang',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSaveRack = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    const data = {
+      code: formData.get('code') as string,
+      name: formData.get('name') as string,
+      warehouseId: formData.get('warehouseId') as string,
+      floor: Number(formData.get('floor')),
+      capacity: Number(formData.get('capacity')),
+      description: formData.get('description') as string,
+      isActive: formData.get('isActive') === 'on'
+    };
+
+    try {
+      setIsSubmitting(true);
+      if (selectedRack) {
+        // Update existing rack
+        const updatedRack = { 
+          ...selectedRack, 
+          ...data,
+          warehouse: warehouses.find(w => w.id === data.warehouseId)
+        };
+        setRacks(prev => 
+          prev.map(r => r.id === selectedRack.id ? updatedRack : r)
+        );
+        toast({
+          title: 'Sukses',
+          description: 'Rak berhasil diperbarui',
+          variant: 'default',
+        });
+      } else {
+        // Create new rack
+        const newRack = { 
+          ...data, 
+          id: Date.now().toString(), 
+          productCount: 0,
+          warehouse: warehouses.find(w => w.id === data.warehouseId)
+        } as Rack;
+        setRacks(prev => [...prev, newRack]);
+        toast({
+          title: 'Sukses',
+          description: 'Rak berhasil ditambahkan',
+          variant: 'default',
+        });
+      }
+      setIsRackDialogOpen(false);
+      setSelectedRack(null);
+    } catch (error) {
+      console.error('Gagal menyimpan rak:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menyimpan rak',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Render UI
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-500"></div>
+      </div>
+    );
+  }
+
+  // Clean up the component structure
+  const renderBreadcrumbs = () => (
+    <Breadcrumbs
+      items={[
+        { title: 'Dashboard', href: '/dashboard' },
+        { title: 'Inventori', href: '/inventory' },
+        { title: 'Master Data', href: '/inventory/master' },
+      ]}
+    />
+  );
+
+  const renderNavigationTabs = () => (
+    <div className="mb-6 bg-white rounded-lg shadow-sm border border-red-100 overflow-hidden">
+      <div className="flex space-x-1 overflow-x-auto py-2 px-2 scrollbar-hide">
+        <Link href="/inventory" className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600">
+          <FaBox className="w-4 h-4 mr-1.5" />
+          <span>Stok</span>
+        </Link>
+        <Link href="/inventory/master" className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm bg-red-50 text-red-600 font-medium">
+          <FaTags className="w-4 h-4 mr-1.5" />
+          <span>Master Data</span>
+        </Link>
+        <Link href="/inventory/transactions" className="flex items-center px-3 py-2 rounded-md transition-all whitespace-nowrap text-sm hover:bg-red-50 text-gray-700 hover:text-red-600">
+          <FaExchangeAlt className="w-4 h-4 mr-1.5" />
+          <span>Transaksi</span>
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <DashboardLayout>
+      <Head>
+        <title>Master Data - Inventory</title>
+      </Head>
+
+      <div className="container mx-auto py-6">
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-2xl font-bold text-gray-900">Master Data</h1>
+          <div className="flex space-x-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
+              <Input
+                type="search"
+                placeholder="Cari..."
+                className="pl-8 w-[200px] lg:w-[300px]"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="warehouses" className="flex items-center gap-2">
+              <FaWarehouse className="h-4 w-4" />
+              <span>Gudang</span>
+            </TabsTrigger>
+            <TabsTrigger value="racks" className="flex items-center gap-2">
+              <FaBoxes className="h-4 w-4" />
+              <span>Rak</span>
+            </TabsTrigger>
+            <TabsTrigger value="categories" className="flex items-center gap-2">
+              <FaTags className="h-4 w-4" />
+              <span>Kategori</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="warehouses">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-lg font-medium">Daftar Gudang</CardTitle>
+                <Button onClick={handleAddWarehouse} size="sm">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Tambah Gudang
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Kode</TableHead>
+                      <TableHead>Nama</TableHead>
+                      <TableHead>Alamat</TableHead>
+                      <TableHead>Kapasitas</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredWarehouses.map((warehouse) => (
+                      <TableRow key={warehouse.id}>
+                        <TableCell className="font-medium">{warehouse.code}</TableCell>
+                        <TableCell>{warehouse.name}</TableCell>
+                        <TableCell>{warehouse.address}</TableCell>
+                        <TableCell>{warehouse.capacity}</TableCell>
+                        <TableCell>
+                          <Badge variant={warehouse.isActive ? 'default' : 'secondary'}>
+                            {warehouse.isActive ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditWarehouse(warehouse)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteWarehouse(warehouse)}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="racks">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-lg font-medium">Daftar Rak</CardTitle>
+                <Button onClick={handleAddRack} size="sm">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Tambah Rak
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Kode</TableHead>
+                      <TableHead>Nama</TableHead>
+                      <TableHead>Gudang</TableHead>
+                      <TableHead>Lantai</TableHead>
+                      <TableHead>Kapasitas</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredRacks.map((rack) => (
+                      <TableRow key={rack.id}>
+                        <TableCell className="font-medium">{rack.code}</TableCell>
+                        <TableCell>{rack.name}</TableCell>
+                        <TableCell>{rack.warehouse?.name || 'N/A'}</TableCell>
+                        <TableCell>{rack.floor}</TableCell>
+                        <TableCell>{rack.capacity}</TableCell>
+                        <TableCell>
+                          <Badge variant={rack.isActive ? 'default' : 'secondary'}>
+                            {rack.isActive ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditRack(rack)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteRack(rack)}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Warehouse Dialog */}
+      <Dialog open={isWarehouseDialogOpen} onOpenChange={setIsWarehouseDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{selectedWarehouse ? 'Edit Gudang' : 'Tambah Gudang Baru'}</DialogTitle>
+            <DialogDescription>
+              {selectedWarehouse 
+                ? 'Perbarui detail gudang' 
+                : 'Tambahkan gudang baru ke dalam sistem'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="code" className="text-right">
+                Kode <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="code"
+                defaultValue={selectedWarehouse?.code}
+                className="col-span-3"
+                placeholder="WH-001"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">
+                Nama <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="name"
+                defaultValue={selectedWarehouse?.name}
+                className="col-span-3"
+                placeholder="Nama Gudang"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="address" className="text-right">
+                Alamat
+              </Label>
+              <Input
+                id="address"
+                defaultValue={selectedWarehouse?.address}
+                className="col-span-3"
+                placeholder="Alamat lengkap"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="capacity" className="text-right">
+                Kapasitas
+              </Label>
+              <Input
+                id="capacity"
+                type="number"
+                defaultValue={selectedWarehouse?.capacity}
+                className="col-span-3"
+                placeholder="1000"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => setIsWarehouseDialogOpen(false)}
+              disabled={isSubmitting}
+            >
+              Batal
+            </Button>
+            <Button 
+              type="submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : 'Simpan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteWarehouseDialogOpen} onOpenChange={setIsDeleteWarehouseDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apakah Anda yakin?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan menghapus gudang <span className="font-semibold">{warehouseToDelete?.name}</span>.
+              Tindakan ini tidak dapat dibatalkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Batal</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteWarehouse}
+              disabled={isSubmitting}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  Menghapus...
+                </>
+              ) : 'Hapus'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DashboardLayout>
+  );
+
+  // Load data saat komponen dimuat
+  useEffect(() => {
+    fetchWarehouses();
+    fetchRacks();
+  }, [fetchWarehouses, fetchRacks]);
+
+  // Form untuk Gudang
+  const warehouseForm = useForm<WarehouseFormValues>({
+    resolver: zodResolver(warehouseFormSchema),
+    defaultValues: {
+      code: '',
+      name: '',
+      description: '',
+      address: '',
+      phone: '',
+      email: '',
+      capacity: 0,
+      isActive: true
+    }
+  });
+
+  // Form untuk Rak
+  const rackForm = useForm<RackFormValues>({
+    resolver: zodResolver(rackFormSchema),
+    defaultValues: {
+      code: '',
+      name: '',
+      warehouseId: '',
+      floor: 1,
+      capacity: 0,
+      description: '',
+      isActive: true
+    }
+  });
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [newCategory, setNewCategory] = useState<Omit<Category, 'id' | 'productCount' | 'createdAt' | 'updatedAt'>>({ 
     name: '', 
@@ -496,492 +1123,134 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
       setIsShelfLoading(false);
     }
   };
-  
-  // Fungsi untuk memulai proses edit rak/posisi
-  const handleEditShelfStart = (shelf: ShelfPosition) => {
-    setSelectedShelfPosition(shelf);
-    setNewShelfPosition({ 
-      code: shelf.code, 
-      shelfName: shelf.shelfName,
-      level: shelf.level,
-      section: shelf.section,
-      capacity: shelf.capacity,
-      currentOccupancy: shelf.currentOccupancy,
-      description: shelf.description || ''
-    });
-    setIsEditShelfDialogOpen(true);
-  };
-  
-  // Fungsi untuk menyelesaikan edit rak/posisi
+
   const handleEditShelfPosition = async () => {
-    if (!selectedShelfPosition) return;
-    if (!newShelfPosition.code.trim() || !newShelfPosition.shelfName.trim()) {
-      toast({
-        title: "Error",
-        description: "Kode dan nama rak wajib diisi",
-        variant: "destructive"
-      });
-      return;
-    }
-    
     try {
       setIsShelfLoading(true);
-      console.log('Mengirim update data rak/posisi:', { id: selectedShelfPosition.id, ...newShelfPosition });
-      
-      // Panggil API untuk update rak/posisi
-      const response = await axios.put('/api/inventory/shelf-positions', {
-        id: selectedShelfPosition.id,
-        ...newShelfPosition
+      await axios.put('/api/inventory/shelf-positions', {
+        id: selectedShelfPosition?.id,
+        ...newShelfPosition,
       });
-      
-      console.log('Respons API update rak/posisi:', response.data);
-      
-      if (response.data.success) {
-        // Update state dengan data dari API
-        const updatedShelfPositions = shelfPositions.map(shelf => {
-          if (shelf.id === selectedShelfPosition.id) {
-            return response.data.data;
-          }
-          return shelf;
-        });
-        
-        console.log('Data rak setelah update:', updatedShelfPositions);
-        setShelfPositions(updatedShelfPositions);
-        setIsShelfFromMock(response.data.isFromMock || false);
-        setShelfApiMessage(response.data.message || null);
-        
-        // Reset form
-        setSelectedShelfPosition(null);
-        setNewShelfPosition({ 
-          code: '', 
-          shelfName: '',
-          level: 1,
-          section: 'Depan',
-          capacity: 100,
-          currentOccupancy: 0,
-          description: ''
-        });
-        
-        setIsEditShelfDialogOpen(false);
-        
-        toast({
-          title: "Berhasil",
-          description: `Rak/posisi ${response.data.data.code} berhasil diperbarui`,
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: response.data.message || "Gagal memperbarui rak/posisi",
-          variant: "destructive"
-        });
-      }
+      const updatedShelfPositions = shelfPositions.map(shelf => {
+        if (shelf.id === selectedShelfPosition?.id) {
+          return { ...shelf, ...newShelfPosition };
+        }
+        return shelf;
+      });
+      setShelfPositions(updatedShelfPositions);
+      setIsEditShelfDialogOpen(false);
     } catch (error) {
-      console.error('Error updating shelf position:', error);
-      toast({
-        title: "Error",
-        description: "Terjadi kesalahan saat memperbarui rak/posisi",
-        variant: "destructive"
-      });
-      
-      // Fallback ke cara lama jika API gagal (hanya di mode development)
-      if (process.env.NODE_ENV === 'development') {
-        console.log('Memperbarui data rak secara lokal (fallback mode)...');
-        
-        const updatedShelfPositions = shelfPositions.map(shelf => {
-          if (shelf.id === selectedShelfPosition.id) {
-            const updatedShelf = {
-              ...shelf,
-              code: newShelfPosition.code,
-              shelfName: newShelfPosition.shelfName,
-              level: newShelfPosition.level,
-              section: newShelfPosition.section,
-              capacity: newShelfPosition.capacity,
-              currentOccupancy: newShelfPosition.currentOccupancy,
-              description: newShelfPosition.description,
-              updatedAt: new Date()
-            };
-            console.log('Shelf yang diupdate:', updatedShelf);
-            return updatedShelf;
-          }
-          return shelf;
-        });
-        
-        setShelfPositions(updatedShelfPositions);
-        setSelectedShelfPosition(null);
-        setNewShelfPosition({ 
-          code: '', 
-          shelfName: '',
-          level: 1,
-          section: 'Depan',
-          capacity: 100,
-          currentOccupancy: 0,
-          description: ''
-        });
-        setIsEditShelfDialogOpen(false);
-        setIsShelfFromMock(true);
-        
-        toast({
-          title: "Info",
-          description: `Data diperbarui secara lokal (mode development)`,
-        });
-      }
+      console.error('Error editing shelf position:', error);
     } finally {
       setIsShelfLoading(false);
     }
   };
-  
-  // Fungsi untuk memulai proses hapus rak/posisi
-  const handleDeleteShelfStart = (shelf: ShelfPosition) => {
-    setSelectedShelfPosition(shelf);
-    setIsDeleteShelfAlertOpen(true);
-  };
-  
-  // Fungsi untuk menyelesaikan hapus rak/posisi
+
   const handleDeleteShelfPosition = async () => {
-    if (!selectedShelfPosition) return;
-    
     try {
       setIsShelfLoading(true);
-      console.log('Menghapus rak/posisi dengan ID:', selectedShelfPosition.id);
-      
-      // Panggil API untuk hapus rak/posisi
-      const response = await axios.delete(`/api/inventory/shelf-positions?id=${selectedShelfPosition.id}`);
-      console.log('Respons API hapus rak/posisi:', response.data);
-      
-      if (response.data.success) {
-        // Update state dengan menghapus item
-        const updatedShelfPositions = shelfPositions.filter(shelf => shelf.id !== selectedShelfPosition.id);
-        console.log('Data rak setelah penghapusan:', updatedShelfPositions);
-        
-        setShelfPositions(updatedShelfPositions);
-        setIsShelfFromMock(response.data.isFromMock || false);
-        setShelfApiMessage(response.data.message || null);
-        
-        setSelectedShelfPosition(null);
-        setIsDeleteShelfAlertOpen(false);
-        
-        toast({
-          title: "Berhasil",
-          description: "Rak/posisi berhasil dihapus",
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: response.data.message || "Gagal menghapus rak/posisi",
-          variant: "destructive"
-        });
-      }
+      await axios.delete(`/api/inventory/shelf-positions?id=${selectedShelfPosition?.id}`);
+      const updatedShelfPositions = shelfPositions.filter(shelf => shelf.id !== selectedShelfPosition?.id);
+      setShelfPositions(updatedShelfPositions);
+      setIsDeleteShelfAlertOpen(false);
     } catch (error) {
       console.error('Error deleting shelf position:', error);
-      toast({
-        title: "Error",
-        description: "Terjadi kesalahan saat menghapus rak/posisi",
-        variant: "destructive"
-      });
-      
-      // Fallback ke cara lama jika API gagal (hanya di mode development)
-      if (process.env.NODE_ENV === 'development') {
-        console.log('Menghapus data rak secara lokal (fallback mode)...');
-        const updatedShelfPositions = shelfPositions.filter(shelf => shelf.id !== selectedShelfPosition.id);
-        console.log('Rak yang dihapus:', selectedShelfPosition.id);
-        console.log('Data rak setelah penghapusan lokal:', updatedShelfPositions);
-        
-        setShelfPositions(updatedShelfPositions);
-        setSelectedShelfPosition(null);
-        setIsDeleteShelfAlertOpen(false);
-        setIsShelfFromMock(true);
-        
-        toast({
-          title: "Info",
-          description: "Data dihapus secara lokal (mode development)",
-        });
-      }
     } finally {
       setIsShelfLoading(false);
     }
   };
-  
-  // Fetch price groups from API
-  const fetchPriceGroups = async () => {
-    console.log('Mencoba mengambil data group harga...');
-    setIsPriceGroupLoading(true);
-    try {
-      // Gunakan AbortController untuk timeout
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
-      const response = await axios.get('/api/inventory/price-groups', {
-        signal: controller.signal
-      });
-      
-      clearTimeout(timeoutId);
-      console.log('Response API group harga:', response.data);
-      
-      if (response.data.success) {
-        console.log('Data group harga berhasil diambil:', response.data.data);
-        setPriceGroups(response.data.data);
-        setIsPriceGroupFromMock(response.data.isFromMock || false);
-        setPriceGroupApiMessage(response.data.message || null);
-      } else {
-        console.warn('API response success=false:', response.data);
-        // Tetap gunakan data mock jika API tidak sukses
-        setIsPriceGroupFromMock(true);
-        setPriceGroupApiMessage('Respons API tidak sukses, menggunakan data sementara');
-      }
-    } catch (error) {
-      console.error('Error fetching price groups:', error);
-      // Data mock tetap digunakan jika terjadi error
-      setIsPriceGroupFromMock(true);
-      setPriceGroupApiMessage('Gagal terhubung ke server, menggunakan data sementara');
-    } finally {
-      setIsPriceGroupLoading(false);
-      console.log('State priceGroups setelah fetch:', priceGroups);
-    }
-  };
-  
-  // Add a new dosage form
+
   const handleAddDosageForm = async () => {
     try {
       setIsDosageFormLoading(true);
       const response = await axios.post('/api/inventory/dosage-forms', newDosageForm);
-      
-      // Add to list and reset form
-      setDosageForms([response.data.data, ...dosageForms]);
-      setNewDosageForm({ id: '', name: '', description: '', productCount: 0 });
-      setIsAddDosageFormDialogOpen(false);
-      
-      toast({
-        title: 'Sukses',
-        description: 'Bentuk sediaan berhasil ditambahkan',
+      setDosageForms([response.data, ...dosageForms]);
+      setNewDosageForm({
+        id: '',
+        name: '',
+        description: '',
+        productCount: 0,
       });
-      
-      // Refresh list
-      fetchDosageForms();
+      setIsAddDosageFormDialogOpen(false);
     } catch (error) {
       console.error('Error adding dosage form:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal menambahkan bentuk sediaan',
-        variant: 'destructive',
-      });
     } finally {
       setIsDosageFormLoading(false);
     }
   };
-  
-  // Update a dosage form
+
   const handleEditDosageForm = async () => {
     try {
       setIsDosageFormLoading(true);
       await axios.put('/api/inventory/dosage-forms', newDosageForm);
-      
-      // Update list and close dialog
       setIsEditDosageFormDialogOpen(false);
-      
-      toast({
-        title: 'Sukses',
-        description: 'Bentuk sediaan berhasil diperbarui',
-      });
-      
-      // Refresh list
-      fetchDosageForms();
     } catch (error) {
-      console.error('Error updating dosage form:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal memperbarui bentuk sediaan',
-        variant: 'destructive',
-      });
+      console.error('Error editing dosage form:', error);
     } finally {
       setIsDosageFormLoading(false);
     }
   };
-  
-  // Delete a dosage form
+
   const handleDeleteDosageForm = async () => {
-    if (!selectedDosageForm) return;
-    
     try {
       setIsDosageFormLoading(true);
-      await axios.delete(`/api/inventory/dosage-forms?id=${selectedDosageForm.id}`);
-      
-      // Update list and close dialog
+      await axios.delete(`/api/inventory/dosage-forms?id=${selectedDosageForm?.id}`);
+      const updatedDosageForms = dosageForms.filter(dosageForm => dosageForm.id !== selectedDosageForm?.id);
+      setDosageForms(updatedDosageForms);
       setIsDeleteDosageFormAlertOpen(false);
-      
-      toast({
-        title: 'Sukses',
-        description: 'Bentuk sediaan berhasil dihapus',
-      });
-      
-      // Refresh list
-      fetchDosageForms();
     } catch (error) {
       console.error('Error deleting dosage form:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal menghapus bentuk sediaan',
-        variant: 'destructive',
-      });
     } finally {
       setIsDosageFormLoading(false);
     }
   };
-  
-  // Start edit dosage form
-  const handleEditDosageFormStart = (dosageForm: DosageForm) => {
-    setNewDosageForm(dosageForm);
-    setIsEditDosageFormDialogOpen(true);
-  };
-  
-  // Start delete dosage form
-  const handleDeleteDosageFormStart = (dosageForm: DosageForm) => {
-    setSelectedDosageForm(dosageForm);
-    setIsDeleteDosageFormAlertOpen(true);
-  };
-  
-  // Add a new price group
+
   const handleAddPriceGroup = async () => {
     try {
       setIsPriceGroupLoading(true);
       const response = await axios.post('/api/inventory/price-groups', newPriceGroup);
-      
-      // Add to list and reset form
-      setPriceGroups([response.data.data, ...priceGroups]);
-      setNewPriceGroup({ id: '', name: '', marginPercentage: 0, description: '', productCount: 0 });
-      setIsAddPriceGroupDialogOpen(false);
-      
-      toast({
-        title: 'Sukses',
-        description: 'Group harga berhasil ditambahkan',
+      setPriceGroups([response.data, ...priceGroups]);
+      setNewPriceGroup({
+        id: '',
+        name: '',
+        marginPercentage: 0,
+        description: '',
+        productCount: 0,
       });
-      
-      // Refresh list
-      fetchPriceGroups();
+      setIsAddPriceGroupDialogOpen(false);
     } catch (error) {
       console.error('Error adding price group:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal menambahkan group harga',
-        variant: 'destructive',
-      });
     } finally {
       setIsPriceGroupLoading(false);
     }
   };
-  
-  // Update a price group
+
   const handleEditPriceGroup = async () => {
     try {
       setIsPriceGroupLoading(true);
       await axios.put('/api/inventory/price-groups', newPriceGroup);
-      
-      // Update list and close dialog
       setIsEditPriceGroupDialogOpen(false);
-      
-      toast({
-        title: 'Sukses',
-        description: 'Group harga berhasil diperbarui',
-      });
-      
-      // Refresh list
-      fetchPriceGroups();
     } catch (error) {
-      console.error('Error updating price group:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal memperbarui group harga',
-        variant: 'destructive',
-      });
+      console.error('Error editing price group:', error);
     } finally {
       setIsPriceGroupLoading(false);
     }
   };
-  
-  // Delete a price group
+
   const handleDeletePriceGroup = async () => {
-    if (!selectedPriceGroup) return;
-    
     try {
       setIsPriceGroupLoading(true);
-      await axios.delete(`/api/inventory/price-groups?id=${selectedPriceGroup.id}`);
-      
-      // Update list and close dialog
+      await axios.delete(`/api/inventory/price-groups?id=${selectedPriceGroup?.id}`);
+      const updatedPriceGroups = priceGroups.filter(priceGroup => priceGroup.id !== selectedPriceGroup?.id);
+      setPriceGroups(updatedPriceGroups);
       setIsDeletePriceGroupAlertOpen(false);
-      
-      toast({
-        title: 'Sukses',
-        description: 'Group harga berhasil dihapus',
-      });
-      
-      // Refresh list
-      fetchPriceGroups();
     } catch (error) {
       console.error('Error deleting price group:', error);
-      toast({
-        title: 'Error',
-        description: 'Gagal menghapus group harga',
-        variant: 'destructive',
-      });
     } finally {
       setIsPriceGroupLoading(false);
     }
   };
-  
-  // Start edit price group
-  const handleEditPriceGroupStart = (priceGroup: PriceGroup) => {
-    setNewPriceGroup(priceGroup);
-    setIsEditPriceGroupDialogOpen(true);
-  };
-  
-  // Start delete price group
-  const handleDeletePriceGroupStart = (priceGroup: PriceGroup) => {
-    setSelectedPriceGroup(priceGroup);
-    setIsDeletePriceGroupAlertOpen(true);
-  };
-  
-  // Fungsi untuk menambah kategori baru
-  const handleAddCategory = () => {
-    if (!newCategory.name.trim()) {
-      toast({
-        title: "Error",
-        description: "Nama kategori tidak boleh kosong",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    const newId = (parseInt(categories[categories.length - 1]?.id || '0') + 1).toString();
-    const categoryToAdd: Category = {
-      id: newId,
-      name: newCategory.name,
-      description: newCategory.description,
-      color: newCategory.color,
-      productCount: 0,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-    
-    setCategories([...categories, categoryToAdd]);
-    setNewCategory({ name: '', description: '', color: 'gray' });
-    setIsAddCategoryDialogOpen(false);
-    
-    toast({
-      title: "Sukses",
-      description: `Kategori ${categoryToAdd.name} berhasil ditambahkan`,
-    });
-  };
-  
-  // Fungsi untuk memulai proses edit kategori
-  const handleEditStart = (category: Category) => {
-    setSelectedCategory(category);
-    setNewCategory({ 
-      name: category.name, 
-      description: category.description || '',
-      color: category.color || 'gray'
-    });
-    setIsEditCategoryDialogOpen(true);
-  };
-  
+
   // Fungsi untuk menyelesaikan edit kategori
   const handleEditCategory = () => {
     if (!selectedCategory) return;
@@ -1032,25 +1301,14 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
     setCategories(updatedCategories);
     setSelectedCategory(null);
     setIsDeleteCategoryAlertOpen(false);
-    
+
     toast({
       title: "Sukses",
       description: `Kategori ${selectedCategory.name} berhasil dihapus`,
     });
   };
-
-  // Data contoh untuk lokasi produk
-  const mockLocations: Location[] = [
-    { id: '1', name: 'Rak A1', description: 'Rak depan kiri', productCount: 25, createdAt: new Date('2025-01-10'), updatedAt: new Date('2025-03-15') },
-    { id: '2', name: 'Rak A2', description: 'Rak depan kanan', productCount: 30, createdAt: new Date('2025-01-15'), updatedAt: new Date('2025-04-10') },
-    { id: '3', name: 'Rak B1', description: 'Rak tengah kiri', productCount: 15, createdAt: new Date('2025-02-05'), updatedAt: new Date('2025-04-15') },
-    { id: '4', name: 'Rak B2', description: 'Rak tengah kanan', productCount: 22, createdAt: new Date('2025-02-10'), updatedAt: new Date('2025-03-20') },
-    { id: '5', name: 'Rak C1', description: 'Rak belakang kiri', productCount: 18, createdAt: new Date('2025-02-12'), updatedAt: new Date('2025-04-05') },
-  ];
-  
   return (
-    <DashboardLayout>
-      <div className="p-6 space-y-6">
+    <div className="space-y-6">
         <Breadcrumbs
           items={[
             { title: 'Dashboard', href: '/dashboard' },
@@ -1091,7 +1349,7 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
             `}>
               <span className="mr-1.5">
                 <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 384 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M336 64h-80c0-35.3-28.7-64-64-64s-64 28.7-64 64H48C21.5 64 0 85.5 0 112v352c0 26.5 21.5 48 48 48h288c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48zm0 160c0 8.8-7.2 16-16 16H80c-8.8 0-16-7.2-16-16V112c0-8.8 7.2-16 16-16h160c8.8 0 16 7.2 16 16v112zm0 160c0 8.8-7.2 16-16 16H80c-8.8 0-16-7.2-16-16v-16c0-8.8 7.2-16 16-16h160c8.8 0 16 7.2 16 16v16zm-160 0c0 8.8-7.2 16-16 16H16C7.16 64 0 71.16 0 80v352c0 8.8 7.16 16 16 16h160c8.8 0 16-7.2 16-16V112c0-8.8-7.2-16-16-16z"></path>
+                  <path d="M336 64h-16c0-35.3-28.7-64-64-64s-64 28.7-64 64H48C21.5 64 0 85.5 0 112v352c0 26.51 21.49 48 48 48h416c26.51 0 48-21.49 48-48V112c0-26.51-21.49-48-48-48zm-6 400H54a6 6 0 0 1-6-6V86a6 6 0 0 1 6-6h404a6 6 0 0 1 6 6v340a6 6 0 0 1-6 6zm-42-92v24c0 6.627-5.373 12-12 12H204c-6.627 0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h200c6.627 0 12 5.373 12 12zm0-96v24c0 6.627-5.373 12-12 12H204c-6.627 0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h200c6.627 0 12 5.373 12 12zm0-96v24c0 6.627-5.373 12-12 12H204c-6.627 0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h200c6.627 0 12 5.373 12 12zm-252 12c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36z"></path>
                 </svg>
               </span>
               <span>Stock Opname</span>
@@ -1102,7 +1360,7 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
             `}>
               <span className="mr-1.5">
                 <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 448 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M0 464c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V192H0v272zm320-196c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H204c-6.6 0-12-5.4-12-12v-40c0-6.6 5.4-12 12-12h200c6.6 0 12 5.4 12 12zm0 128c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H204c-6.6 0-12-5.4-12-12v-40c0-6.6 5.4-12 12-12h200c6.6 0 12 5.4 12 12zm0 96c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H204c-6.6 0-12-5.4-12-12v-40c0-6.6 5.4-12 12-12h200c6.6 0 12 5.4 12 12zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm0-96c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H204c-6.6 0-12-5.4-12-12v-40c0-6.6 5.4-12 12-12h200c6.6 0 12 5.4 12 12zm0-96c0-6.6 5.4-12 12-12h40c6.6 0 12 5.4 12 12v40c0 6.6-5.4 12-12 12H204c-6.6 0-12-5.4-12-12v-40c0-6.6 5.4-12 12-12h200c6.6 0 12 5.4 12 12zm-252 12c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36z"></path>
+                  <path d="M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8V108.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v198.4c0 6.4 6.4 12.8 12.8 12.8zm0-96v24c0 6.627-5.373 12-12 12H204c-6.627 0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h200c6.627 0 12 5.373 12 12zm0-96v24c0 6.627-5.373 12-12 12H204c-6.627 0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h200c6.627 0 12 5.373 12 12zm-252 12c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36z"></path>
                 </svg>
               </span>
               <span>Kadaluarsa</span>
@@ -1168,7 +1426,7 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
               ">
               <span className="mr-1.5">
                 <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 640 512" className="w-4 h-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M624 352h-16V243.9c0-12.7-5.1-24.9-14.1-33.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
+                  <path d="M624 352h-16V243.9c0-12.7-5.1-24.9-14.1-33.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H112C85.5 0 64 21.5 64 48v320c0 26.5 21.5 48 48 48h16c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-32c0-8.8-7.2-16-16-16zM160 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm320 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm80-208H416V144h44.1l99.9 99.9V256z"></path>
                 </svg>
               </span>
               <span>Penerimaan dan Retur</span>
@@ -1204,14 +1462,34 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
           </CardHeader>
           <CardContent className="p-6">
             <Tabs defaultValue="kategori" className="w-full" onValueChange={setActiveTab}>
-              <TabsList className="grid grid-cols-6 mb-6">
+              <TabsList className="grid grid-cols-7 mb-6">
                 <TabsTrigger value="kategori" className="flex items-center gap-2">
                   <FaTags className="w-4 h-4" />
                   <span>Kategori</span>
                 </TabsTrigger>
-                <TabsTrigger value="lokasi" className="flex items-center gap-2">
-                  <FaBuilding className="w-4 h-4" />
-                  <span>Lokasi</span>
+                <TabsTrigger value="gudang" className="flex items-center gap-2">
+                  <FaWarehouse className="w-4 h-4" />
+                  <span>Gudang</span>
+                </TabsTrigger>
+                <TabsTrigger value="rak" className="flex items-center gap-2">
+                  <FaBoxesStacked className="w-4 h-4" />
+                  <span>Rak</span>
+                </TabsTrigger>
+                <TabsTrigger value="tataletak" className="flex items-center gap-2">
+                  <FaBoxes className="w-4 h-4" />
+                  <span>Tata Letak</span>
+                </TabsTrigger>
+                <TabsTrigger value="bentuksediaan" className="flex items-center gap-2">
+                  <FaPills className="w-4 h-4" />
+                  <span>Bentuk Sediaan</span>
+                </TabsTrigger>
+                <TabsTrigger value="groupharga" className="flex items-center gap-2">
+                  <FaMoneyBillWave className="w-4 h-4" />
+                  <span>Group Harga</span>
+                </TabsTrigger>
+                <TabsTrigger value="supplier" className="flex items-center gap-2">
+                  <FaTruck className="w-4 h-4" />
+                  <span>Supplier</span>
                 </TabsTrigger>
                 <TabsTrigger value="tataletak" className="flex items-center gap-2">
                   <FaBoxes className="w-4 h-4" />
@@ -1239,13 +1517,16 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
                 <CategoryManager />
               </TabsContent>
 
-              <TabsContent value="lokasi" className="mt-0">
+              <TabsContent value="gudang" className="mt-0">
                 <div className="flex flex-col space-y-4">
                   <div className="flex justify-between items-center">
-                    <h3 className="text-lg font-medium">Daftar Lokasi Produk</h3>
-                    <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">
+                    <h3 className="text-lg font-medium">Daftar Gudang</h3>
+                    <Button 
+                      className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                      onClick={handleAddWarehouse}
+                    >
                       <FaPlus className="mr-2 h-4 w-4" />
-                      Tambah Lokasi Baru
+                      Tambah Gudang Baru
                     </Button>
                   </div>
                   
@@ -1253,17 +1534,100 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
                     <div className="relative flex-1">
                       <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                       <Input
-                        placeholder="Cari lokasi..."
+                        placeholder="Cari gudang..."
                         className="pl-10 border-red-100 focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
+                        value={warehouseSearchTerm}
+                        onChange={(e) => setWarehouseSearchTerm(e.target.value)}
                       />
                     </div>
                   </div>
+
+                  {/* Daftar Gudang */}
+                  <Card className="border-red-100 shadow-sm overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-red-50 hover:bg-red-100">
+                          <TableHead className="text-gray-700">Kode</TableHead>
+                          <TableHead className="text-gray-700">Nama Gudang</TableHead>
+                          <TableHead className="text-gray-700">Alamat</TableHead>
+                          <TableHead className="text-gray-700 text-center">Kapasitas</TableHead>
+                          <TableHead className="text-gray-700 text-center">Status</TableHead>
+                          <TableHead className="text-gray-700 text-center">Aksi</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {warehouseLoading ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-8">
+                              <div className="flex justify-center">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ) : warehouses.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                              Tidak ada data gudang
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          warehouses
+                            .filter(warehouse => 
+                              warehouse.name.toLowerCase().includes(warehouseSearchTerm.toLowerCase()) ||
+                              warehouse.code.toLowerCase().includes(warehouseSearchTerm.toLowerCase())
+                            )
+                            .map((warehouse) => (
+                              <TableRow key={warehouse.id} className="hover:bg-red-50">
+                                <TableCell className="font-medium">{warehouse.code}</TableCell>
+                                <TableCell>{warehouse.name}</TableCell>
+                                <TableCell className="max-w-xs truncate">{warehouse.address || '-'}</TableCell>
+                                <TableCell className="text-center">
+                                  {warehouse.usedCapacity || 0} / {warehouse.capacity}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <Badge variant={warehouse.isActive ? 'default' : 'secondary'} className={cn(
+                                    warehouse.isActive 
+                                      ? 'bg-green-100 text-green-800 hover:bg-green-200' 
+                                      : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                  )}>
+                                    {warehouse.isActive ? 'Aktif' : 'Nonaktif'}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <div className="flex justify-center space-x-2">
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 border-red-200 hover:bg-red-50 hover:text-red-600 text-gray-600"
+                                      onClick={() => handleEditWarehouse(warehouse)}
+                                    >
+                                      <FaEdit className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 border-red-200 hover:bg-red-50 hover:text-red-600 text-gray-600"
+                                      onClick={() => {
+                                        setSelectedWarehouse(warehouse);
+                                        setIsDeleteWarehouseDialogOpen(true);
+                                      }}
+                                    >
+                                      <FaTrash className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </Card>
                   
                   <Card className="border-red-100 shadow-sm overflow-hidden">
                     <Table>
                       <TableHeader>
                         <TableRow className="bg-red-50 hover:bg-red-100">
-                          <TableHead className="text-gray-700">Nama Lokasi</TableHead>
+                          <TableHead className="text-gray-700">Nama Gudang</TableHead>
                           <TableHead className="text-gray-700">Deskripsi</TableHead>
                           <TableHead className="text-gray-700 text-center">Jumlah Produk</TableHead>
                           <TableHead className="text-gray-700 text-center">Aksi</TableHead>
@@ -1305,6 +1669,177 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
                 </div>
               </TabsContent>
 
+              <TabsContent value="rak" className="mt-0">
+                <div className="flex flex-col space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-medium">Daftar Rak</h3>
+                    <Button 
+                      className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                      onClick={() => {
+                        setSelectedRack(null);
+                        rackForm.reset({
+                          code: '',
+                          name: '',
+                          warehouseId: '',
+                          floor: 1,
+                          capacity: 0,
+                          description: '',
+                          isActive: true
+                        });
+                        setIsRackDialogOpen(true);
+                      }}
+                    >
+                      <FaPlus className="mr-2 h-4 w-4" />
+                      Tambah Rak Baru
+                    </Button>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2 mb-4">
+                    <div className="relative flex-1">
+                      <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                      <Input
+                        placeholder="Cari rak..."
+                        className="pl-10 border-red-100 focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
+                        value={rackSearchTerm}
+                        onChange={(e) => setRackSearchTerm(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Daftar Rak */}
+                  <Card className="border-red-100 shadow-sm overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-red-50 hover:bg-red-100">
+                          <TableHead className="text-gray-700">Kode</TableHead>
+                          <TableHead className="text-gray-700">Nama Rak</TableHead>
+                          <TableHead className="text-gray-700">Gudang</TableHead>
+                          <TableHead className="text-gray-700 text-center">Lantai</TableHead>
+                          <TableHead className="text-gray-700 text-center">Kapasitas</TableHead>
+                          <TableHead className="text-gray-700 text-center">Status</TableHead>
+                          <TableHead className="text-gray-700 text-center">Aksi</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {rackLoading ? (
+                          <TableRow>
+                            <TableCell colSpan={7} className="text-center py-8">
+                              <div className="flex justify-center">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ) : racks.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                              Tidak ada data rak
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          racks
+                            .filter(rack => 
+                              rack.name.toLowerCase().includes(rackSearchTerm.toLowerCase()) ||
+                              rack.code.toLowerCase().includes(rackSearchTerm.toLowerCase()) ||
+                              rack.warehouseName?.toLowerCase().includes(rackSearchTerm.toLowerCase())
+                            )
+                            .map((rack) => (
+                              <TableRow key={rack.id} className="hover:bg-red-50">
+                                <TableCell className="font-medium">{rack.code}</TableCell>
+                                <TableCell>{rack.name}</TableCell>
+                                <TableCell>{rack.warehouseName || '-'}</TableCell>
+                                <TableCell className="text-center">{rack.floor}</TableCell>
+                                <TableCell className="text-center">
+                                  {rack.usedCapacity || 0} / {rack.capacity}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <Badge variant={rack.isActive ? 'default' : 'secondary'} className={cn(
+                                    rack.isActive 
+                                      ? 'bg-green-100 text-green-800 hover:bg-green-200' 
+                                      : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                  )}>
+                                    {rack.isActive ? 'Aktif' : 'Nonaktif'}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <div className="flex justify-center space-x-2">
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 border-red-200 hover:bg-red-50 hover:text-red-600 text-gray-600"
+                                      onClick={() => {
+                                        setSelectedRack(rack);
+                                        rackForm.reset({
+                                          code: rack.code,
+                                          name: rack.name,
+                                          warehouseId: rack.warehouseId,
+                                          floor: rack.floor,
+                                          capacity: rack.capacity,
+                                          description: rack.description || '',
+                                          isActive: rack.isActive
+                                        });
+                                        setIsRackDialogOpen(true);
+                                      }}
+                                    >
+                                      <FaEdit className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 border-red-200 hover:bg-red-50 hover:text-red-600 text-gray-600"
+                                      onClick={() => {
+                                        setSelectedRack(rack);
+                                        setIsDeleteRackDialogOpen(true);
+                                      }}
+                                    >
+                                      <FaTrash className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </Card>
+                  
+                  <Card className="border-red-100 shadow-sm overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-red-50 hover:bg-red-100">
+                          <TableHead className="text-gray-700">Kode Rak</TableHead>
+                          <TableHead className="text-gray-700">Nama Rak</TableHead>
+                          <TableHead className="text-gray-700">Lantai</TableHead>
+                          <TableHead className="text-gray-700 text-center">Kapasitas</TableHead>
+                          <TableHead className="text-gray-700 text-center">Aksi</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow className="hover:bg-red-50">
+                          <TableCell className="font-medium">R001</TableCell>
+                          <TableCell>Rak Obat Ringan</TableCell>
+                          <TableCell>1</TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="secondary" className="bg-red-100 text-red-700 hover:bg-red-200">
+                              50/100
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <div className="flex justify-center space-x-2">
+                              <Button variant="outline" size="sm" className="h-8 border-red-200 hover:bg-red-50 hover:text-red-600 text-gray-600">
+                                <FaEdit className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button variant="outline" size="sm" className="h-8 border-red-200 hover:bg-red-50 hover:text-red-600 text-gray-600">
+                                <FaTrash className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </Card>
+                </div>
+              </TabsContent>
+              
               <TabsContent value="tataletak" className="mt-0">
                 <div className="flex flex-col space-y-4">
                   <div className="flex justify-between items-center">
@@ -1466,104 +2001,12 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
                   </Card>
                 </div>
               </TabsContent>
-
-              <TabsContent value="bentuksediaan" className="mt-0">
-                <ProductFormManager />
-              </TabsContent>
-
-              <TabsContent value="groupharga" className="mt-0">
-                <PriceGroupManager />
-              </TabsContent>
-
-              <TabsContent value="supplier" className="mt-0">
-                <SupplierManager />
-              </TabsContent>
-              
-              <TabsContent value="jenisproduk" className="mt-0">
-                <ProductTypeManager />
-              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
       </div>
       
-      {/* Dialog Tambah Kategori */}
-      <Dialog open={isAddCategoryDialogOpen} onOpenChange={setIsAddCategoryDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Tambah Kategori Baru</DialogTitle>
-            <DialogDescription>
-              Tambahkan kategori produk baru ke dalam sistem inventori.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">Nama Kategori <span className="text-red-500">*</span></Label>
-              <Input 
-                id="name" 
-                value={newCategory.name} 
-                onChange={(e) => setNewCategory({...newCategory, name: e.target.value})} 
-                placeholder="Contoh: Antibiotik"
-                className="border-red-100 focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Deskripsi</Label>
-              <Input 
-                id="description" 
-                value={newCategory.description} 
-                onChange={(e) => setNewCategory({...newCategory, description: e.target.value})} 
-                placeholder="Contoh: Obat untuk melawan infeksi bakteri"
-                className="border-red-100 focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="color">Warna</Label>
-              <div className="flex space-x-4">
-                {['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'gray'].map((color) => (
-                  <div 
-                    key={color}
-                    className={`h-8 w-8 rounded-full cursor-pointer hover:ring-2 hover:ring-offset-2 hover:ring-red-300 ${newCategory.color === color ? 'ring-2 ring-offset-2 ring-red-500' : ''}`}
-                    style={{ backgroundColor: color }}
-                    onClick={() => setNewCategory({...newCategory, color})}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-          <DialogFooter className="sm:justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setIsAddCategoryDialogOpen(false);
-                setNewCategory({ name: '', description: '', color: 'gray' });
-              }}
-              className="text-gray-700 border-red-100 hover:bg-red-50"
-            >
-              <FaTimes className="mr-2 h-4 w-4" /> Batal
-            </Button>
-            <Button
-              type="button"
-              onClick={handleAddCategory}
-              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
-            >
-              <FaCheck className="mr-2 h-4 w-4" /> Simpan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Dialog Edit Kategori */}
-      <Dialog open={isEditCategoryDialogOpen} onOpenChange={setIsEditCategoryDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Kategori</DialogTitle>
-            <DialogDescription>
-              Ubah informasi kategori produk.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label htmlFor="edit-name">Nama Kategori <span className="text-red-500">*</span></Label>
               <Input 
@@ -1859,8 +2302,357 @@ const MasterInventoryPage: NextPage<MasterCategoryProps> = () => {
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </DashboardLayout>
+        
+        {/* Dialog Form Gudang */}
+      <Dialog open={isWarehouseDialogOpen} onOpenChange={setIsWarehouseDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{selectedWarehouse ? 'Edit Gudang' : 'Tambah Gudang Baru'}</DialogTitle>
+            <DialogDescription>
+              {selectedWarehouse 
+                ? 'Perbarui informasi gudang' 
+                : 'Tambahkan gudang baru ke dalam sistem'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={warehouseForm.handleSubmit(handleSaveWarehouse)} className="space-y-4">
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="code" className="text-right">
+                  Kode <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="code"
+                  className="col-span-3"
+                  {...warehouseForm.register('code')}
+                />
+                {warehouseForm.formState.errors.code && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {warehouseForm.formState.errors.code.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="name" className="text-right">
+                  Nama <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="name"
+                  className="col-span-3"
+                  {...warehouseForm.register('name')}
+                />
+                {warehouseForm.formState.errors.name && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {warehouseForm.formState.errors.name.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="capacity" className="text-right">
+                  Kapasitas <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="capacity"
+                  type="number"
+                  className="col-span-3"
+                  {...warehouseForm.register('capacity', { valueAsNumber: true })}
+                />
+                {warehouseForm.formState.errors.capacity && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {warehouseForm.formState.errors.capacity.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="address" className="text-right">
+                  Alamat
+                </Label>
+                <Textarea
+                  id="address"
+                  className="col-span-3"
+                  {...warehouseForm.register('address')}
+                />
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="phone" className="text-right">
+                  Telepon
+                </Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  className="col-span-3"
+                  {...warehouseForm.register('phone')}
+                />
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="email" className="text-right">
+                  Email
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  className="col-span-3"
+                  {...warehouseForm.register('email')}
+                />
+                {warehouseForm.formState.errors.email && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {warehouseForm.formState.errors.email.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="isActive" className="text-right">
+                  Status
+                </Label>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="isActive"
+                    className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                    {...warehouseForm.register('isActive')}
+                  />
+                  <Label htmlFor="isActive" className="text-sm font-medium">
+                    Aktif
+                  </Label>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => setIsWarehouseDialogOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={warehouseLoading}>
+                {warehouseLoading ? (
+                  <>
+                    <Loader className="mr-2 h-4 w-4 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : 'Simpan'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Form Rak */}
+      <Dialog open={isRackDialogOpen} onOpenChange={setIsRackDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{selectedRack ? 'Edit Rak' : 'Tambah Rak Baru'}</DialogTitle>
+            <DialogDescription>
+              {selectedRack 
+                ? 'Perbarui informasi rak' 
+                : 'Tambahkan rak baru ke dalam sistem'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveRack} className="space-y-4">
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="rackCode" className="text-right">
+                  Kode <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="rackCode"
+                  className="col-span-3"
+                  {...rackForm.register('code')}
+                />
+                {rackForm.formState.errors.code && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {rackForm.formState.errors.code.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="rackName" className="text-right">
+                  Nama <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="rackName"
+                  className="col-span-3"
+                  {...rackForm.register('name')}
+                />
+                {rackForm.formState.errors.name && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {rackForm.formState.errors.name.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="warehouseId" className="text-right">
+                  Gudang <span className="text-red-500">*</span>
+                </Label>
+                <Select
+                  onValueChange={(value) => rackForm.setValue('warehouseId', value)}
+                  defaultValue={rackForm.getValues('warehouseId')}
+                >
+                  <SelectTrigger className="col-span-3">
+                    <SelectValue placeholder="Pilih Gudang" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {warehouses.map((warehouse) => (
+                      <SelectItem key={warehouse.id} value={warehouse.id}>
+                        {warehouse.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {rackForm.formState.errors.warehouseId && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {rackForm.formState.errors.warehouseId.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="floor" className="text-right">
+                  Lantai <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="floor"
+                  type="number"
+                  min={1}
+                  className="col-span-3"
+                  {...rackForm.register('floor', { valueAsNumber: true })}
+                />
+                {rackForm.formState.errors.floor && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {rackForm.formState.errors.floor.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="rackCapacity" className="text-right">
+                  Kapasitas <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="rackCapacity"
+                  type="number"
+                  min={1}
+                  className="col-span-3"
+                  {...rackForm.register('capacity', { valueAsNumber: true })}
+                />
+                {rackForm.formState.errors.capacity && (
+                  <p className="col-span-4 text-right text-sm text-red-500">
+                    {rackForm.formState.errors.capacity.message}
+                  </p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="rackDescription" className="text-right">
+                  Deskripsi
+                </Label>
+                <Textarea
+                  id="rackDescription"
+                  className="col-span-3"
+                  {...rackForm.register('description')}
+                />
+              </div>
+              
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="rackIsActive" className="text-right">
+                  Status
+                </Label>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="rackIsActive"
+                    className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                    {...rackForm.register('isActive')}
+                  />
+                  <Label htmlFor="rackIsActive" className="text-sm font-medium">
+                    Aktif
+                  </Label>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => setIsRackDialogOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={rackLoading}>
+                {rackLoading ? (
+                  <>
+                    <Loader className="mr-2 h-4 w-4 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : 'Simpan'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Konfirmasi Hapus Gudang */}
+      <AlertDialog open={isDeleteWarehouseDialogOpen} onOpenChange={setIsDeleteWarehouseDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apakah Anda yakin?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan menghapus gudang <span className="font-semibold">{selectedWarehouse?.name}</span>. 
+              Data yang sudah dihapus tidak dapat dikembalikan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteWarehouse}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog Konfirmasi Hapus Rak */}
+      <AlertDialog open={isDeleteRackDialogOpen} onOpenChange={setIsDeleteRackDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apakah Anda yakin?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan menghapus rak <span className="font-semibold">{selectedRack?.name}</span>. 
+              Data yang sudah dihapus tidak dapat dikembalikan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteRack}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 };
 
-export default MasterInventoryPage;
+// Add getLayout function
+const PageWithLayout = MasterInventoryPage as NextPage & {
+  getLayout: (page: ReactElement) => ReactNode;
+};
+
+PageWithLayout.getLayout = function getLayout(page: ReactElement) {
+  return <DashboardLayout>{page}</DashboardLayout>;
+};
+
+export default PageWithLayout;

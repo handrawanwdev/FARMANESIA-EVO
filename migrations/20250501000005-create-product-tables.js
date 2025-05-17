@@ -42,6 +42,48 @@ module.exports = {
         type: Sequelize.BOOLEAN,
         defaultValue: true
       },
+      categoryColor: {
+        type: Sequelize.STRING,
+        allowNull: true
+      },
+      location: {
+        type: Sequelize.STRING,
+        allowNull: true
+      },
+      expiry: {
+        type: Sequelize.DATE,
+        allowNull: true
+      },
+      supplier: {
+        type: Sequelize.STRING,
+        allowNull: true
+      },
+      supplierId: {
+        type: Sequelize.UUID,
+        allowNull: true
+      },
+      reorderPoint: {
+        type: Sequelize.INTEGER,
+        allowNull: true,
+        defaultValue: 0
+      },
+      isToling: {
+        type: Sequelize.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+      },
+      composition: {
+        type: Sequelize.TEXT,
+        allowNull: true
+      },
+      tenantId: {
+        type: Sequelize.UUID,
+        allowNull: true
+      },
+      deletedAt: {
+        type: Sequelize.DATE,
+        allowNull: true
+      },
       createdAt: {
         type: Sequelize.DATE,
         allowNull: false,
@@ -63,6 +105,9 @@ module.exports = {
         sku: { [Sequelize.Op.ne]: null }
       }
     });
+    await queryInterface.addIndex('products', ['supplierId']);
+    await queryInterface.addIndex('products', ['tenantId']);
+    await queryInterface.addIndex('products', ['isToling']);
 
     // 2. Create Transactions table
     await queryInterface.createTable('transactions', {

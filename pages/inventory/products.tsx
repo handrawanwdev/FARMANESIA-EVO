@@ -134,18 +134,20 @@ const ProductsPage: NextPage = () => {
     try {
       // Gunakan AbortController untuk timeout
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // Increased timeout to 10s
       
       const response = await axios.get('/api/inventory/products/toling', {
         signal: controller.signal,
         params: {
           // Parameter filter yang mungkin diperlukan
-          limit: 100,
+          limit: 50, // Reduced limit to improve performance
           page: 1,
           sortBy: 'name',
           sortOrder: 'ASC',
           lowStock: false
-        }
+        },
+        // Add request timeout
+        timeout: 10000
       });
       
       clearTimeout(timeoutId);
@@ -161,10 +163,72 @@ const ProductsPage: NextPage = () => {
         // Fallback ke data mock jika API tidak sukses
         fallbackToMockTolingData('Respons API tidak sukses, menggunakan data sementara');
       }
-    } catch (error) {
-      console.error('Error fetching toling products:', error);
-      // Fallback ke data mock jika terjadi error
-      fallbackToMockTolingData('Gagal terhubung ke server, menggunakan data sementara');
+    } catch (error: any) {
+      console.error('Gagal mengambil data produk toling:', error);
+      
+      // Handle specific error cases
+      let errorMessage = 'Gagal memuat data produk. ';
+      
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        errorMessage += 'Waktu tunggu permintaan habis. Silakan coba lagi nanti.';
+      } else if (error.response) {
+        // The request was made and the server responded with a status code
+        // that falls out of the range of 2xx
+        console.error('Server responded with error status:', error.response.status);
+        console.error('Error details:', error.response.data);
+        
+        if (error.response.status === 401) {
+          errorMessage = 'Anda tidak memiliki izin untuk mengakses data ini. Silakan login kembali.';
+        } else if (error.response.status === 403) {
+          errorMessage = 'Akses ditolak. Anda tidak memiliki izin untuk melihat data ini.';
+        } else if (error.response.status === 404) {
+          errorMessage = 'Endpoint tidak ditemukan. Silakan hubungi administrator.';
+        } else if (error.response.status === 500) {
+          errorMessage = 'Terjadi kesalahan server. Silakan coba lagi nanti atau hubungi tim dukungan.';
+        } else {
+          errorMessage += `Kesalahan server (${error.response.status}).`;
+        }
+      } else if (error.request) {
+        // The request was made but no response was received
+        console.error('No response received:', error.request);
+        errorMessage += 'Tidak ada respons dari server. Periksa koneksi internet Anda.';
+      } else {
+        // Something happened in setting up the request that triggered an Error
+        console.error('Error setting up request:', error.message);
+        errorMessage += `Kesalahan: ${error.message}`;
+      }
+      
+      setTolingApiMessage(errorMessage);
+      setTolingIsFromMock(true);
+      
+      // Fallback to mock data
+      setTolingProducts([
+        // Sample mock data
+        {
+          id: 'mock-1',
+          name: 'Contoh Produk Toling 1',
+          sku: 'TOL-001',
+          stock: 10,
+          price: 50000,
+          isToling: true
+        },
+        {
+          id: 'mock-2',
+          name: 'Contoh Produk Toling 2',
+          sku: 'TOL-002',
+          stock: 5,
+          price: 75000,
+          isToling: true
+        }
+      ]);
+      
+      // Show error toast to user
+      toast({
+        title: 'Gagal Memuat Data',
+        description: errorMessage,
+        variant: 'destructive',
+        duration: 5000
+      });
     } finally {
       setTolingLoading(false);
       console.log('State tolingProducts setelah fetch:', tolingProducts);
