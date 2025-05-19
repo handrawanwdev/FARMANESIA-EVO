@@ -32,7 +32,7 @@ export default function PartnerLoginPage() {
   });
   const [error, setError] = useState("");
 
-  const handleInputChange = (e) => {
+  const handleInputChange = (e: any) => {
     const { name, value, checked, type } = e.target;
     setFormData({
       ...formData,
@@ -42,7 +42,7 @@ export default function PartnerLoginPage() {
     if (error) setError("");
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: any) => {
     e.preventDefault();
     setError("");
 
@@ -52,7 +52,7 @@ export default function PartnerLoginPage() {
       if (success) {
         router.push('/dashboard');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Login error:", error);
       setError(error.message || "Login gagal, silakan coba lagi");
     }
@@ -197,7 +197,7 @@ export default function PartnerLoginPage() {
                     id="rememberMe"
                     name="rememberMe"
                     checked={formData.rememberMe}
-                    onCheckedChange={(checked) => 
+                    onCheckedChange={(checked: boolean) => 
                       setFormData({...formData, rememberMe: checked})
                     }
                   />

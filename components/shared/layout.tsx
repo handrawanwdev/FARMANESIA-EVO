@@ -54,7 +54,7 @@ const Layout: React.FC<LayoutProps> = ({ children, pageHeader }) => {
             {pageHeader}
           </div>
         )}
-        <main className="flex-1 overflow-auto bg-gray-50 p-4 w-full">
+        <main className="flex-1 overflow-auto bg-gray-50 w-full">  {/* flex-1 overflow-auto bg-gray-50 p-4 w-full */}
           {children}
         </main>
         {showFooter && <Footer themeColor="gray" />}

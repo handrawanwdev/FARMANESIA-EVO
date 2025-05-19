@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import AdminLayout from '@/modules/partner-admin/components/layout/AdminLayout';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
-import { 
-  FaUsers, 
-  FaStore, 
-  FaCreditCard, 
-  FaServer, 
-  FaBell, 
+import {
+  FaUsers,
+  FaStore,
+  FaCreditCard,
+  FaServer,
+  FaBell,
   FaExclamationCircle,
   FaCheckCircle,
   FaClock,
@@ -48,14 +48,15 @@ import {
   FaTachometerAlt,
   FaCloudUploadAlt,
   FaUserLock,
-  FaRocket
+  FaRocket,
+  FaSpinner
 } from 'react-icons/fa';
-import { 
-  MdInventory, 
-  MdLocalPharmacy, 
-  MdAttachMoney, 
-  MdShoppingCart, 
-  MdSettings, 
+import {
+  MdInventory,
+  MdLocalPharmacy,
+  MdAttachMoney,
+  MdShoppingCart,
+  MdSettings,
   MdAnalytics,
   MdSecurity,
   MdStorage,
@@ -117,7 +118,7 @@ interface SubscriptionPackage {
 function PartnerAdminSettings() {
   const { data: session } = useSession();
   const [isLoading, setIsLoading] = useState(true);
-  
+
   // State for module management
   const [availableModules, setAvailableModules] = useState<Module[]>([]);
   const [customizationOptions, setCustomizationOptions] = useState<CustomizationOption[]>([]);
@@ -125,38 +126,38 @@ function PartnerAdminSettings() {
   const [selectedPackage, setSelectedPackage] = useState('pro');
   const [editingPackage, setEditingPackage] = useState(false);
   const [editPackageData, setEditPackageData] = useState<SubscriptionPackage | null>(null);
-  
+
   // State for advanced configuration
   const [featureLimits, setFeatureLimits] = useState<FeatureLimit[]>(defaultFeatureLimits);
   const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>(defaultApiEndpoints);
   const [moduleIntegrations, setModuleIntegrations] = useState<ModuleIntegration[]>(defaultModuleIntegrations);
   const [featureConfigs, setFeatureConfigs] = useState<FeatureConfig[]>(defaultFeatureConfigs);
   const [rolePermissions, setRolePermissions] = useState<RolePermission[]>(defaultRolePermissions);
-  
+
   // Navigation state
   const [activeTab, setActiveTab] = useState('packages');
   const [editingFeatureConfig, setEditingFeatureConfig] = useState<string | null>(null);
   const [editingLimit, setEditingLimit] = useState<string | null>(null);
   const [editingApiEndpoint, setEditingApiEndpoint] = useState<string | null>(null);
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
-  
+
   // Utility functions for formatting and display
   const formatLimitValue = (value: number | boolean | string, unit?: string): React.ReactNode => {
     if (value === true) return 'Ya';
     if (value === false) return 'Tidak';
     if (value === -1) return 'Unlimited';
     if (value === 0) return 'Tidak Tersedia';
-    
+
     // Ensure value is treated as number for numeric operations
     const numValue = typeof value === 'number' ? value : 0;
-    
+
     if (unit === 'bytes') {
       if (numValue >= 1073741824) return `${(numValue / 1073741824).toFixed(1)} GB`;
       if (numValue >= 1048576) return `${(numValue / 1048576).toFixed(1)} MB`;
       if (numValue >= 1024) return `${(numValue / 1024).toFixed(1)} KB`;
       return `${numValue} B`;
     }
-    
+
     if (unit === 'currency' && typeof value === 'number') {
       return `Rp ${value.toLocaleString('id-ID')}`;
     }
@@ -170,96 +171,96 @@ function PartnerAdminSettings() {
     setIsLoading(true);
     setTimeout(() => {
       setAvailableModules([
-        { 
-          id: 'inventory', 
-          name: 'Manajemen Inventaris', 
+        {
+          id: 'inventory',
+          name: 'Manajemen Inventaris',
           description: 'Manajemen stok obat dan produk dengan fitur peringatan stok minimum dan expired date',
           icon: <MdInventory />,
           active: true,
           defaultIn: ['basic', 'pro', 'premium', 'enterprise']
         },
-        { 
-          id: 'pos', 
-          name: 'Kasir / Point of Sale', 
+        {
+          id: 'pos',
+          name: 'Kasir / Point of Sale',
           description: 'Transaksi penjualan dengan dukungan e-resep, antrian, dan pembayaran digital',
           icon: <MdShoppingCart />,
           active: true,
           defaultIn: ['basic', 'pro', 'premium', 'enterprise']
         },
-        { 
-          id: 'finance', 
-          name: 'Keuangan', 
+        {
+          id: 'finance',
+          name: 'Keuangan',
           description: 'Manajemen keuangan lengkap dengan laporan laba rugi dan arus kas',
           icon: <MdAttachMoney />,
           active: true,
           defaultIn: ['pro', 'premium', 'enterprise']
         },
-        { 
-          id: 'finance-basic', 
-          name: 'Keuangan Dasar', 
+        {
+          id: 'finance-basic',
+          name: 'Keuangan Dasar',
           description: 'Fitur keuangan dasar dengan pencatatan pendapatan dan pengeluaran',
           icon: <MdAttachMoney />,
           active: true,
           defaultIn: ['basic']
         },
-        { 
-          id: 'purchasing', 
-          name: 'Pembelian & Procurement', 
+        {
+          id: 'purchasing',
+          name: 'Pembelian & Procurement',
           description: 'Manajemen pembelian, PO, dan procurement terintegrasi dengan inventaris',
           icon: <FaStore />,
           active: true,
           defaultIn: ['pro', 'premium', 'enterprise']
         },
-        { 
-          id: 'analytics', 
-          name: 'Analytics & Reporting', 
+        {
+          id: 'analytics',
+          name: 'Analytics & Reporting',
           description: 'Dashboard analitik bisnis, laporan penjualan, dan prediksi',
           icon: <MdAnalytics />,
           active: true,
           defaultIn: ['premium', 'enterprise']
         },
-        { 
-          id: 'crm', 
-          name: 'Customer Relationship', 
+        {
+          id: 'crm',
+          name: 'Customer Relationship',
           description: 'Manajemen pelanggan, program loyalitas, dan riwayat pembelian',
           icon: <FaUsers />,
           active: true,
           defaultIn: ['premium', 'enterprise']
         },
-        { 
-          id: 'multi-branches', 
-          name: 'Multi Cabang', 
+        {
+          id: 'multi-branches',
+          name: 'Multi Cabang',
           description: 'Dukungan untuk mengelola beberapa cabang apotek secara terpusat',
           icon: <FaStore />,
           active: true,
           defaultIn: ['enterprise']
         },
-        { 
-          id: 'telemedicine', 
-          name: 'Telemedicine', 
+        {
+          id: 'telemedicine',
+          name: 'Telemedicine',
           description: 'Konsultasi online, e-prescribing, dan integrasi dengan platform kesehatan',
           icon: <FaDesktop />,
           active: true,
           defaultIn: ['enterprise']
         },
-        { 
-          id: 'api', 
-          name: 'API Integration', 
+        {
+          id: 'api',
+          name: 'API Integration',
           description: 'API dan webhook untuk integrasi dengan sistem eksternal',
           icon: <FaCog />,
           active: true,
           defaultIn: ['enterprise']
         },
-        { 
-          id: 'mobile-app', 
-          name: 'Mobile App', 
+        {
+          id: 'mobile-app',
+          name: 'Mobile App',
           description: 'Aplikasi mobile custom untuk pelanggan apotek (Android & iOS)',
           icon: <FaMobile />,
           active: false,
           defaultIn: []
         }
       ]);
-      
+
       setCustomizationOptions([
         {
           id: 'branding',
@@ -326,7 +327,7 @@ function PartnerAdminSettings() {
           ]
         }
       ]);
-      
+
       setSubscriptionPackages([
         {
           id: 'basic',
@@ -404,11 +405,11 @@ function PartnerAdminSettings() {
           popular: false
         }
       ]);
-      
+
       setIsLoading(false);
     }, 1000);
   }, []);
-  
+
   // Format currency
   const formatRupiah = (amount: number): string => {
     return new Intl.NumberFormat('id-ID', {
@@ -419,7 +420,8 @@ function PartnerAdminSettings() {
   };
 
   // Module Card Component
-    
+
+  const ModuleCard = ({ isAvailable, module }: any) => {
     return (
       <div className={`p-4 border rounded-lg ${isAvailable ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'}`}>
         <div className="flex justify-between items-start">
@@ -433,9 +435,9 @@ function PartnerAdminSettings() {
     );
   };
 
-  const CustomizationCard: React.FC<{option: CustomizationOption}> = ({ option }) => {
+  const CustomizationCard: React.FC<{ option: CustomizationOption, selectedPackage: any }> = ({ option, selectedPackage }) => {
     const isAvailable = option.availableIn.includes(selectedPackage as 'basic' | 'pro' | 'premium' | 'enterprise');
-    
+
     return (
       <div className={`p-4 border rounded-lg ${isAvailable ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'}`}>
         <div className="flex justify-between items-start">
@@ -449,9 +451,9 @@ function PartnerAdminSettings() {
     );
   };
 
-  const PackageCard: React.FC<{pkg: SubscriptionPackage}> = ({ pkg }) => {
+  const PackageCard: React.FC<{ pkg: SubscriptionPackage }> = ({ pkg }) => {
     const isSelected = selectedPackage === pkg.id;
-    
+
     return (
       <div className={`bg-white rounded-lg overflow-hidden border ${isSelected ? 'border-red-300 ring-2 ring-red-300' : 'border-gray-200'}`}>
         <div className={`p-4 bg-gradient-to-r ${pkg.color} text-white`}>
@@ -466,7 +468,7 @@ function PartnerAdminSettings() {
           <p className="text-white text-opacity-90 text-sm mt-1">{pkg.description}</p>
           <p className="text-2xl font-bold mt-2">{formatRupiah(pkg.price)}<span className="text-sm font-normal">/bulan</span></p>
         </div>
-        
+
         <div className="p-4">
           <ul className="space-y-2">
             {pkg.features.map((feature, index) => (
@@ -477,20 +479,19 @@ function PartnerAdminSettings() {
             ))}
           </ul>
         </div>
-        
+
         <div className="p-4 bg-gray-50 border-t border-gray-200 flex items-center gap-2">
           <button
             onClick={() => setSelectedPackage(pkg.id)}
-            className={`flex-1 py-2 rounded-md text-sm font-medium ${
-              isSelected 
-                ? 'bg-gray-100 text-gray-700' 
-                : 'bg-gradient-to-r from-red-600 to-orange-500 text-white hover:from-red-700 hover:to-orange-600'
-            }`}
+            className={`flex-1 py-2 rounded-md text-sm font-medium ${isSelected
+              ? 'bg-gray-100 text-gray-700'
+              : 'bg-gradient-to-r from-red-600 to-orange-500 text-white hover:from-red-700 hover:to-orange-600'
+              }`}
           >
             {isSelected ? 'Terpilih' : 'Pilih Paket'}
           </button>
           {!editingPackage && (
-            <button 
+            <button
               onClick={() => handleEditPackage(pkg)}
               className="p-2 border border-gray-300 rounded-md hover:bg-gray-50"
             >
@@ -509,14 +510,14 @@ function PartnerAdminSettings() {
 
   const handleSavePackage = () => {
     if (!editPackageData) return;
-    
+
     // In a real implementation, this would update the package in the database
     setSubscriptionPackages(
-      subscriptionPackages.map(pkg => 
+      subscriptionPackages.map(pkg =>
         pkg.id === editPackageData.id ? editPackageData : pkg
       )
     );
-    
+
     setEditingPackage(false);
     setEditPackageData(null);
   };
@@ -526,76 +527,69 @@ function PartnerAdminSettings() {
     setEditPackageData(null);
   };
 
-  const TabNavigation = () => (
+  const TabNavigation = ({ activeTab, setActiveTab }: any) => (
     <div className="mb-6 overflow-x-auto">
       <div className="flex space-x-1 bg-white rounded-lg shadow-sm border border-red-100 p-1">
         <button
           onClick={() => setActiveTab('packages')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'packages'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'packages'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaCubes className="inline-block mr-2" /> Paket Subscription
         </button>
         <button
           onClick={() => setActiveTab('modules')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'modules'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'modules'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaPuzzlePiece className="inline-block mr-2" /> Modul & Services
         </button>
         <button
           onClick={() => setActiveTab('customization')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'customization'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'customization'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaCog className="inline-block mr-2" /> Opsi Kustomisasi
         </button>
         <button
           onClick={() => setActiveTab('limits')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'limits'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'limits'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaSlidersH className="inline-block mr-2" /> Batasan Akses & Penggunaan
         </button>
         <button
           onClick={() => setActiveTab('integrations')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'integrations'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'integrations'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaShareAlt className="inline-block mr-2" /> Integrasi System
         </button>
         <button
           onClick={() => setActiveTab('api')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'api'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'api'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaCode className="inline-block mr-2" /> API Endpoints
         </button>
         <button
           onClick={() => setActiveTab('permissions')}
-          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-            activeTab === 'permissions'
-              ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
-              : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
-          }`}
+          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${activeTab === 'permissions'
+            ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white'
+            : 'text-gray-700 hover:bg-red-50 hover:text-red-600'
+            }`}
         >
           <FaUserLock className="inline-block mr-2" /> Otorisasi User
         </button>
@@ -603,7 +597,7 @@ function PartnerAdminSettings() {
     </div>
   );
 
-  const FeatureLimitsTable = () => (
+  const FeatureLimitsTable = ({ showAdvancedOptions, setShowAdvancedOptions, featureLimits, setEditingLimit }: any) => (
     <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-lg font-semibold flex items-center">
@@ -632,7 +626,7 @@ function PartnerAdminSettings() {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {featureLimits.map((limit) => (
+            {featureLimits.map((limit: any) => (
               <tr key={limit.id} className="hover:bg-red-50">
                 <td className="px-4 py-3">
                   <div className="font-medium text-gray-900">{limit.name}</div>
@@ -668,7 +662,7 @@ function PartnerAdminSettings() {
     </div>
   );
 
-  const ApiEndpointsTable = () => (
+  const ApiEndpointsTable = ({ apiEndpoints }: any) => (
     <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-lg font-semibold flex items-center">
@@ -688,7 +682,7 @@ function PartnerAdminSettings() {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {apiEndpoints.map((endpoint) => (
+            {apiEndpoints.map((endpoint: any) => (
               <tr key={endpoint.id} className="hover:bg-red-50">
                 <td className="px-4 py-3">
                   <div className="font-medium text-gray-900">{endpoint.name}</div>
@@ -697,14 +691,13 @@ function PartnerAdminSettings() {
                 <td className="px-4 py-3 text-sm font-mono">{endpoint.path}</td>
                 <td className="px-4 py-3">
                   <div className="flex space-x-1">
-                    {endpoint.methods.map((method) => (
+                    {endpoint.methods.map((method: any) => (
                       <span key={method} className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
-                        ${
-                          method === 'GET' ? 'bg-blue-100 text-blue-800' :
+                        ${method === 'GET' ? 'bg-blue-100 text-blue-800' :
                           method === 'POST' ? 'bg-green-100 text-green-800' :
-                          method === 'PUT' ? 'bg-yellow-100 text-yellow-800' :
-                          method === 'DELETE' ? 'bg-red-100 text-red-800' :
-                          'bg-purple-100 text-purple-800'
+                            method === 'PUT' ? 'bg-yellow-100 text-yellow-800' :
+                              method === 'DELETE' ? 'bg-red-100 text-red-800' :
+                                'bg-purple-100 text-purple-800'
                         }
                       `}>
                         {method}
@@ -714,7 +707,7 @@ function PartnerAdminSettings() {
                 </td>
                 <td className="px-4 py-3 text-center">
                   <div className="flex flex-wrap justify-center gap-1">
-                    {endpoint.availableIn.map((plan) => (
+                    {endpoint.availableIn.map((plan: any) => (
                       <span key={plan} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">
                         {plan.charAt(0).toUpperCase() + plan.slice(1)}
                       </span>
@@ -723,7 +716,7 @@ function PartnerAdminSettings() {
                 </td>
                 <td className="px-4 py-3 text-center">
                   <div className="space-y-1">
-                    {Object.entries(endpoint.rateLimit)
+                    {Object.entries(endpoint.rateLimit as Record<string, number>)
                       .filter(([plan, limit]) => limit > 0)
                       .map(([plan, limit]) => (
                         <div key={plan} className="text-xs">
@@ -740,7 +733,7 @@ function PartnerAdminSettings() {
     </div>
   );
 
-  const ModuleIntegrationsTable = () => (
+  const ModuleIntegrationsTable = ({ moduleIntegrations }: any) => (
     <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-lg font-semibold flex items-center">
@@ -749,7 +742,7 @@ function PartnerAdminSettings() {
         </h2>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {moduleIntegrations.map((integration) => (
+        {moduleIntegrations.map((integration: any) => (
           <div key={integration.id} className="bg-white rounded-lg shadow-sm border border-red-100 overflow-hidden">
             <div className="px-4 py-3 bg-gradient-to-r from-red-600 to-orange-500 text-white">
               <h3 className="font-bold flex items-center">
@@ -758,12 +751,12 @@ function PartnerAdminSettings() {
             </div>
             <div className="p-4">
               <p className="text-sm text-gray-600 mb-3">{integration.description}</p>
-              
+
               {integration.dependentModules && integration.dependentModules.length > 0 && (
                 <div className="mb-3">
                   <h4 className="text-xs font-semibold text-gray-500 uppercase mb-1">Modul Terkait:</h4>
                   <div className="flex flex-wrap gap-1">
-                    {integration.dependentModules.map((module) => (
+                    {integration.dependentModules.map((module: any) => (
                       <span key={module} className="px-2 py-1 rounded-full text-xs bg-red-50 text-red-700">
                         {module.charAt(0).toUpperCase() + module.slice(1)}
                       </span>
@@ -771,22 +764,22 @@ function PartnerAdminSettings() {
                   </div>
                 </div>
               )}
-              
+
               <div className="mb-3">
                 <h4 className="text-xs font-semibold text-gray-500 uppercase mb-1">Tersedia di Paket:</h4>
                 <div className="flex flex-wrap gap-1">
-                  {integration.availableIn.map((plan) => (
+                  {integration.availableIn.map((plan: any) => (
                     <span key={plan} className="px-2 py-1 rounded-full text-xs bg-red-100 text-red-700">
                       {plan.charAt(0).toUpperCase() + plan.slice(1)}
                     </span>
                   ))}
                 </div>
               </div>
-              
+
               <div>
                 <h4 className="text-xs font-semibold text-gray-500 uppercase mb-1">Izin yang Diperlukan:</h4>
                 <div className="flex flex-wrap gap-1">
-                  {integration.permissions.map((permission) => (
+                  {integration.permissions.map((permission: any) => (
                     <span key={permission} className="px-2 py-1 rounded-full text-xs bg-gray-100 text-gray-700">
                       {permission}
                     </span>
@@ -800,7 +793,7 @@ function PartnerAdminSettings() {
     </div>
   );
 
-  const RolePermissionsTable = () => (
+  const RolePermissionsTable = ({ rolePermissions }: any) => (
     <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-lg font-semibold flex items-center">
@@ -819,7 +812,7 @@ function PartnerAdminSettings() {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {rolePermissions.map((permission) => (
+            {rolePermissions.map((permission: any) => (
               <tr key={permission.id} className="hover:bg-red-50">
                 <td className="px-4 py-3 font-mono text-sm">{permission.id}</td>
                 <td className="px-4 py-3">
@@ -830,7 +823,7 @@ function PartnerAdminSettings() {
                 <td className="px-4 py-3 text-sm">{permission.description}</td>
                 <td className="px-4 py-3 text-center">
                   <div className="flex flex-wrap justify-center gap-1">
-                    {permission.availableIn.map((plan) => (
+                    {permission.availableIn.map((plan: any) => (
                       <span key={plan} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">
                         {plan.charAt(0).toUpperCase() + plan.slice(1)}
                       </span>
@@ -845,7 +838,7 @@ function PartnerAdminSettings() {
     </div>
   );
 
-  const FeatureConfigurationList = () => (
+  const FeatureConfigurationList = ({ featureConfigs, editingFeatureConfig, setEditingFeatureConfig }: any) => (
     <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-lg font-semibold flex items-center">
@@ -854,7 +847,7 @@ function PartnerAdminSettings() {
         </h2>
       </div>
       <div className="space-y-4">
-        {featureConfigs.map((config) => (
+        {featureConfigs.map((config: any) => (
           <div key={config.id} className="border border-red-100 rounded-lg overflow-hidden">
             <div className="bg-red-50 px-4 py-3 flex justify-between items-center">
               <div>
@@ -873,11 +866,11 @@ function PartnerAdminSettings() {
                 </button>
               </div>
             </div>
-            
+
             {editingFeatureConfig === config.id && (
               <div className="p-4 bg-gray-50 border-t border-red-100">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {config.configOptions.map((option) => (
+                  {config.configOptions.map((option: any) => (
                     <div key={option.id} className="bg-white p-3 rounded-md shadow-sm">
                       <div className="flex justify-between items-start">
                         <div>
@@ -887,14 +880,14 @@ function PartnerAdminSettings() {
                           <p className="text-xs text-gray-500 mb-2">{option.description}</p>
                         </div>
                         <div className="flex flex-wrap">
-                          {option.availableIn.map((plan) => (
+                          {option.availableIn.map((plan: any) => (
                             <span key={plan} className="ml-1 text-xs bg-red-50 text-red-700 px-1.5 py-0.5 rounded">
                               {plan.charAt(0).toUpperCase() + plan.slice(1)}
                             </span>
                           ))}
                         </div>
                       </div>
-                      
+
                       {option.type === 'boolean' && (
                         <div className="mt-1">
                           <label className="inline-flex items-center cursor-pointer">
@@ -909,14 +902,14 @@ function PartnerAdminSettings() {
                           </label>
                         </div>
                       )}
-                      
+
                       {option.type === 'select' && option.options && (
                         <div className="mt-1">
                           <select
                             defaultValue={option.defaultValue}
                             className="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-red-500 focus:border-red-500 sm:text-sm rounded-md"
                           >
-                            {option.options.map((opt) => (
+                            {option.options.map((opt: any) => (
                               <option key={opt.value} value={opt.value}>
                                 {opt.label}
                               </option>
@@ -924,7 +917,7 @@ function PartnerAdminSettings() {
                           </select>
                         </div>
                       )}
-                      
+
                       {option.type === 'number' && (
                         <div className="mt-1">
                           <input
@@ -934,7 +927,7 @@ function PartnerAdminSettings() {
                           />
                         </div>
                       )}
-                      
+
                       {option.type === 'text' && (
                         <div className="mt-1">
                           <input
@@ -947,7 +940,7 @@ function PartnerAdminSettings() {
                     </div>
                   ))}
                 </div>
-                
+
                 <div className="mt-4 flex justify-end">
                   <button
                     className="px-4 py-2 bg-gradient-to-r from-red-600 to-orange-500 text-white rounded-md text-sm hover:from-red-700 hover:to-orange-600"
@@ -957,11 +950,11 @@ function PartnerAdminSettings() {
                 </div>
               </div>
             )}
-            
+
             <div className="px-4 py-3 bg-white border-t border-red-100">
               <div className="flex space-x-2">
                 <span className="text-xs text-gray-500">Tersedia di paket:</span>
-                {config.availableIn.map((plan) => (
+                {config.availableIn.map((plan: any) => (
                   <span key={plan} className="text-xs font-medium text-gray-700">
                     {plan.charAt(0).toUpperCase() + plan.slice(1)}
                     {config.availableIn.indexOf(plan) < config.availableIn.length - 1 && ','}
@@ -981,7 +974,7 @@ function PartnerAdminSettings() {
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-2xl font-bold text-gray-800">Manajemen Produk & Subscription</h1>
           <div className="flex space-x-2">
-            <Link 
+            <Link
               href="/partner-admin/dashboard"
               className="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50 flex items-center"
             >
@@ -994,7 +987,7 @@ function PartnerAdminSettings() {
             </button>
           </div>
         </div>
-        
+
         <TabNavigation />
 
         {isLoading ? (
@@ -1021,7 +1014,7 @@ function PartnerAdminSettings() {
                 </h2>
                 <div className="space-y-3">
                   {availableModules.map((module) => (
-                    <ModuleCard key={module.id} module={module} />
+                    <ModuleCard key={module.id} module={module} isAvailable={module.active} />
                   ))}
                 </div>
               </div>
@@ -1029,29 +1022,31 @@ function PartnerAdminSettings() {
 
             {/* Customization Tab */}
             {activeTab === 'customization' && (
-              <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
-                <h2 className="text-xl font-semibold mb-4 text-gray-800 flex items-center">
-                  <FaCog className="text-red-500 mr-2" />
-                  Opsi Kustomisasi
-                  <span className="ml-2 bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">
-                    Berdasarkan Paket: {selectedPackage.charAt(0).toUpperCase() + selectedPackage.slice(1)}
-                  </span>
-                </h2>
-                <div className="space-y-3">
-                  {customizationOptions.map((option) => (
-                    <CustomizationCard key={option.id} option={option} />
-                  ))}
+              <div>
+                <div className="bg-white rounded-lg shadow-sm border border-red-100 p-6 mb-6">
+                  <h2 className="text-xl font-semibold mb-4 text-gray-800 flex items-center">
+                    <FaCog className="text-red-500 mr-2" />
+                    Opsi Kustomisasi
+                    <span className="ml-2 bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">
+                      Berdasarkan Paket: {selectedPackage.charAt(0).toUpperCase() + selectedPackage.slice(1)}
+                    </span>
+                  </h2>
+                  <div className="space-y-3">
+                    {customizationOptions.map((option) => (
+                      <CustomizationCard key={option.id} option={option} selectedPackage={selectedPackage} />
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <p className="text-sm text-yellow-700 flex items-center">
+                    <FaExclamationTriangle className="mr-2 text-yellow-600" />
+                    Opsi kustomisasi tambahan tersedia untuk paket Premium dan Enterprise. Upgrade paket untuk mengakses fitur kustomisasi lebih lanjut.
+                  </p>
                 </div>
               </div>
-              <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-sm text-yellow-700 flex items-center">
-                  <FaExclamationTriangle className="mr-2 text-yellow-600" />
-                  Opsi kustomisasi tambahan tersedia untuk paket Premium dan Enterprise. Upgrade paket untuk mengakses fitur kustomisasi lebih lanjut.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+            )}
+          </>
+        )};
       </div>
     </AdminLayout>
   );

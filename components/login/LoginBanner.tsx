@@ -9,7 +9,7 @@ const LoginBanner = () => {
       {/* Background image */}
       <div className="absolute inset-0">
         <Image
-          src="/images/farmanesia-jkt.jpg"
+          src="/images/farmanesia-slide.png"
           alt="Farmanesia"
           fill
           priority

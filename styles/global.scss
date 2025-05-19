@@ -138,8 +138,11 @@ $softDangerColor: #ee807e;
 $successColor:#5abcbf;
 $softSuccessColor: #95dae1;
 
-$primaryColor:#5a8abf;
-$softPrimaryColor: #95b8e1;
+// $primaryColor:#5a8abf;
+// $softPrimaryColor: #95b8e1;
+
+$primaryColor: #E05E46;
+$softPrimaryColor: #df7c6a;
 
 .wrap-profile {
   img {
@@ -555,6 +558,37 @@ $softPrimaryColor: #95b8e1;
     path {
       fill: white !important;
     }
+  }
+}
+
+.frm-btn-primary {
+  background: $primaryColor;
+  border-radius: 10px;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  color: #FFFFFF;
+  padding: 15px;
+  border: 1px solid $primaryColor;
+  text-decoration: none;
+  display: block;
+
+  &:hover,
+  &:active,
+  &:focus-visible {
+      color: #FFFFFF !important;
+      border: 1px solid $softPrimaryColor !important;
+      background: $softPrimaryColor !important;
+      box-shadow: unset !important;
+      outline: unset !important;
+  }
+
+  &:disabled {
+      background-color: #e3e7ea !important;
+      border-color: #e3e7ea !important;
+      color: #a2abac !important;
   }
 }
 

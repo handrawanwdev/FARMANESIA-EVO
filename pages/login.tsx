@@ -43,7 +43,7 @@ export default function AuthenticationPage() {
     router.push('/auth/login');
   }, [router]);
 
-  const handleInputChange = (e) => {
+  const handleInputChange = (e: any) => {
     const { name, value, type, checked } = e.target;
     setFormData({
       ...formData,
@@ -51,7 +51,7 @@ export default function AuthenticationPage() {
     });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: any) => {
     e.preventDefault();
     setIsLoading(true);
 
@@ -73,10 +73,10 @@ export default function AuthenticationPage() {
           <CardHeader className="space-y-1">
             <div className="flex justify-center mb-3">
               <div className="relative w-12 h-12">
-                <Image 
-                  src="/images/farmanesia.png" 
-                  alt="Farmanesia Logo" 
-                  fill 
+                <Image
+                  src="/images/farmanesia.png"
+                  alt="Farmanesia Logo"
+                  fill
                   className="object-contain filter drop-shadow-lg"
                 />
               </div>
@@ -98,7 +98,7 @@ export default function AuthenticationPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col">
-            <Button 
+            <Button
               className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
               onClick={() => router.push('/auth/login')}
             >
@@ -122,14 +122,14 @@ export default function AuthenticationPage() {
           <div className="mx-auto flex w-full flex-col justify-center space-y-6 lg:max-w-lg">
             <Card>
               <CardHeader className="space-y-1">
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: -20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5 }}
                   className="flex justify-center mb-4"
                 >
                   <div className="relative w-16 h-16 flex items-center justify-center">
-                    <motion.div 
+                    <motion.div
                       className="absolute inset-0 rounded-full bg-gradient-to-r from-red-500/30 to-orange-400/30 blur-sm"
                       animate={{
                         scale: [1, 1.2, 1],
@@ -141,9 +141,9 @@ export default function AuthenticationPage() {
                         ease: "easeInOut"
                       }}
                     />
-                    <Image 
-                      src="/images/farmanesia.png" 
-                      alt="Farmanesia Logo" 
+                    <Image
+                      src="/images/farmanesia.png"
+                      alt="Farmanesia Logo"
                       width={60}
                       height={60}
                       className="relative z-10"
@@ -167,7 +167,7 @@ export default function AuthenticationPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col">
-                <Button 
+                <Button
                   className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 transition-all duration-300"
                   onClick={() => router.push('/auth/login')}
                 >
@@ -183,7 +183,7 @@ export default function AuthenticationPage() {
               </CardFooter>
             </Card>
 
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.5 }}

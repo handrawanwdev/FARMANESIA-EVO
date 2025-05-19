@@ -427,6 +427,11 @@ const RegisterPage = () => {
       </div>
     </div>
   );
+
+  useEffect(() => {
+    // Automatically redirect to the new login selector
+    router.push('/auth/register');
+  }, [router]);
   
   return (
     <div className={styles.registerPage}>
