@@ -1,10 +1,20 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import CredentialsProvider from "next-auth/providers/credentials";
 import type { NextAuthOptions } from "next-auth";
+import { Op, fn, col, literal } from 'sequelize';
+import db from '@/models';
 
-const prisma = new PrismaClient();
+// @ts-ignore - Mengabaikan error TypeScript untuk akses model yang dinamis
+const Transaction = db.Transaction;
+// @ts-ignore
+const Product = db.Product;
+// @ts-ignore
+const Income = db.Income;
+// @ts-ignore
+const Expense = db.Expense;
+// @ts-ignore
+const User = db.User;
 
 // Mock data untuk fallback
 const mockIntegratedDashboard = {

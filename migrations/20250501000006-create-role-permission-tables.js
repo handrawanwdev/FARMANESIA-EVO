@@ -81,19 +81,23 @@ module.exports = {
       }
     });
 
-    // 3. Add role_id to users table if it doesn't exist
-    const usersTable = await queryInterface.describeTable('users');
-    if (!usersTable.role_id) {
-      await queryInterface.addColumn('users', 'role_id', {
-        type: Sequelize.UUID,
-        allowNull: true,
-        references: {
-          model: 'roles',
-          key: 'id'
-        },
-        onUpdate: 'CASCADE',
-        onDelete: 'SET NULL'
-      });
+    // 3. Add role_id to users table if it exists
+    try {
+      const usersTable = await queryInterface.describeTable('users');
+      if (!usersTable.role_id) {
+        await queryInterface.addColumn('users', 'role_id', {
+          type: Sequelize.UUID,
+          allowNull: true,
+          references: {
+            model: 'roles',
+            key: 'id'
+          },
+          onUpdate: 'CASCADE',
+          onDelete: 'SET NULL'
+        });
+      }
+    } catch (error) {
+      console.log('Users table does not exist, skipping role_id column addition');
     }
 
     // 4. Create indices for better performance

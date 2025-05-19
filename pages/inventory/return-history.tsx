@@ -126,20 +126,113 @@ const ReturnHistoryPage: React.FC<ReturnHistoryPageProps> = ({ service }) => {
         filter.returnNumber = searchQuery;
       }
       
-      // Call service to get return history
-      const response = await service.getReturnHistory(currentPage, itemsPerPage, filter);
+      let response;
+      
+      // Verificar si el servicio existe y tiene el método getReturnHistory
+      if (service && typeof service.getReturnHistory === 'function') {
+        // Call service to get return history
+        response = await service.getReturnHistory(currentPage, itemsPerPage, filter);
+      } else {
+        // Fallback a mock data si el servicio no está disponible
+        console.warn('Service getReturnHistory is not available, using mock data');
+        
+        // Datos mock para cuando el servicio falla
+        const mockData = [
+          {
+            id: "rtn1",
+            returnNumber: "RTN-2025-001",
+            returnDate: "2025-05-10",
+            status: "completed",
+            supplierName: "PT Farmasi Berkah",
+            supplierId: "supp1",
+            totalAmount: 235000,
+            reason: "Damaged packaging",
+            items: [
+              {
+                id: "rtnitem1",
+                productName: "Paracetamol 500mg",
+                quantity: 2,
+                unitPrice: 75000
+              }
+            ]
+          },
+          {
+            id: "rtn2",
+            returnNumber: "RTN-2025-002",
+            returnDate: "2025-05-12",
+            status: "pending",
+            supplierName: "PT Medika Utama",
+            supplierId: "supp2",
+            totalAmount: 160000,
+            reason: "Incorrect product",
+            items: [
+              {
+                id: "rtnitem2",
+                productName: "Vitamin C 1000mg",
+                quantity: 1,
+                unitPrice: 160000
+              }
+            ]
+          }
+        ];
+        
+        // Filtrar los datos mock según los criterios de búsqueda
+        let filteredMockData = [...mockData];
+        
+        if (filter.status) {
+          filteredMockData = filteredMockData.filter(item => item.status === filter.status);
+        }
+        
+        if (filter.supplierId) {
+          filteredMockData = filteredMockData.filter(item => item.supplierId === filter.supplierId);
+        }
+        
+        if (filter.returnNumber) {
+          filteredMockData = filteredMockData.filter(item => 
+            item.returnNumber.toLowerCase().includes(filter.returnNumber!.toLowerCase())
+          );
+        }
+        
+        response = {
+          data: filteredMockData,
+          totalItems: filteredMockData.length,
+          isFromMock: true
+        };
+      }
       
       // Handle the response based on the structure
       if (response.data) {
-        // MicroserviceReturnService returns ApiResponse structure
-        setReturns(response.data);
-        setFilteredReturns(response.data);
-        setTotalItems(response.totalItems || response.data.length);
-      } else {
+        // MicroserviceReturnService o mock returns ApiResponse structure
+        const dataToShow = response.data;
+        
+        if (dataToShow.length === 0) {
+          setLoadError("Tidak ada data retur yang tersedia. Silakan ubah filter atau coba lagi nanti.");
+        }
+        
+        setReturns(dataToShow);
+        setFilteredReturns(dataToShow);
+        setTotalItems(response.totalItems || dataToShow.length);
+        
+        // Mostrar notificación si estamos usando datos mock
+        if (response.isFromMock) {
+          toast({
+            title: "Informasi",
+            description: "Menggunakan data simulasi karena server tidak tersedia.",
+            duration: 5000
+          });
+        }
+      } else if (Array.isArray(response)) {
         // Legacy service returns array directly
+        if (response.length === 0) {
+          setLoadError("Tidak ada data retur yang tersedia. Silakan ubah filter atau coba lagi nanti.");
+        }
+        
         setReturns(response);
         setFilteredReturns(response);
         setTotalItems(response.length);
+      } else {
+        // No valid response format
+        throw new Error("Format respons tidak valid");
       }
       
       // Extract unique suppliers

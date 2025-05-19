@@ -13,8 +13,18 @@ import ErrorBoundary from '@/components/common/error-boundary'
 import { SubscriptionProvider } from '@/context/subscription-context'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { SessionProvider } from 'next-auth/react'
+import type { NextPage } from 'next'
+import type { ReactElement, ReactNode } from 'react'
 
-export default function App({ Component, pageProps }: AppProps) {
+type NextPageWithLayout = NextPage & {
+  getLayout?: (page: ReactElement) => ReactNode
+}
+
+type AppPropsWithLayout = AppProps & {
+  Component: NextPageWithLayout
+}
+
+export default function App({ Component, pageProps }: AppPropsWithLayout) {
   const [isLoading, setIsLoading] = useState(false); 
   const router = useRouter();
   
@@ -75,18 +85,14 @@ export default function App({ Component, pageProps }: AppProps) {
                 </div>
               </div>
             }>
-              {isPosPage ? (
-                // Render POS pages without the shared Layout
-                <Component {...pageProps} />
-              ) : isAuthPage ? (
-                // Render auth pages without the standard Layout
-                <Component {...pageProps} />
-              ) : (
-                // Render other pages with the shared Layout
-                <Layout>
-                  <Component {...pageProps} />
-                </Layout>
-              )}
+              {(() => {
+                // Use the layout defined at the page level, if available
+                const getLayout = Component.getLayout ?? (page => 
+                  isPosPage || isAuthPage ? page : <Layout>{page}</Layout>
+                )
+                
+                return getLayout(<Component {...pageProps} />)
+              })()}
               <Toaster position="top-right" />
             </ClientOnly>
           </SubscriptionProvider>

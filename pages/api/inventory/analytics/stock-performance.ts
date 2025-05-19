@@ -1,9 +1,18 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../../auth/[...nextauth]';
+import { Op, Sequelize, fn, col, literal } from 'sequelize';
+import db from '@/models';
 
-const prisma = new PrismaClient();
+// Definisi tipe untuk Session
+interface UserSession {
+  user: {
+    role?: string;
+    [key: string]: any;
+  };
+}
+
+type ExtendedSession = UserSession;
 
 // Mock data untuk fallback
 const mockStockPerformance = {
@@ -57,48 +66,54 @@ const mockStockPerformance = {
 async function getStockPerformanceFromDatabase() {
   try {
     // Ambil data turnover rate
-    const totalCostOfGoodsSold = await prisma.sale.aggregate({
-      _sum: { totalCost: true }
-    });
+    const totalCostOfGoodsSold = await db.sequelize.query(
+      "SELECT SUM(totalCost) as totalCost FROM Sales",
+      { type: db.sequelize.QueryTypes.SELECT }
+    );
     
-    const averageInventoryValue = await prisma.product.aggregate({
-      _avg: { inventoryValue: true },
-      _count: true
-    });
+    const averageInventoryValue = await db.sequelize.query(
+      "SELECT AVG(inventoryValue) as avgInventoryValue, COUNT(id) as totalCount FROM Products",
+      { type: db.sequelize.QueryTypes.SELECT }
+    );
     
-    const totalProducts = averageInventoryValue._count;
-    const costOfGoodsSold = totalCostOfGoodsSold._sum.totalCost || 0;
-    const avgInventoryValue = (averageInventoryValue._avg.inventoryValue || 0) * totalProducts;
+    const totalProductsVal = (averageInventoryValue[0] as any)?.totalCount || 0;
+    const costOfGoodsSoldVal = (totalCostOfGoodsSold[0] as any)?.totalCost || 0;
+    const avgInventoryValueVal = ((averageInventoryValue[0] as any)?.avgInventoryValue || 0) * parseInt(totalProductsVal);
     
-    const overallTurnoverRate = avgInventoryValue > 0 ? costOfGoodsSold / avgInventoryValue : 0;
+    const overallTurnoverRate = avgInventoryValueVal > 0 ? parseFloat(costOfGoodsSoldVal) / avgInventoryValueVal : 0;
     
     // Ambil data turnover rate berdasarkan kategori
-    const categories = await prisma.productCategory.findMany({
-      select: { id: true, name: true }
-    });
+    const categories = await db.sequelize.query(
+      "SELECT id, name FROM ProductCategories",
+      { type: db.sequelize.QueryTypes.SELECT }
+    );
     
     const turnoverByCategory = [];
     for (const category of categories) {
-      const categorySales = await prisma.sale.aggregate({
-        _sum: { totalCost: true },
-        where: {
-          product: {
-            categoryId: category.id
-          }
+      const categorySales = await db.sequelize.query(
+        `SELECT SUM(s.totalCost) as totalCost 
+         FROM Sales s 
+         JOIN Products p ON s.productId = p.id 
+         WHERE p.categoryId = :categoryId`,
+        { 
+          replacements: { categoryId: category.id },
+          type: db.sequelize.QueryTypes.SELECT 
         }
-      });
+      );
       
-      const categoryInventory = await prisma.product.aggregate({
-        _sum: { inventoryValue: true },
-        where: {
-          categoryId: category.id
+      const categoryInventory = await db.sequelize.query(
+        "SELECT SUM(inventoryValue) as totalInventoryValue FROM Products WHERE categoryId = :categoryId",
+        { 
+          replacements: { categoryId: category.id },
+          type: db.sequelize.QueryTypes.SELECT 
         }
-      });
+      );
       
-      const categoryCostOfGoods = categorySales._sum.totalCost || 0;
-      const categoryAvgInventory = categoryInventory._sum.inventoryValue || 0;
+      const categoryCostOfGoods = categorySales?.totalCost || 0;
+      const categoryAvgInventory = categoryInventory?.totalInventoryValue || 0;
       
-      const turnoverRate = categoryAvgInventory > 0 ? categoryCostOfGoods / categoryAvgInventory : 0;
+      const turnoverRate = parseFloat(categoryAvgInventory) > 0 ? 
+        parseFloat(categoryCostOfGoods) / parseFloat(categoryAvgInventory) : 0;
       
       turnoverByCategory.push({
         category: category.name,
@@ -122,35 +137,36 @@ async function getStockPerformanceFromDatabase() {
       const startDate = new Date(year, month, 1);
       const endDate = new Date(year, month + 1, 0);
       
-      const monthlySales = await prisma.sale.aggregate({
-        _sum: { totalCost: true },
+      const monthlySales = await db.Sale.findOne({
+        attributes: [
+          [fn('SUM', col('totalCost')), 'totalCost']
+        ],
         where: {
           saleDate: {
-            gte: startDate,
-            lte: endDate
+            [Op.gte]: startDate,
+            [Op.lte]: endDate
           }
-        }
+        },
+        raw: true
       });
       
-      const monthlyInventory = await prisma.inventory.findFirst({
+      const monthlyInventory = await db.Inventory.findOne({
         where: {
           recordDate: {
-            gte: startDate,
-            lte: endDate
+            [Op.gte]: startDate,
+            [Op.lte]: endDate
           }
         },
-        orderBy: {
-          recordDate: 'desc'
-        },
-        select: {
-          totalValue: true
-        }
+        order: [['recordDate', 'DESC']],
+        attributes: ['totalValue'],
+        raw: true
       });
       
-      const monthlyCostOfGoods = monthlySales._sum.totalCost || 0;
+      const monthlyCostOfGoods = monthlySales?.totalCost || 0;
       const monthlyAvgInventory = monthlyInventory?.totalValue || 0;
       
-      const turnoverRate = monthlyAvgInventory > 0 ? monthlyCostOfGoods / monthlyAvgInventory : 0;
+      const turnoverRate = parseFloat(monthlyAvgInventory) > 0 ? 
+        parseFloat(monthlyCostOfGoods) / parseFloat(monthlyAvgInventory) : 0;
       
       historicalTurnover.push({
         month: monthLabels[month],
@@ -158,92 +174,87 @@ async function getStockPerformanceFromDatabase() {
       });
     }
     
-    // Ambil data inventory health
-    const totalProductCount = await prisma.product.count();
+    // Ambil data inventory health menggunakan SQL native untuk menghindari error tipe
+    const [{ totalProductCount }] = await db.sequelize.query(
+      "SELECT COUNT(*) as totalProductCount FROM Products",
+      { type: db.sequelize.QueryTypes.SELECT }
+    ) as any[];
     
-    const lowStockCount = await prisma.product.count({
-      where: {
-        currentStock: {
-          lte: prisma.product.fields.minimumStock
-        },
-        currentStock: {
-          gt: 0
-        }
-      }
-    });
+    const [{ lowStockCount }] = await db.sequelize.query(
+      "SELECT COUNT(*) as lowStockCount FROM Products WHERE currentStock <= minimumStock AND currentStock > 0",
+      { type: db.sequelize.QueryTypes.SELECT }
+    ) as any[];
     
-    const outOfStockCount = await prisma.product.count({
-      where: {
-        currentStock: 0
-      }
-    });
+    const [{ outOfStockCount }] = await db.sequelize.query(
+      "SELECT COUNT(*) as outOfStockCount FROM Products WHERE currentStock = 0",
+      { type: db.sequelize.QueryTypes.SELECT }
+    ) as any[];
     
     const currentDate30DaysAhead = new Date();
     currentDate30DaysAhead.setDate(currentDate30DaysAhead.getDate() + 30);
     
-    const expiringCount = await prisma.productBatch.count({
-      where: {
-        expiryDate: {
-          lte: currentDate30DaysAhead,
-          gt: currentDate
-        }
-      },
-      distinct: ['productId']
-    });
+    const [{ expiringCount }] = await db.sequelize.query(
+      "SELECT COUNT(DISTINCT productId) as expiringCount FROM ProductBatches WHERE expiryDate <= :futureDate AND expiryDate > :currentDate",
+      { 
+        replacements: { futureDate: currentDate30DaysAhead, currentDate },
+        type: db.sequelize.QueryTypes.SELECT 
+      }
+    ) as any[];
     
-    const expiredCount = await prisma.productBatch.count({
-      where: {
-        expiryDate: {
-          lte: currentDate
-        }
-      },
-      distinct: ['productId']
-    });
+    const [{ expiredCount }] = await db.sequelize.query(
+      "SELECT COUNT(DISTINCT productId) as expiredCount FROM ProductBatches WHERE expiryDate <= :currentDate",
+      { 
+        replacements: { currentDate },
+        type: db.sequelize.QueryTypes.SELECT
+      }
+    ) as any[];
     
     const optimalStockCount = totalProductCount - lowStockCount - outOfStockCount;
     
     // Ambil top performing products
-    const topProducts = await prisma.product.findMany({
-      select: {
-        id: true,
-        name: true,
-        currentStock: true,
-        minimumStock: true,
-        maximumStock: true,
-        profitMargin: true,
-        sales: {
-          select: {
-            quantity: true,
-            unitPrice: true,
-            saleDate: true
-          },
-          orderBy: {
-            saleDate: 'desc'
-          },
-          take: 30 // Ambil 30 hari terakhir penjualan
-        }
-      },
-      take: 5,
-      orderBy: {
-        sales: {
-          _count: 'desc'
-        }
-      }
+    // Sequelize tidak memiliki fitur langsung untuk count relations dalam ordering
+    // Kita gunakan raw query
+    const topProductsQuery = `
+      SELECT p.id, p.name, p.currentStock, p.minimumStock, p.maximumStock, p.profitMargin,
+             COUNT(s.id) as salesCount
+      FROM Products p
+      LEFT JOIN Sales s ON p.id = s.productId
+      GROUP BY p.id
+      ORDER BY salesCount DESC
+      LIMIT 5
+    `;
+    
+    const topProductsRaw = await db.sequelize.query(topProductsQuery, {
+      type: db.sequelize.QueryTypes.SELECT
     });
     
-    const topPerformingProducts = topProducts.map(product => {
+    // Untuk setiap produk, ambil 30 hari penjualan terakhir
+    const topPerformingProducts = await Promise.all(topProductsRaw.map(async (product: any) => {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const sales = await db.sequelize.query(
+        `SELECT quantity, unitPrice, saleDate FROM Sales 
+         WHERE productId = :productId AND saleDate >= :thirtyDaysAgo 
+         ORDER BY saleDate DESC`,
+        { 
+          replacements: { productId: product.id, thirtyDaysAgo },
+          type: db.sequelize.QueryTypes.SELECT 
+        }
+      );
+      
       // Hitung turnover rate berdasarkan 30 hari penjualan
-      const totalSales = product.sales.reduce((sum, sale) => sum + (sale.quantity * sale.unitPrice), 0);
-      const inventoryValue = (product.currentStock * product.sales[0]?.unitPrice) || 0;
+      const totalSales = sales.reduce((sum: number, sale: any) => sum + (sale.quantity * sale.unitPrice), 0);
+      const inventoryValue = (parseFloat(product.currentStock) * (sales[0]?.unitPrice || 0));
       const turnoverRate = inventoryValue > 0 ? totalSales / inventoryValue : 0;
       
       // Tentukan stock level
       let stockLevel = 'Optimal';
-      if (product.currentStock <= product.minimumStock && product.currentStock > 0) {
+      if (parseFloat(product.currentStock) <= parseFloat(product.minimumStock) && parseFloat(product.currentStock) > 0) {
         stockLevel = 'Low';
-      } else if (product.currentStock === 0) {
+      } else if (parseFloat(product.currentStock) === 0) {
         stockLevel = 'Out of Stock';
-      } else if (product.currentStock > product.maximumStock) {
+      } else if (parseFloat(product.currentStock) > parseFloat(product.maximumStock)) {
         stockLevel = 'Overstocked';
       }
       
@@ -257,48 +268,48 @@ async function getStockPerformanceFromDatabase() {
     });
     
     // Ambil poor performing products
-    const poorProducts = await prisma.product.findMany({
-      select: {
-        id: true,
-        name: true,
-        currentStock: true,
-        minimumStock: true,
-        maximumStock: true,
-        profitMargin: true,
-        lastRestockDate: true,
-        sales: {
-          select: {
-            quantity: true,
-            unitPrice: true,
-            saleDate: true
-          },
-          orderBy: {
-            saleDate: 'desc'
-          },
-          take: 30 // Ambil 30 hari terakhir penjualan
-        }
-      },
-      take: 5,
-      orderBy: {
-        sales: {
-          _count: 'asc'
-        }
-      }
+    // Kita gunakan raw query seperti untuk top products
+    const poorProductsQuery = `
+      SELECT p.id, p.name, p.currentStock, p.minimumStock, p.maximumStock, p.profitMargin, p.lastRestockDate,
+             COUNT(s.id) as salesCount
+      FROM Products p
+      LEFT JOIN Sales s ON p.id = s.productId
+      GROUP BY p.id
+      ORDER BY salesCount ASC
+      LIMIT 5
+    `;
+    
+    const poorProductsRaw = await db.sequelize.query(poorProductsQuery, {
+      type: db.sequelize.QueryTypes.SELECT
     });
     
-    const poorPerformingProducts = poorProducts.map(product => {
+    // Untuk setiap produk, ambil 30 hari penjualan terakhir
+    const poorPerformingProducts = await Promise.all(poorProductsRaw.map(async (product: any) => {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const sales = await db.sequelize.query(
+        `SELECT quantity, unitPrice, saleDate FROM Sales 
+         WHERE productId = :productId AND saleDate >= :thirtyDaysAgo 
+         ORDER BY saleDate DESC`,
+        { 
+          replacements: { productId: product.id, thirtyDaysAgo },
+          type: db.sequelize.QueryTypes.SELECT 
+        }
+      );
+      
       // Hitung turnover rate berdasarkan 30 hari penjualan
-      const totalSales = product.sales.reduce((sum, sale) => sum + (sale.quantity * sale.unitPrice), 0);
-      const inventoryValue = (product.currentStock * product.sales[0]?.unitPrice) || 0;
+      const totalSales = sales.reduce((sum: number, sale: any) => sum + (sale.quantity * sale.unitPrice), 0);
+      const inventoryValue = (parseFloat(product.currentStock) * (sales[0]?.unitPrice || 0));
       const turnoverRate = inventoryValue > 0 ? totalSales / inventoryValue : 0;
       
       // Tentukan stock level
       let stockLevel = 'Optimal';
-      if (product.currentStock <= product.minimumStock && product.currentStock > 0) {
+      if (parseFloat(product.currentStock) <= parseFloat(product.minimumStock) && parseFloat(product.currentStock) > 0) {
         stockLevel = 'Low';
-      } else if (product.currentStock === 0) {
+      } else if (parseFloat(product.currentStock) === 0) {
         stockLevel = 'Out of Stock';
-      } else if (product.currentStock > product.maximumStock) {
+      } else if (parseFloat(product.currentStock) > parseFloat(product.maximumStock)) {
         stockLevel = 'Overstocked';
       }
       
@@ -306,6 +317,15 @@ async function getStockPerformanceFromDatabase() {
       const daysInInventory = product.lastRestockDate 
         ? Math.floor((currentDate.getTime() - new Date(product.lastRestockDate).getTime()) / (1000 * 60 * 60 * 24)) 
         : 0;
+      
+      return {
+        id: product.id,
+        name: product.name,
+        turnoverRate,
+        profitMargin: product.profitMargin,
+        stockLevel,
+        daysInInventory
+      };
       
       return {
         id: product.id,
@@ -329,35 +349,33 @@ async function getStockPerformanceFromDatabase() {
       const endDate = new Date(year, month + 1, 0);
       
       // Inflow dari purchase orders
-      const monthlyInflow = await prisma.purchaseOrderItem.aggregate({
-        _sum: { quantity: true },
-        where: {
-          purchaseOrder: {
-            receivedDate: {
-              gte: startDate,
-              lte: endDate
-            },
-            status: 'RECEIVED'
-          }
+      const [monthlyInflow] = await db.sequelize.query(
+        `SELECT SUM(poi.quantity) as totalQuantity 
+         FROM PurchaseOrderItems poi 
+         JOIN PurchaseOrders po ON poi.purchaseOrderId = po.id 
+         WHERE po.receivedDate >= :startDate AND po.receivedDate <= :endDate 
+         AND po.status = 'RECEIVED'`,
+        {
+          replacements: { startDate, endDate },
+          type: db.sequelize.QueryTypes.SELECT
         }
-      });
+      ) as any[];
       
       // Outflow dari sales
-      const monthlyOutflow = await prisma.saleItem.aggregate({
-        _sum: { quantity: true },
-        where: {
-          sale: {
-            saleDate: {
-              gte: startDate,
-              lte: endDate
-            }
-          }
+      const [monthlyOutflow] = await db.sequelize.query(
+        `SELECT SUM(si.quantity) as totalQuantity 
+         FROM SaleItems si 
+         JOIN Sales s ON si.saleId = s.id 
+         WHERE s.saleDate >= :startDate AND s.saleDate <= :endDate`,
+        {
+          replacements: { startDate, endDate },
+          type: db.sequelize.QueryTypes.SELECT
         }
-      });
+      ) as any[];
       
       stockMovementTrend.labels.push(monthLabels[month]);
-      stockMovementTrend.inflow.push(monthlyInflow._sum.quantity || 0);
-      stockMovementTrend.outflow.push(monthlyOutflow._sum.quantity || 0);
+      stockMovementTrend.inflow.push(parseInt(monthlyInflow?.totalQuantity || '0', 10));
+      stockMovementTrend.outflow.push(parseInt(monthlyOutflow?.totalQuantity || '0', 10));
     }
     
     return {
@@ -390,7 +408,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }

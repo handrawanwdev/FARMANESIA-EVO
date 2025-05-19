@@ -1,9 +1,77 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../../auth/[...nextauth]';
+import { Op, fn, col, literal, Sequelize } from 'sequelize';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models
+const models = require('../../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+  tenantId?: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
+
+// Type definitions for analytics data
+interface SalesPerformanceData {
+  salesSummary: {
+    totalSales: number;
+    totalTransactions: number;
+    averageTicketSize: number;
+    comparedToLastMonth: number;
+  };
+  salesByCategory: Array<{
+    category: string;
+    amount: number;
+    percentage: number;
+    growth: number;
+  }>;
+  salesByTime: {
+    hourly: Array<{
+      hour: string;
+      sales: number;
+    }>;
+    daily: Array<{
+      day: string;
+      sales: number;
+    }>;
+  };
+  paymentMethods: Array<{
+    method: string;
+    amount: number;
+    percentage: number;
+  }>;
+  topSellingProducts: Array<{
+    id: string;
+    name: string;
+    quantity: number;
+    revenue: number;
+    growth: number;
+  }>;
+  salesTrend: {
+    labels: string[];
+    data: number[];
+  };
+  cashierPerformance: Array<{
+    cashierId: string;
+    name: string;
+    transactions: number;
+    totalSales: number;
+    avgTicketSize: number;
+  }>;
+  isLive: boolean;
+}
 
 // Mock data untuk fallback
 const mockSalesPerformance = {
@@ -69,7 +137,7 @@ const mockSalesPerformance = {
   isLive: false
 };
 
-async function getSalesPerformanceFromDatabase() {
+async function getSalesPerformanceFromDatabase(): Promise<SalesPerformanceData> {
   // Ambil data bulan saat ini
   const currentDate = new Date();
   const currentMonth = currentDate.getMonth();
@@ -80,65 +148,94 @@ async function getSalesPerformanceFromDatabase() {
   const endOfPreviousMonth = new Date(currentYear, currentMonth, 0);
 
   try {
-    // Mendapatkan summary bulan ini
-    const currentMonthSales = await prisma.sale.aggregate({
-      _sum: { totalAmount: true },
-      _count: true,
+    // Mendapatkan summary bulan ini dengan Sequelize
+    const currentMonthSales = await db.Transaction.findOne({
+      attributes: [
+        [fn('sum', col('totalAmount')), 'totalAmount'],
+        [fn('count', col('id')), 'count']
+      ],
       where: {
-        saleDate: { gte: startOfCurrentMonth }
-      }
+        transactionDate: { [Op.gte]: startOfCurrentMonth }
+      },
+      raw: true
     });
 
-    // Mendapatkan summary bulan sebelumnya
-    const previousMonthSales = await prisma.sale.aggregate({
-      _sum: { totalAmount: true },
+    // Mendapatkan summary bulan sebelumnya dengan Sequelize
+    const previousMonthSales = await db.Transaction.findOne({
+      attributes: [
+        [fn('sum', col('totalAmount')), 'totalAmount']
+      ],
       where: {
-        saleDate: { gte: startOfPreviousMonth, lt: startOfCurrentMonth }
-      }
+        transactionDate: { 
+          [Op.gte]: startOfPreviousMonth,
+          [Op.lt]: startOfCurrentMonth 
+        }
+      },
+      raw: true
     });
 
     // Hitung nilai untuk sales summary
-    const totalSales = currentMonthSales._sum.totalAmount || 0;
-    const totalTransactions = currentMonthSales._count || 0;
+    const totalSales = parseFloat(currentMonthSales.totalAmount) || 0;
+    const totalTransactions = parseInt(currentMonthSales.count) || 0;
     const averageTicketSize = totalTransactions > 0 ? totalSales / totalTransactions : 0;
     
-    const previousMonthTotalSales = previousMonthSales._sum.totalAmount || 0;
-    const growthPercentage = previousMonthTotalSales > 0 
-      ? ((totalSales - previousMonthTotalSales) / previousMonthTotalSales) * 100 
+    const previousTotalSales = parseFloat(previousMonthSales.totalAmount) || 0;
+    const growthPercentage = previousTotalSales > 0 
+      ? ((totalSales - previousTotalSales) / previousTotalSales) * 100 
       : 0;
 
     // Mendapatkan sales by category
-    const salesByCategory = await prisma.saleItem.groupBy({
-      by: ['productCategory'],
-      _sum: { totalPrice: true },
+    const salesByCategory = await db.TransactionItem.findAll({
+      attributes: [
+        'productCategory',
+        [fn('sum', col('totalPrice')), 'totalAmount']
+      ],
       where: {
-        sale: {
-          saleDate: { gte: startOfCurrentMonth }
-        }
-      }
+        '$Transaction.transactionDate$': { [Op.gte]: startOfCurrentMonth }
+      },
+      include: [{
+        model: db.Transaction,
+        as: 'Transaction',
+        attributes: [],
+        required: true
+      }],
+      group: ['productCategory'],
+      order: [[fn('sum', col('totalPrice')), 'DESC']],
+      raw: true
     });
 
-    const previousMonthSalesByCategory = await prisma.saleItem.groupBy({
-      by: ['productCategory'],
-      _sum: { totalPrice: true },
+    const previousMonthSalesByCategory = await db.TransactionItem.findAll({
+      attributes: [
+        'productCategory',
+        [fn('sum', col('totalPrice')), 'totalAmount']
+      ],
       where: {
-        sale: {
-          saleDate: { gte: startOfPreviousMonth, lt: startOfCurrentMonth }
+        '$Transaction.transactionDate$': { 
+          [Op.gte]: startOfPreviousMonth,
+          [Op.lt]: startOfCurrentMonth 
         }
-      }
+      },
+      include: [{
+        model: db.Transaction,
+        as: 'Transaction',
+        attributes: [],
+        required: true
+      }],
+      group: ['productCategory'],
+      raw: true
     });
 
     // Format data kategori
-    const formattedSalesByCategory = salesByCategory.map(category => {
-      const categoryAmount = category._sum.totalPrice || 0;
+    const formattedSalesByCategory = salesByCategory.map((category: any) => {
+      const categoryAmount = parseFloat(category.totalAmount) || 0;
       const percentage = totalSales > 0 ? (categoryAmount / totalSales) * 100 : 0;
       
       // Cari data bulan lalu untuk kategori yang sama
       const previousData = previousMonthSalesByCategory.find(
-        prev => prev.productCategory === category.productCategory
+        (prev: any) => prev.productCategory === category.productCategory
       );
       
-      const previousAmount = previousData?._sum.totalPrice || 0;
+      const previousAmount = parseFloat(previousData?.totalAmount) || 0;
       const growth = previousAmount > 0 
         ? ((categoryAmount - previousAmount) / previousAmount) * 100 
         : 0;
@@ -149,66 +246,59 @@ async function getSalesPerformanceFromDatabase() {
         percentage,
         growth
       };
-    }).sort((a, b) => b.amount - a.amount);
+    }).sort((a: any, b: any) => b.amount - a.amount);
 
     // Mendapatkan sales by time (hourly)
-    const hourlySales = [];
-    for (let hour = 8; hour <= 19; hour++) {
-      const startHour = new Date();
-      startHour.setHours(hour, 0, 0, 0);
-      
-      const endHour = new Date();
-      endHour.setHours(hour, 59, 59, 999);
-      
-      const salesForHour = await prisma.sale.aggregate({
-        _sum: { totalAmount: true },
-        where: {
-          saleDate: { gte: startOfCurrentMonth },
-          saleTime: {
-            gte: startHour.toISOString().substring(11, 19),
-            lte: endHour.toISOString().substring(11, 19)
-          }
-        }
-      });
-      
-      hourlySales.push({
-        hour: `${hour.toString().padStart(2, '0')}:00`,
-        sales: salesForHour._sum.totalAmount || 0
-      });
-    }
+    const hourlySales = await db.sequelize.query(
+      `SELECT DATE_FORMAT(transactionDate, '%H:00') as hour, SUM(totalAmount) as sales
+      FROM Transactions
+      WHERE transactionDate >= :startDate
+      GROUP BY DATE_FORMAT(transactionDate, '%H:00')
+      ORDER BY hour ASC`,
+      {
+        replacements: { startDate: startOfCurrentMonth },
+        type: db.sequelize.QueryTypes.SELECT
+      }
+    );
 
-    // Mendapatkan sales by day
-    const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-    const dailySales = [];
-    
-    for (let i = 0; i < 7; i++) {
-      const salesForDay = await prisma.sale.aggregate({
-        _sum: { totalAmount: true },
-        where: {
-          saleDate: { gte: startOfCurrentMonth },
-          AND: [
-            { saleDate: { dayOfWeek: i + 1 } } // Prisma day of week: 1 = Monday, 7 = Sunday
-          ]
-        }
-      });
-      
-      dailySales.push({
-        day: days[i],
-        sales: salesForDay._sum.totalAmount || 0
-      });
-    }
+    // Mendapatkan sales by day of week
+    const dailySales = await db.sequelize.query(
+      `SELECT 
+        CASE DAYOFWEEK(transactionDate)
+          WHEN 1 THEN 'Minggu'
+          WHEN 2 THEN 'Senin'
+          WHEN 3 THEN 'Selasa'
+          WHEN 4 THEN 'Rabu'
+          WHEN 5 THEN 'Kamis'
+          WHEN 6 THEN 'Jumat'
+          WHEN 7 THEN 'Sabtu'
+        END as day,
+        SUM(totalAmount) as sales
+      FROM Transactions
+      WHERE transactionDate >= :startDate
+      GROUP BY DAYOFWEEK(transactionDate)
+      ORDER BY DAYOFWEEK(transactionDate)`,
+      {
+        replacements: { startDate: startOfCurrentMonth },
+        type: db.sequelize.QueryTypes.SELECT
+      }
+    );
 
     // Mendapatkan payment methods
-    const paymentMethods = await prisma.sale.groupBy({
-      by: ['paymentMethod'],
-      _sum: { totalAmount: true },
+    const paymentMethods = await db.Transaction.findAll({
+      attributes: [
+        'paymentMethod',
+        [fn('sum', col('totalAmount')), 'totalAmount']
+      ],
       where: {
-        saleDate: { gte: startOfCurrentMonth }
-      }
+        transactionDate: { [Op.gte]: startOfCurrentMonth }
+      },
+      group: ['paymentMethod'],
+      raw: true
     });
 
-    const formattedPaymentMethods = paymentMethods.map(method => {
-      const methodAmount = method._sum.totalAmount || 0;
+    const formattedPaymentMethods = paymentMethods.map((method: any) => {
+      const methodAmount = parseFloat(method.totalAmount) || 0;
       const percentage = totalSales > 0 ? (methodAmount / totalSales) * 100 : 0;
       
       return {
@@ -216,46 +306,60 @@ async function getSalesPerformanceFromDatabase() {
         amount: methodAmount,
         percentage
       };
-    }).sort((a, b) => b.amount - a.amount);
+    }).sort((a: any, b: any) => b.amount - a.amount);
 
-    // Mendapatkan top selling products
-    const topProducts = await prisma.saleItem.groupBy({
-      by: ['productId', 'productName'],
-      _sum: { 
-        quantity: true,
-        totalPrice: true
-      },
+    // Mendapatkan top selling products dari bulan ini
+    const topSellingProducts = await db.TransactionItem.findAll({
+      attributes: [
+        'productId',
+        'productName',
+        [fn('sum', col('quantity')), 'quantity'],
+        [fn('sum', col('totalPrice')), 'totalPrice']
+      ],
       where: {
-        sale: {
-          saleDate: { gte: startOfCurrentMonth }
-        }
+        '$Transaction.transactionDate$': { [Op.gte]: startOfCurrentMonth }
       },
-      orderBy: {
-        _sum: {
-          totalPrice: 'desc'
-        }
-      },
-      take: 5
+      include: [{
+        model: db.Transaction,
+        as: 'Transaction',
+        attributes: [],
+        required: true
+      }],
+      group: ['productId', 'productName'],
+      order: [[fn('sum', col('totalPrice')), 'DESC']],
+      limit: 5,
+      raw: true
     });
 
-    const previousMonthTopProducts = await prisma.saleItem.groupBy({
-      by: ['productId'],
-      _sum: { totalPrice: true },
+    const previousMonthTopProducts = await db.TransactionItem.findAll({
+      attributes: [
+        'productId',
+        [fn('sum', col('totalPrice')), 'totalPrice']
+      ],
       where: {
-        sale: {
-          saleDate: { gte: startOfPreviousMonth, lt: startOfCurrentMonth }
+        '$Transaction.transactionDate$': { 
+          [Op.gte]: startOfPreviousMonth,
+          [Op.lt]: startOfCurrentMonth 
         }
-      }
+      },
+      include: [{
+        model: db.Transaction,
+        as: 'Transaction',
+        attributes: [],
+        required: true
+      }],
+      group: ['productId'],
+      raw: true
     });
-
-    const formattedTopProducts = topProducts.map(product => {
-      // Cari data bulan lalu untuk produk yang sama
+    
+    // Format data produk teratas
+    const formattedTopProducts = topSellingProducts.map((product: any) => {
       const previousData = previousMonthTopProducts.find(
-        prev => prev.productId === product.productId
+        (prev: any) => prev.productId === product.productId
       );
       
-      const previousRevenue = previousData?._sum.totalPrice || 0;
-      const currentRevenue = product._sum.totalPrice || 0;
+      const previousRevenue = parseFloat(previousData?.totalPrice) || 0;
+      const currentRevenue = parseFloat(product.totalPrice) || 0;
       
       const growth = previousRevenue > 0 
         ? ((currentRevenue - previousRevenue) / previousRevenue) * 100 
@@ -264,13 +368,13 @@ async function getSalesPerformanceFromDatabase() {
       return {
         id: product.productId,
         name: product.productName,
-        quantity: product._sum.quantity || 0,
+        quantity: parseInt(product.quantity) || 0,
         revenue: currentRevenue,
         growth
       };
     });
 
-    // Mendapatkan sales trend
+    // Mendapatkan sales trend untuk 5 bulan terakhir
     const months = Array.from({ length: 5 }, (_, i) => {
       const monthIndex = currentDate.getMonth() - 4 + i;
       // Mengatasi month index negative (tahun sebelumnya)
@@ -279,54 +383,59 @@ async function getSalesPerformanceFromDatabase() {
     
     const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const salesTrend = {
-      labels: [],
-      data: []
+      labels: [] as string[],
+      data: [] as number[]
     };
     
     for (const { month, year } of months) {
       const startDate = new Date(year, month, 1);
       const endDate = new Date(year, month + 1, 0);
       
-      const monthlySales = await prisma.sale.aggregate({
-        _sum: { totalAmount: true },
+      const monthlySales = await db.Transaction.findOne({
+        attributes: [
+          [fn('sum', col('totalAmount')), 'totalAmount']
+        ],
         where: {
-          saleDate: {
-            gte: startDate,
-            lte: endDate
+          transactionDate: {
+            [Op.gte]: startDate,
+            [Op.lte]: endDate
           }
-        }
+        },
+        raw: true
       });
       
       salesTrend.labels.push(monthLabels[month]);
-      salesTrend.data.push(monthlySales._sum.totalAmount || 0);
+      const amount = monthlySales?.totalAmount ? parseFloat(monthlySales.totalAmount) : 0;
+      salesTrend.data.push(amount);
     }
 
     // Mendapatkan cashier performance
-    const cashierPerformance = await prisma.sale.groupBy({
-      by: ['cashierId', 'cashierName'],
-      _sum: { totalAmount: true },
-      _count: true,
+    const cashierPerformance = await db.Transaction.findAll({
+      attributes: [
+        'cashierId',
+        'cashierName',
+        [fn('sum', col('totalAmount')), 'totalAmount'],
+        [fn('count', col('id')), 'count']
+      ],
       where: {
-        saleDate: { gte: startOfCurrentMonth }
+        transactionDate: { [Op.gte]: startOfCurrentMonth }
       },
-      orderBy: {
-        _sum: {
-          totalAmount: 'desc'
-        }
-      },
-      take: 3
+      group: ['cashierId', 'cashierName'],
+      order: [[fn('sum', col('totalAmount')), 'DESC']],
+      limit: 3,
+      raw: true
     });
 
-    const formattedCashierPerformance = cashierPerformance.map(cashier => {
-      const totalSales = cashier._sum.totalAmount || 0;
-      const transactions = cashier._count || 0;
-      const avgTicketSize = transactions > 0 ? totalSales / transactions : 0;
+    const formattedCashierPerformance = cashierPerformance.map((cashier: any) => {
+      const cashierTotalSales = parseFloat(cashier.totalAmount) || 0;
+      const transactions = parseInt(cashier.count) || 0;
+      const avgTicketSize = transactions > 0 ? cashierTotalSales / transactions : 0;
       
       return {
         cashierId: cashier.cashierId,
         name: cashier.cashierName,
         transactions,
-        totalSales,
+        totalSales: cashierTotalSales,
         avgTicketSize
       };
     });
@@ -360,7 +469,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }

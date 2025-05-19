@@ -2,7 +2,29 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
 import { formatCurrency } from '../../../utils/formatters';
-import prisma from '@/lib/prismaClient';
+import { Op } from 'sequelize';
+import db from '@/models';
+
+// Definisi tipe untuk Session
+interface UserSession {
+  user: {
+    name?: string;
+    email?: string;
+    role?: string;
+    [key: string]: any;
+  };
+};
+
+// Definisi tipe untuk transaksi keuangan
+interface FinancialTransaction {
+  id: string;
+  date: Date;
+  description: string;
+  amount: number;
+  type: string;
+  category: string;
+  [key: string]: any;
+}
 
 // Mock data untuk fallback
 const mockFinanceReport = {
@@ -51,49 +73,55 @@ async function generateFinanceReportFromDatabase(
   userName: string
 ) {
   try {
-    // Get all income transactions in the period
-    const incomeTransactions = await prisma.financialTransaction.findMany({
+    // Get all income transactions in the period using Sequelize
+    const incomeTransactions = await (db as any).FinancialTransaction.findAll({
       where: {
         type: 'income',
         date: {
-          gte: startDate,
-          lte: endDate
+          [Op.gte]: startDate,
+          [Op.lte]: endDate
         }
       },
-      orderBy: {
-        date: 'desc'
-      }
+      order: [['date', 'DESC']]
     });
 
-    // Get all expense transactions in the period
-    const expenseTransactions = await prisma.financialTransaction.findMany({
+    // Convert to plain objects
+    const plainIncomeTransactions = incomeTransactions.map((transaction: any) => 
+      transaction.get({ plain: true })
+    ) as FinancialTransaction[];
+
+    // Get all expense transactions in the period using Sequelize
+    const expenseTransactions = await (db as any).FinancialTransaction.findAll({
       where: {
         type: 'expense',
         date: {
-          gte: startDate,
-          lte: endDate
+          [Op.gte]: startDate,
+          [Op.lte]: endDate
         }
       },
-      orderBy: {
-        date: 'desc'
-      }
+      order: [['date', 'DESC']]
     });
+    
+    // Convert to plain objects
+    const plainExpenseTransactions = expenseTransactions.map((transaction: any) => 
+      transaction.get({ plain: true })
+    ) as FinancialTransaction[];
 
     // Calculate total income and expense
-    const totalIncome = incomeTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-    const totalExpense = expenseTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+    const totalIncome = plainIncomeTransactions.reduce((sum, transaction) => sum + parseFloat(String(transaction.amount || 0)), 0);
+    const totalExpense = plainExpenseTransactions.reduce((sum, transaction) => sum + parseFloat(String(transaction.amount || 0)), 0);
     const netProfit = totalIncome - totalExpense;
     const profitMargin = totalIncome > 0 ? (netProfit / totalIncome) * 100 : 0;
 
     // Group income by category
-    const incomeByCategory = [];
-    const incomeCategories = {};
+    const incomeByCategory: Array<{category: string, amount: number}> = [];
+    const incomeCategories: Record<string, number> = {};
     
-    incomeTransactions.forEach(transaction => {
+    plainIncomeTransactions.forEach(transaction => {
       if (!incomeCategories[transaction.category]) {
         incomeCategories[transaction.category] = 0;
       }
-      incomeCategories[transaction.category] += transaction.amount;
+      incomeCategories[transaction.category] += parseFloat(String(transaction.amount || 0));
     });
 
     for (const category in incomeCategories) {
@@ -107,14 +135,14 @@ async function generateFinanceReportFromDatabase(
     incomeByCategory.sort((a, b) => b.amount - a.amount);
 
     // Group expense by category
-    const expenseByCategory = [];
-    const expenseCategories = {};
+    const expenseByCategory: Array<{category: string, amount: number}> = [];
+    const expenseCategories: Record<string, number> = {};
     
-    expenseTransactions.forEach(transaction => {
+    plainExpenseTransactions.forEach(transaction => {
       if (!expenseCategories[transaction.category]) {
         expenseCategories[transaction.category] = 0;
       }
-      expenseCategories[transaction.category] += transaction.amount;
+      expenseCategories[transaction.category] += parseFloat(String(transaction.amount || 0));
     });
 
     for (const category in expenseCategories) {
@@ -128,13 +156,13 @@ async function generateFinanceReportFromDatabase(
     expenseByCategory.sort((a, b) => b.amount - a.amount);
 
     // Combine and format all transactions
-    const allTransactions = [...incomeTransactions, ...expenseTransactions]
+    const allTransactions = [...plainIncomeTransactions, ...plainExpenseTransactions]
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .map(transaction => ({
         id: transaction.id,
-        date: transaction.date.toISOString().split('T')[0],
+        date: new Date(transaction.date).toISOString().split('T')[0],
         description: transaction.description,
-        amount: transaction.amount,
+        amount: parseFloat(String(transaction.amount || 0)),
         type: transaction.type,
         category: transaction.category
       }));
@@ -196,7 +224,7 @@ function convertToCSV(reportData: any) {
   // Generate income by category section
   csvContent += `"Income by Category"\n`;
   csvContent += `"Category","Amount"\n`;
-  reportData.incomeByCategory.forEach(item => {
+  reportData.incomeByCategory.forEach((item: {category: string, amount: number}) => {
     csvContent += `"${item.category}","${formatCurrency(item.amount)}"\n`;
   });
   csvContent += `\n`;
@@ -204,7 +232,7 @@ function convertToCSV(reportData: any) {
   // Generate expense by category section
   csvContent += `"Expense by Category"\n`;
   csvContent += `"Category","Amount"\n`;
-  reportData.expenseByCategory.forEach(item => {
+  reportData.expenseByCategory.forEach((item: {category: string, amount: number}) => {
     csvContent += `"${item.category}","${formatCurrency(item.amount)}"\n`;
   });
   csvContent += `\n`;
@@ -212,7 +240,7 @@ function convertToCSV(reportData: any) {
   // Generate transactions section
   csvContent += `"Transactions"\n`;
   csvContent += `"ID","Date","Description","Type","Category","Amount"\n`;
-  reportData.transactions.forEach(transaction => {
+  reportData.transactions.forEach((transaction: {id: string, date: string, description: string, type: string, category: string, amount: number}) => {
     csvContent += `"${transaction.id}","${transaction.date}","${transaction.description}","${transaction.type}","${transaction.category}","${formatCurrency(transaction.amount)}"\n`;
   });
 
@@ -231,7 +259,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Attempt to get user session
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as UserSession | null;
   
   // Default user role and name for development
   let userRole = 'ADMIN';
@@ -266,8 +294,8 @@ export default async function handler(
       }
       
       // Parse dates
-      const startDate = new Date(start);
-      let endDate = end ? new Date(end) : new Date();
+      const startDate = new Date(typeof start === 'string' ? start : start[0]);
+      let endDate = end ? new Date(typeof end === 'string' ? end : end[0]) : new Date();
       
       // For monthly reports without specified end date, set end to last day of month
       if (type === 'monthly' && !end) {
@@ -332,9 +360,10 @@ export default async function handler(
         // Default to returning JSON response
         return res.status(200).json({ reportData });
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error in finance report export:', error);
-      return res.status(500).json({ message: 'Failed to generate report', error: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ message: 'Failed to generate report', error: errorMessage });
     }
   }
   

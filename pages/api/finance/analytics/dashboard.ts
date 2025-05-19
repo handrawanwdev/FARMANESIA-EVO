@@ -1,9 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import prismaClient from '@/lib/prismaClient';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../../auth/[...nextauth]';
 import { logger } from '@/server/monitoring';
+import { Op, fn, col, literal } from 'sequelize';
 import db from '@/models';
+
+// @ts-ignore - Mengabaikan error TypeScript untuk akses model yang dinamis
+const Income = db.Income;
+// @ts-ignore
+const Expense = db.Expense;
 
 const apiLogger = logger.child({ service: 'finance-analytics-dashboard-api' });
 
@@ -57,89 +62,103 @@ async function getDashboardAnalyticsFromDatabase() {
   const endOfPreviousMonth = new Date(currentYear, currentMonth, 0);
 
   try {
-    // Mendapatkan summary pendapatan bulan ini
-    const currentMonthIncome = await prismaClient.income.aggregate({
-      _sum: { amount: true },
+    // Mendapatkan summary pendapatan bulan ini menggunakan Sequelize
+    const currentMonthIncomeResult = await Income.findOne({
+      attributes: [
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
       where: {
         date: {
-          gte: startOfCurrentMonth,
-          lte: endOfCurrentMonth
+          [Op.gte]: startOfCurrentMonth,
+          [Op.lte]: endOfCurrentMonth
         }
-      }
+      },
+      raw: true
     });
 
     // Mendapatkan summary pengeluaran bulan ini
-    const currentMonthExpense = await prismaClient.expense.aggregate({
-      _sum: { amount: true },
+    const currentMonthExpenseResult = await Expense.findOne({
+      attributes: [
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
       where: {
         date: {
-          gte: startOfCurrentMonth,
-          lte: endOfCurrentMonth
+          [Op.gte]: startOfCurrentMonth,
+          [Op.lte]: endOfCurrentMonth
         }
-      }
+      },
+      raw: true
     });
     
     // Mendapatkan summary pendapatan bulan sebelumnya untuk perbandingan
-    const previousMonthIncome = await prismaClient.income.aggregate({
-      _sum: { amount: true },
+    const previousMonthIncomeResult = await Income.findOne({
+      attributes: [
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
       where: {
         date: {
-          gte: startOfPreviousMonth,
-          lte: endOfPreviousMonth
+          [Op.gte]: startOfPreviousMonth,
+          [Op.lte]: endOfPreviousMonth
         }
-      }
+      },
+      raw: true
     });
 
     // Mendapatkan summary pengeluaran bulan sebelumnya
-    const previousMonthExpense = await prismaClient.expense.aggregate({
-      _sum: { amount: true },
+    const previousMonthExpenseResult = await Expense.findOne({
+      attributes: [
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
       where: {
         date: {
-          gte: startOfPreviousMonth,
-          lte: endOfPreviousMonth
+          [Op.gte]: startOfPreviousMonth,
+          [Op.lte]: endOfPreviousMonth
         }
-      }
+      },
+      raw: true
     });
 
     // Hitung untung bersih dan persentase perubahan
-    const currentIncome = currentMonthIncome._sum?.amount || 0;
-    const currentExpense = currentMonthExpense._sum?.amount || 0;
-    const previousIncome = previousMonthIncome._sum?.amount || 0;
-    const previousExpense = previousMonthExpense._sum?.amount || 0;
+    const currentIncome = currentMonthIncomeResult?.totalAmount || 0;
+    const currentExpense = currentMonthExpenseResult?.totalAmount || 0;
+    const previousIncome = previousMonthIncomeResult?.totalAmount || 0;
+    const previousExpense = previousMonthExpenseResult?.totalAmount || 0;
     
     const currentProfit = currentIncome - currentExpense;
     const previousProfit = previousIncome - previousExpense;
     const profitMargin = currentIncome > 0 ? (currentProfit / currentIncome) * 100 : 0;
     const profitChange = previousProfit > 0 ? ((currentProfit - previousProfit) / previousProfit) * 100 : 0;
 
-    // Ambil data pendapatan berdasarkan kategori - menggunakan income
-    const incomeByCategory = await prismaClient.income.findMany({
+    // Ambil data pendapatan berdasarkan kategori - menggunakan Income Sequelize model
+    const incomeByCategory = await Income.findAll({
       attributes: [
         'category',
-        [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'total']
+        [fn('SUM', col('amount')), 'total']
       ],
       where: {
         date: {
-          gte: startOfCurrentMonth,
-          lte: endOfCurrentMonth
+          [Op.gte]: startOfCurrentMonth,
+          [Op.lte]: endOfCurrentMonth
         }
       },
-      group: ['category']
+      group: ['category'],
+      raw: true
     });
 
-    // Ambil data pengeluaran berdasarkan kategori - menggunakan expense
-    const expenseByCategory = await prismaClient.expense.findMany({
+    // Ambil data pengeluaran berdasarkan kategori - menggunakan Expense Sequelize model
+    const expenseByCategory = await Expense.findAll({
       attributes: [
         'category',
-        [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'total']
+        [fn('SUM', col('amount')), 'total']
       ],
       where: {
         date: {
-          gte: startOfCurrentMonth,
-          lte: endOfCurrentMonth
+          [Op.gte]: startOfCurrentMonth,
+          [Op.lte]: endOfCurrentMonth
         }
       },
-      group: ['category']
+      group: ['category'],
+      raw: true
     });
 
     // Format data kategori pendapatan
@@ -154,19 +173,19 @@ async function getDashboardAnalyticsFromDatabase() {
       amount: item.total || 0
     }));
 
-    // Ambil data transaksi terbaru - menggabungkan pendapatan dan pengeluaran
-    const recentIncomes = await prismaClient.income.findMany({
+    // Ambil data transaksi terbaru - menggabungkan pendapatan dan pengeluaran dengan Sequelize
+    const recentIncomes = await Income.findAll({
       attributes: ['id', 'date', 'description', 'category', 'amount'],
-      where: {},
       order: [['date', 'DESC']],
-      limit: 5
+      limit: 5,
+      raw: true
     });
     
-    const recentExpenses = await prismaClient.expense.findMany({
+    const recentExpenses = await Expense.findAll({
       attributes: ['id', 'date', 'description', 'category', 'amount'],
-      where: {},
       order: [['date', 'DESC']],
-      limit: 5
+      limit: 5,
+      raw: true
     });
     
     // Gabungkan dan urutkan transaksi terbaru
@@ -182,32 +201,38 @@ async function getDashboardAnalyticsFromDatabase() {
       const startOfMonth = new Date(currentYear, month, 1);
       const endOfMonth = new Date(currentYear, month + 1, 0);
 
-      // Pendapatan bulan tersebut
-      const monthIncome = await prismaClient.income.aggregate({
-        _sum: { amount: true },
+      // Pendapatan bulan tersebut menggunakan Sequelize
+      const monthIncomeResult = await Income.findOne({
+        attributes: [
+          [fn('SUM', col('amount')), 'totalAmount']
+        ],
         where: {
           date: {
-            gte: startOfMonth,
-            lte: endOfMonth
+            [Op.gte]: startOfMonth,
+            [Op.lte]: endOfMonth
           }
-        }
+        },
+        raw: true
       });
 
-      // Pengeluaran bulan tersebut
-      const monthExpense = await prismaClient.expense.aggregate({
-        _sum: { amount: true },
+      // Pengeluaran bulan tersebut menggunakan Sequelize
+      const monthExpenseResult = await Expense.findOne({
+        attributes: [
+          [fn('SUM', col('amount')), 'totalAmount']
+        ],
         where: {
           date: {
-            gte: startOfMonth,
-            lte: endOfMonth
+            [Op.gte]: startOfMonth,
+            [Op.lte]: endOfMonth
           }
-        }
+        },
+        raw: true
       });
 
       monthlyTrends.push({
         month: startOfMonth.toLocaleString('default', { month: 'short' }),
-        income: monthIncome._sum?.amount || 0,
-        expense: monthExpense._sum?.amount || 0
+        income: monthIncomeResult?.totalAmount || 0,
+        expense: monthExpenseResult?.totalAmount || 0
       });
     }
 

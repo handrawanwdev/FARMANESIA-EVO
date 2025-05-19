@@ -1,9 +1,26 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models
+const models = require('../../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+  tenantId?: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
 
 // Daftar status yang valid
 const VALID_STATUSES = ['SCHEDULED', 'WAITING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
@@ -13,7 +30,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
@@ -51,7 +68,7 @@ export default async function handler(
 
   try {
     // Cek apakah appointment ada
-    const appointment = await prisma.appointment.findUnique({
+    const appointment = await db.Appointment.findOne({
       where: {
         id: id as string
       }
@@ -72,21 +89,27 @@ export default async function handler(
     }
     
     // Update status appointment
-    const updatedAppointment = await prisma.appointment.update({
+    await db.Appointment.update({
+      status,
+      updatedAt: new Date(),
+      updatedBy: session.user.role
+    }, {
       where: {
         id: id as string
-      },
-      data: {
-        status,
-        updatedAt: new Date(),
-        updatedBy: session.user.role
+      }
+    });
+    
+    // Fetch the updated appointment
+    const updatedAppointment = await db.Appointment.findOne({
+      where: {
+        id: id as string
       }
     });
     
     return res.status(200).json({
       id: updatedAppointment.id,
       status: updatedAppointment.status,
-      updatedAt: updatedAppointment.updatedAt,
+      updatedAt: new Date(updatedAppointment.updatedAt).toISOString(),
       message: 'Appointment status updated successfully'
     });
   } catch (error) {

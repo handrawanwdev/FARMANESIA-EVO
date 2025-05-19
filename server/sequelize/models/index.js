@@ -18,24 +18,23 @@ sequelize.authenticate()
   .then(() => console.log('Sequelize connection established successfully.'))
   .catch(err => console.error('Unable to connect to the database:', err));
 
-// Dynamically import all model files
-fs
-  .readdirSync(__dirname)
-  .filter(file => {
-    return (
-      file.indexOf('.') !== 0 &&
-      file !== basename &&
-      (file.endsWith('.js') || file.endsWith('.ts')) &&
-      !file.endsWith('.test.js') &&
-      !file.endsWith('.test.ts')
-    );
-  })
-  .forEach(file => {
+// Load models in specific order to handle dependencies
+const modelFiles = [
+  // Core models first
+  'user.js',
+  'branch.js',
+  // Other models
+  'shift.js',
+  'shift-change.js',
+  // Add other models here
+];
+
+// Load models in order
+modelFiles.forEach(file => {
+  const filePath = path.join(__dirname, file);
+  if (fs.existsSync(filePath)) {
     try {
-      // Load model file
-      const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
-      
-      // Gunakan model.name jika tersedia, jika tidak gunakan filename (tanpa ekstensi)
+      const model = require(filePath)(sequelize, Sequelize.DataTypes);
       const modelName = model.name || file.split('.')[0];
       
       // Log model yang berhasil dimuat
@@ -45,6 +44,40 @@ fs
       db[modelName] = model;
       
       // Juga simpan dengan key lowercase untuk kompatibilitas
+      const lowercaseModelName = modelName.toLowerCase();
+      if (!db[lowercaseModelName]) {
+        db[lowercaseModelName] = model;
+      }
+    } catch (error) {
+      console.error(`Error loading model ${file}:`, error);
+    }
+  }
+});
+
+// Load remaining models dynamically (for backward compatibility)
+fs.readdirSync(__dirname)
+  .filter(file => {
+    return (
+      file.indexOf('.') !== 0 &&
+      file !== basename &&
+      (file.endsWith('.js') || file.endsWith('.ts')) &&
+      !file.endsWith('.test.js') &&
+      !file.endsWith('.test.ts') &&
+      !modelFiles.includes(file) // Skip already loaded models
+    );
+  })
+  .forEach(file => {
+    try {
+      const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
+      const modelName = model.name || file.split('.')[0];
+      
+      // Skip if already loaded
+      if (db[modelName]) return;
+      
+      console.log(`Loading additional model: ${modelName} from ${file}`);
+      
+      db[modelName] = model;
+      
       const lowercaseModelName = modelName.toLowerCase();
       if (!db[lowercaseModelName]) {
         db[lowercaseModelName] = model;

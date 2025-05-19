@@ -1,219 +1,173 @@
+/**
+ * API Pencarian Stok Inventaris
+ * Menggunakan Sequelize adapter untuk operasi database
+ * Operasi dengan timeout protection dan fallback ke mock data
+ */
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../../auth/[...nextauth]';
-import axios from 'axios';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
+import logger from '@/lib/logger';
+import stockAdapter, { StockSearchResult } from '@/server/sequelize/adapters/inventory-stock-adapter';
+import cacheManager from '@/lib/cache-manager';
 
-interface StockItem {
-  id: string;
-  name: string;
-  category: string;
-  currentStock: number;
-  location: string;
-  expiryDate?: string;
-  boxQuantity?: number;
-  minStockLevel: number;
-  reorderPoint: number;
-  isLowStock: boolean;
-  isOutOfStock: boolean;
-  isNearExpiry: boolean;
-  alternativeLocations?: string[];
-}
+// Konstanta untuk optimasi
+const STOCK_SEARCH_CACHE_KEY = '/api/inventory/stock/search';
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100; // Batasi ukuran halaman untuk mencegah overload
 
-// Get mock stock data
-const getMockStockItems = (): StockItem[] => {
-  return [
-    {
-      id: 'p001',
-      name: 'Paracetamol 500mg',
-      category: 'Analgesik & Antipiretik',
-      currentStock: 45,
-      location: 'Rak A3-02',
-      expiryDate: '2026-05-20',
-      boxQuantity: 3,
-      minStockLevel: 10,
-      reorderPoint: 15,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: false
-    },
-    {
-      id: 'p002',
-      name: 'Pseudoephedrine HCl',
-      category: 'Dekongestan',
-      currentStock: 8,
-      location: 'Rak B2-04',
-      expiryDate: '2025-12-15',
-      boxQuantity: 1,
-      minStockLevel: 10,
-      reorderPoint: 15,
-      isLowStock: true,
-      isOutOfStock: false,
-      isNearExpiry: false,
-      alternativeLocations: ['Gudang Utama C2-08']
-    },
-    {
-      id: 'p003',
-      name: 'Cetirizine 10mg',
-      category: 'Antihistamin',
-      currentStock: 30,
-      location: 'Rak A5-01',
-      expiryDate: '2026-08-10',
-      boxQuantity: 2,
-      minStockLevel: 15,
-      reorderPoint: 20,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: false
-    },
-    {
-      id: 'p004',
-      name: 'Loratadine 10mg',
-      category: 'Antihistamin',
-      currentStock: 25,
-      location: 'Rak A5-03',
-      expiryDate: '2026-04-30',
-      boxQuantity: 2,
-      minStockLevel: 15,
-      reorderPoint: 20,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: false
-    },
-    {
-      id: 'p005',
-      name: 'Ibuprofen 400mg',
-      category: 'NSAID',
-      currentStock: 0,
-      location: 'Rak A4-02',
-      expiryDate: '2026-02-28',
-      boxQuantity: 0,
-      minStockLevel: 15,
-      reorderPoint: 20,
-      isLowStock: false,
-      isOutOfStock: true,
-      isNearExpiry: false,
-      alternativeLocations: []
-    },
-    {
-      id: 'p006',
-      name: 'Ambroxol Sirup',
-      category: 'Ekspektoran',
-      currentStock: 12,
-      location: 'Rak B4-03',
-      expiryDate: '2025-08-15',
-      boxQuantity: 1,
-      minStockLevel: 10,
-      reorderPoint: 15,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: true,
-      alternativeLocations: []
-    }
-  ];
+// Define allowed query params and their types
+const querySchema: Record<string, { type: "string" | "number" | "boolean" | "array"; required?: boolean; default?: any }> = {
+  term: { type: "string" },
+  category: { type: "string" },
+  lowStock: { type: "boolean" },
+  outOfStock: { type: "boolean" },
+  nearExpiry: { type: "boolean" },
+  location: { type: "string" },
+  page: { type: "number", default: 1 },
+  limit: { type: "number", default: 20 },
+  sortBy: { type: "string", default: "name" },
+  sortOrder: { type: "string", default: "asc" }
 };
 
-// Search mock data
-const searchMockStockItems = (term: string): StockItem[] => {
-  const items = getMockStockItems();
-  const lowerTerm = term.toLowerCase();
-  
-  return items.filter(item => 
-    item.name.toLowerCase().includes(lowerTerm) ||
-    item.category.toLowerCase().includes(lowerTerm) ||
-    item.id.toLowerCase().includes(lowerTerm)
-  );
-};
-
-// Get real stock data if available
-const fetchRealStockData = async (searchTerm: string): Promise<{ items: StockItem[], isFromMock: boolean }> => {
-  try {
-    // Connect to the inventory API
-    const response = await axios.get(`http://127.0.0.1:50444/inventory/search?term=${encodeURIComponent(searchTerm)}`, {
-      timeout: 2000 // 2 second timeout
-    });
-    
-    if (response.status === 200 && Array.isArray(response.data)) {
-      // Map API response to our data structure
-      const items: StockItem[] = response.data.map((item: any) => {
-        // Calculate stock status flags
-        const isLowStock = item.currentStock <= (item.minStockLevel || 10);
-        const isOutOfStock = item.currentStock <= 0;
-        
-        // Calculate expiry status
-        const expiryDate = item.expiryDate ? new Date(item.expiryDate) : null;
-        const today = new Date();
-        const threeMonthsFromNow = new Date();
-        threeMonthsFromNow.setMonth(today.getMonth() + 3);
-        
-        const isNearExpiry = expiryDate ? expiryDate < threeMonthsFromNow : false;
-        
-        return {
-          id: item.id || item.productId || `p${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-          name: item.name || item.productName,
-          category: item.category || 'Tidak Dikategorikan',
-          currentStock: item.currentStock || item.stock || 0,
-          location: item.location || 'Lokasi tidak tersedia',
-          expiryDate: item.expiryDate,
-          boxQuantity: item.boxQuantity,
-          minStockLevel: item.minStockLevel || 10,
-          reorderPoint: item.reorderPoint || 15,
-          isLowStock,
-          isOutOfStock,
-          isNearExpiry,
-          alternativeLocations: item.alternativeLocations || []
-        };
-      });
-      
-      return { items, isFromMock: false };
-    }
-    
-    throw new Error('Invalid response format from API');
-  } catch (error) {
-    console.error('Error fetching stock data:', error);
-    
-    // Fallback to mock data
-    const mockItems = searchMockStockItems(searchTerm);
-    return { items: mockItems, isFromMock: true };
-  }
-};
-
-export default async function handler(
+/**
+ * Handle stock search requests
+ */
+export default withApiHandler(async function handler(
   req: NextApiRequest,
-  res: NextApiResponse
+  res: NextApiResponse,
+  context: ApiContext
 ) {
   // Validate method
   if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-  
-  // Get session (optional in development)
-  const session = await getServerSession(req, res, authOptions);
-  
-  if (process.env.NODE_ENV === 'production' && !session) {
-    return res.status(401).json({ error: 'Not authenticated' });
+    logger.warn('Method not allowed', {
+      endpoint: '/api/inventory/stock/search',
+      method: req.method
+    });
+    return error(res, 'Method not allowed', 405);
   }
   
   try {
-    const { term } = req.query;
+    // Get authenticated session
+    const session = await getServerSession(req, res, authOptions);
     
-    if (!term || typeof term !== 'string') {
-      return res.status(400).json({ error: 'Search term is required' });
+    // Allow anonymous access in development
+    const isProduction = process.env.NODE_ENV === 'production';
+    
+    if (!session?.user && isProduction) {
+      logger.warn('Unauthorized access attempt', {
+        endpoint: '/api/inventory/stock/search'
+      });
+      return error(res, 'Unauthorized access', 401);
     }
     
-    // Try to get real data first
-    const { items, isFromMock } = await fetchRealStockData(term);
+    // Extract user info from session
+    const user = session?.user;
     
-    res.status(200).json({
-      items,
-      count: items.length,
-      searchTerm: term,
-      isFromMock
+    // Parse query parameters
+    const params = parseQueryParams(req.query, querySchema);
+    const searchTerm = params.term as string || '';
+    
+    // Validate search term
+    if (!searchTerm && !params.category && !params.lowStock && !params.outOfStock && !params.nearExpiry && !params.location) {
+      logger.warn('No search criteria provided', {
+        endpoint: '/api/inventory/stock/search'
+      });
+      return error(res, 'Please provide at least one search criteria', 400);
+    }
+    
+    // Setup pagination
+    const page = Math.max(1, Number(params.page) || 1);
+    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(params.limit) || DEFAULT_PAGE_SIZE));
+    
+    // Create cache key
+    const tenantId = user?.tenantId;
+    const cacheKey = `${STOCK_SEARCH_CACHE_KEY}:${tenantId || 'global'}:${searchTerm}:${params.category || ''}:${params.lowStock || 'false'}:${params.outOfStock || 'false'}:${params.nearExpiry || 'false'}:${params.location || ''}:${page}:${limit}:${params.sortBy || 'name'}:${params.sortOrder || 'asc'}`;
+    
+    // Check cache first for optimized performance
+    const cachedData = await cacheManager.getCachedData(STOCK_SEARCH_CACHE_KEY, {
+      cacheKey
+    }, async () => null);
+    
+    if (cachedData && cachedData.data) {
+      logger.info('Returning cached stock search results', {
+        endpoint: '/api/inventory/stock/search',
+        searchTerm
+      });
+      return success(res, {
+        message: 'Cached stock search results retrieved successfully',
+        data: cachedData.data.items,
+        meta: {
+          total: cachedData.data.total,
+          page: cachedData.data.page,
+          limit: cachedData.data.limit,
+          totalPages: cachedData.data.totalPages,
+          isMock: cachedData.data.isMock
+        }
+      });
+    }
+    
+    // Setup timeout protection
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+    
+    // Search stock items with timeout protection
+    const searchPromise = stockAdapter.searchStockItems({
+      search: searchTerm,
+      category: params.category as string,
+      lowStock: params.lowStock === 'true' || params.lowStock === true,
+      outOfStock: params.outOfStock === 'true' || params.outOfStock === true,
+      nearExpiry: params.nearExpiry === 'true' || params.nearExpiry === true,
+      location: params.location as string,
+      page,
+      limit,
+      sortBy: params.sortBy as string || 'name',
+      sortOrder: params.sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
+      tenantId
     });
-  } catch (error) {
-    console.error('Error in stock search API:', error);
-    res.status(500).json({ 
-      error: 'An error occurred while processing your request',
-      isFromMock: true
+    
+    try {
+      const result = await Promise.race([searchPromise, timeoutPromise]) as any;
+      
+      // Store in cache for future requests
+      await cacheManager.getCachedData(STOCK_SEARCH_CACHE_KEY, {
+        cacheKey
+      }, async () => result);
+      
+      logger.info('Stock search completed successfully', { 
+        endpoint: '/api/inventory/stock/search',
+        searchTerm,
+        count: result.items.length,
+        isMock: result.isMock
+      });
+      
+      return success(res, {
+        message: result.isMock
+          ? 'Mock stock data retrieved successfully (fallback mode)'
+          : 'Stock data retrieved successfully',
+        data: result.items,
+        meta: {
+          total: result.total,
+          page: result.page,
+          limit: result.limit,
+          totalPages: result.totalPages,
+          isMock: result.isMock
+        }
+      });
+    } catch (dbErr) {
+      logger.error('Error searching stock items:', { 
+        endpoint: '/api/inventory/stock/search',
+        error: String(dbErr) 
+      });
+      return error(res, 'Database error searching stock items', 500);
+    }
+  } catch (err: any) {
+    logger.error('Error in stock search handler:', { 
+      endpoint: '/api/inventory/stock/search',
+      error: String(err) 
     });
+    return error(res, err.message || 'Error searching stock items', err.statusCode || 500);
   }
-}
+});

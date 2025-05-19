@@ -329,6 +329,8 @@ export interface TransactionItemInstance extends Model<TransactionItemAttributes
 
 // Interface for DB
 export interface DBInterface {
+  Appointment: any;
+  DoctorSchedule: any;
   sequelize: Sequelize;
   Sequelize: any;
   Partner: ModelStatic<PartnerInstance>;

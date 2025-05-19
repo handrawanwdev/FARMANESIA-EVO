@@ -2,6 +2,18 @@ import { BASE_URL } from "@/lib/constants";
 import fetcher from "@/lib/fetcher";
 import { RetriveStaff } from "@/types/staff";
 import useSWR, { mutate } from "swr";
+
+export type Staff = RetriveStaff & {
+  status: 'active' | 'inactive' | 'on_leave';
+  role: string;
+  phone: string;
+  email: string;
+  image_id: string;
+  first_name: string;
+  last_name: string;
+  id: string;
+  active_status: boolean;
+};
 import { toastAlert } from '@/components/common/alerts';
 import { z } from "zod";
 import { ApiResponse, handleApiResponse, safeAsync } from "@/lib/api-utils";
@@ -10,12 +22,15 @@ import { v4 as uuidv4 } from 'uuid';
 type RetriveStaff = z.infer<typeof RetriveStaff>
 
 // Mock staff data for development
-const mockStaffData: RetriveStaff[] = [
+const mockStaffData: Staff[] = [
   {
     id: "staff-001",
     first_name: "Budi",
     last_name: "Santoso",
     email: "budi.santoso@farmax.co.id",
+    role: "Apoteker",
+    status: 'active',
+    phone: "+6281234567890",
     staff_data: {
       id: "staff-001",
       position: "Apoteker",
@@ -32,6 +47,9 @@ const mockStaffData: RetriveStaff[] = [
     first_name: "Siti",
     last_name: "Nurhaliza",
     email: "siti.nurhaliza@farmax.co.id",
+    role: "Asisten Apoteker",
+    status: 'active',
+    phone: "+6281234567891",
     staff_data: {
       id: "staff-002",
       position: "Asisten Apoteker",
@@ -48,6 +66,9 @@ const mockStaffData: RetriveStaff[] = [
     first_name: "Ahmad",
     last_name: "Dhani",
     email: "ahmad.dhani@farmax.co.id",
+    role: "Kasir",
+    status: 'active',
+    phone: "+6281234567892",
     staff_data: {
       id: "staff-003",
       position: "Kasir",
@@ -64,6 +85,9 @@ const mockStaffData: RetriveStaff[] = [
     first_name: "Dewi",
     last_name: "Lestari",
     email: "dewi.lestari@farmax.co.id",
+    role: "Apoteker",
+    status: 'on_leave',
+    phone: "+6281234567893",
     staff_data: {
       id: "staff-004",
       position: "Apoteker",
@@ -80,6 +104,9 @@ const mockStaffData: RetriveStaff[] = [
     first_name: "Raden",
     last_name: "Wijaya",
     email: "raden.wijaya@farmax.co.id",
+    role: "Asisten Apoteker",
+    status: 'inactive',
+    phone: "+6281234567894",
     staff_data: {
       id: "staff-005",
       position: "Asisten Apoteker",
@@ -96,6 +123,9 @@ const mockStaffData: RetriveStaff[] = [
     first_name: "Kartini",
     last_name: "Putri",
     email: "kartini.putri@farmax.co.id",
+    role: "Admin",
+    status: 'active',
+    phone: "+6281234567895",
     staff_data: {
       id: "staff-006",
       position: "Admin",
@@ -183,17 +213,17 @@ const mockStaffFetcher = async (url: string) => {
 
 const useStaff = () => {
   // Use mock data instead of real API
-  const { data: staffs, error, isLoading, mutate: localMutate } = useSWR<RetriveStaff[]>(
+  const { data: staff = mockStaffData, error, mutate } = useSWR<Staff[]>(
     'mock-staff-data',
-    mockStaffFetcher,
+    mockStaffFetcher as any,
     {
-      fallbackData: mockStaffData,
-      revalidateOnFocus: false
+      revalidateOnFocus: false,
+      fallbackData: mockStaffData as any,
     }
-  );
+  ) as { data: Staff[], error: any, mutate: any };
 
-  const refresh = () => localMutate();
-  
+  const refresh = () => mutate();
+
   const getStaffId = async (slug: string): Promise<ApiResponse<any>> => {
     try {
       console.log(`[Mock Staff API] Getting staff with ID: ${slug}`);
@@ -220,11 +250,14 @@ const useStaff = () => {
       await new Promise(resolve => setTimeout(resolve, 500));
       
       // Create a new staff from the FormData
-      const newStaff: RetriveStaff = {
+      const newStaff: Staff = {
         id: `staff-${uuidv4().substring(0, 8)}`,
         first_name: formData.get('first_name')?.toString() || 'New',
         last_name: formData.get('last_name')?.toString() || 'Staff',
         email: formData.get('email')?.toString() || 'new.staff@farmax.co.id',
+        role: formData.get('role')?.toString() || 'Staff',
+        status: formData.get('status')?.toString() || 'active',
+        phone: formData.get('phone')?.toString() || '+6281234567890',
         staff_data: {
           id: `staff-${uuidv4().substring(0, 8)}`,
           position: formData.get('position')?.toString() || 'Staff',
@@ -282,13 +315,15 @@ const useStaff = () => {
   }
 
   return {
-    staff: staffs || [],
-    isLoading,
+    staff,
     error,
+    isLoading: !error && !staff,
+    isError: !!error,
+    mutate,
     getStaffId,
     createStaff,
     archive
-  }
+  } as const;
 }
 
-export default useStaff;
+export { Staff, useStaff };

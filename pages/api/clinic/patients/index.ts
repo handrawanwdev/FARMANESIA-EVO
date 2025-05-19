@@ -1,9 +1,27 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op } from 'sequelize';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models
+const models = require('../../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+  tenantId?: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
 
 // Mock data untuk fallback
 const mockPatients = {
@@ -94,60 +112,86 @@ const mockPatients = {
 };
 
 /**
- * Mengambil daftar pasien dari database
+ * Mengambil daftar pasien dari database menggunakan Sequelize
  */
 async function getPatientsFromDatabase(query: any) {
   try {
     const { search, page = 1, limit = 20, tab = 'allPatients' } = query;
-    const pageNumber = parseInt(page);
-    const limitNumber = parseInt(limit);
-    const skip = (pageNumber - 1) * limitNumber;
+    const pageNumber = parseInt(page as string);
+    const limitNumber = parseInt(limit as string);
+    const offset = (pageNumber - 1) * limitNumber;
     
     // Menyiapkan filter berdasarkan search term
-    const searchFilter: any = {};
+    const whereClause: any = {};
     
     if (search) {
-      searchFilter.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { medicalRecordNumber: { contains: search, mode: 'insensitive' } },
-        { phoneNumber: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } }
+      whereClause[Op.or] = [
+        { name: { [Op.iLike]: `%${search}%` } },
+        { medicalRecordNumber: { [Op.iLike]: `%${search}%` } },
+        { phoneNumber: { [Op.iLike]: `%${search}%` } },
+        { email: { [Op.iLike]: `%${search}%` } }
       ];
     }
     
     // Menyiapkan filter berdasarkan tab yang aktif
-    const tabFilter: any = {};
-    
     if (tab === 'activePatients') {
-      tabFilter.isActive = true;
+      whereClause.status = 'active';
     } else if (tab === 'recentPatients') {
       // Mengurutkan berdasarkan kunjungan terakhir
-      tabFilter.lastVisit = { not: null };
+      whereClause.lastVisitDate = { [Op.ne]: null };
     }
     
-    // Menggabungkan filter
-    const whereClause = { ...searchFilter, ...tabFilter };
-    
     // Menghitung total pasien
-    const total = await prisma.patient.count({
+    const total = await db.Patient.count({
       where: whereClause
     });
     
+    // Pengaturan pengurutan
+    let order = [['name', 'ASC']];
+    if (tab === 'recentPatients') {
+      order = [['lastVisitDate', 'DESC']];
+    }
+    
     // Mengambil data pasien
-    const patients = await prisma.patient.findMany({
+    const patients = await db.Patient.findAll({
       where: whereClause,
-      orderBy: tab === 'recentPatients' 
-        ? { lastVisit: 'desc' } 
-        : { name: 'asc' },
-      skip,
-      take: limitNumber
+      order,
+      offset,
+      limit: limitNumber,
+      include: [{
+        model: db.MedicalRecord,
+        as: 'medicalRecords',
+        limit: 1,
+        order: [['visitDate', 'DESC']],
+        required: false
+      }]
     });
     
     // Menghitung total halaman
     const totalPages = Math.ceil(total / limitNumber);
     
+    // Format data untuk response
+    const formattedPatients = patients.map((patient: any) => {
+      const patientJson = patient.toJSON();
+      return {
+        id: patientJson.id,
+        name: patientJson.name,
+        gender: patientJson.gender,
+        birthDate: patientJson.dateOfBirth,
+        phoneNumber: patientJson.phone,
+        email: patientJson.email,
+        address: patientJson.address,
+        bloodType: patientJson.bloodType,
+        registrationDate: patientJson.registrationDate,
+        medicalRecordNumber: patientJson.medicalRecordNumber,
+        emergencyContact: `${patientJson.emergencyContactName} (${patientJson.emergencyContactRelation}) - ${patientJson.emergencyContactPhone}`,
+        isActive: patientJson.status === 'active',
+        lastVisit: patientJson.lastVisitDate
+      };
+    });
+    
     return {
-      patients,
+      patients: formattedPatients,
       pagination: {
         total,
         page: pageNumber,
@@ -167,7 +211,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
@@ -221,25 +265,26 @@ export default async function handler(
         });
       }
       
-      // Generate nomor rekam medis (dalam implementasi sebenarnya, ini akan lebih kompleks)
-      const countPatients = await prisma.patient.count();
+      // Generate nomor rekam medis
+      const countPatients = await db.Patient.count();
       const newMedicalRecordNumber = `MRN${String(countPatients + 1).padStart(5, '0')}`;
       
       // Buat pasien baru
-      const newPatient = await prisma.patient.create({
-        data: {
-          name,
-          gender,
-          birthDate: new Date(birthDate),
-          phoneNumber,
-          email,
-          address,
-          bloodType,
-          medicalRecordNumber: newMedicalRecordNumber,
-          emergencyContact,
-          registrationDate: new Date(),
-          isActive: true
-        }
+      const newPatient = await db.Patient.create({
+        name,
+        gender,
+        dateOfBirth: new Date(birthDate),
+        phone: phoneNumber,
+        email,
+        address,
+        bloodType,
+        medicalRecordNumber: newMedicalRecordNumber,
+        emergencyContactName: emergencyContact.split(' - ')[0] || '',
+        emergencyContactPhone: emergencyContact.split(' - ')[1] || '',
+        emergencyContactRelation: 'Family',
+        registrationDate: new Date(),
+        status: 'active',
+        tenantId: session.user.tenantId || 'default'
       });
       
       return res.status(201).json(newPatient);

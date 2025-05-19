@@ -1,9 +1,27 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op } from 'sequelize';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models
+const models = require('../../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+  tenantId?: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
 
 // Mock data untuk rekam medis
 const mockMedicalRecords = [
@@ -51,14 +69,14 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
   // Cek jika user memiliki izin akses
   const allowedRoles = ['ADMIN', 'DOCTOR', 'NURSE'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -139,63 +157,72 @@ export default async function handler(
       }
       
       // Cek apakah rekam medis ada
-      let recordExists = true;
-      try {
-        const record = await prisma.medicalRecord.findUnique({
-          where: { id }
-        });
-        recordExists = !!record;
-      } catch (error) {
-        console.log('Error checking medical record:', error);
-        // Assume record exists in mock environment
-        recordExists = id === 'MR001'; // Cek di mock data
-      }
+      const existingRecord = await db.MedicalRecord.findOne({
+        where: { id }
+      });
       
-      if (!recordExists) {
-        return res.status(404).json({ message: 'Rekam medis tidak ditemukan.' });
-      }
-      
-      // Update rekam medis
-      const updatedMedicalRecord = await prisma.medicalRecord.update({
-        where: { id },
-        data: {
+      if (!existingRecord) {
+        // Cek di mock data jika tidak ditemukan di database
+        if (id !== 'MR001') {
+          return res.status(404).json({ message: 'Rekam medis tidak ditemukan.' });
+        }
+        
+        // Fallback ke mock data
+        const updatedMockRecord = {
+          ...mockMedicalRecords[0],
           symptoms,
           diagnosis,
           icd10Code,
           icd10Description,
-          procedures: procedures || [],
-          vitalSigns: vitalSigns || {},
-          notes: notes || '',
+          procedures: procedures || mockMedicalRecords[0].procedures,
+          vitalSigns: vitalSigns || mockMedicalRecords[0].vitalSigns,
+          notes: notes || mockMedicalRecords[0].notes,
+          updatedAt: new Date().toISOString(),
           updatedBy: session.user.role,
-          updatedAt: new Date()
-        }
-      }).catch(error => {
-        console.error('Error updating medical record in database:', error);
+          isLive: false
+        };
         
-        // Fallback untuk update mock record
-        if (id === 'MR001') {
-          const updatedMockRecord = {
-            ...mockMedicalRecords[0],
-            symptoms,
-            diagnosis,
-            icd10Code,
-            icd10Description, 
-            procedures: procedures || mockMedicalRecords[0].procedures,
-            vitalSigns: vitalSigns || mockMedicalRecords[0].vitalSigns,
-            notes: notes || mockMedicalRecords[0].notes,
-            updatedAt: new Date().toISOString(),
-            updatedBy: session.user.role,
-            isMock: true
-          };
-          
-          return updatedMockRecord;
-        }
-        
-        throw new Error('Record not found in mock data');
+        return res.status(200).json({
+          ...updatedMockRecord,
+          message: 'Rekam medis berhasil diperbarui.'
+        });
+      }
+      
+      // Update rekam medis dengan Sequelize
+      await db.MedicalRecord.update({
+        symptoms,
+        diagnosis,
+        icd10Code,
+        icd10Description,
+        procedures: procedures || [],
+        vitalSigns: vitalSigns || {},
+        notes: notes || '',
+        updatedAt: new Date(),
+        updatedBy: session.user.role
+      }, {
+        where: { id }
+      });
+      
+      // Ambil data yang sudah diupdate
+      const updatedMedicalRecord = await db.MedicalRecord.findOne({
+        where: { id },
+        include: [
+          { 
+            model: db.Patient,
+            as: 'patient',
+            attributes: ['name', 'nik', 'birthdate', 'gender', 'address']
+          },
+          {
+            model: db.User,
+            as: 'doctor',
+            attributes: ['name', 'specialization']
+          }
+        ]
       });
       
       return res.status(200).json({
-        ...updatedMedicalRecord,
+        ...(updatedMedicalRecord?.get({ plain: true }) || {}),
+        isLive: true,
         message: 'Rekam medis berhasil diperbarui.'
       });
     } catch (error) {
@@ -210,11 +237,11 @@ export default async function handler(
       // Cek apakah rekam medis ada
       let recordExists = true;
       try {
-        const record = await prisma.medicalRecord.findUnique({
+        const record = await db.MedicalRecord.findOne({
           where: { id }
         });
         recordExists = !!record;
-      } catch (error) {
+      } catch (error: any) {
         console.log('Error checking medical record:', error);
         // Assume record exists in mock environment
         recordExists = id === 'MR001'; // Cek di mock data
@@ -225,9 +252,9 @@ export default async function handler(
       }
       
       // Hapus rekam medis
-      await prisma.medicalRecord.delete({
+      await db.MedicalRecord.destroy({
         where: { id }
-      }).catch(error => {
+      }).catch((error: any) => {
         console.error('Error deleting medical record from database:', error);
         
         // Tidak ada perlu fallback untuk delete, cukup anggap berhasil
@@ -254,32 +281,26 @@ export default async function handler(
  */
 async function getMedicalRecordFromDatabase(id: string) {
   try {
-    // Ambil rekam medis
-    const record = await prisma.medicalRecord.findUnique({
+    // Ambil rekam medis dengan Sequelize
+    const record = await db.MedicalRecord.findOne({
       where: { id },
-      include: {
-        patient: {
-          select: {
-            name: true,
-            nik: true,
-            birthdate: true,
-            gender: true,
-            address: true
-          }
+      include: [
+        { 
+          model: db.Patient,
+          as: 'patient',
+          attributes: ['name', 'nik', 'birthdate', 'gender', 'address']
         },
-        doctor: {
-          select: {
-            name: true,
-            specialization: true
-          }
+        {
+          model: db.User,
+          as: 'doctor',
+          attributes: ['name', 'specialization']
         },
-        appointment: {
-          select: {
-            dateTime: true,
-            status: true
-          }
+        {
+          model: db.Appointment,
+          as: 'appointment',
+          attributes: ['dateTime', 'status']
         }
-      }
+      ]
     });
     
     if (!record) {

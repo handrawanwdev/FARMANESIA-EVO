@@ -1,9 +1,27 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op } from 'sequelize';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models
+const models = require('../../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+  tenantId?: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
 
 // Mock data untuk resep obat
 const mockPrescriptions = [
@@ -52,14 +70,14 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
   // Cek jika user memiliki izin akses
   const allowedRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'PHARMACIST'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -73,6 +91,80 @@ export default async function handler(
   // Menangani metode GET - Detail resep
   if (req.method === 'GET') {
     try {
+      // Fungsi untuk mendapatkan resep dari database
+      const getPrescriptionFromDatabase = async (prescriptionId: string) => {
+        try {
+          // Ambil resep dengan Sequelize
+          const prescription = await db.Prescription.findOne({
+            where: { id: prescriptionId },
+            include: [
+              { 
+                model: db.Patient,
+                as: 'patient',
+                attributes: ['name', 'nik', 'birthdate', 'gender', 'address']
+              },
+              {
+                model: db.User,
+                as: 'doctor',
+                attributes: ['name', 'specialization']
+              },
+              {
+                model: db.MedicalRecord,
+                as: 'medicalRecord',
+                attributes: ['id', 'diagnosis', 'icd10Code', 'createdAt']
+              }
+            ]
+          });
+          
+          if (!prescription) {
+            return null;
+          }
+          
+          // Format data untuk response
+          const plainPrescription = prescription?.get({ plain: true });
+
+          if (!plainPrescription) {
+            return null;
+          }
+
+          const formattedPrescription = {
+            id: plainPrescription.id,
+            patientId: plainPrescription.patientId,
+            patientName: plainPrescription.patient?.name,
+            patientNik: plainPrescription.patient?.nik,
+            patientBirthdate: plainPrescription.patient?.birthdate ? new Date(plainPrescription.patient.birthdate).toISOString().split('T')[0] : null,
+            patientGender: plainPrescription.patient?.gender,
+            patientAddress: plainPrescription.patient?.address,
+            doctorId: plainPrescription.doctorId,
+            doctorName: plainPrescription.doctor ? `dr. ${plainPrescription.doctor.name}${plainPrescription.doctor.specialization ? `, ${plainPrescription.doctor.specialization}` : ''}` : '',
+            medicalRecordId: plainPrescription.medicalRecordId,
+            medicalRecordInfo: plainPrescription.medicalRecord ? {
+              id: plainPrescription.medicalRecord.id,
+              diagnosis: plainPrescription.medicalRecord.diagnosis,
+              icd10Code: plainPrescription.medicalRecord.icd10Code,
+              recordDate: new Date(plainPrescription.medicalRecord.createdAt).toISOString().split('T')[0]
+            } : null,
+            status: plainPrescription.status,
+            prescriptionDate: plainPrescription.createdAt ? new Date(plainPrescription.createdAt).toISOString().split('T')[0] : null,
+            notes: plainPrescription.notes,
+            items: plainPrescription.items,
+            dispensingStatus: plainPrescription.dispensingStatus,
+            createdAt: plainPrescription.createdAt ? new Date(plainPrescription.createdAt).toISOString() : null,
+            createdBy: plainPrescription.createdBy,
+            updatedAt: plainPrescription.updatedAt ? new Date(plainPrescription.updatedAt).toISOString() : null,
+            updatedBy: plainPrescription.updatedBy
+          };
+          
+          return {
+            ...formattedPrescription,
+            isLive: true
+          };
+        } catch (error) {
+          console.error('Error fetching prescription from database:', error);
+          throw error;
+        }
+      };
+
       // Coba ambil data dari database dengan timeout
       const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Database timeout')), 5000)
@@ -120,7 +212,7 @@ export default async function handler(
   }
   
   // Menangani metode PUT - Update resep
-  if (req.method === 'PUT') {
+  else if (req.method === 'PUT') {
     try {
       const {
         status,
@@ -132,7 +224,7 @@ export default async function handler(
       // Cek apakah resep ada
       let prescriptionExists = true;
       try {
-        const prescription = await prisma.prescription.findUnique({
+        const prescription = await db.Prescription.findOne({
           where: { id }
         });
         prescriptionExists = !!prescription;
@@ -148,7 +240,7 @@ export default async function handler(
       
       // Buat objek data untuk update
       const updateData: any = {
-        updatedBy: session.user.role,
+        updatedBy: session?.user?.role || 'SYSTEM',
         updatedAt: new Date()
       };
       
@@ -158,53 +250,94 @@ export default async function handler(
       if (notes !== undefined) updateData.notes = notes;
       if (items) updateData.items = items;
       
-      // Update resep
-      const updatedPrescription = await prisma.prescription.update({
-        where: { id },
-        data: updateData
-      }).catch(error => {
-        console.error('Error updating prescription in database:', error);
+      // Update resep dengan Sequelize
+      try {
+        // Cek apakah resep ada
+        const existingPrescription = await db.Prescription.findOne({
+          where: { id }
+        });
         
-        // Fallback untuk update mock prescription
-        if (id === 'PRESC001') {
+        if (!existingPrescription) {
+          // Cek di mock data jika tidak ditemukan di database
+          if (id !== 'PRESC001') {
+            return res.status(404).json({ message: 'Resep tidak ditemukan.' });
+          }
+          
+          // Fallback ke mock data
           const updatedMockPrescription = {
             ...mockPrescriptions[0],
             status: status || mockPrescriptions[0].status,
             dispensingStatus: dispensingStatus || mockPrescriptions[0].dispensingStatus,
-            notes: notes !== undefined ? notes : mockPrescriptions[0].notes,
+            notes: notes || mockPrescriptions[0].notes,
             items: items || mockPrescriptions[0].items,
             updatedAt: new Date().toISOString(),
-            updatedBy: session.user.role,
-            isMock: true
+            updatedBy: session?.user?.role || 'SYSTEM',
+            isLive: false
           };
           
-          return updatedMockPrescription;
+          return res.status(200).json({
+            ...updatedMockPrescription,
+            message: 'Resep berhasil diperbarui.'
+          });
         }
         
-        throw new Error('Prescription not found in mock data');
-      });
+        // Update resep dengan Sequelize
+        await db.Prescription.update({
+          status: status || undefined,
+          dispensingStatus: dispensingStatus || undefined,
+          notes: notes || undefined,
+          items: items || undefined,
+          updatedAt: new Date(),
+          updatedBy: session.user.role
+        }, {
+          where: { id }
+        });
+        
+        // Ambil data yang sudah diupdate
+        const updatedPrescription = await db.Prescription.findOne({
+          where: { id },
+          include: [
+            { 
+              model: db.Patient,
+              as: 'patient',
+              attributes: ['name', 'nik', 'birthdate', 'gender', 'address']
+            },
+            {
+              model: db.User,
+              as: 'doctor',
+              attributes: ['name', 'specialization']
+            },
+            {
+              model: db.MedicalRecord,
+              as: 'medicalRecord',
+              attributes: ['id', 'diagnosis', 'icd10Code', 'createdAt']
+            }
+          ]
+        });
       
       return res.status(200).json({
-        ...updatedPrescription,
+        ...(updatedPrescription?.get({ plain: true }) || {}),
+        isLive: true,
         message: 'Resep berhasil diperbarui.'
       });
+      }
     } catch (error) {
-      console.error('Error updating prescription:', error);
+      console.error('Error updating prescription in database:', error);
       return res.status(500).json({ message: 'Gagal memperbarui resep.' });
     }
   }
   
   // Menangani metode DELETE - Hapus resep
-  if (req.method === 'DELETE') {
+  else if (req.method === 'DELETE') {
     try {
       // Cek apakah resep ada
       let prescriptionExists = true;
       try {
-        const prescription = await prisma.prescription.findUnique({
+        const record = await db.Prescription.findOne({
           where: { id }
         });
-        prescriptionExists = !!prescription;
-      } catch (error) {
+        prescriptionExists = !!record;
+      } catch (error: any) {
         console.log('Error checking prescription:', error);
         // Assume prescription exists in mock environment
         prescriptionExists = id === 'PRESC001'; // Cek di mock data
@@ -214,10 +347,10 @@ export default async function handler(
         return res.status(404).json({ message: 'Resep tidak ditemukan.' });
       }
       
-      // Hapus resep
-      await prisma.prescription.delete({
+      // Hapus resep dengan Sequelize
+      await db.Prescription.destroy({
         where: { id }
-      }).catch(error => {
+      }).catch((error: any) => {
         console.error('Error deleting prescription from database:', error);
         
         // Tidak ada perlu fallback untuk delete, cukup anggap berhasil
@@ -236,83 +369,7 @@ export default async function handler(
   }
   
   // Jika metode tidak didukung
-  return res.status(405).json({ message: 'Method not allowed' });
-}
-
-/**
- * Mengambil detail resep dari database
- */
-async function getPrescriptionFromDatabase(id: string) {
-  try {
-    // Ambil resep
-    const prescription = await prisma.prescription.findUnique({
-      where: { id },
-      include: {
-        patient: {
-          select: {
-            name: true,
-            nik: true,
-            birthdate: true,
-            gender: true,
-            address: true
-          }
-        },
-        doctor: {
-          select: {
-            name: true,
-            specialization: true
-          }
-        },
-        medicalRecord: {
-          select: {
-            id: true,
-            diagnosis: true,
-            icd10Code: true,
-            createdAt: true
-          }
-        }
-      }
-    });
-    
-    if (!prescription) {
-      return null;
-    }
-    
-    // Format data untuk response
-    const formattedPrescription = {
-      id: prescription.id,
-      patientId: prescription.patientId,
-      patientName: prescription.patient.name,
-      patientNik: prescription.patient.nik,
-      patientBirthdate: prescription.patient.birthdate?.toISOString().split('T')[0],
-      patientGender: prescription.patient.gender,
-      patientAddress: prescription.patient.address,
-      doctorId: prescription.doctorId,
-      doctorName: `dr. ${prescription.doctor.name}${prescription.doctor.specialization ? `, ${prescription.doctor.specialization}` : ''}`,
-      medicalRecordId: prescription.medicalRecordId,
-      medicalRecordInfo: prescription.medicalRecord ? {
-        id: prescription.medicalRecord.id,
-        diagnosis: prescription.medicalRecord.diagnosis,
-        icd10Code: prescription.medicalRecord.icd10Code,
-        recordDate: prescription.medicalRecord.createdAt.toISOString().split('T')[0]
-      } : null,
-      status: prescription.status,
-      prescriptionDate: prescription.createdAt.toISOString().split('T')[0],
-      notes: prescription.notes,
-      items: prescription.items,
-      dispensingStatus: prescription.dispensingStatus,
-      createdAt: prescription.createdAt.toISOString(),
-      createdBy: prescription.createdBy,
-      updatedAt: prescription.updatedAt?.toISOString(),
-      updatedBy: prescription.updatedBy
-    };
-    
-    return {
-      ...formattedPrescription,
-      isLive: true
-    };
-  } catch (error) {
-    console.error('Error fetching prescription from database:', error);
-    throw error;
+  else {
+    return res.status(405).json({ message: 'Method not allowed' });
   }
 }

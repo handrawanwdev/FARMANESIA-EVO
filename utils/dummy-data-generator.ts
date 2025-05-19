@@ -637,42 +637,41 @@ export class DummyDataGenerator {
    * Generate invoice data
    */
   generateInvoices(count: number = 20): any[] {
-    const invoices = [];
-    const statuses = [
-      { name: 'paid', color: COLORS.RED },
-      { name: 'unpaid', color: COLORS.ORANGE },
-      { name: 'overdue', color: COLORS.DARK_RED },
-      { name: 'partial', color: COLORS.LIGHT_ORANGE }
-    ];
-
-    // Generate suppliers
+    const invoices: any[] = [];
     const suppliers = this.generateSuppliers(5);
 
-    // Generate invoices
+    // Define possible statuses with brand-consistent red-orange color scheme
+    const statuses = [
+      { name: 'paid', color: '#10B981' }, // Green
+      { name: 'pending', color: COLORS.ORANGE }, // Orange
+      { name: 'overdue', color: COLORS.RED }, // Red
+      { name: 'partial', color: '#3B82F6' } // Blue
+    ];
+
     for (let i = 0; i < count; i++) {
       const status = statuses[Math.floor(Math.random() * statuses.length)];
       const supplier = suppliers[Math.floor(Math.random() * suppliers.length)];
-      
+
       // Create invoice date
       const invoiceDate = new Date();
       invoiceDate.setDate(invoiceDate.getDate() - Math.floor(Math.random() * 60));
-      
+
       // Create due date (14-30 days after invoice date)
       const dueDate = new Date(invoiceDate);
       dueDate.setDate(invoiceDate.getDate() + Math.floor(Math.random() * 16) + 14);
-      
+
       // Amount and payment
       const amount = Math.floor(Math.random() * 9000000) + 1000000;
       const paid = status.name === 'paid' ? amount : 
                   status.name === 'partial' ? Math.floor(amount * (Math.random() * 0.7 + 0.1)) : 0;
       const remaining = amount - paid;
-      
+
       // Calculate days overdue for overdue invoices
       let daysOverdue = 0;
       if (status.name === 'overdue') {
         daysOverdue = Math.floor((new Date().getTime() - dueDate.getTime()) / (1000 * 3600 * 24));
       }
-      
+
       invoices.push({
         id: this.generateId('INV'),
         invoiceNumber: `INV-${invoiceDate.getFullYear()}${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
@@ -685,123 +684,108 @@ export class DummyDataGenerator {
         remaining,
         status: status.name,
         statusColor: status.color,
-        purchaseOrderId: this.generateId('PO'),
-        purchaseOrderNumber: `PO-${invoiceDate.getFullYear()}${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-        paymentDate: status.name === 'paid' ? new Date(dueDate.getTime() - Math.random() * 86400000 * 10).toISOString() : null,
-        daysOverdue,
-        paymentMethod: status.name === 'paid' || status.name === 'partial' ? 
-                      ['transfer', 'check', 'cash'][Math.floor(Math.random() * 3)] : null,
-        paymentReference: status.name === 'paid' || status.name === 'partial' ? 
-                        `REF-${Math.floor(Math.random() * 1000000)}` : null,
-        notes: Math.random() > 0.7 ? 'Catatan invoice ' + i : '',
-        tenantId: this.tenantId,
-        createdAt: invoiceDate.toISOString(),
-        updatedAt: new Date().toISOString()
       });
     }
-    
+
     return invoices;
   }
 
   /**
-   * Generate inventory movement data
+
+  /**
+   * Generate goods receipt data
+   * @param id ID específico o se generará uno aleatorio
    */
-  generateInventoryMovements(count: number = 30, products: any[] = []): any[] {
-    const movements = [];
-    const types = [
-      { name: 'in', color: COLORS.RED, descriptions: ['Pembelian', 'Retur Penjualan', 'Koreksi Stock'] },
-      { name: 'out', color: COLORS.ORANGE, descriptions: ['Penjualan', 'Retur ke Supplier', 'Obat Rusak', 'Koreksi Stock'] }
+  generateGoodsReceipt(id: string): any {
+    // ID del recibo, usar el proporcionado o generar uno
+    const receiptId = id || this.generateId('RCPT');
+    
+    // Crear fecha de recepción dentro de los últimos 30 días
+    const receiveDate = new Date();
+    receiveDate.setDate(receiveDate.getDate() - Math.floor(Math.random() * 30));
+    
+    // Número de recibo basado en el ID proporcionado
+    const receiptNumber = id.startsWith('rcpt-') ? id.toUpperCase() : `RCPT-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+    
+    // Generar entre 2-5 items
+    const itemCount = Math.floor(Math.random() * 4) + 2;
+    const receiptItems = [];
+    
+    const products = [
+      { id: this.generateId('PROD'), name: 'Paracetamol 500mg', unit: 'Box' },
+      { id: this.generateId('PROD'), name: 'Amoxicillin 500mg', unit: 'Strip' },
+      { id: this.generateId('PROD'), name: 'Vitamin C 1000mg', unit: 'Botol' },
+      { id: this.generateId('PROD'), name: 'Antasid Tablet', unit: 'Box' },
+      { id: this.generateId('PROD'), name: 'Cetirizine 10mg', unit: 'Strip' }
     ];
-
-    // Generate products if not provided
-    if (!products || products.length === 0) {
-      products = this.generateProducts(20);
-    }
-
-    // Generate inventory movements
-    for (let i = 0; i < count; i++) {
-      const type = types[Math.floor(Math.random() * types.length)];
+    
+    for (let i = 0; i < itemCount; i++) {
       const product = products[Math.floor(Math.random() * products.length)];
-      const description = type.descriptions[Math.floor(Math.random() * type.descriptions.length)];
+      const quantity = Math.floor(Math.random() * 100) + 10;
       
-      // Create movement date within the last 60 days
-      const movementDate = new Date();
-      movementDate.setDate(movementDate.getDate() - Math.floor(Math.random() * 60));
+      // Generar fecha de caducidad entre 3 meses y 2 años desde ahora
+      const threeMonthsFromNow = new Date();
+      threeMonthsFromNow.setMonth(threeMonthsFromNow.getMonth() + 3);
+      const twoYearsFromNow = new Date();
+      twoYearsFromNow.setFullYear(twoYearsFromNow.getFullYear() + 2);
+      const expiryDate = this.randomDate(threeMonthsFromNow, twoYearsFromNow);
       
-      // Quantity and values
-      const quantity = Math.floor(Math.random() * 50) + 1;
-      const unitPrice = product.price;
-      const totalValue = quantity * unitPrice;
-      
-      // Stock before and after
-      const stockBefore = Math.floor(Math.random() * 200) + 50;
-      const stockAfter = type.name === 'in' ? stockBefore + quantity : Math.max(0, stockBefore - quantity);
-      
-      movements.push({
-        id: this.generateId('MV'),
+      receiptItems.push({
+        id: this.generateId('RITEM'),
         productId: product.id,
         productName: product.name,
-        category: product.category,
-        categoryColor: product.categoryColor,
-        type: type.name,
-        typeColor: type.color,
-        quantity,
+        quantity: quantity,
+        receivedQuantity: Math.floor(quantity * (Math.random() * 0.2 + 0.9)), // 90-110% de la cantidad ordenada
         unit: product.unit,
-        unitPrice,
-        totalValue,
-        stockBefore,
-        stockAfter,
-        date: movementDate.toISOString(),
-        description,
-        referenceId: description.includes('Penjualan') ? this.generateId('TRX') : 
-                    description.includes('Pembelian') ? this.generateId('PO') : 
-                    this.generateId('REF'),
-        referenceNumber: description.includes('Penjualan') ? `INV-${Math.floor(Math.random() * 10000)}` : 
-                        description.includes('Pembelian') ? `PO-${Math.floor(Math.random() * 10000)}` : 
-                        `REF-${Math.floor(Math.random() * 10000)}`,
-        batchNumber: `BATCH-${Math.floor(Math.random() * 1000)}`,
-        expiry: product.expiry,
-        location: product.location,
-        performedBy: 'Staff ' + (Math.floor(Math.random() * 5) + 1),
-        note: Math.random() > 0.7 ? 'Catatan pergerakan stok ' + i : '',
-        tenantId: this.tenantId,
-        createdAt: movementDate.toISOString(),
-        updatedAt: movementDate.toISOString()
+        batchNumber: `BATCH-${Math.floor(Math.random() * 10000)}`,
+        expiryDate: expiryDate.toISOString(),
+        notes: Math.random() > 0.7 ? 'Catatan item penerimaan' : ''
       });
     }
     
-    return movements;
-  }
-
-  /**
-   * Generate all data for a tenant
-   */
-  generateAllData(tenantId: string): any {
-    const generator = new DummyDataGenerator(tenantId);
+    // Generar adjuntos
+    const attachments = [];
+    if (Math.random() > 0.3) {
+      attachments.push({
+        name: 'Surat Jalan.pdf',
+        url: '/mock/attachments/surat-jalan.pdf',
+        type: 'application/pdf',
+        size: 350000,
+        uploadDate: new Date().toISOString()
+      });
+    }
     
-    // Generate basic data
-    const products = generator.generateProducts();
-    const customers = generator.generateCustomers();
-    const suppliers = generator.generateSuppliers();
-    
-    // Generate integrated data
-    const financial = generator.generateFinancialData();
-    const transactions = generator.generateTransactions(30, customers);
-    const invoices = generator.generateInvoices();
-    const inventoryMovements = generator.generateInventoryMovements(40, products);
+    if (Math.random() > 0.5) {
+      attachments.push({
+        name: 'Invoice.pdf',
+        url: '/mock/attachments/invoice.pdf',
+        type: 'application/pdf',
+        size: 420000,
+        uploadDate: new Date().toISOString()
+      });
+    }
     
     return {
-      products,
-      customers,
-      suppliers,
-      financial,
-      shifts: generator.generateShifts(),
-      approvals: generator.generateApprovals(),
-      purchaseOrders: generator.generatePurchaseOrders(),
-      transactions,
-      invoices,
-      inventoryMovements,
-      tenantId
+      id: receiptId,
+      receiptNumber: receiptNumber,
+      receiptDate: receiveDate.toISOString(),
+      purchaseOrderId: this.generateId('PO'),
+      purchaseOrderNumber: `PO-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
+      supplierId: this.generateId('SUP'),
+      supplierName: `PT Supplier ${Math.floor(Math.random() * 100)}`,
+      deliveryNoteNumber: `SJ-${Math.floor(Math.random() * 10000)}`,
+      invoiceNumber: `INV-${Math.floor(Math.random() * 10000)}`,
+      status: ['completed', 'verified', 'pending'][Math.floor(Math.random() * 3)],
+      notes: Math.random() > 0.5 ? 'Ini adalah catatan penerimaan barang. Barang diterima dalam kondisi baik dan sesuai dengan pemesanan.' : '',
+      receivedBy: this.generateId('USER'),
+      receivedByName: 'John Doe',
+      verifiedBy: this.generateId('USER'),
+      verifiedByName: 'Jane Smith',
+      attachments: attachments,
+      items: receiptItems,
+      tenantId: this.tenantId,
+      createdAt: new Date(receiveDate.getTime() - 1000 * 60 * 60).toISOString(),
+      updatedAt: new Date(receiveDate.getTime() + 1000 * 60 * 60).toISOString()
     };
   }
 }

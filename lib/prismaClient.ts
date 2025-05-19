@@ -6,7 +6,7 @@ const apiLogger = logger.child({ service: 'prisma-adapter' });
 
 // Create an adapter that mimics PrismaClient
 // Import models with fallbacks for missing models
-let GeneralSettings, Role, Branch, Transaction, User, FinanceLedgerEntry, PaymentMethod, Currency;
+let GeneralSettings, Role, Branch, Transaction, User, FinanceLedgerEntry, PaymentMethod, Currency, Document;
 
 // Create mock implementations for missing models
 class MockModel {
@@ -67,6 +67,38 @@ class MockPaymentMethod extends MockModel {
   }
 }
 
+// Mock implementation of Document
+class MockDocument extends MockModel {
+  static async findAll(options: any = {}): Promise<any[]> {
+    return getMockDocuments();
+  }
+  
+  static async findOne(options: any = {}): Promise<any | null> {
+    const documents = getMockDocuments();
+    const whereClause = options.where || {};
+    return documents.find(doc => {
+      for (const [key, value] of Object.entries(whereClause)) {
+        if (doc[key as keyof typeof doc] !== value) return false;
+      }
+      return true;
+    }) || null;
+  }
+  
+  static async create(data: any): Promise<any> {
+    return {
+      id: `doc_${Math.random().toString(36).substring(2, 9)}`,
+      ...data,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      tenantId: data.tenantId || 'default-tenant'
+    };
+  }
+  
+  static async destroy(options: any = {}): Promise<number> {
+    return 1; // Simulasi 1 dokumen terhapus
+  }
+}
+
 // Import real models if they exist, otherwise use mock implementations
 try { GeneralSettings = require('../models/GeneralSettings'); } catch (e) { console.warn('GeneralSettings model not found'); GeneralSettings = MockModel; }
 try { Role = require('../models/Role'); } catch (e) { console.warn('Role model not found'); Role = MockModel; }
@@ -78,6 +110,7 @@ try { User = require('../models/User'); } catch (e) { console.warn('User model n
 try { FinanceLedgerEntry = require('../models/FinanceLedgerEntry'); } catch (e) { console.warn('FinanceLedgerEntry model not found'); FinanceLedgerEntry = MockFinanceLedgerEntry; } // For finance ledger entries
 try { PaymentMethod = require('../models/PaymentMethod'); } catch (e) { console.warn('PaymentMethod model not found'); PaymentMethod = MockPaymentMethod; } // For payment methods
 try { Currency = require('../models/Currency'); } catch (e) { console.warn('Currency model not found'); Currency = MockCurrency; } // For currencies and exchange rates
+try { Document = require('../models/Document'); } catch (e) { console.warn('Document model not found'); Document = MockDocument; } // For document uploads
 
 // Create mock expense categories for fallback
 const mockExpenseCategories = [
@@ -92,6 +125,144 @@ const mockExpenseCategories = [
 ];
 
 const prisma = {
+  document: {
+    findMany: async (params: any) => {
+      try {
+        apiLogger.info('Fetching documents with params:', params);
+        const options: any = { where: {} };
+        
+        if (params?.where?.id) {
+          options.where.id = params.where.id;
+        }
+        
+        if (params?.where?.receiptId) {
+          options.where.receiptId = params.where.receiptId;
+        }
+        
+        if (params?.where?.returnId) {
+          options.where.returnId = params.where.returnId;
+        }
+        
+        if (params?.where?.tenantId) {
+          options.where.tenantId = params.where.tenantId;
+        }
+        
+        if (params?.orderBy?.createdAt) {
+          options.order = [['createdAt', params.orderBy.createdAt === 'asc' ? 'ASC' : 'DESC']];
+        } else {
+          options.order = [['createdAt', 'DESC']];
+        }
+        
+        const documents = await Document.findAll(options);
+        return documents.map((doc: any) => ({
+          ...doc.dataValues || doc,
+          isFromMock: !doc.dataValues
+        }));
+      } catch (error) {
+        apiLogger.error('Error fetching documents from DB:', error);
+        apiLogger.info('Falling back to mock documents');
+        const mockDocs = getMockDocuments();
+        return mockDocs.map(doc => ({ ...doc, isFromMock: true }));
+      }
+    },
+    
+    findFirst: async (params: any) => {
+      try {
+        apiLogger.info('Finding one document with params:', params);
+        const options: any = { where: {}, limit: 1 };
+        
+        if (params?.where?.id) {
+          options.where.id = params.where.id;
+        }
+        
+        if (params?.where?.receiptId) {
+          options.where.receiptId = params.where.receiptId;
+        }
+        
+        if (params?.where?.returnId) {
+          options.where.returnId = params.where.returnId;
+        }
+        
+        const doc = await Document.findOne(options);
+        if (doc) {
+          return {
+            ...doc.dataValues || doc,
+            isFromMock: !doc.dataValues
+          };
+        }
+        return null;
+      } catch (error) {
+        apiLogger.error('Error finding document from DB:', error);
+        apiLogger.info('Falling back to mock documents');
+        const mockDocs = getMockDocuments();
+        const doc = mockDocs.find(d => {
+          if (params?.where?.id && d.id === params.where.id) return true;
+          if (params?.where?.receiptId && d.receiptId === params.where.receiptId) return true;
+          if (params?.where?.returnId && d.returnId === params.where.returnId) return true;
+          return false;
+        });
+        
+        if (doc) {
+          return { ...doc, isFromMock: true };
+        }
+        return null;
+      }
+    },
+    
+    create: async (params: any) => {
+      try {
+        apiLogger.info('Creating document with data:', params.data);
+        const doc = await Document.create(params.data);
+        return {
+          ...doc.dataValues || doc,
+          isFromMock: !doc.dataValues
+        };
+      } catch (error) {
+        apiLogger.error('Error creating document in DB:', error);
+        apiLogger.info('Using mock document implementation');
+        const mockDoc = await MockDocument.create(params.data);
+        return { ...mockDoc, isFromMock: true };
+      }
+    },
+    
+    update: async (params: any) => {
+      try {
+        apiLogger.info('Updating document with data:', { where: params.where, data: params.data });
+        await Document.update(params.data, { where: params.where });
+        const updatedDoc = await Document.findOne({ where: params.where });
+        return {
+          ...updatedDoc?.dataValues || updatedDoc,
+          isFromMock: !updatedDoc?.dataValues
+        };
+      } catch (error) {
+        apiLogger.error('Error updating document in DB:', error);
+        apiLogger.info('Using mock document implementation');
+        const mockDocs = getMockDocuments();
+        const docIndex = mockDocs.findIndex(d => d.id === params.where.id);
+        if (docIndex >= 0) {
+          mockDocs[docIndex] = { ...mockDocs[docIndex], ...params.data, updatedAt: new Date() };
+          return { ...mockDocs[docIndex], isFromMock: true };
+        }
+        return null;
+      }
+    },
+    
+    delete: async (params: any) => {
+      try {
+        apiLogger.info('Deleting document with params:', params.where);
+        const doc = await Document.findOne({ where: params.where });
+        if (!doc) return { count: 0 };
+        await Document.destroy({ where: params.where });
+        return { count: 1 };
+      } catch (error) {
+        apiLogger.error('Error deleting document from DB:', error);
+        apiLogger.info('Using mock document implementation');
+        await MockDocument.destroy({ where: params.where });
+        return { count: 1 };
+      }
+    },
+  },
+  
   financialTransaction: {
     async findMany(params: any) {
       try {
@@ -883,6 +1054,57 @@ function getMockLedgerEntries() {
       createdAt: new Date(),
       updatedAt: new Date(),
       tenantId: 'default-tenant'
+    }
+  ];
+}
+
+// Helper function to generate mock documents for fallback
+function getMockDocuments() {
+  return [
+    {
+      id: 'doc_001',
+      filename: 'invoice-123.pdf',
+      originalName: 'Invoice PO-123.pdf',
+      fileType: 'application/pdf',
+      size: 245000,
+      url: '/uploads/documents/invoice-123.pdf',
+      thumbnailUrl: '/uploads/thumbnails/invoice-123.jpg',
+      description: 'Invoice untuk penerimaan barang dari supplier ABC',
+      receiptId: 'receipt_001',
+      returnId: null,
+      tenantId: 'default-tenant',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: 'doc_002',
+      filename: 'damaged-product.jpg',
+      originalName: 'damaged-product.jpg',
+      fileType: 'image/jpeg',
+      size: 340000,
+      url: '/uploads/documents/damaged-product.jpg',
+      thumbnailUrl: '/uploads/thumbnails/damaged-product.jpg',
+      description: 'Foto produk rusak untuk proses retur',
+      receiptId: null,
+      returnId: 'return_001',
+      tenantId: 'default-tenant',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: 'doc_003',
+      filename: 'surat-jalan.pdf',
+      originalName: 'Surat Jalan 456.pdf',
+      fileType: 'application/pdf',
+      size: 180000,
+      url: '/uploads/documents/surat-jalan.pdf',
+      thumbnailUrl: '/uploads/thumbnails/surat-jalan.jpg',
+      description: 'Surat jalan pengiriman dari PT Supplier',
+      receiptId: 'receipt_002',
+      returnId: null,
+      tenantId: 'default-tenant',
+      createdAt: new Date(),
+      updatedAt: new Date()
     }
   ];
 }

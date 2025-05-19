@@ -1,6 +1,18 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getSession } from 'next-auth/react';
-import prisma from '@/lib/prisma';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '../../auth/[...nextauth]';
+import { Op, fn, col, literal, Sequelize } from 'sequelize';
+import db from '@/models';
+
+// Definisi tipe untuk Session
+interface UserSession {
+  user: {
+    name?: string;
+    email?: string;
+    role?: string;
+    [key: string]: any;
+  };
+};
 import { 
   startOfMonth, 
   endOfMonth, 
@@ -104,7 +116,7 @@ const generateMockProfitLossData = (period: string, periodType: string = 'MONTH'
     });
   } else {
     // Trend 6 bulan terakhir untuk mode bulanan
-    const sixMonths = [];
+    const sixMonths: Date[] = [];
     for (let i = 5; i >= 0; i--) {
       sixMonths.push(subMonths(startDate, i));
     }
@@ -192,7 +204,7 @@ function generateMonthlyAmount(baseAmount: number): number {
 }
 
 function generateCategoryItems(categories: any[], totalAmount: number) {
-  const items = [];
+  const items: any[] = [];
   let remainingAmount = totalAmount;
   
   // Alokasikan persentase untuk setiap kategori
@@ -288,21 +300,21 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
+  // Verifikasi autentikasi
+  const session = await getServerSession(req, res, authOptions) as UserSession | null;
+  if (!session) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+  
+  // Periksa hak akses
+  const allowedRoles = ['ADMIN', 'MANAGER', 'FINANCE', 'ACCOUNTANT'];
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
+    return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
+  }
+
   // Hanya method GET yang diizinkan
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  // Cek autentikasi
-  const session = await getSession({ req });
-  if (!session) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  // Cek role yang diizinkan
-  const allowedRoles = ['ADMIN', 'MANAGER'];
-  if (!allowedRoles.includes(session.user?.role as string)) {
-    return res.status(403).json({ error: 'Forbidden' });
   }
 
   // Ambil parameter
@@ -313,64 +325,69 @@ export default async function handler(
   }
 
   try {
-    // Di sini seharusnya query data dari database
-    // Untuk implementasi awal, gunakan data simulasi
-    
-    // Contoh query (pseudocode)
+    // TODO: Implementasi database dengan Sequelize
     /*
-    const result = await prisma.$transaction(async (tx) => {
-      // Query pendapatan berdasarkan periode
-      const revenues = await tx.revenue.groupBy({
-        by: ['categoryId'],
-        where: {
-          date: {
-            gte: startDate,
-            lte: endDate
-          }
-        },
-        _sum: {
-          amount: true
-        },
-        orderBy: {
-          _sum: {
-            amount: 'desc'
-          }
+    // Parse periode
+    let startDate, endDate;
+    if (periodType === 'YEAR') {
+      const year = parseInt(period as string);
+      startDate = startOfYear(new Date(year, 0, 1));
+      endDate = endOfYear(new Date(year, 0, 1));
+    } else {
+      const parsedDate = parseISO(`${period}-01`);
+      startDate = startOfMonth(parsedDate);
+      endDate = endOfMonth(parsedDate);
+    }
+    
+    // Ambil data pendapatan dengan Sequelize
+    const revenues = await db.Transaction.findAll({
+      attributes: [
+        'category',
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
+      where: {
+        type: 'REVENUE',
+        date: {
+          [Op.gte]: startDate,
+          [Op.lte]: endDate
         }
-      });
-      
-      // Query pengeluaran berdasarkan periode
-      const expenses = await tx.expense.groupBy({
-        by: ['categoryId'],
-        where: {
-          date: {
-            gte: startDate,
-            lte: endDate
-          }
-        },
-        _sum: {
-          amount: true
-        },
-        orderBy: {
-          _sum: {
-            amount: 'desc'
-          }
-        }
-      });
-      
-      // ... format data ...
-      
-      return {
-        revenues: formattedRevenues,
-        expenses: formattedExpenses,
-        // ... data lainnya
-      };
+      },
+      group: ['category'],
+      order: [[fn('SUM', col('amount')), 'DESC']],
+      raw: true
     });
+    
+    // Ambil data pengeluaran dengan Sequelize
+    const expenses = await db.Transaction.findAll({
+      attributes: [
+        'category',
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
+      where: {
+        type: 'EXPENSE',
+        date: {
+          [Op.gte]: startDate,
+          [Op.lte]: endDate
+        }
+      },
+      group: ['category'],
+      order: [[fn('SUM', col('amount')), 'DESC']],
+      raw: true
+    });
+    
+    // ... format data ...
+    
+    return {
+      revenues: formattedRevenues,
+      expenses: formattedExpenses,
+      // ... data lainnya
+    };
     */
     
     // Kirim data laba rugi
     const profitLossData = generateMockProfitLossData(period as string, periodType as string);
     return res.status(200).json(profitLossData);
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Error fetching profit/loss data:', error);
     
     // Fallback ke mock data

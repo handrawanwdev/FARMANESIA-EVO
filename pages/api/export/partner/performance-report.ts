@@ -9,22 +9,25 @@ import { Op, Sequelize } from 'sequelize';
 
 const apiLogger = logger.child({ service: 'api-partner-performance-report' });
 
-interface Partner {
+// Interface untuk models Sequelize
+interface PartnerInstance {
   id: string;
   name: string;
   type: string;
   region: string;
   status: string;
   createdAt: Date;
-  contact?: {
-    name: string;
-    email: string;
-    phone: string;
-  };
-  orders: Array<Transaction>;
+  contact?: ContactInstance;
+  orders?: TransactionInstance[];
 }
 
-interface Transaction {
+interface ContactInstance {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+interface TransactionInstance {
   id: string;
   createdAt: Date;
   status: string;
@@ -32,18 +35,124 @@ interface Transaction {
   subtotal: number;
   isPaid: boolean;
   paymentDelay: number;
-  items: Array<TransactionItem>;
+  items?: TransactionItemInstance[];
 }
 
-interface TransactionItem {
+interface TransactionItemInstance {
   productId: string;
   quantity: number;
   price: number;
-  product: {
+  product?: ProductInstance;
+}
+
+interface ProductInstance {
+  id: string;
+  name: string;
+  category?: {
+    name: string;
+  };
+}
+
+// Interface untuk response data
+interface PartnerReportData {
+  metadata: {
+    exportDate: string;
+    reportType: string;
+    dateRange: {
+      from: string;
+      to: string;
+    };
+    totalPartners: number;
+    activePartners: number;
+    totalOrders: number;
+    totalRevenue: number;
+    exportFormat: string;
+    generatedBy: string;
+    filters: {
+      partnerTypes: string[];
+      regions: string[];
+      status: string[];
+    };
+    isLive: boolean;
+    isFromMock: boolean;
+  };
+  partners: FormattedPartner[];
+  summary: {
+    partnersByType: CategorySummary[];
+    partnersByRegion: RegionSummary[];
+    revenueMonthlyTrend: MonthlyRevenue[];
+    topPerformingPartners: TopPartner[];
+    mostOrderedProducts: TopProduct[];
+  };
+}
+
+interface FormattedPartner {
+  id: string;
+  name: string;
+  type: string;
+  region: string;
+  joinDate: string;
+  status: string;
+  contactPerson: string;
+  email: string;
+  phone: string;
+  orders: {
+    total: number;
+    completed: number;
+    canceled: number;
+    pending: number;
+  };
+  revenue: {
+    total: number;
+    thisMonth: number;
+    lastMonth: number;
+    growth: number;
+  };
+  topProducts: {
     id: string;
     name: string;
-    category: string;
-  }
+    quantity: number;
+    revenue: number;
+  }[];
+  paymentStatus: {
+    onTime: number;
+    delayed: number;
+    averagePaymentDays: number;
+  };
+  lastOrderDate: string | null;
+}
+
+interface CategorySummary {
+  type: string;
+  count: number;
+  percentage: number;
+  revenue: number;
+}
+
+interface RegionSummary {
+  region: string;
+  count: number;
+  percentage: number;
+  revenue: number;
+}
+
+interface MonthlyRevenue {
+  month: string;
+  revenue: number;
+}
+
+interface TopPartner {
+  id: string;
+  name: string;
+  type: string;
+  revenue: number;
+}
+
+interface TopProduct {
+  id: string;
+  name: string;
+  quantity: number;
+  revenue: number;
 }
 
 interface ReportParams {
@@ -222,13 +331,12 @@ const mockPartnerReport = {
   }
 };
 
-async function getPartnerReportFromDatabase(params: ReportParams) {
+async function getPartnerReportFromDatabase(params: ReportParams): Promise<any> {
   try {
     const start = params.startDate ? new Date(params.startDate) : new Date(new Date().setDate(1));
     const end = params.endDate ? new Date(params.endDate) : new Date();
 
-    // Ganti implementasi dengan Sequelize
-    // Mendapatkan data partner dengan filter
+    // Menggunakan Sequelize untuk mendapatkan data partner dengan filter
     const partners = await db.Partner.findAll({
       where: {
         ...(params.partnerTypes && params.partnerTypes.length > 0 && !params.partnerTypes.includes('ALL') 
@@ -239,6 +347,9 @@ async function getPartnerReportFromDatabase(params: ReportParams) {
           ? { status: { [Op.in]: params.status } } : {})
       },
       include: [{
+        model: db.Contact,
+        as: 'contact',
+      }, {
         model: db.Transaction,
         as: 'orders',
         where: {
@@ -251,36 +362,354 @@ async function getPartnerReportFromDatabase(params: ReportParams) {
           model: db.TransactionItem,
           as: 'items',
           include: [{
-            model: db.Product
+            model: db.Product,
+            include: [{
+              model: db.ProductCategory,
+              as: 'category'
+            }]
           }]
         }]
       }],
       limit: params.limit || 100
     });
 
-    // Karena API ini masih dalam proses pengembangan, kita masih menggunakan mock data
-    // tetapi mengupdate dateRange dan filters sesuai dengan parameter
-    const mockDataWithUpdatedDates = {
-      ...mockPartnerReport,
+    // Mendapatkan total untuk seluruh database
+    const allTransactions = await db.Transaction.findAll({
+      where: {
+        createdAt: {
+          [Op.between]: [start, end]
+        }
+      },
+      attributes: [
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'totalCount'],
+        [Sequelize.fn('SUM', Sequelize.col('total')), 'totalRevenue']
+      ],
+      raw: true
+    });
+
+    // Mendapatkan statistik berdasarkan tipe partner
+    const partnersByType = await db.Partner.findAll({
+      attributes: [
+        'type',
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'count'],
+        [Sequelize.literal(`100.0 * COUNT(id) / (SELECT COUNT(*) FROM "Partners")`), 'percentage']
+      ],
+      include: [{
+        model: db.Transaction,
+        as: 'orders',
+        where: {
+          createdAt: {
+            [Op.between]: [start, end]
+          }
+        },
+        attributes: []
+      }],
+      group: ['Partner.type'],
+      raw: true
+    });
+
+    // Mendapatkan statistik berdasarkan wilayah
+    const partnersByRegion = await db.Partner.findAll({
+      attributes: [
+        'region',
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'count'],
+        [Sequelize.literal(`100.0 * COUNT(id) / (SELECT COUNT(*) FROM "Partners")`), 'percentage']
+      ],
+      include: [{
+        model: db.Transaction,
+        as: 'orders',
+        where: {
+          createdAt: {
+            [Op.between]: [start, end]
+          }
+        },
+        attributes: []
+      }],
+      group: ['Partner.region'],
+      raw: true
+    });
+
+    // Ambil detail produk terlaris
+    const topProducts = await db.TransactionItem.findAll({
+      attributes: [
+        'productId',
+        [Sequelize.fn('SUM', Sequelize.col('quantity')), 'totalQuantity'],
+        [Sequelize.fn('SUM', Sequelize.literal('quantity * price')), 'totalRevenue']
+      ],
+      include: [{
+        model: db.Product,
+        attributes: ['id', 'name']
+      }, {
+        model: db.Transaction,
+        as: 'transaction',
+        where: {
+          createdAt: {
+            [Op.between]: [start, end]
+          }
+        },
+        attributes: []
+      }],
+      group: ['TransactionItem.productId', 'Product.id', 'Product.name'],
+      order: [[Sequelize.literal('totalRevenue'), 'DESC']],
+      limit: 5,
+      raw: true
+    }) as unknown as { 
+      productId: string;
+      'Product.id': string;
+      'Product.name': string;
+      totalQuantity: string; 
+      totalRevenue: string; 
+    }[];
+
+    // Mendapatkan partner dengan performa terbaik
+    const topPartners = await db.Partner.findAll({
+      attributes: [
+        'id',
+        'name',
+        'type',
+        [Sequelize.fn('SUM', Sequelize.col('orders.total')), 'revenue']
+      ],
+      include: [{
+        model: db.Transaction,
+        as: 'orders',
+        where: {
+          createdAt: {
+            [Op.between]: [start, end]
+          }
+        },
+        attributes: []
+      }],
+      group: ['Partner.id', 'Partner.name', 'Partner.type'],
+      order: [[Sequelize.literal('revenue'), 'DESC']],
+      limit: 5,
+      raw: true
+    });
+
+    // Mendapatkan trend pendapatan bulanan
+    const startMonthsAgo = new Date(start);
+    startMonthsAgo.setMonth(startMonthsAgo.getMonth() - 5); // 6 bulan terakhir termasuk bulan ini
+
+    const monthlyRevenue = await db.Transaction.findAll({
+      attributes: [
+        [Sequelize.fn('date_trunc', 'month', Sequelize.col('createdAt')), 'month'],
+        [Sequelize.fn('SUM', Sequelize.col('total')), 'revenue']
+      ],
+      where: {
+        createdAt: {
+          [Op.between]: [startMonthsAgo, end]
+        }
+      },
+      group: [Sequelize.fn('date_trunc', 'month', Sequelize.col('createdAt'))],
+      order: [[Sequelize.literal('month'), 'ASC']],
+      raw: true
+    });
+
+    // Transformasi data partner untuk report
+    const formattedPartners = await Promise.all(partners.map(async (partner: PartnerInstance) => {
+      // Menghitung statistik pesanan
+      const partnerOrders = partner.orders || [];
+      const totalOrders = partnerOrders.length;
+      const completedOrders = partnerOrders.filter((order: TransactionInstance) => order.status === 'COMPLETED').length;
+      const canceledOrders = partnerOrders.filter((order: TransactionInstance) => order.status === 'CANCELED').length;
+      const pendingOrders = partnerOrders.filter((order: TransactionInstance) => order.status === 'PENDING').length;
+      
+      // Menghitung pendapatan
+      const totalRevenue = partnerOrders.reduce((sum: number, order: TransactionInstance) => sum + Number(order.total || 0), 0);
+      
+      // Menghitung pendapatan bulan ini dan bulan lalu
+      const now = new Date();
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDayOfPrevMonth = new Date(firstDayOfMonth.getTime() - 1);
+      const firstDayOfPrevMonth = new Date(lastDayOfPrevMonth.getFullYear(), lastDayOfPrevMonth.getMonth(), 1);
+      
+      const thisMonthRevenue = partnerOrders
+        .filter((order: TransactionInstance) => new Date(order.createdAt) >= firstDayOfMonth)
+        .reduce((sum: number, order: TransactionInstance) => sum + Number(order.total || 0), 0);
+      
+      const lastMonthRevenue = partnerOrders
+        .filter((order: TransactionInstance) => {
+          const orderDate = new Date(order.createdAt);
+          return orderDate >= firstDayOfPrevMonth && orderDate <= lastDayOfPrevMonth;
+        })
+        .reduce((sum: number, order: TransactionInstance) => sum + Number(order.total || 0), 0);
+      
+      // Menghitung pertumbuhan
+      const growth = lastMonthRevenue > 0 
+        ? parseFloat(((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue * 100).toFixed(2)) 
+        : 0;
+      
+      // Mengetahui produk terlaris untuk partner ini
+      const productMap = new Map<string, {id: string; name: string; quantity: number; revenue: number}>();
+      partnerOrders.forEach((order: TransactionInstance) => {
+        (order.items || []).forEach((item: TransactionItemInstance) => {
+          const productId = item.productId;
+          const productName = item.product?.name || 'Unknown Product';
+          const quantity = Number(item.quantity || 0);
+          const revenue = quantity * Number(item.price || 0);
+          
+          if (productMap.has(productId)) {
+            const product = productMap.get(productId)!;
+            product.quantity += quantity;
+            product.revenue += revenue;
+          } else {
+            productMap.set(productId, {
+              id: productId,
+              name: productName,
+              quantity,
+              revenue
+            });
+          }
+        });
+      });
+      
+      // Convert Map to Array and sort by revenue
+      const topProducts = Array.from(productMap.values())
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 3);
+      
+      // Menghitung status pembayaran
+      const onTimePayments = partnerOrders.filter((order: TransactionInstance) => {
+        return order.isPaid && (!order.paymentDelay || order.paymentDelay <= 0);
+      }).length;
+      
+      const delayedPayments = partnerOrders.filter((order: TransactionInstance) => {
+        return order.isPaid && order.paymentDelay > 0;
+      }).length;
+      
+      const totalPaymentDays = partnerOrders
+        .filter((order: TransactionInstance) => order.isPaid && order.paymentDelay !== undefined)
+        .reduce((sum: number, order: TransactionInstance) => sum + Number(order.paymentDelay || 0), 0);
+      
+      const paidOrders = onTimePayments + delayedPayments;
+      const averagePaymentDays = paidOrders > 0 
+        ? parseFloat((totalPaymentDays / paidOrders).toFixed(1))
+        : 0;
+      
+      // Mengambil tanggal pesanan terakhir
+      let lastOrderDate = null;
+      if (partnerOrders.length > 0) {
+        const orderDates = partnerOrders.map((order: TransactionInstance) => new Date(order.createdAt).getTime());
+        lastOrderDate = new Date(Math.max(...orderDates));
+      }
+      
+      return {
+        id: partner.id,
+        name: partner.name,
+        type: partner.type,
+        region: partner.region,
+        joinDate: format(new Date(partner.createdAt), 'yyyy-MM-dd'),
+        status: partner.status,
+        contactPerson: partner.contact?.name || 'N/A',
+        email: partner.contact?.email || 'N/A',
+        phone: partner.contact?.phone || 'N/A',
+        orders: {
+          total: totalOrders,
+          completed: completedOrders,
+          canceled: canceledOrders,
+          pending: pendingOrders
+        },
+        revenue: {
+          total: totalRevenue,
+          thisMonth: thisMonthRevenue,
+          lastMonth: lastMonthRevenue,
+          growth
+        },
+        topProducts,
+        paymentStatus: {
+          onTime: onTimePayments,
+          delayed: delayedPayments,
+          averagePaymentDays
+        },
+        lastOrderDate: lastOrderDate ? format(lastOrderDate, 'yyyy-MM-dd') : null
+      };
+    }));
+
+    // Format data statistik menjadi format yang diharapkan
+    const formattedPartnersByType = partnersByType.map(item => ({
+      type: item.type,
+      count: Number(item.count),
+      percentage: parseFloat(parseFloat(String(item.percentage)).toFixed(2)),
+      revenue: 0 // Akan diupdate nanti
+    }));
+
+    const formattedPartnersByRegion = partnersByRegion.map(item => ({
+      region: item.region,
+      count: Number(item.count),
+      percentage: parseFloat(parseFloat(String(item.percentage)).toFixed(2)),
+      revenue: 0 // Akan diupdate nanti
+    }));
+
+    // Menghitung revenue berdasarkan tipe dan region
+    partners.forEach(partner => {
+      const partnerRevenue = (partner.orders || []).reduce(
+        (sum, order) => sum + Number(order.total || 0), 0
+      );
+
+      // Update revenue by type
+      const typeItem = formattedPartnersByType.find(item => item.type === partner.type);
+      if (typeItem) typeItem.revenue += partnerRevenue;
+
+      // Update revenue by region
+      const regionItem = formattedPartnersByRegion.find(item => item.region === partner.region);
+      if (regionItem) regionItem.revenue += partnerRevenue;
+    });
+
+    // Format produk terlaris
+    const formattedTopProducts = topProducts.map(product => ({
+      id: product['Product.id'],
+      name: product['Product.name'],
+      quantity: Number(product.totalQuantity),
+      revenue: Number(product.totalRevenue)
+    }));
+
+    // Format partner terbaik
+    const formattedTopPartners = topPartners.map(partner => ({
+      id: partner.id,
+      name: partner.name,
+      type: partner.type,
+      revenue: Number(partner.revenue)
+    }));
+
+    // Format tren bulanan
+    const formattedMonthlyTrend = monthlyRevenue.map(item => ({
+      month: format(new Date(item.month), 'yyyy-MM'),
+      revenue: Number(item.revenue)
+    }));
+
+    // Menyusun laporan lengkap
+    return {
       metadata: {
-        ...mockPartnerReport.metadata,
+        exportDate: new Date().toISOString(),
+        reportType: 'Partner Performance Report',
         dateRange: {
           from: format(start, 'yyyy-MM-dd'),
           to: format(end, 'yyyy-MM-dd')
         },
+        totalPartners: partners.length,
+        activePartners: partners.filter(p => p.status === 'ACTIVE').length,
+        totalOrders: Number(allTransactions[0]?.totalCount || 0),
+        totalRevenue: Number(allTransactions[0]?.totalRevenue || 0),
+        exportFormat: 'JSON',
+        generatedBy: 'System',
         filters: {
           partnerTypes: params.partnerTypes || ['ALL'],
           regions: params.regions || ['ALL'],
           status: params.status || ['ALL']
         },
         isLive: true,
-        totalPartners: partners.length // Menggunakan data jumlah partner sebenarnya
+        isFromMock: false
+      },
+      partners: formattedPartners,
+      summary: {
+        partnersByType: formattedPartnersByType,
+        partnersByRegion: formattedPartnersByRegion,
+        revenueMonthlyTrend: formattedMonthlyTrend,
+        topPerformingPartners: formattedTopPartners,
+        mostOrderedProducts: formattedTopProducts
       }
     };
-    
-    return mockDataWithUpdatedDates;
   } catch (error) {
-    apiLogger.error('Error fetching partner report from database:', error);
+    apiLogger.error('Error fetching partner report from database:', error instanceof Error ? error.message : 'Unknown error');
     throw error;
   }
 }

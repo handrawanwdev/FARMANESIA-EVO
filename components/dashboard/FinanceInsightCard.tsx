@@ -79,6 +79,11 @@ export const FinanceInsightCard: React.FC<FinanceInsightCardProps> = ({ financeD
             <div className="h-20 bg-gray-200 rounded mb-4"></div>
             <div className="h-64 bg-gray-100 rounded"></div>
           </div>
+        ) : !financeData ? (
+          <div className="text-center py-8 px-4">
+            <div className="text-xl font-medium text-gray-700 mb-2">Data keuangan belum tersedia</div>
+            <p className="text-gray-600 mb-4">Belum ada data keuangan yang tersedia untuk ditampilkan.</p>
+          </div>
         ) : (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">

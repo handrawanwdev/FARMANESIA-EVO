@@ -1,219 +1,140 @@
+/**
+ * API Detail Stok Inventaris
+ * Menggunakan Sequelize adapter untuk operasi database
+ * Operasi dengan timeout protection dan fallback ke mock data
+ */
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../../auth/[...nextauth]';
-import axios from 'axios';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { withApiHandler, success, error, ApiContext } from '@/utils/api-utils';
+import logger from '@/lib/logger';
+import stockAdapter, { StockItem } from '@/server/sequelize/adapters/inventory-stock-adapter';
+import cacheManager from '@/lib/cache-manager';
 
-interface StockItem {
-  id: string;
-  name: string;
-  category: string;
-  currentStock: number;
-  location: string;
-  expiryDate?: string;
-  boxQuantity?: number;
-  minStockLevel: number;
-  reorderPoint: number;
-  isLowStock: boolean;
-  isOutOfStock: boolean;
-  isNearExpiry: boolean;
-  alternativeLocations?: string[];
-}
+// Konstanta untuk optimasi
+const STOCK_ITEM_CACHE_KEY = '/api/inventory/stock/item';
 
-// Get mock stock data based on ID
-const getMockStockItem = (id: string): StockItem | null => {
-  const mockItems: StockItem[] = [
-    {
-      id: 'p001',
-      name: 'Paracetamol 500mg',
-      category: 'Analgesik & Antipiretik',
-      currentStock: 45,
-      location: 'Rak A3-02',
-      expiryDate: '2026-05-20',
-      boxQuantity: 3,
-      minStockLevel: 10,
-      reorderPoint: 15,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: false
-    },
-    {
-      id: 'p002',
-      name: 'Pseudoephedrine HCl',
-      category: 'Dekongestan',
-      currentStock: 8,
-      location: 'Rak B2-04',
-      expiryDate: '2025-12-15',
-      boxQuantity: 1,
-      minStockLevel: 10,
-      reorderPoint: 15,
-      isLowStock: true,
-      isOutOfStock: false,
-      isNearExpiry: false,
-      alternativeLocations: ['Gudang Utama C2-08']
-    },
-    {
-      id: 'p003',
-      name: 'Cetirizine 10mg',
-      category: 'Antihistamin',
-      currentStock: 30,
-      location: 'Rak A5-01',
-      expiryDate: '2026-08-10',
-      boxQuantity: 2,
-      minStockLevel: 15,
-      reorderPoint: 20,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: false
-    },
-    {
-      id: 'p004',
-      name: 'Loratadine 10mg',
-      category: 'Antihistamin',
-      currentStock: 25,
-      location: 'Rak A5-03',
-      expiryDate: '2026-04-30',
-      boxQuantity: 2,
-      minStockLevel: 15,
-      reorderPoint: 20,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: false
-    },
-    {
-      id: 'p005',
-      name: 'Ibuprofen 400mg',
-      category: 'NSAID',
-      currentStock: 0,
-      location: 'Rak A4-02',
-      expiryDate: '2026-02-28',
-      boxQuantity: 0,
-      minStockLevel: 15,
-      reorderPoint: 20,
-      isLowStock: false,
-      isOutOfStock: true,
-      isNearExpiry: false,
-      alternativeLocations: []
-    },
-    {
-      id: 'p006',
-      name: 'Ambroxol Sirup',
-      category: 'Ekspektoran',
-      currentStock: 12,
-      location: 'Rak B4-03',
-      expiryDate: '2025-08-15',
-      boxQuantity: 1,
-      minStockLevel: 10,
-      reorderPoint: 15,
-      isLowStock: false,
-      isOutOfStock: false,
-      isNearExpiry: true,
-      alternativeLocations: []
-    }
-  ];
-  
-  return mockItems.find(item => item.id === id) || null;
-};
-
-// Get real stock data if available
-const fetchRealStockData = async (id: string): Promise<StockItem | null> => {
-  try {
-    // Connect to the inventory API
-    const response = await axios.get(`http://127.0.0.1:50444/inventory/stock/${id}`, {
-      timeout: 2000 // 2 second timeout
-    });
-    
-    if (response.status === 200 && response.data) {
-      // Process and map the API response to our data structure
-      const item = response.data;
-      
-      // Check if item has the minimum required fields
-      if (!item.id || !item.name || typeof item.currentStock !== 'number') {
-        throw new Error('Invalid item data from API');
-      }
-      
-      // Calculate stock status flags
-      const isLowStock = item.currentStock <= (item.minStockLevel || 10);
-      const isOutOfStock = item.currentStock <= 0;
-      
-      // Calculate expiry status
-      const expiryDate = item.expiryDate ? new Date(item.expiryDate) : null;
-      const today = new Date();
-      const threeMonthsFromNow = new Date();
-      threeMonthsFromNow.setMonth(today.getMonth() + 3);
-      
-      const isNearExpiry = expiryDate ? expiryDate < threeMonthsFromNow : false;
-      
-      return {
-        id: item.id,
-        name: item.name,
-        category: item.category || 'Tidak Dikategorikan',
-        currentStock: item.currentStock,
-        location: item.location || 'Lokasi tidak tersedia',
-        expiryDate: item.expiryDate,
-        boxQuantity: item.boxQuantity,
-        minStockLevel: item.minStockLevel || 10,
-        reorderPoint: item.reorderPoint || 15,
-        isLowStock,
-        isOutOfStock,
-        isNearExpiry,
-        alternativeLocations: item.alternativeLocations || []
-      };
-    }
-    
-    return null;
-  } catch (error) {
-    console.error('Error fetching stock data:', error);
-    return null;
-  }
-};
-
-export default async function handler(
+/**
+ * Handle stock item detail requests
+ */
+export default withApiHandler(async function handler(
   req: NextApiRequest,
-  res: NextApiResponse
+  res: NextApiResponse,
+  context: ApiContext
 ) {
   // Validate method
   if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-  
-  // Get session (optional in development)
-  const session = await getServerSession(req, res, authOptions);
-  
-  if (process.env.NODE_ENV === 'production' && !session) {
-    return res.status(401).json({ error: 'Not authenticated' });
+    logger.warn('Method not allowed', {
+      endpoint: '/api/inventory/stock/[id]',
+      method: req.method
+    });
+    return error(res, 'Method not allowed', 405);
   }
   
   try {
+    // Get authenticated session
+    const session = await getServerSession(req, res, authOptions);
+    
+    // Allow anonymous access in development
+    const isProduction = process.env.NODE_ENV === 'production';
+    
+    if (!session?.user && isProduction) {
+      logger.warn('Unauthorized access attempt', {
+        endpoint: '/api/inventory/stock/[id]'
+      });
+      return error(res, 'Unauthorized access', 401);
+    }
+    
+    // Extract user info from session
+    const user = session?.user;
+    
+    // Get stock item ID from query
     const { id } = req.query;
     
     if (!id || typeof id !== 'string') {
-      return res.status(400).json({ error: 'Invalid stock item ID' });
+      logger.warn('Invalid stock item ID', {
+        endpoint: '/api/inventory/stock/[id]'
+      });
+      return error(res, 'Invalid stock item ID', 400);
     }
     
-    // Try to get real data first
-    let item = await fetchRealStockData(id);
-    let isFromMock = false;
+    // Create cache key
+    const tenantId = user?.tenantId;
+    const cacheKey = `${STOCK_ITEM_CACHE_KEY}:${tenantId || 'global'}:${id}`;
     
-    // If real data unavailable, use mock data
-    if (!item) {
-      console.log(`Using mock data for stock item ID ${id}`);
-      item = getMockStockItem(id);
-      isFromMock = true;
+    // Check cache first for optimized performance
+    const cachedData = await cacheManager.getCachedData<{ item: StockItem | null; isMock: boolean } | null>(STOCK_ITEM_CACHE_KEY, {
+      cacheKey
+    }, async () => null);
+    
+    if (cachedData && cachedData.data) {
+      logger.info('Returning cached stock item details', {
+        endpoint: '/api/inventory/stock/[id]',
+        id
+      });
+      return success(res, {
+        message: 'Cached stock item details retrieved successfully',
+        data: cachedData.data.item,
+        meta: {
+          isMock: cachedData.data.isMock
+        }
+      });
     }
     
-    if (!item) {
-      return res.status(404).json({ error: 'Stock item not found' });
-    }
+    // Setup timeout protection
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
     
-    res.status(200).json({
-      item,
-      isFromMock
+    // Get stock item details with timeout protection
+    const getItemPromise = stockAdapter.getStockItemById(id, tenantId);
+    
+    try {
+      // Provide explicit typing for the Promise.race result
+      const result = await Promise.race([getItemPromise, timeoutPromise]) as { item: StockItem | null; isMock: boolean };
+      
+      if (!result.item) {
+        logger.warn('Stock item not found', {
+          endpoint: '/api/inventory/stock/[id]',
+          id
+        });
+        return error(res, 'Stock item not found', 404);
+      }
+      
+      // Store in cache for future requests
+      await cacheManager.getCachedData(STOCK_ITEM_CACHE_KEY, {
+        cacheKey
+      }, async () => result);
+      
+      logger.info('Stock item details retrieved successfully', { 
+        endpoint: '/api/inventory/stock/[id]',
+        id,
+        isMock: result.isMock
+      });
+      
+      return success(res, {
+        message: result.isMock
+          ? 'Mock stock item details retrieved successfully (fallback mode)'
+          : 'Stock item details retrieved successfully',
+        data: result.item,
+        meta: {
+          isMock: result.isMock
+        }
+      });
+    } catch (dbErr) {
+      logger.error('Error getting stock item details:', { 
+        endpoint: '/api/inventory/stock/[id]',
+        id,
+        error: String(dbErr) 
+      });
+      return error(res, 'Database error getting stock item details', 500);
+    }
+  } catch (err: any) {
+    logger.error('Error in stock item handler:', { 
+      endpoint: '/api/inventory/stock/[id]',
+      error: String(err) 
     });
-  } catch (error) {
-    console.error('Error in stock item API:', error);
-    res.status(500).json({ 
-      error: 'An error occurred while processing your request',
-      isFromMock: true
-    });
+    return error(res, err.message || 'Error getting stock item details', err.statusCode || 500);
   }
-}
+});

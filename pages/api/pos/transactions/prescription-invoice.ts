@@ -1,9 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import prescriptionAdapter from '@/server/sequelize/adapters/pos-prescription-adapter';
+import { logger } from '@/server/monitoring';
 
-const prisma = new PrismaClient();
+const apiLogger = logger.child({ service: 'prescription-invoice-api' });
 
 // Mock data untuk harga obat
 const mockDrugPrices = {
@@ -38,13 +39,20 @@ export default async function handler(
 ) {
   // Verifikasi autentikasi
   const session = await getServerSession(req, res, authOptions);
+  
+  // Enforce authentication in production
+  const isProduction = process.env.NODE_ENV === 'production';
   if (!session) {
-    return res.status(401).json({ message: 'Unauthorized' });
+    if (isProduction) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    } else {
+      apiLogger.warn('Anonymous access to prescription invoice API in development mode');
+      // Continue with test user in development
+    }
   }
 
   // Cek jika user memiliki izin akses (PHARMACIST, CASHIER, ADMIN)
-  const allowedRoles = ['ADMIN', 'PHARMACIST', 'CASHIER'];
-  if (!allowedRoles.includes(session.user.role)) {
+  if (session?.user?.role && !['ADMIN', 'PHARMACIST', 'CASHIER'].includes(session.user.role)) {
     return res.status(403).json({ message: 'Forbidden: Insufficient permissions' });
   }
 
@@ -52,6 +60,16 @@ export default async function handler(
   if (req.method !== 'POST') {
     return res.status(405).json({ message: 'Method not allowed' });
   }
+  
+  // Setup timeout promise untuk safety
+  const timeoutPromise = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('API timeout after 10 seconds')), 10000)
+  );
+
+  const tenantId = (session?.user as any)?.tenantId || 'default';
+  const userId = (session?.user as any)?.id || 'test-user-id';
+  
+  apiLogger.info('Prescription invoice request received', { tenantId, userId });
 
   try {
     const { prescriptionId } = req.body;
@@ -62,32 +80,21 @@ export default async function handler(
       });
     }
     
-    // Ambil data resep
+    // Ambil data resep dengan Sequelize
+    const getPrescriptionPromise = prescriptionAdapter.getPrescriptionById(prescriptionId, tenantId);
     let prescription;
+    
     try {
-      prescription = await prisma.prescription.findUnique({
-        where: { id: prescriptionId },
-        include: {
-          patient: {
-            select: {
-              id: true,
-              name: true,
-              phone: true,
-              email: true
-            }
-          },
-          doctor: {
-            select: {
-              id: true,
-              name: true,
-              specialization: true
-            }
-          }
-        }
-      });
+      prescription = await Promise.race([getPrescriptionPromise, timeoutPromise]);
       
+      // Jika tidak ditemukan, coba gunakan mock data
       if (!prescription) {
-        return res.status(404).json({ message: 'Resep tidak ditemukan.' });
+        apiLogger.info(`Prescription not found, trying mock data for ${prescriptionId}`);
+        prescription = prescriptionAdapter.generateMockPrescription(prescriptionId);
+        
+        if (!prescription && isProduction) {
+          return res.status(404).json({ message: 'Resep tidak ditemukan.' });
+        }
       }
       
       // Cek status resep
@@ -100,155 +107,78 @@ export default async function handler(
         return res.status(400).json({ message: 'Peracikan resep ini belum selesai.' });
       }
     } catch (error) {
-      console.error('Error fetching prescription:', error);
+      apiLogger.error('Error fetching prescription:', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      });
       
-      // Fallback untuk testing
-      if (prescriptionId === 'PRESC001') {
-        prescription = {
-          id: 'PRESC001',
-          status: 'ACTIVE',
-          dispensingStatus: 'COMPLETED',
-          items: [
-            {
-              drugId: 'DRUG001',
-              drugName: 'Paracetamol 500mg',
-              quantity: 10
-            },
-            {
-              drugId: 'DRUG003',
-              drugName: 'Omeprazole 20mg',
-              quantity: 10
-            }
-          ],
-          patient: {
-            id: 'PAT001',
-            name: 'Ahmad Santoso',
-            phone: '+6281234567890',
-            email: 'ahmad@example.com'
-          },
-          doctor: {
-            id: 'DOC001',
-            name: 'Budi Prakoso',
-            specialization: 'Sp.PD'
-          }
-        };
+      // Fallback untuk testing di development
+      if (!isProduction) {
+        apiLogger.info(`Using mock prescription data for ${prescriptionId}`);
+        prescription = prescriptionAdapter.generateMockPrescription(prescriptionId);
       } else {
         return res.status(500).json({ message: 'Gagal mengambil data resep.' });
       }
     }
     
-    // Cek jika invoice sudah pernah dibuat
+    // Cek jika invoice sudah pernah dibuat dengan Sequelize
+    const checkInvoicePromise = prescriptionAdapter.checkExistingInvoice(prescriptionId, tenantId);
     let existingInvoice;
+    
     try {
-      existingInvoice = await prisma.invoice.findFirst({
-        where: {
-          referenceId: prescriptionId,
-          referenceType: 'PRESCRIPTION'
-        }
-      });
+      existingInvoice = await Promise.race([checkInvoicePromise, timeoutPromise]);
       
       if (existingInvoice) {
+        apiLogger.info(`Invoice for prescription ${prescriptionId} already exists`);
         return res.status(200).json({
           success: true,
           message: 'Invoice untuk resep ini sudah dibuat sebelumnya.',
-          invoice: existingInvoice
+          invoice: existingInvoice,
+          meta: {
+            isFromMock: false
+          }
         });
       }
     } catch (error) {
-      console.error('Error checking existing invoice:', error);
+      apiLogger.error('Error checking existing invoice:', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      });
       // Lanjutkan proses, asumsi belum ada invoice
     }
+    // Buat invoice baru menggunakan adapter
+    const createInvoicePromise = prescriptionAdapter.createPrescriptionInvoice(
+      prescription,
+      userId,
+      tenantId
+    );
     
-    // Hitung total harga
-    let subTotal = 0;
-    const lineItems = [];
-    
-    // Tambahkan biaya obat-obatan
-    for (const item of prescription.items as any[]) {
-      try {
-        // Ambil harga obat dari database
-        const drug = await prisma.drug.findUnique({
-          where: { id: item.drugId },
-          select: { price: true, name: true }
-        });
-        
-        const itemPrice = drug ? drug.price : (mockDrugPrices[item.drugId]?.price || 0);
-        const itemName = drug ? drug.name : (mockDrugPrices[item.drugId]?.name || item.drugName);
-        const lineTotal = itemPrice * item.quantity;
-        
-        subTotal += lineTotal;
-        
-        lineItems.push({
-          itemId: item.drugId,
-          itemType: 'DRUG',
-          name: itemName,
-          quantity: item.quantity,
-          unitPrice: itemPrice,
-          lineTotal: lineTotal,
-          description: item.instructions || ''
-        });
-      } catch (error) {
-        console.error(`Error calculating price for drug ${item.drugId}:`, error);
-        
-        // Fallback ke mock data
-        const itemPrice = mockDrugPrices[item.drugId]?.price || 0;
-        const lineTotal = itemPrice * item.quantity;
-        
-        subTotal += lineTotal;
-        
-        lineItems.push({
-          itemId: item.drugId,
-          itemType: 'DRUG',
-          name: mockDrugPrices[item.drugId]?.name || item.drugName,
-          quantity: item.quantity,
-          unitPrice: itemPrice,
-          lineTotal: lineTotal,
-          description: item.instructions || ''
-        });
-      }
-    }
-    
-    // Tambahkan biaya peracikan resep
-    subTotal += PRESCRIPTION_FEE;
-    lineItems.push({
-      itemId: 'FEE-PRESCRIPTION',
-      itemType: 'SERVICE',
-      name: 'Biaya Peracikan Resep',
-      quantity: 1,
-      unitPrice: PRESCRIPTION_FEE,
-      lineTotal: PRESCRIPTION_FEE,
-      description: 'Biaya jasa peracikan obat'
-    });
-    
-    // Hitung pajak (contoh: 10%)
-    const taxRate = 0.1;
-    const taxAmount = Math.round(subTotal * taxRate);
-    const total = subTotal + taxAmount;
-    
-    // Buat invoice baru
-    let invoice;
+    let invoice: any;
     try {
-      invoice = await prisma.invoice.create({
-        data: {
-          invoiceNumber: `INV-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`,
-          patientId: prescription.patient.id,
-          referenceId: prescription.id,
-          referenceType: 'PRESCRIPTION',
-          status: 'PENDING',
-          subTotal: subTotal,
-          taxAmount: taxAmount,
-          taxRate: taxRate,
-          total: total,
-          lineItems: lineItems,
-          createdBy: session.user.id,
-          createdAt: new Date(),
-          dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 hari setelah invoice dibuat
-        }
+      invoice = await Promise.race([createInvoicePromise, timeoutPromise]) as any;
+      
+      apiLogger.info('Successfully created prescription invoice', {
+        invoiceId: invoice.id,
+        prescriptionId,
+        isFromMock: !!invoice.isMock
       });
     } catch (error) {
-      console.error('Error creating invoice:', error);
+      apiLogger.error('Error creating prescription invoice:', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      });
       
-      // Fallback untuk testing
+      // Return error response in production
+      if (isProduction) {
+        return res.status(500).json({ 
+          success: false,
+          message: 'Terjadi kesalahan saat membuat invoice untuk resep',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+      
+      // Generate fallback invoice in development
+      apiLogger.info('Using fallback mock invoice in development');
       invoice = {
         id: `INV-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`,
         invoiceNumber: `INV-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`,
@@ -256,46 +186,38 @@ export default async function handler(
         referenceId: prescription.id,
         referenceType: 'PRESCRIPTION',
         status: 'PENDING',
-        subTotal: subTotal,
-        taxAmount: taxAmount,
-        taxRate: taxRate,
-        total: total,
-        lineItems: lineItems,
-        createdBy: session.user.id,
+        subTotal: 0,
+        taxAmount: 0,
+        taxRate: 0.1,
+        total: 0,
+        lineItems: [],
+        createdBy: userId,
         createdAt: new Date().toISOString(),
         dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
         isMock: true
       };
     }
     
-    // Update resep untuk menandai sudah dibuatkan invoice
-    try {
-      await prisma.prescription.update({
-        where: { id: prescription.id },
-        data: {
-          billingStatus: 'INVOICED',
-          updatedAt: new Date(),
-          updatedBy: session.user.role
-        }
-      });
-    } catch (error) {
-      console.error('Error updating prescription billing status:', error);
-      // Non-critical error, continue with success response
-    }
-    
     return res.status(201).json({
       success: true,
       message: 'Invoice berhasil dibuat untuk resep yang sudah diracik',
       invoice,
+      meta: {
+        isFromMock: !!invoice.isMock
+      },
       redirectToCashier: `/pos/cashier/invoice/${invoice.id}`
     });
     
   } catch (error) {
-    console.error('Error creating prescription invoice:', error);
+    apiLogger.error('Unexpected error in prescription invoice API:', {
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    
     return res.status(500).json({ 
       success: false,
       message: 'Terjadi kesalahan saat membuat invoice untuk resep',
-      error: error.message
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 }

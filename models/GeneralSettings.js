@@ -1,8 +1,13 @@
-// Sequelize model for GeneralSettings
-const { DataTypes } = require('sequelize');
-const db = require('./index');
+const { Model } = require('sequelize');
 
-const GeneralSettings = db.sequelize.define('GeneralSettings', {
+module.exports = (sequelize, DataTypes) => {
+  class GeneralSettings extends Model {
+    static associate(models) {
+      // Define associations here if needed
+    }
+  }
+  
+  GeneralSettings.init({
   id: {
     type: DataTypes.STRING,
     primaryKey: true,
@@ -61,9 +66,12 @@ const GeneralSettings = db.sequelize.define('GeneralSettings', {
     allowNull: false,
     defaultValue: DataTypes.NOW
   }
-}, {
-  tableName: 'general_settings',
-  timestamps: false
-});
-
-module.exports = GeneralSettings;
+  }, {
+    sequelize,
+    modelName: 'GeneralSettings',
+    tableName: 'general_settings',
+    timestamps: false
+  });
+  
+  return GeneralSettings;
+};

@@ -1,22 +1,55 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-import { authenticateUser, isAuthorized } from '@/middleware/auth';
-import { withApiHandler, success, error } from '@/utils/api-utils';
-import { ApiError } from '@/middleware/error-handler';
-import DummyDataGenerator from '@/utils/dummy-data-generator';
-
 /**
- * API endpoint untuk pergerakan inventory
- * 
- * Data mengikuti skema warna red-orange (#ef4444, #f97316) sesuai preferensi sistem
+ * API endpoint untuk pergerakan inventory (Stock Movements)
+ * Menggunakan Sequelize adapter untuk operasi database
+ * Dengan timeout protection dan fallback ke mock data
  */
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { withApiHandler, success, error, ApiContext, parseQueryParams } from '@/utils/api-utils';
+import { ApiError } from '@/middleware/error-handler';
+import logger from '@/lib/logger';
+import movementAdapter from '@/server/sequelize/adapters/inventory-movement-adapter';
+import cacheManager from '@/lib/cache-manager';
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // Authenticate user
-  const user = await authenticateUser(req);
+// Konstanta untuk optimasi
+const MOVEMENTS_CACHE_KEY = '/api/inventory/movements';
+
+// Define allowed query params and their types
+const querySchema: Record<string, { type: "string" | "number" | "boolean" | "array"; required?: boolean; default?: any }> = {
+  page: { type: "number", default: 1 },
+  limit: { type: "number", default: 20 },
+  type: { type: "string" },
+  productId: { type: "string" },
+  startDate: { type: "string" },
+  endDate: { type: "string" },
+  search: { type: "string" }
+};
+
+async function handler(req: NextApiRequest, res: NextApiResponse, context: ApiContext) {
+  // Get authenticated session
+  const session = await getServerSession(req, res, authOptions);
+  
+  // Validate authentication in production
+  const isProduction = process.env.NODE_ENV === 'production';
+  
+  if (!session?.user && isProduction) {
+    logger.warn('Unauthorized access attempt', {
+      endpoint: '/api/inventory/movements'
+    });
+    return error(res, 'Unauthorized access', 401);
+  }
+  
+  // Extract user info from session
+  const user = session?.user;
   
   // Tentukan role yang diperbolehkan mengakses
   const authorizedRoles = ['ADMIN', 'MANAGER', 'PHARMACIST'];
-  if (!isAuthorized(user, authorizedRoles)) {
+  if (user && user.role && !authorizedRoles.includes(user.role)) {
+    logger.warn('Permission denied for user', {
+      endpoint: '/api/inventory/movements',
+      userRole: user.role
+    });
     throw new ApiError(403, 'Anda tidak memiliki akses untuk data pergerakan inventory', 'PERMISSION_ERROR');
   }
   
@@ -27,6 +60,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     case 'POST':
       return createInventoryMovement(req, res, user);
     default:
+      logger.warn('Method not allowed', {
+        endpoint: '/api/inventory/movements',
+        method: req.method
+      });
       throw new ApiError(405, 'Metode tidak diperbolehkan', 'METHOD_NOT_ALLOWED');
   }
 }
@@ -36,90 +73,102 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
  */
 async function getInventoryMovements(req: NextApiRequest, res: NextApiResponse, user: any) {
   try {
-    // Ambil parameter paginasi dan filter
-    const page = parseInt(req.query.page as string || '1', 10);
-    const limit = parseInt(req.query.limit as string || '20', 10);
-    const type = req.query.type as string;
-    const productId = req.query.productId as string;
-    const startDate = req.query.startDate as string;
-    const endDate = req.query.endDate as string;
-    const search = req.query.search as string;
+    // Parse query parameters
+    const params = parseQueryParams(req.query, querySchema);
     
     // Tentukan tenant ID dari user yang login
-    const tenantId = user.tenantId || 'default-tenant';
+    const tenantId = user?.tenantId || 'default-tenant';
     
-    // Generate data dummy sesuai filter
-    const generator = new DummyDataGenerator(tenantId);
-    let movements = generator.generateInventoryMovements(100);
+    // Create cache key
+    const cacheKey = `${MOVEMENTS_CACHE_KEY}:${tenantId}:${params.page || 1}:${params.limit || 20}:${params.type || ''}:${params.productId || ''}:${params.startDate || ''}:${params.endDate || ''}:${params.search || ''}`;
     
-    // Filter berdasarkan tipe (in/out)
-    if (type) {
-      movements = movements.filter(mov => mov.type === type);
+    // Check cache first for optimized performance
+    const cachedData = await cacheManager.getCachedData<any>(MOVEMENTS_CACHE_KEY, {
+      cacheKey
+    }, async () => null);
+    
+    if (cachedData && cachedData.data) {
+      logger.info('Returning cached inventory movements', {
+        endpoint: '/api/inventory/movements',
+        tenantId
+      });
+      return success(res, {
+        message: 'Cached inventory movements retrieved successfully',
+        data: cachedData.data.movements,
+        pagination: {
+          page: cachedData.data.page,
+          limit: cachedData.data.limit,
+          totalItems: cachedData.data.total,
+          totalPages: cachedData.data.totalPages
+        },
+        stats: cachedData.data.stats,
+        meta: {
+          isMock: cachedData.data.isMock
+        }
+      });
     }
     
-    // Filter berdasarkan product ID
-    if (productId) {
-      movements = movements.filter(mov => mov.productId === productId);
-    }
+    // Setup timeout protection
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
     
-    // Filter berdasarkan tanggal
-    if (startDate) {
-      const start = new Date(startDate);
-      movements = movements.filter(mov => new Date(mov.date) >= start);
-    }
-    
-    if (endDate) {
-      const end = new Date(endDate);
-      movements = movements.filter(mov => new Date(mov.date) <= end);
-    }
-    
-    // Filter berdasarkan search term
-    if (search) {
-      const searchLower = search.toLowerCase();
-      movements = movements.filter(mov => 
-        mov.productName.toLowerCase().includes(searchLower) ||
-        mov.description.toLowerCase().includes(searchLower) ||
-        (mov.referenceNumber && mov.referenceNumber.toLowerCase().includes(searchLower)) ||
-        (mov.batchNumber && mov.batchNumber.toLowerCase().includes(searchLower))
-      );
-    }
-    
-    // Paginasi
-    const startIndex = (page - 1) * limit;
-    const endIndex = page * limit;
-    const paginatedMovements = movements.slice(startIndex, endIndex);
-    
-    // Hitung jumlah total pergerakan
-    const totalMovements = movements.length;
-    const totalPages = Math.ceil(totalMovements / limit);
-    
-    // Data statistik
-    const inMovements = movements.filter(mov => mov.type === 'in');
-    const outMovements = movements.filter(mov => mov.type === 'out');
-    const totalIn = inMovements.reduce((sum, mov) => sum + mov.totalValue, 0);
-    const totalOut = outMovements.reduce((sum, mov) => sum + mov.totalValue, 0);
-    const totalInCount = inMovements.length;
-    const totalOutCount = outMovements.length;
-    
-    // Return data pergerakan dengan info paginasi
-    return success(res, {
-      data: paginatedMovements,
-      pagination: {
-        page,
-        limit,
-        totalItems: totalMovements,
-        totalPages
-      },
-      stats: {
-        totalIn,
-        totalOut,
-        totalInCount,
-        totalOutCount
-      }
+    // Get movements with timeout protection
+    const getMovementsPromise = movementAdapter.getMovements({
+      type: params.type as string,
+      productId: params.productId as string,
+      startDate: params.startDate as string,
+      endDate: params.endDate as string,
+      search: params.search as string,
+      page: params.page as number,
+      limit: params.limit as number,
+      tenantId
     });
-  } catch (err) {
-    console.error('Error getting inventory movements:', err);
-    return error(res, 'Terjadi kesalahan saat mengambil data pergerakan inventory', 500);
+    
+    try {
+      const result = await Promise.race([getMovementsPromise, timeoutPromise]);
+      
+      // Store in cache for future requests
+      await cacheManager.getCachedData(MOVEMENTS_CACHE_KEY, {
+        cacheKey
+      }, async () => result);
+      
+      logger.info('Inventory movements retrieved successfully', { 
+        endpoint: '/api/inventory/movements',
+        count: result.movements.length,
+        isMock: result.isMock
+      });
+      
+      return success(res, {
+        message: result.isMock
+          ? 'Mock inventory movements retrieved successfully (fallback mode)'
+          : 'Inventory movements retrieved successfully',
+        data: result.movements,
+        pagination: {
+          page: result.page,
+          limit: result.limit,
+          totalItems: result.total,
+          totalPages: result.totalPages
+        },
+        stats: result.stats,
+        meta: {
+          isMock: result.isMock
+        }
+      });
+    } catch (dbErr) {
+      logger.error('Error getting inventory movements:', { 
+        endpoint: '/api/inventory/movements',
+        error: String(dbErr) 
+      });
+      return error(res, 'Terjadi kesalahan saat mengambil data pergerakan inventory', 500);
+    }
+  } catch (err: any) {
+    logger.error('Error in inventory movements handler:', { 
+      endpoint: '/api/inventory/movements',
+      error: String(err) 
+    });
+    return error(res, err.message || 'Terjadi kesalahan saat mengambil data pergerakan inventory', err.statusCode || 500);
   }
 }
 
@@ -129,51 +178,64 @@ async function getInventoryMovements(req: NextApiRequest, res: NextApiResponse, 
 async function createInventoryMovement(req: NextApiRequest, res: NextApiResponse, user: any) {
   try {
     // Get movement data from request body
-    const movement = req.body;
+    const movementData = req.body;
     
     // Add tenant ID to movement data
-    movement.tenantId = user.tenantId || 'default-tenant';
+    movementData.tenantId = user?.tenantId || 'default-tenant';
     
-    // Add timestamps
-    const now = new Date().toISOString();
-    movement.createdAt = now;
-    movement.updatedAt = now;
-    
-    // Generate movement ID
-    const generator = new DummyDataGenerator(user.tenantId);
-    movement.id = generator.generateId('MV');
-    
-    // Add type colors based on type
-    const typeColors = {
-      in: '#ef4444',   // Red color
-      out: '#f97316'   // Orange color
-    };
-    movement.typeColor = typeColors[movement.type] || '#ef4444';
-    
-    // Add total value calculation if not provided
-    if (movement.unitPrice && movement.quantity && !movement.totalValue) {
-      movement.totalValue = movement.unitPrice * movement.quantity;
+    // Add user ID if not provided
+    if (!movementData.userId && user?.id) {
+      movementData.userId = user.id;
     }
     
-    // Calculate stock after based on type and stock before
-    if (movement.stockBefore !== undefined) {
-      if (movement.type === 'in') {
-        movement.stockAfter = movement.stockBefore + movement.quantity;
-      } else if (movement.type === 'out') {
-        movement.stockAfter = Math.max(0, movement.stockBefore - movement.quantity);
-      }
+    // Add user name if not provided
+    if (!movementData.userName && user?.name) {
+      movementData.userName = user.name;
     }
     
-    // Add to database (simulated)
-    // In a real system, you would save to your database
+    // Setup timeout protection
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
     
-    return success(res, {
-      message: 'Pergerakan inventory berhasil dibuat',
-      data: movement
+    // Create movement with timeout protection
+    const createMovementPromise = movementAdapter.createMovement(movementData);
+    
+    try {
+      const result = await Promise.race([createMovementPromise, timeoutPromise]);
+      
+      // Invalidate cache after creating new movement
+      await cacheManager.invalidateEndpointCache(MOVEMENTS_CACHE_KEY);
+      
+      logger.info('Inventory movement created successfully', { 
+        endpoint: '/api/inventory/movements',
+        movementId: result.movement.id,
+        isMock: result.isMock
+      });
+      
+      return success(res, {
+        message: result.isMock
+          ? 'Mock inventory movement created successfully (fallback mode)'
+          : 'Pergerakan inventory berhasil dibuat',
+        data: result.movement,
+        meta: {
+          isMock: result.isMock
+        }
+      });
+    } catch (dbErr) {
+      logger.error('Error creating inventory movement:', { 
+        endpoint: '/api/inventory/movements',
+        error: String(dbErr) 
+      });
+      return error(res, 'Terjadi kesalahan saat membuat pergerakan inventory', 500);
+    }
+  } catch (err: any) {
+    logger.error('Error in create inventory movement handler:', { 
+      endpoint: '/api/inventory/movements',
+      error: String(err) 
     });
-  } catch (err) {
-    console.error('Error creating inventory movement:', err);
-    return error(res, 'Terjadi kesalahan saat membuat pergerakan inventory', 500);
+    return error(res, err.message || 'Terjadi kesalahan saat membuat pergerakan inventory', err.statusCode || 500);
   }
 }
 

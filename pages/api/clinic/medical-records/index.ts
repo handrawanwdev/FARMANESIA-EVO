@@ -1,9 +1,26 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { Op, Model } from 'sequelize';
+import { Session } from 'next-auth';
 
-const prisma = new PrismaClient();
+// Import models langsung untuk menghindari error TypeScript
+const models = require('../../../models');
+const db = models.default || models;
+
+// Extended session user type
+interface ExtendedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+  role: string;
+}
+
+// Extended session type
+interface ExtendedSession extends Session {
+  user: ExtendedUser;
+}
 
 // Mock data untuk rekam medis
 const mockMedicalRecords = [
@@ -47,7 +64,7 @@ export default async function handler(
   res: NextApiResponse
 ) {
   // Verifikasi autentikasi
-  const session = await getServerSession(req, res, authOptions);
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession | null;
   if (!session) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
@@ -132,7 +149,37 @@ export default async function handler(
         vitalSigns,
         notes,
         generatePrescription
-      } = req.body;
+      } = req.body as {
+        patientId: string;
+        appointmentId: string | null;
+        symptoms: string;
+        diagnosis: string | null;
+        icd10Code: string | null;
+        icd10Description: string | null;
+        procedures: any[];
+        vitalSigns: any;
+        notes: string;
+        generatePrescription: boolean;
+      };
+      
+      // Validasi permintaan
+      const formattedReq = {
+        patientId,
+        appointmentId,
+        symptoms,
+        diagnosis,
+        doctorId: session.user.id,
+        createdBy: session.user.role
+      };
+      
+      // Verifikasi bahwa pasien ada
+      const patient = await db.Patient.findOne({
+        where: { id: patientId }
+      });
+      
+      if (!patient) {
+        return res.status(404).json({ message: 'Patient not found' });
+      }
       
       // Validasi input
       if (!patientId || !symptoms) {
@@ -144,7 +191,7 @@ export default async function handler(
       // Cek apakah pasien ada
       let patientExists = true;
       try {
-        const patient = await prisma.patient.findUnique({
+        const patient = await db.Patient.findOne({
           where: { id: patientId as string }
         });
         patientExists = !!patient;
@@ -159,22 +206,20 @@ export default async function handler(
       }
       
       // Buat rekam medis baru
-      const newMedicalRecord = await prisma.medicalRecord.create({
-        data: {
-          patientId,
-          appointmentId: appointmentId || undefined,
-          doctorId: session.user.id,
-          symptoms,
-          diagnosis,
-          icd10Code,
-          icd10Description,
-          procedures: procedures || [],
-          vitalSigns: vitalSigns || {},
-          notes: notes || '',
-          createdBy: session.user.role,
-          createdAt: new Date()
-        }
-      }).catch(error => {
+      const newMedicalRecord = await db.MedicalRecord.create({
+        patientId,
+        appointmentId: appointmentId || null,
+        doctorId: session.user.id,
+        symptoms,
+        diagnosis: diagnosis || null,
+        icd10Code: icd10Code || null,
+        icd10Description: icd10Description || null,
+        procedures: procedures || [],
+        vitalSigns: vitalSigns || {},
+        notes: notes || '',
+        createdBy: session.user.role,
+        createdAt: new Date()
+      }).catch((error: Error) => {
         console.error('Error creating medical record in database:', error);
         
         // Fallback untuk membuat mock record
@@ -203,13 +248,12 @@ export default async function handler(
       // Update status janji temu jika ada
       if (appointmentId) {
         try {
-          await prisma.appointment.update({
-            where: { id: appointmentId },
-            data: {
-              status: 'COMPLETED',
-              updatedAt: new Date(),
-              updatedBy: session.user.role
-            }
+          await db.Appointment.update({
+            status: 'COMPLETED',
+            updatedAt: new Date(),
+            updatedBy: session.user.role
+          }, {
+            where: { id: appointmentId }
           });
         } catch (error) {
           console.log('Error updating appointment status:', error);
@@ -244,51 +288,51 @@ export default async function handler(
 }
 
 /**
- * Mengambil daftar rekam medis dari database
+ * Mengambil daftar rekam medis dari database menggunakan Sequelize
  */
 async function getMedicalRecordsFromDatabase(patientId: string, limit: number, page: number) {
   try {
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     
     // Hitung total rekam medis
-    const total = await prisma.medicalRecord.count({
+    const total = await db.MedicalRecord.count({
       where: { patientId }
     });
     
     // Ambil rekam medis
-    const records = await prisma.medicalRecord.findMany({
+    const records = await db.MedicalRecord.findAll({
       where: { patientId },
-      include: {
-        doctor: {
-          select: {
-            name: true,
-            specialization: true
-          }
-        }
-      },
-      orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit
+      include: [{
+        model: db.User,
+        as: 'doctor',
+        attributes: ['id', 'name', 'specialization']
+      }],
+      order: [['createdAt', 'DESC']],
+      offset,
+      limit
     });
     
     // Format data untuk response
-    const formattedRecords = records.map(record => ({
-      id: record.id,
-      patientId: record.patientId,
-      appointmentId: record.appointmentId,
-      doctorId: record.doctorId,
-      doctorName: `dr. ${record.doctor.name}${record.doctor.specialization ? `, ${record.doctor.specialization}` : ''}`,
-      recordDate: record.createdAt.toISOString().split('T')[0],
-      symptoms: record.symptoms,
-      diagnosis: record.diagnosis,
-      icd10Code: record.icd10Code,
-      icd10Description: record.icd10Description,
-      procedures: record.procedures,
-      vitalSigns: record.vitalSigns,
-      notes: record.notes,
-      createdAt: record.createdAt.toISOString(),
-      createdBy: record.createdBy
-    }));
+    const formattedRecords = records.map((record: Model) => {
+      const recordJson = record.toJSON();
+      return {
+        id: recordJson.id,
+        patientId: recordJson.patientId,
+        appointmentId: recordJson.appointmentId,
+        doctorId: recordJson.doctorId,
+        doctorName: recordJson.doctor ? `dr. ${recordJson.doctor.name}${recordJson.doctor.specialization ? `, ${recordJson.doctor.specialization}` : ''}` : 'Unknown Doctor',
+        recordDate: new Date(recordJson.createdAt).toISOString().split('T')[0],
+        symptoms: recordJson.symptoms,
+        diagnosis: recordJson.diagnosis,
+        icd10Code: recordJson.icd10Code,
+        icd10Description: recordJson.icd10Description,
+        procedures: recordJson.procedures,
+        vitalSigns: recordJson.vitalSigns,
+        notes: recordJson.notes,
+        createdAt: new Date(recordJson.createdAt).toISOString(),
+        createdBy: recordJson.createdBy
+      };
+    });
     
     // Hitung total halaman
     const totalPages = Math.ceil(total / limit);

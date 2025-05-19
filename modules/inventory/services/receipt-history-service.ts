@@ -3,6 +3,7 @@ import {
   ApiResponse, 
   PaginatedResponse,
   GoodsReceipt,
+  ReceiptItem,
   IntegrationStatus 
 } from '../types/receipt-types';
 import { authService } from './auth-service';
@@ -64,7 +65,7 @@ const MOCK_RECEIPTS: GoodsReceipt[] = [
         productId: 'prod-001',
         productName: 'Paracetamol 500mg',
         productSku: 'PCT-500',
-        batch: 'BATCH-001',
+        batchNumber: 'BATCH-001',
         expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 12)).toISOString(),
         quantity: 100,
         unitPrice: 5000,
@@ -103,7 +104,7 @@ const MOCK_RECEIPTS: GoodsReceipt[] = [
         productId: 'prod-002',
         productName: 'Amoxicillin 500mg',
         productSku: 'AMX-500',
-        batch: 'BATCH-003',
+        batchNumber: 'BATCH-003',
         expiryDate: new Date(new Date().setMonth(new Date().getMonth() + 18)).toISOString(),
         quantity: 50,
         unitPrice: 15000,
@@ -139,68 +140,33 @@ export class ReceiptHistoryService {
    */
   async getReceiptHistory(filter: ReceiptHistoryFilter): Promise<PaginatedResponse<GoodsReceipt>> {
     try {
-      // Handle mock data untuk development
-      if (IS_DEVELOPMENT && !API_BASE_URL.includes('localhost') && !API_BASE_URL.includes('127.0.0.1')) {
-        console.log('[DEV] Menggunakan mock data untuk riwayat penerimaan');
-        
-        // Terapkan filter sederhana pada mock data
-        let filteredData = [...MOCK_RECEIPTS];
-        
-        if (filter.status) {
-          filteredData = filteredData.filter(item => item.status === filter.status);
-        }
-        
-        if (filter.supplierId) {
-          filteredData = filteredData.filter(item => item.supplierId === filter.supplierId);
-        }
-        
-        if (filter.searchQuery) {
-          const searchLower = filter.searchQuery.toLowerCase();
-          filteredData = filteredData.filter(item => 
-            item.receiptNumber.toLowerCase().includes(searchLower) || 
-            item.supplierName.toLowerCase().includes(searchLower) || 
-            (item.invoiceNumber && item.invoiceNumber.toLowerCase().includes(searchLower))
-          );
-        }
-        
-        // Hitung total dan pagination
-        const total = filteredData.length;
-        const page = filter.page || 1;
-        const limit = filter.limit || 10;
-        const startIndex = (page - 1) * limit;
-        const endIndex = page * limit;
-        
-        // Potong data sesuai pagination
-        const paginatedData = filteredData.slice(startIndex, endIndex);
-        
-        return {
-          success: true,
-          data: paginatedData,
-          pagination: {
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
-          }
-        };
+      // Gunakan API endpoint Sequelize untuk data penerimaan
+      const page = filter.page || 1;
+      const limit = filter.limit || 10;
+      
+      // Build query parameters
+      const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('limit', limit.toString());
+      
+      // Filter berdasarkan status jika ada
+      if (filter.status && filter.status !== 'all') {
+        params.append('status', filter.status);
       }
       
-      // Build query params
-      const params = new URLSearchParams();
+      // Filter berdasarkan supplier jika ada
+      if (filter.supplierId && filter.supplierId !== 'all') {
+        params.append('supplierId', filter.supplierId);
+      }
       
-      if (filter.page) params.append('page', filter.page.toString());
-      if (filter.limit) params.append('limit', filter.limit.toString());
-      if (filter.status) params.append('status', filter.status);
-      if (filter.supplierId) params.append('supplierId', filter.supplierId);
-      if (filter.fromDate) params.append('fromDate', filter.fromDate);
-      if (filter.toDate) params.append('toDate', filter.toDate);
-      if (filter.searchQuery) params.append('searchQuery', filter.searchQuery);
-      if (filter.sortBy) params.append('sortBy', filter.sortBy);
-      if (filter.sortOrder) params.append('sortOrder', filter.sortOrder);
-      if (filter.branchId) params.append('branchId', filter.branchId);
+      // Tambahkan branchId jika ada
+      if (filter.branchId) {
+        params.append('branchId', filter.branchId);
+      }
       
-      // API call
-      const response = await api.get<PaginatedResponse<GoodsReceipt>>(`/inventory/receipts?${params.toString()}`);
+      // API call ke endpoint Sequelize
+      const response = await api.get<PaginatedResponse<GoodsReceipt>>(`/api/inventory/receipts?${params.toString()}`);
+      
       return response.data;
     } catch (error) {
       console.error('Error fetching receipt history:', error);
@@ -235,24 +201,17 @@ export class ReceiptHistoryService {
    */
   async getReceiptById(receiptId: string): Promise<ApiResponse<GoodsReceipt>> {
     try {
-      // Handle mock data untuk development
-      if (IS_DEVELOPMENT && !API_BASE_URL.includes('localhost') && !API_BASE_URL.includes('127.0.0.1')) {
-        console.log(`[DEV] Menggunakan mock data untuk penerimaan ID: ${receiptId}`);
-        
-        const receiptData = MOCK_RECEIPTS.find(item => item.id === receiptId);
-        
-        if (!receiptData) {
-          throw new Error('Penerimaan barang tidak ditemukan');
-        }
-        
+      // API call ke endpoint Sequelize
+      const response = await api.get<ApiResponse<GoodsReceipt>>(`/api/inventory/receipts?id=${receiptId}`);
+      
+      // Jika data adalah array (karena endpoint mengembalikan array), ambil elemen pertama
+      if (response.data.success && Array.isArray(response.data.data) && response.data.data.length > 0) {
         return {
           success: true,
-          data: receiptData
+          data: response.data.data[0]
         };
       }
       
-      // API call
-      const response = await api.get<ApiResponse<GoodsReceipt>>(`/inventory/receipts/${receiptId}`);
       return response.data;
     } catch (error) {
       console.error(`Error fetching receipt with ID ${receiptId}:`, error);
@@ -289,55 +248,30 @@ export class ReceiptHistoryService {
     recentReceipts: GoodsReceipt[];
   }>> {
     try {
-      // Handle mock data untuk development
-      if (IS_DEVELOPMENT && !API_BASE_URL.includes('localhost') && !API_BASE_URL.includes('127.0.0.1')) {
-        console.log('[DEV] Menggunakan mock data untuk statistik penerimaan');
-        
-        // Filter data jika ada filter
-        let filteredData = [...MOCK_RECEIPTS];
-        
-        if (filter?.branchId) {
-          filteredData = filteredData.filter(item => item.branchId === filter.branchId);
-        }
-        
-        // Hitung statistik
-        const totalReceipts = filteredData.length;
-        const totalValue = filteredData.reduce((sum, item) => sum + item.total, 0);
-        const completedReceipts = filteredData.filter(item => item.status === 'complete').length;
-        const pendingReceipts = filteredData.filter(item => item.status === 'pending').length;
-        
-        // Sort by date descending untuk recent receipts
-        const recentReceipts = [...filteredData]
-          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-          .slice(0, 5);
-        
-        return {
-          success: true,
-          data: {
-            totalReceipts,
-            totalValue,
-            completedReceipts,
-            pendingReceipts,
-            recentReceipts
-          }
-        };
-      }
-      
-      // Build query params
+      // Build query params untuk API Sequelize
       const params = new URLSearchParams();
       
-      if (filter?.branchId) params.append('branchId', filter.branchId);
-      if (filter?.fromDate) params.append('fromDate', filter.fromDate);
-      if (filter?.toDate) params.append('toDate', filter.toDate);
+      // Tambahkan parameter filter jika tersedia
+      if (filter?.branchId) {
+        params.append('branchId', filter.branchId);
+      }
       
-      // API call
+      if (filter?.fromDate) {
+        params.append('fromDate', filter.fromDate);
+      }
+      
+      if (filter?.toDate) {
+        params.append('toDate', filter.toDate);
+      }
+      
+      // API call ke endpoint Sequelize
       const response = await api.get<ApiResponse<{
         totalReceipts: number;
         totalValue: number;
         completedReceipts: number;
         pendingReceipts: number;
         recentReceipts: GoodsReceipt[];
-      }>>(`/inventory/receipts/statistics?${params.toString()}`);
+      }>>(`/api/inventory/receipts/statistics?${params.toString()}`);
       
       return response.data;
     } catch (error) {
