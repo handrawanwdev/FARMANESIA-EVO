@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FARMANESIA-EVO Interactive Diagram Viewer</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .diagram-container {
+            transition: all 0.3s ease;
+        }
+        .diagram-container:hover {
+            box-shadow: 0 10px 25px -5px rgba(255, 87, 34, 0.2);
+        }
+        .active-tab {
+            background-color: #fff3e0;
+            border-bottom: 3px solid #ff5722;
+            color: #ff5722;
+            font-weight: 600;
+        }
+        .diagram-container svg {
+            max-width: 100%;
+        }
+        .zoom-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 4px;
+            padding: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .zoom-btn {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 3px 8px;
+            border-radius: 3px;
+            margin: 0 2px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .zoom-btn:hover {
+            background: #ff5722;
+            color: white;
+            border-color: #ff5722;
+        }
+        .hidden {
+            display: none;
+        }
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 50;
+        }
+        .fullscreen-diagram {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            z-index: 51;
+            width: 90%;
+            height: 90%;
+            overflow: auto;
+        }
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ff5722;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 52;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <header class="mb-10">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2 flex items-center">
+                <span class="bg-gradient-to-r from-red-600 to-orange-500 text-transparent bg-clip-text">FARMANESIA-EVO</span>
+                <span class="ml-2">Interactive Architecture Diagrams</span>
+            </h1>
+            <p class="text-gray-600">Explore system architecture, data flows, and entity relationships through interactive diagrams</p>
+        </header>
+
+        <!-- Tabs -->
+        <div class="mb-6 border-b border-gray-200">
+            <nav class="flex -mb-px" id="diagram-tabs">
+                <button class="px-4 py-2 mr-2 text-sm active-tab" data-tab="architecture">System Architecture</button>
+                <button class="px-4 py-2 mr-2 text-sm text-gray-500 hover:text-gray-700" data-tab="dataflow">Data Flow</button>
+                <button class="px-4 py-2 mr-2 text-sm text-gray-500 hover:text-gray-700" data-tab="erd">Entity Relationships</button>
+                <button class="px-4 py-2 mr-2 text-sm text-gray-500 hover:text-gray-700" data-tab="sequence">Sequence Diagrams</button>
+            </nav>
+        </div>
+
+        <!-- Diagram Content Sections -->
+        <div id="architecture-content" class="diagram-section">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Level 1: System Overview</h2>
+                    <p class="text-gray-600 mb-4">High-level view of the FARMANESIA-EVO system architecture with main components and their relationships.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="system-overview">
+                            graph TD
+                                Client[Client Browser] --> FE[Next.js Frontend]
+                                FE --> AG[API Gateway]
+                                AG --> SR[Service Registry]
+                                AG --> Auth[Auth Service]
+                                AG --> Inv[Inventory Service]
+                                AG --> POS[POS Service]
+                                AG --> Pur[Purchasing Service]
+                                AG --> Fin[Finance Service]
+                                AG --> Cust[Customers Service]
+                                AG --> Sched[Schedules Service]
+                                AG --> Set[Settings Service]
+                                AG --> App[Approvals Service]
+                                AG --> Bill[Billing Service]
+                                AG --> Not[Notifications Service]
+                                AG --> Mon[Monitoring Service]
+                                
+                                Auth --> PostgresDB[(PostgreSQL DB)]
+                                Inv --> PostgresDB
+                                POS --> PostgresDB
+                                Pur --> PostgresDB
+                                Cust --> PostgresDB
+                                Sched --> PostgresDB
+                                Set --> PostgresDB
+                                
+                                Fin --> MySQLDB[(MySQL DB)]
+                                App --> MySQLDB
+                                Bill --> MySQLDB
+                                
+                                Not --> Redis[(Redis)]
+                                
+                                Mon --> ELK[Elasticsearch/Kibana]
+                                Mon --> Prom[Prometheus/Grafana]
+                                
+                                Client --> CDN[CDN/Static Assets]
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Level 2: Service Breakdown</h2>
+                    <p class="text-gray-600 mb-4">Details of the frontend architecture and component relationships.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="frontend-architecture">
+                            graph TD
+                                Page[Next.js Pages] --> Router[Next.js Router]
+                                Router --> Components[React Components]
+                                Router --> Layouts[Layout Components]
+                                Components --> Hooks[Custom React Hooks]
+                                Components --> Context[React Context API]
+                                Components --> State[Global State Management]
+                                Hooks --> API[API Fetchers]
+                                Hooks --> Auth[Authentication Logic]
+                                API --> Adapter[Adapter Layer]
+                                Adapter --> LiveAPI[Live API Endpoints]
+                                Adapter --> MockAPI[Mock Data]
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="dataflow-content" class="diagram-section hidden mt-6">
+            <div class="grid grid-cols-1 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Central Data Flow</h2>
+                    <p class="text-gray-600 mb-4">Complete data flow across the FARMANESIA-EVO system, showing integration between components.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="central-dataflow">
+                            flowchart TD
+                                %% Main User Flow
+                                User([User/Client]) --> |Login| Auth[Authentication]
+                                Auth --> |Role Check| RoleRouter[Role-based Router]
+                                
+                                %% Role-based routing
+                                RoleRouter --> |ADMIN| AdminDash[/partner-admin/dashboard]
+                                RoleRouter --> |MANAGER| ManagerDash[/admin/dashboard]
+                                RoleRouter --> |PHARMACIST| InventoryDash[/inventory]
+                                RoleRouter --> |CASHIER| POSDash[/pos/kasir]
+                                RoleRouter --> |Default| ClientDash[/dashboard]
+                                
+                                %% Admin Dashboard Components & Data Flow
+                                AdminDash --> AdminComponents{Partner Admin Components}
+                                AdminComponents --> TenantMgmt[Tenant Management]
+                                AdminComponents --> FinanceMgmt[Finance Overview]
+                                AdminComponents --> CreditRating[Credit Rating System]
+                                AdminComponents --> Subscriptions[Subscription Management]
+                                AdminComponents --> PaymentGateway[Payment Gateway Config]
+                                
+                                %% Data Services Layer
+                                TenantMgmt --> |API Calls| TenantAPI[/api/partner-admin/tenants]
+                                FinanceMgmt --> |API Calls| FinanceAPI[/api/finance/summary]
+                                CreditRating --> |API Calls| CreditAPI[/api/partner-admin/pharmacy-credit-rating]
+                                Subscriptions --> |API Calls| SubsAPI[/api/partner-admin/subscriptions]
+                                PaymentGateway --> |API Calls| PaymentAPI[/api/partner-admin/payment-gateway]
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Credit Rating Data Flow</h2>
+                    <p class="text-gray-600 mb-4">Detailed flow for the pharmacy credit rating system showing data processing and visualization.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="credit-rating-dfd">
+                            flowchart TD
+                                A[Admin/Manager] -->|Access Partner Detail| B[Partner Detail Page]
+                                B -->|Select Keuangan Tab| C[PharmacyCreditRating Component]
+                                C -->|Request Data| D[Credit Rating API]
+                                D -->|Authenticate| E[next-auth]
+                                E -->|Authorize| D
+                                D -->|Get Data| F[Database]
+                                D -->|Calculate Score| G[calculateCreditScore Function]
+                                G -->|Use Metrics| H[Financial Metrics]
+                                H -->|Store Results| F
+                                F -->|Return Data| D
+                                D -->|Response| C
+                                C -->|Display| I[Visual Credit Score]
+                                C -->|Display| J[Financial Metrics]
+                                C -->|Display| K[Loan Recommendation]
+                                C -->|Display| L[Historical Scores]
+                                C -->|User Action| M[Recalculate Button]
+                                M -->|POST Request| D
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="erd-content" class="diagram-section hidden mt-6">
+            <div class="grid grid-cols-1 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Credit Rating Entity Relationship</h2>
+                    <p class="text-gray-600 mb-4">Entity relationship diagram for the pharmacy credit rating system.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="credit-rating-erd">
+                            erDiagram
+                                Pharmacy ||--o{ PharmacyCreditRating : has
+                                PharmacyCreditRating ||--o{ CreditMetric : contains
+                                PharmacyCreditRating ||--o{ CreditRatingHistory : tracks
+
+                                Pharmacy {
+                                    string id PK
+                                    string name
+                                    string type
+                                    string status
+                                    decimal monthlyRevenue
+                                    float profitMargin
+                                    float inventoryTurnover
+                                    decimal totalAssets
+                                    decimal totalLiabilities
+                                    decimal cashFlow
+                                    float businessAge
+                                    float paymentHistoryScore
+                                    boolean hasDefaulted
+                                }
+
+                                PharmacyCreditRating {
+                                    string id PK
+                                    string pharmacyId FK
+                                    float overallScore
+                                    string grade
+                                    string riskLevel
+                                    decimal maxLoanAmount
+                                    float interestRateMin
+                                    float interestRateMax
+                                    string recommendation
+                                    date lastUpdated
+                                    date nextReviewDate
+                                    string status
+                                }
+
+                                CreditMetric {
+                                    string id PK
+                                    string creditRatingId FK
+                                    string name
+                                    string value
+                                    float numericValue
+                                    float weight
+                                    float score
+                                    float maxScore
+                                    string description
+                                    string trend
+                                    string status
+                                }
+
+                                CreditRatingHistory {
+                                    string id PK
+                                    string creditRatingId FK
+                                    date date
+                                    float score
+                                    string grade
+                                    string riskLevel
+                                    string reason
+                                }
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="sequence-content" class="diagram-section hidden mt-6">
+            <div class="grid grid-cols-1 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Authentication Flow</h2>
+                    <p class="text-gray-600 mb-4">Sequence diagram showing the complete authentication process.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="auth-sequence">
+                            sequenceDiagram
+                                participant Client
+                                participant Frontend
+                                participant APIGateway
+                                participant AuthService
+                                participant OtherServices
+                                participant Database
+                                
+                                Client->>Frontend: Login Request (username/password)
+                                Frontend->>APIGateway: POST /api/auth/login
+                                APIGateway->>AuthService: Forward login request
+                                AuthService->>Database: Validate credentials
+                                Database-->>AuthService: User exists/Password valid
+                                AuthService->>AuthService: Generate JWT token
+                                AuthService-->>APIGateway: Return JWT token + user info
+                                APIGateway-->>Frontend: Return auth response
+                                Frontend->>Frontend: Store token in secure storage
+                                
+                                Client->>Frontend: Request protected resource
+                                Frontend->>APIGateway: Request with Authorization header
+                                APIGateway->>AuthService: Validate token
+                                AuthService-->>APIGateway: Token validation result
+                                alt Valid Token
+                                    APIGateway->>OtherServices: Forward request with tenant context
+                                    OtherServices-->>APIGateway: Service response
+                                    APIGateway-->>Frontend: Return response
+                                else Invalid Token
+                                    APIGateway-->>Frontend: 401 Unauthorized
+                                    Frontend->>Frontend: Redirect to login
+                                end
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-md diagram-container relative">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Transaction Processing Flow</h2>
+                    <p class="text-gray-600 mb-4">Sequence of operations for processing a transaction in the POS system.</p>
+                    <div class="diagram-wrapper relative">
+                        <div class="mermaid zoom-diagram" id="transaction-sequence">
+                            sequenceDiagram
+                                participant Cashier
+                                participant POSModule
+                                participant APIGateway
+                                participant POSService
+                                participant InventoryService
+                                participant BillingService
+                                participant NotificationService
+                                
+                                Cashier->>POSModule: Create new transaction
+                                POSModule->>POSModule: Scan/select products
+                                POSModule->>APIGateway: Submit transaction
+                                APIGateway->>POSService: Process transaction
+                                POSService->>InventoryService: Update inventory levels
+                                POSService->>POSService: Generate receipt number
+                                POSService-->>APIGateway: Transaction created
+                                APIGateway->>BillingService: Generate invoice
+                                BillingService-->>APIGateway: Invoice created
+                                APIGateway->>NotificationService: Send receipt notification
+                                APIGateway-->>POSModule: Transaction complete
+                                POSModule->>Cashier: Display receipt/Print options
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="zoom-btn zoom-in" title="Zoom In">+</button>
+                            <button class="zoom-btn zoom-out" title="Zoom Out">-</button>
+                            <button class="zoom-btn zoom-reset" title="Reset Zoom">↺</button>
+                            <button class="zoom-btn fullscreen" title="Fullscreen">⛶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fullscreen container -->
+        <div id="fullscreen-container" class="hidden">
+            <div class="overlay"></div>
+            <div class="fullscreen-diagram">
+                <button class="close-btn" id="close-fullscreen">&times;</button>
+                <div id="fullscreen-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Mermaid
+            mermaid.initialize({
+                startOnLoad: true,
+                theme: 'neutral',
+                securityLevel: 'loose',
+                fontFamily: 'Inter, sans-serif',
+                themeCSS: `
+                    .node rect { fill: #fff3e0; stroke: #ff5722; }
+                    .edgeLabel { background-color: white; }
+                    .cluster rect { fill: #ffffff; stroke: #ff9800; }
+                `
+            });
+
+            // Tab switching
+            const tabs = document.querySelectorAll('#diagram-tabs button');
+            const sections = document.querySelectorAll('.diagram-section');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const target = tab.getAttribute('data-tab');
+                    
+                    // Update tabs
+                    tabs.forEach(t => t.classList.remove('active-tab', 'text-gray-800'));
+                    tabs.forEach(t => t.classList.add('text-gray-500'));
+                    tab.classList.remove('text-gray-500');
+                    tab.classList.add('active-tab');
+                    
+                    // Update content
+                    sections.forEach(section => {
+                        section.classList.add('hidden');
+                    });
+                    document.getElementById(`${target}-content`).classList.remove('hidden');
+                });
+            });
+
+            // Zooming functionality
+            document.querySelectorAll('.zoom-diagram').forEach(diagram => {
+                diagram.dataset.zoom = "1";
+            });
+
+            document.querySelectorAll('.zoom-in').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const container = this.closest('.diagram-container');
+                    const diagram = container.querySelector('.zoom-diagram');
+                    let zoom = parseFloat(diagram.dataset.zoom);
+                    zoom = Math.min(zoom + 0.1, 2);
+                    diagram.dataset.zoom = zoom;
+                    diagram.style.transform = `scale(${zoom})`;
+                    diagram.style.transformOrigin = "top left";
+                });
+            });
+
+            document.querySelectorAll('.zoom-out').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const container = this.closest('.diagram-container');
+                    const diagram = container.querySelector('.zoom-diagram');
+                    let zoom = parseFloat(diagram.dataset.zoom);
+                    zoom = Math.max(zoom - 0.1, 0.5);
+                    diagram.dataset.zoom = zoom;
+                    diagram.style.transform = `scale(${zoom})`;
+                    diagram.style.transformOrigin = "top left";
+                });
+            });
+
+            document.querySelectorAll('.zoom-reset').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const container = this.closest('.diagram-container');
+                    const diagram = container.querySelector('.zoom-diagram');
+                    diagram.dataset.zoom = "1";
+                    diagram.style.transform = `scale(1)`;
+                });
+            });
+
+            // Fullscreen functionality
+            document.querySelectorAll('.fullscreen').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const container = this.closest('.diagram-container');
+                    const diagram = container.querySelector('.zoom-diagram');
+                    const diagramId = diagram.id;
+                    
+                    const fullscreenContainer = document.getElementById('fullscreen-container');
+                    const fullscreenContent = document.getElementById('fullscreen-content');
+                    
+                    // Create a clone of the diagram
+                    fullscreenContent.innerHTML = '';
+                    const diagramClone = document.createElement('div');
+                    diagramClone.className = 'mermaid';
+                    diagramClone.id = 'fullscreen-' + diagramId;
+                    diagramClone.textContent = diagram.textContent;
+                    
+                    fullscreenContent.appendChild(diagramClone);
+                    fullscreenContainer.classList.remove('hidden');
+                    
+                    // Re-render mermaid diagram
+                    mermaid.init(undefined, diagramClone);
+                });
+            });
+
+            document.getElementById('close-fullscreen').addEventListener('click', function() {
+                document.getElementById('fullscreen-container').classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>

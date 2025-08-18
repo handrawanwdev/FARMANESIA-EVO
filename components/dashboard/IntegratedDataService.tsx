@@ -320,6 +320,14 @@ export function useIntegratedDashboardData() {
         
         // First set mock data for instant UI display (Data Mock First approach)
         setData(mockIntegratedData);
+
+        // In development mode, only use mock data without API calls
+        const isDevelopment = process.env.NODE_ENV === 'development';
+        if (isDevelopment) {
+          console.log('Running in development mode - using mock data only');
+          setIsLoading(false);
+          return; // Exit early and don't make API calls
+        }
         
         // Type definition for API response
         interface ApiResponse {

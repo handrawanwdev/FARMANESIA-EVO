@@ -1,0 +1,511 @@
+{
+  "timestamp": "2025-08-18T10:19:16.717Z",
+  "overallCoverage": 2,
+  "totalImplemented": 83,
+  "totalDocumented": 2,
+  "moduleResults": {
+    "auth": {
+      "documented": 0,
+      "implemented": 0,
+      "missing": [
+        {
+          "method": "POST",
+          "path": "/auth/login",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/auth-api.md"
+        },
+        {
+          "method": "POST",
+          "path": "/auth/refresh-token",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/auth-api.md"
+        }
+      ],
+      "undocumented": [],
+      "match": []
+    },
+    "inventory": {
+      "documented": 2,
+      "implemented": 56,
+      "missing": [],
+      "undocumented": [
+        {
+          "method": "GET",
+          "path": "/inventory/stocktake",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/stocktake.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/stocktake",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/stocktake.ts"
+        },
+        {
+          "method": "PUT",
+          "path": "/inventory/stocktake",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/stocktake.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/stock-movements",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/stock-movements.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/shelf-positions",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/shelf-positions.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/sequelize-adapter",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/sequelize-adapter.js"
+        },
+        {
+          "method": "PUT",
+          "path": "/inventory/products",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products.ts"
+        },
+        {
+          "method": "DELETE",
+          "path": "/inventory/products",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/products-updated",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products-updated.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/products-updated",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products-updated.ts"
+        },
+        {
+          "method": "PUT",
+          "path": "/inventory/products-updated",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products-updated.ts"
+        },
+        {
+          "method": "DELETE",
+          "path": "/inventory/products-updated",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products-updated.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/products-new",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products-new.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/products-fixed",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products-fixed.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/price-groups",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/price-groups.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/price-groups",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/price-groups.ts"
+        },
+        {
+          "method": "PUT",
+          "path": "/inventory/price-groups",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/price-groups.ts"
+        },
+        {
+          "method": "DELETE",
+          "path": "/inventory/price-groups",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/price-groups.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/movements",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/movements.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/movements",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/movements.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/expiry",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry-fixed",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry-fixed.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/dosage-forms",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/dosage-forms.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/dosage-forms",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/dosage-forms.ts"
+        },
+        {
+          "method": "PUT",
+          "path": "/inventory/dosage-forms",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/dosage-forms.ts"
+        },
+        {
+          "method": "DELETE",
+          "path": "/inventory/dosage-forms",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/dosage-forms.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/categories",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/categories.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/stocktake/sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/stocktake/sequelize.js"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/stockopname/sequelize-adapter",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/stockopname/sequelize-adapter.js"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/returns",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/returns/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/receive/sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/receive/sequelize.js"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/receipts/statistics",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/receipts/statistics.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/receipts",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/receipts/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/products/toling",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products/toling.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/products/toling",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products/toling.ts"
+        },
+        {
+          "method": "PUT",
+          "path": "/inventory/products/toling",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products/toling.ts"
+        },
+        {
+          "method": "DELETE",
+          "path": "/inventory/products/toling",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products/toling.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/products/sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products/sequelize.js"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/products/[id]",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/products/[id].js"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry/sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/sequelize.js"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry/index.new",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/index.new.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/expiry/index.new",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/index.new.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry/[id]",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/[id].ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expiry/[id].new",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/[id].new.ts"
+        },
+        {
+          "method": "PATCH",
+          "path": "/inventory/expiry/[id].new",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expiry/[id].new.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/expired/sequelize-adapter",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/expired/sequelize-adapter.js"
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/documents/upload",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/documents/upload.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/documents",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/documents/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/categories/[id]",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/categories/[id].ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/analytics/stock-performance",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/analytics/stock-performance.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/analytics/stock-graph",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/analytics/stock-graph.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/inventory/adjustment/sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/inventory/adjustment/sequelize.js"
+        }
+      ],
+      "match": [
+        {
+          "method": "GET",
+          "path": "/inventory/products",
+          "documented": true
+        },
+        {
+          "method": "POST",
+          "path": "/inventory/products",
+          "documented": true
+        }
+      ]
+    },
+    "finance": {
+      "documented": 0,
+      "implemented": 25,
+      "missing": [
+        {
+          "method": "GET",
+          "path": "/finance/summary-real",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/finance-api.md"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/ledger",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/finance-api.md"
+        },
+        {
+          "method": "POST",
+          "path": "/finance/ledger",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/finance-api.md"
+        }
+      ],
+      "undocumented": [
+        {
+          "method": "GET",
+          "path": "/finance/transfers",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/transfers.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/transfers-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/transfers-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/revenue-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/revenue-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/ledger-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/ledger-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/invoices-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/invoices-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/expenses-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/expenses-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/tax/transactions",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/tax/transactions.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/tax/transactions-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/tax/transactions-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/tax/payments",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/tax/payments.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/tax/employees",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/tax/employees.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/tax/employees-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/tax/employees-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/settings/settings-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/settings/settings-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/reports/profit-loss-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/reports/profit-loss-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/reports/monthly-income-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/reports/monthly-income-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/reports/daily-income-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/reports/daily-income-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/payment-methods/payment-methods-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/payment-methods/payment-methods-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/payment-methods/payment-method-id-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/payment-methods/payment-method-id-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/payment-methods/[id]",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/payment-methods/[id].ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/expenses",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/expenses/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/expenses/expenses-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/expenses/expenses-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/currency/currency-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/currency/currency-sequelize.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/currency/currency-id-sequelize",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/currency/currency-id-sequelize.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/finance/billing/invoice-notifications",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/billing/invoice-notifications.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/finance/analytics/dashboard",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/finance/analytics/dashboard.ts"
+        }
+      ],
+      "match": []
+    },
+    "integration": {
+      "documented": 0,
+      "implemented": 2,
+      "missing": [
+        {
+          "method": "POST",
+          "path": "/integration/webhooks",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/integration-api.md"
+        },
+        {
+          "method": "GET",
+          "path": "/integration/webhooks",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/integration-api.md"
+        }
+      ],
+      "undocumented": [
+        {
+          "method": "GET",
+          "path": "/integration/settings",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/integration/settings/index.ts"
+        },
+        {
+          "method": "GET",
+          "path": "/integration/settings/[id]",
+          "implementation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/pages/api/integration/settings/[id].ts"
+        }
+      ],
+      "match": []
+    },
+    "customer": {
+      "documented": 0,
+      "implemented": 0,
+      "missing": [
+        {
+          "method": "GET",
+          "path": "/customers",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/customer-api.md"
+        },
+        {
+          "method": "POST",
+          "path": "/customers",
+          "documentation": "/Users/beever/FARMANESIA/FARMANESIA-EVO/docs/api-reference/customer-api.md"
+        }
+      ],
+      "undocumented": [],
+      "match": []
+    }
+  }
+}
