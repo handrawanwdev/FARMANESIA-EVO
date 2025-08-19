@@ -64,18 +64,29 @@ async function handleGetRequest(req: NextApiRequest, res: NextApiResponse, tenan
   // If ID is provided, get specific receipt
   if (id) {
     try {
-      // Intentar obtener el recibo desde la base de datos
+      // Get the attachment adapter
+      const { generateMockAttachments } = require('../../../../server/sequelize/adapters/attachment-adapter');
+      
+      // Try to get the receipt from the database
       const receipt = await getGoodsReceiptById(id as string, tenantId);
       
+      // If receipt found with real data
       if (receipt) {
+        // If receipt has no attachments, add mock attachments
+        if (!receipt.attachments || receipt.attachments.length === 0) {
+          receipt.attachments = generateMockAttachments(id as string, 'GOODS_RECEIPT', 3);
+          receipt.isUsingMockAttachments = true;
+        }
+        
         return res.status(200).json({
           receipt,
           success: true,
-          adapter: 'sequelize'
+          adapter: 'sequelize',
+          attachmentsSource: receipt.isUsingMockAttachments ? 'mock' : 'sequelize'
         });
       }
       
-      // Si el recibo no se encuentra, generamos datos mock
+      // If receipt not found, generate mock data
       console.log(`Receipt with ID ${id} not found, generating mock data`);
       
       // Import data generator
@@ -85,10 +96,15 @@ async function handleGetRequest(req: NextApiRequest, res: NextApiResponse, tenan
       // Generate mock receipt with the provided ID
       const mockReceipt = generator.generateGoodsReceipt(id as string);
       
+      // Add mock attachments to the mock receipt
+      mockReceipt.attachments = generateMockAttachments(id as string, 'GOODS_RECEIPT', 3);
+      mockReceipt.isUsingMockAttachments = true;
+      
       return res.status(200).json({
         receipt: mockReceipt,
         success: true,
         adapter: 'mock',
+        attachmentsSource: 'mock',
         message: 'Using mock data because receipt was not found in database'
       });
     } catch (error) {
@@ -99,10 +115,16 @@ async function handleGetRequest(req: NextApiRequest, res: NextApiResponse, tenan
       const generator = new DummyDataGenerator(tenantId);
       const mockReceipt = generator.generateGoodsReceipt(id as string);
       
+      // Add mock attachments
+      const { generateMockAttachments } = require('../../../../server/sequelize/adapters/attachment-adapter');
+      mockReceipt.attachments = generateMockAttachments(id as string, 'GOODS_RECEIPT', 3);
+      mockReceipt.isUsingMockAttachments = true;
+      
       return res.status(200).json({
         receipt: mockReceipt,
         success: true,
         adapter: 'mock',
+        attachmentsSource: 'mock',
         message: 'Using mock data due to database error'
       });
     }

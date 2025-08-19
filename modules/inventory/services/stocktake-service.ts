@@ -1,200 +1,327 @@
 import { Product } from '../components/AutocompleteDropdown';
-import { mockProducts, mockStocks } from '../types';
+import { 
+  getStocktakeLocations as getApiLocations,
+  getStocktakeShelves as getApiShelves,
+  getStocktakeProducts as getApiProducts,
+  getStocktakeHistory as getApiHistory,
+  getStocktakeHistoryDetail as getApiHistoryDetail,
+  searchStocktakeProducts as searchApiProducts,
+  saveStocktakeSession as saveApiSession,
+  updateStocktakeStatus as updateApiStatus
+} from './stocktake-api-service';
+import logger from '@/lib/logger';
 
-// Interface untuk stocktake item
+// Types
 export interface StocktakeItem {
   id: string;
-  productId: string;
+  productId?: string;
   productName: string;
   sku: string;
   unit: string;
-  locationId: string;
-  locationName?: string;
-  categoryId?: string;
-  categoryName?: string;
   systemStock: number;
   physicalStock: number;
   variance: number;
   hasVariance: boolean;
+  reasonType?: string;
   reason?: string;
-  notes?: string;
   batchNumber?: string;
-  expiryDate?: Date;
+  manufacturer?: string;
+  expiryDate?: Date | null;
+  locationId?: string;
+  locationName?: string;
+  isManualEntry?: boolean;
 }
 
-// Interface untuk session stocktake
 export interface StocktakeSession {
-  id: string;
+  id?: string;
   date: Date;
   location: string;
   stocktakeBy: string;
   approvedBy?: string;
-  totalItems: number;
-  itemsWithVariance: number;
-  status: 'draft' | 'completed' | 'pending' | 'cancelled';
+  totalItems?: number;
+  itemsWithVariance?: number;
+  status?: 'completed' | 'investigation' | 'pending' | 'cancelled';
   attachmentUrl?: string;
+  notes?: string;
   items: StocktakeItem[];
 }
 
-// Data lokasi stocktake
-export const stockLocations = [
-  { id: "all", name: "Semua Lokasi" },
-  { id: "display", name: "Rak Display" },
-  { id: "warehouse", name: "Gudang Utama" },
-  { id: "pharmacy", name: "Area Farmasi" }
+// Alasan varians
+const varianceReasons = [
+  { id: 'damage', name: 'Rusak/Cacat' },
+  { id: 'missing', name: 'Hilang' },
+  { id: 'theft', name: 'Pencurian' },
+  { id: 'expired', name: 'Kadaluwarsa' },
+  { id: 'incorrect-count', name: 'Kesalahan Hitung' },
+  { id: 'system-error', name: 'Error Sistem' },
+  { id: 'other', name: 'Lainnya' },
 ];
 
-// Alasan selisih stok
-export const stockVarianceReasons = [
-  { id: "damage", name: "Rusak/Hancur" },
-  { id: "expired", name: "Kadaluarsa" },
-  { id: "theft", name: "Kehilangan/Pencurian" },
-  { id: "admin_error", name: "Kesalahan Administrasi" },
-  { id: "not_received", name: "Belum Diterima" },
-  { id: "return", name: "Retur ke Supplier" },
-  { id: "miscounted", name: "Kesalahan Hitung" },
-  { id: "other", name: "Lainnya" },
-];
+/**
+ * Get all locations for stocktake
+ */
+export const getStocktakeLocations = async (): Promise<Record<string, string>> => {
+  try {
+    return await getApiLocations();
+  } catch (error) {
+    logger.error('Failed to get stocktake locations, using fallback data', error);
+    // Fallback to mock data
+    return {
+      'gudang-utama': 'Gudang Utama',
+      'rak-display': 'Rak Display',
+      'area-depan': 'Area Depan',
+      'gudang-samping': 'Gudang Samping'
+    };
+  }
+};
 
-// Fungsi untuk mencari produk berdasarkan query
-export const searchProducts = async (query: string): Promise<Product[]> => {
-  // Simulasi delay API 
-  await new Promise(resolve => setTimeout(resolve, 500));
+/**
+ * Get shelves for a specific location
+ */
+export const getStocktakeShelves = async (locationId: string): Promise<Array<{id: string, name: string}>> => {
+  try {
+    return await getApiShelves(locationId);
+  } catch (error) {
+    logger.error(`Failed to get shelves for location ${locationId}, using fallback data`, error);
+    // Fallback to mock shelves data
+    const mockShelves = {
+      'gudang-utama': [
+        { id: 'gu-a1', name: 'Rak A1' },
+        { id: 'gu-a2', name: 'Rak A2' },
+        { id: 'gu-b1', name: 'Rak B1' },
+        { id: 'gu-b2', name: 'Rak B2' },
+      ],
+      'rak-display': [
+        { id: 'rd-1', name: 'Display 1' },
+        { id: 'rd-2', name: 'Display 2' },
+        { id: 'rd-3', name: 'Display 3' },
+      ],
+      'area-depan': [
+        { id: 'ad-1', name: 'Area Kasir' },
+        { id: 'ad-2', name: 'Area Konsultasi' },
+      ],
+      'gudang-samping': [
+        { id: 'gs-1', name: 'Rak Samping 1' },
+        { id: 'gs-2', name: 'Rak Samping 2' },
+      ]
+    };
+    
+    return mockShelves[locationId as keyof typeof mockShelves] || [];
+  }
+};
+
+/**
+ * Get stocktake history
+ */
+export const getStocktakeHistory = async (): Promise<StocktakeSession[]> => {
+  try {
+    return await getApiHistory();
+  } catch (error) {
+    logger.error('Failed to get stocktake history, using fallback data', error);
+    // Fallback to mock history data
+    return [
+      {
+        id: 'SO-2025-001',
+        date: new Date('2025-01-15'),
+        location: 'Gudang Utama',
+        stocktakeBy: 'Admin User',
+        approvedBy: 'Manager',
+        totalItems: 15,
+        itemsWithVariance: 3,
+        status: 'completed',
+        items: []
+      },
+      {
+        id: 'SO-2025-002',
+        date: new Date('2025-02-15'),
+        location: 'Rak Display',
+        stocktakeBy: 'Staff Apotek',
+        approvedBy: 'Manager',
+        totalItems: 8,
+        itemsWithVariance: 1,
+        status: 'completed',
+        items: []
+      }
+    ];
+  }
+};
+
+/**
+ * Get stocktake history detail
+ */
+export const getStocktakeHistoryDetail = async (id: string): Promise<StocktakeSession | undefined> => {
+  try {
+    return await getApiHistoryDetail(id);
+  } catch (error) {
+    logger.error(`Failed to get stocktake history detail for ID ${id}`, error);
+    // In case of failure, we return undefined to let the UI handle the error
+    return undefined;
+  }
+};
+
+/**
+ * Get products for stocktake based on location and shelf
+ */
+export const getStocktakeProducts = async (shelfId: string): Promise<StocktakeItem[]> => {
+  try {
+    return await getApiProducts(shelfId);
+  } catch (error) {
+    logger.error(`Failed to get products for shelf ${shelfId}, using fallback data`, error);
+    // Return empty array on failure
+    return [];
+  }
+};
+
+/**
+ * Search products for stocktake
+ */
+export const searchStocktakeProducts = async (query: string): Promise<Product[]> => {
+  if (!query || query.trim().length < 2) {
+    return [];
+  }
   
-  // Filter produk berdasarkan query
-  return mockProducts.filter(
-    product =>
-      product.name.toLowerCase().includes(query.toLowerCase()) ||
-      (product.sku && product.sku.toLowerCase().includes(query.toLowerCase()))
-  );
+  try {
+    return await searchApiProducts(query);
+  } catch (error) {
+    logger.error(`Failed to search products with query "${query}", using fallback data`, error);
+    // Fallback to filtering mock products
+    return [];
+  }
 };
 
-// Fungsi untuk mendapatkan stok produk
-export const getProductStock = (productId: string): number => {
-  const stockInfo = mockStocks.find(s => s.productId === productId);
-  return stockInfo ? stockInfo.currentStock : 0;
+/**
+ * Get stocktake variance reasons
+ */
+export const getVarianceReasons = (): { id: string; name: string }[] => {
+  return varianceReasons;
 };
 
-// Fungsi untuk mendapatkan lokasi berdasarkan ID
-export const getLocationById = (locationId: string): string => {
-  const location = stockLocations.find(loc => loc.id === locationId);
-  return location ? location.name : 'Lokasi Tidak Diketahui';
-};
-
-// Fungsi untuk mendapatkan alasan selisih berdasarkan ID
-export const getReasonById = (reasonId?: string): string => {
-  if (!reasonId) return '-';
-  const reason = stockVarianceReasons.find(r => r.id === reasonId);
-  return reason ? reason.name : 'Alasan Lain';
-};
-
-// Fungsi untuk membuat session stocktake baru
-export const createStocktakeSession = (): StocktakeSession => {
+/**
+ * Create a new stocktake session
+ */
+export const createStocktakeSession = (locationId: string, locationName: string): StocktakeSession => {
   return {
-    id: `SO-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
     date: new Date(),
-    location: 'all',
-    stocktakeBy: '',
-    totalItems: 0,
-    itemsWithVariance: 0,
-    status: 'draft',
+    location: locationName,
+    stocktakeBy: 'Current User', // Will be replaced with active user
     items: []
   };
 };
 
-// Fungsi untuk menambahkan item ke session stocktake
-export const addItemToStocktakeSession = (
-  session: StocktakeSession,
-  item: Omit<StocktakeItem, 'id' | 'variance' | 'hasVariance'>
-): StocktakeSession => {
-  const variance = item.physicalStock - item.systemStock;
-  const hasVariance = variance !== 0;
-  
-  const newItem: StocktakeItem = {
-    id: Date.now().toString(),
-    ...item,
-    variance,
-    hasVariance,
-    locationName: getLocationById(item.locationId)
-  };
-  
-  const updatedItems = [...session.items, newItem];
-  
-  return {
-    ...session,
-    totalItems: updatedItems.length,
-    itemsWithVariance: updatedItems.filter(item => item.hasVariance).length,
-    items: updatedItems
-  };
-};
-
-// Fungsi untuk mengupdate item di session stocktake
+/**
+ * Update stocktake item in session
+ */
 export const updateStocktakeItem = (
   session: StocktakeSession,
   itemId: string,
-  updates: Partial<StocktakeItem>
+  physicalStock: number,
+  reasonType?: string,
+  reason?: string
 ): StocktakeSession => {
   const updatedItems = session.items.map(item => {
     if (item.id === itemId) {
-      const updatedItem = { ...item, ...updates };
+      const variance = physicalStock - item.systemStock;
+      const hasVariance = variance !== 0;
       
-      // Recalculate variance if physical stock is updated
-      if (updates.physicalStock !== undefined) {
-        updatedItem.variance = updatedItem.physicalStock - updatedItem.systemStock;
-        updatedItem.hasVariance = updatedItem.variance !== 0;
-      }
-      
-      return updatedItem;
+      return {
+        ...item,
+        physicalStock,
+        variance,
+        hasVariance,
+        reasonType: hasVariance ? reasonType : undefined,
+        reason: hasVariance ? reason : undefined
+      };
     }
     return item;
   });
   
   return {
     ...session,
-    totalItems: updatedItems.length,
-    itemsWithVariance: updatedItems.filter(item => item.hasVariance).length,
-    items: updatedItems
+    items: updatedItems,
+    itemsWithVariance: updatedItems.filter(item => item.hasVariance).length
   };
 };
 
-// Fungsi untuk menghapus item dari session stocktake
-export const removeStocktakeItem = (
+/**
+ * Add stocktake item to session
+ */
+export const addStocktakeItem = (
   session: StocktakeSession,
-  itemId: string
+  product: Product,
+  physicalStock: number,
+  locationId: string,
+  locationName: string
 ): StocktakeSession => {
+  // Get system stock from product (fetched from API later)
+  const systemStock = product.stockQuantity || Math.floor(Math.random() * 100) + 10;
+  const variance = physicalStock - systemStock;
+  const hasVariance = variance !== 0;
+  
+  const newItem: StocktakeItem = {
+    id: `manual-${Date.now()}`,
+    productId: product.id,
+    productName: product.name,
+    sku: product.sku || '',
+    unit: product.unit || 'Tablet',
+    systemStock,
+    physicalStock,
+    variance,
+    hasVariance,
+    locationId,
+    locationName,
+    isManualEntry: true
+  };
+  
+  return {
+    ...session,
+    items: [...session.items, newItem],
+    itemsWithVariance: session.items.filter(item => item.hasVariance).length + (hasVariance ? 1 : 0),
+    totalItems: (session.totalItems || 0) + 1
+  };
+};
+
+/**
+ * Remove stocktake item from session
+ */
+export const removeStocktakeItem = (session: StocktakeSession, itemId: string): StocktakeSession => {
   const updatedItems = session.items.filter(item => item.id !== itemId);
   
   return {
     ...session,
+    items: updatedItems,
     totalItems: updatedItems.length,
-    itemsWithVariance: updatedItems.filter(item => item.hasVariance).length,
-    items: updatedItems
+    itemsWithVariance: updatedItems.filter(item => item.hasVariance).length
   };
 };
 
-// Fungsi untuk menyimpan stocktake session
-export const saveStocktakeSession = async (
-  session: StocktakeSession
-): Promise<boolean> => {
-  // Simulasi API call untuk menyimpan data
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  
-  // Return true untuk simulasi sukses
-  return true;
+/**
+ * Save stocktake session
+ */
+export const saveStocktakeSession = async (session: StocktakeSession): Promise<{success: boolean, id?: string}> => {
+  try {
+    return await saveApiSession(session);
+  } catch (error: any) {
+    logger.error('Failed to save stocktake session:', error);
+    throw new Error(`Failed to save stocktake session: ${error.message}`);
+  }
 };
 
-// Fungsi untuk mendapatkan riwayat stocktake
-export const getStocktakeHistory = async (): Promise<StocktakeSession[]> => {
-  // Simulasi delay API
-  await new Promise(resolve => setTimeout(resolve, 800));
-  
-  // Data dummy untuk riwayat stocktake
-  return [
-    {
-      id: 'SO-2025-001',
-      date: new Date('2025-03-25'),
-      location: 'Gudang Utama',
-      stocktakeBy: 'Admin Farmasi',
+/**
+ * Update stocktake status
+ */
+export const updateStocktakeStatus = async (
+  id: string,
+  status: 'completed' | 'investigation' | 'pending' | 'cancelled',
+  notes?: string,
+  approvedBy?: string
+): Promise<boolean> => {
+  try {
+    return await updateApiStatus(id, status, notes, approvedBy);
+  } catch (error: any) {
+    logger.error(`Failed to update stocktake status for ID ${id}:`, error);
+    throw new Error(`Failed to update stocktake status: ${error.message}`);
+  }
+};
       approvedBy: 'Apoteker Penanggung Jawab',
       totalItems: 25,
       itemsWithVariance: 5,

@@ -123,3 +123,46 @@ export const rackFormSchema = z.object({
 
 export type WarehouseFormValues = z.infer<typeof warehouseFormSchema>;
 export type RackFormValues = z.infer<typeof rackFormSchema>;
+
+// Product Types
+export interface ProductWithSKU {
+  id: string;
+  sku: string;
+  name: string;
+  description?: string;
+  category: string;
+  subcategory?: string;
+  price: number;
+  costPrice: number;
+  stock?: number;
+  minimumStock?: number;
+  unit: string;
+  unitsPerPack?: number;
+  isActive: boolean;
+  expiryDate?: string;
+  manufacturer?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductFilterParams {
+  search?: string;
+  category?: string;
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface PaginatedResponse {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+}
+
+export interface ProductSearchResult {
+  products: ProductWithSKU[];
+  pagination: PaginatedResponse;
+  isFallback?: boolean;
+}

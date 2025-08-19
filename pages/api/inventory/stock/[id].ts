@@ -1,7 +1,7 @@
 /**
  * API Detail Stok Inventaris
  * Menggunakan Sequelize adapter untuk operasi database
- * Operasi dengan timeout protection dan fallback ke mock data
+ * Operasi dengan timeout protection untuk database produksi
  */
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
@@ -63,7 +63,7 @@ export default withApiHandler(async function handler(
     const cacheKey = `${STOCK_ITEM_CACHE_KEY}:${tenantId || 'global'}:${id}`;
     
     // Check cache first for optimized performance
-    const cachedData = await cacheManager.getCachedData<{ item: StockItem | null; isMock: boolean } | null>(STOCK_ITEM_CACHE_KEY, {
+    const cachedData = await cacheManager.getCachedData<{ item: StockItem | null } | null>(STOCK_ITEM_CACHE_KEY, {
       cacheKey
     }, async () => null);
     
@@ -74,15 +74,12 @@ export default withApiHandler(async function handler(
       });
       return success(res, {
         message: 'Cached stock item details retrieved successfully',
-        data: cachedData.data.item,
-        meta: {
-          isMock: cachedData.data.isMock
-        }
+        data: cachedData.data.item
       });
     }
     
-    // Setup timeout protection
-    const TIMEOUT_MS = 5000;
+    // Setup timeout protection - increased for production environment
+    const TIMEOUT_MS = 10000;
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
     );
@@ -92,7 +89,7 @@ export default withApiHandler(async function handler(
     
     try {
       // Provide explicit typing for the Promise.race result
-      const result = await Promise.race([getItemPromise, timeoutPromise]) as { item: StockItem | null; isMock: boolean };
+      const result = await Promise.race([getItemPromise, timeoutPromise]) as { item: StockItem | null };
       
       if (!result.item) {
         logger.warn('Stock item not found', {
@@ -109,18 +106,12 @@ export default withApiHandler(async function handler(
       
       logger.info('Stock item details retrieved successfully', { 
         endpoint: '/api/inventory/stock/[id]',
-        id,
-        isMock: result.isMock
+        id
       });
       
       return success(res, {
-        message: result.isMock
-          ? 'Mock stock item details retrieved successfully (fallback mode)'
-          : 'Stock item details retrieved successfully',
-        data: result.item,
-        meta: {
-          isMock: result.isMock
-        }
+        message: 'Stock item details retrieved successfully',
+        data: result.item
       });
     } catch (dbErr) {
       logger.error('Error getting stock item details:', { 

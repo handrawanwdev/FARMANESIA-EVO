@@ -247,6 +247,51 @@ sequenceDiagram
     end
 ```
 
+### API Authentication Implementation
+
+```mermaid
+sequenceDiagram
+    participant Client as Client App
+    participant ApiService as ApiService Singleton
+    participant Axios as Axios Instance
+    participant Backend as API Endpoint
+    
+    Client->>ApiService: get/post/put/delete request
+    ApiService->>Axios: Forward request with auth token
+    Note over Axios: Request interceptor adds token
+    Axios->>Backend: HTTP request with Authorization header
+    Backend->>Backend: Validate token via auth-middleware
+    Backend-->>Axios: Response (200 OK or 401 Unauthorized)
+    Axios-->>ApiService: Forward response or handle error
+    ApiService-->>Client: Return data or throw error
+```
+
+#### API Authentication Pattern
+
+The FARMANESIA-EVO system implements a centralized authentication pattern for API requests:
+
+1. **Centralized ApiService**
+   - Singleton pattern ensures one instance manages all API calls
+   - Automatically injects authentication tokens into requests
+   - Handles token refresh and authentication errors
+   - Provides consistent error handling across all modules
+
+2. **Module-specific API Services**
+   - Each module (Approvals, Inventory, etc.) has its own API service
+   - All module API services use the central ApiService for HTTP requests
+   - Provides domain-specific methods while delegating authentication to ApiService
+
+3. **Backend Authentication**
+   - API routes use NextAuth session authentication via auth-middleware
+   - Consistent 401/403 response pattern for unauthorized requests
+   - Role-based permission checks for endpoint access
+
+4. **Resilience Features**
+   - Token refresh mechanism when tokens expire
+   - Automatic redirect to login on authentication failures
+   - Offline support with request queueing
+   - Fallback to mock data with clear indicators
+
 ### Transaction Processing Flow
 
 ```mermaid
@@ -1050,3 +1095,200 @@ graph LR
    - Interactive documentation
    - Code examples
    - Postman collections
+
+## Production Deployment: server1.farmanesia.id
+
+This section details the production deployment architecture for server1.farmanesia.id, the primary production instance of FARMANESIA-EVO. For a comprehensive guide on multi-environment deployment processes, refer to the [Multi-Environment Deployment](./multi-environment-deployment.md) documentation.
+
+### Infrastructure Overview
+
+```mermaid
+graph TD
+    Internet[Internet] -->|HTTPS| Nginx[Nginx Reverse Proxy]
+    Nginx -->|SSL Termination| ApiGateway[API Gateway]
+    Nginx -->|Static Assets| StaticAssets[Static Assets]
+    
+    ApiGateway --> Auth[Auth Service]
+    ApiGateway --> Inv[Inventory Service]
+    ApiGateway --> POS[POS Service]
+    ApiGateway --> Finance[Finance Service]
+    ApiGateway --> Clinic[Clinic Service]
+    
+    Auth --> PostgresDB[(PostgreSQL DB)]
+    Inv --> PostgresDB
+    POS --> PostgresDB
+    Finance --> PostgresDB
+    Clinic --> PostgresDB
+    
+    Auth --> Redis[(Redis Cache)]
+    ApiGateway --> Redis
+    
+    subgraph "Monitoring & Logging"
+        ElasticSearch[Elasticsearch]
+        Logstash[Logstash]
+        Kibana[Kibana Dashboard]
+    end
+    
+    Auth -->|Logs| Logstash
+    Inv -->|Logs| Logstash
+    POS -->|Logs| Logstash
+    Finance -->|Logs| Logstash
+    Clinic -->|Logs| Logstash
+    ApiGateway -->|Logs| Logstash
+    Nginx -->|Logs| Logstash
+    
+    Logstash --> ElasticSearch
+    ElasticSearch --> Kibana
+    
+    Backup[Backup Service] --> PostgresDB
+    Certbot[Certbot] --> Nginx
+```
+
+### Docker Containerization
+
+The entire production environment is containerized using Docker and orchestrated with Docker Compose:
+
+1. **Service Containers**:
+   - API Gateway: Central entry point for all API requests
+   - Auth Service: Authentication and user management
+   - Inventory Service: Product and stock management
+   - POS Service: Point of sale and transaction processing
+   - Finance Service: Financial management and reporting
+   - Clinic Service: Patient and appointment management
+
+2. **Infrastructure Containers**:
+   - PostgreSQL: Primary database
+   - Redis: Caching and session management
+   - Nginx: Reverse proxy and SSL termination
+   - Certbot: Automated SSL certificate management
+   - Elasticsearch: Log storage and indexing
+   - Logstash: Log processing pipeline
+   - Kibana: Log visualization and analysis
+   - Backup Service: Database backup and recovery
+
+3. **Networking**:
+   - Internal Docker network for service-to-service communication
+   - Exposed ports limited to Nginx (80/443)
+   - Database and Redis accessible only from internal network
+
+### Database Architecture
+
+1. **Connection Management**:
+   - Connection pooling with Sequelize
+   - Automatic reconnection with exponential backoff
+   - Connection timeout protection
+   - Health checks with cache to reduce load
+
+2. **Base Adapter Pattern**:
+   - Generic adapter class for all Sequelize models
+   - Standardized CRUD operations
+   - Transaction support with timeout protection
+   - Consistent error handling and logging
+   - Automatic retries for transient failures
+
+3. **Data Resilience**:
+   - Regular automated backups
+   - Point-in-time recovery capability
+   - Backup integrity verification
+   - Automated rotation and cleanup of old backups
+   - Symlinks to latest successful backups
+
+### Error Handling and Resilience
+
+1. **API Error Standardization**:
+   - Consistent error response format
+   - Proper HTTP status code mapping
+   - Error categorization (validation, database, timeout)
+   - Error logging with context preservation
+
+2. **Fallback Mechanisms**:
+   - Circuit breaker for external dependencies
+   - Fallback to mock data when services unavailable
+   - Caching of successful responses
+   - Graceful degradation strategies
+
+3. **Monitoring and Alerting**:
+   - Real-time error monitoring
+   - Alert thresholds for error rates
+   - Correlation of logs across services
+   - Performance bottleneck detection
+
+### SSL and Security
+
+1. **SSL Implementation**:
+   - Let's Encrypt certificates with auto-renewal
+   - Certbot for certificate management
+   - Strong cipher suite configuration
+   - HTTP to HTTPS redirection
+   - HSTS headers
+
+2. **Security Headers**:
+   - Content-Security-Policy
+   - X-Content-Type-Options
+   - X-Frame-Options
+   - X-XSS-Protection
+   - Referrer-Policy
+
+3. **Authentication Security**:
+   - JWT-based authentication
+   - Secure token storage
+   - Role-based access control
+   - Session timeout and renewal
+
+### Logging and Monitoring
+
+1. **Centralized Logging**:
+   - ELK stack integration (Elasticsearch, Logstash, Kibana)
+   - Structured JSON logging with Pino
+   - Request ID propagation across services
+   - Sensitive data redaction
+   - Log level configuration per environment
+
+2. **Health Checks**:
+   - Service-level health endpoints
+   - Database connectivity verification
+   - Redis availability monitoring
+   - Response time measurement
+   - Cache status reporting
+
+3. **Performance Monitoring**:
+   - Request duration tracking
+   - Database query performance
+   - Resource utilization metrics
+   - Cache hit/miss ratios
+   - API error rates
+
+### Deployment Process
+
+1. **Automated Deployment**:
+   - Comprehensive deployment script
+   - Pre-deployment validation
+   - Configuration backup before changes
+   - Progressive service startup
+   - Health verification after deployment
+
+2. **Rollback Capability**:
+   - Automatic rollback on deployment failure
+   - State preservation during rollbacks
+   - Configuration version control
+   - Database migration rollback
+
+3. **Zero-Downtime Updates**:
+   - Blue-green deployment pattern
+   - Database migration with backward compatibility
+   - Graceful service shutdown
+   - Traffic migration after health confirmation
+
+### Environment Configuration
+
+1. **Environment Variables**:
+   - Centralized .env.production file
+   - Sensitive information isolation
+   - Service-specific configurations
+   - Reasonable defaults with overrides
+
+2. **Configuration Management**:
+   - Version-controlled configuration templates
+   - Environment-specific overrides
+   - Secrets management
+   - Configuration validation

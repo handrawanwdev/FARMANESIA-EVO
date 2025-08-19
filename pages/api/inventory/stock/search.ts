@@ -1,7 +1,7 @@
 /**
  * API Pencarian Stok Inventaris
  * Menggunakan Sequelize adapter untuk operasi database
- * Operasi dengan timeout protection dan fallback ke mock data
+ * Operasi dengan timeout protection untuk database produksi
  */
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
@@ -29,6 +29,20 @@ const querySchema: Record<string, { type: "string" | "number" | "boolean" | "arr
   sortBy: { type: "string", default: "name" },
   sortOrder: { type: "string", default: "asc" }
 };
+
+// Define interface for parsed params
+interface QueryParams {
+  term?: string;
+  category?: string;
+  lowStock?: boolean | string;
+  outOfStock?: boolean | string;
+  nearExpiry?: boolean | string;
+  location?: string;
+  page?: number | string;
+  limit?: number | string;
+  sortBy?: string;
+  sortOrder?: string;
+}
 
 /**
  * Handle stock search requests
@@ -65,8 +79,8 @@ export default withApiHandler(async function handler(
     const user = session?.user;
     
     // Parse query parameters
-    const params = parseQueryParams(req.query, querySchema);
-    const searchTerm = params.term as string || '';
+    const params = parseQueryParams(req.query, querySchema) as QueryParams;
+    const searchTerm = params.term || '';
     
     // Validate search term
     if (!searchTerm && !params.category && !params.lowStock && !params.outOfStock && !params.nearExpiry && !params.location) {
@@ -85,7 +99,7 @@ export default withApiHandler(async function handler(
     const cacheKey = `${STOCK_SEARCH_CACHE_KEY}:${tenantId || 'global'}:${searchTerm}:${params.category || ''}:${params.lowStock || 'false'}:${params.outOfStock || 'false'}:${params.nearExpiry || 'false'}:${params.location || ''}:${page}:${limit}:${params.sortBy || 'name'}:${params.sortOrder || 'asc'}`;
     
     // Check cache first for optimized performance
-    const cachedData = await cacheManager.getCachedData(STOCK_SEARCH_CACHE_KEY, {
+    const cachedData = await cacheManager.getCachedData<StockSearchResult | null>(STOCK_SEARCH_CACHE_KEY, {
       cacheKey
     }, async () => null);
     
@@ -101,14 +115,13 @@ export default withApiHandler(async function handler(
           total: cachedData.data.total,
           page: cachedData.data.page,
           limit: cachedData.data.limit,
-          totalPages: cachedData.data.totalPages,
-          isMock: cachedData.data.isMock
+          totalPages: cachedData.data.totalPages
         }
       });
     }
     
-    // Setup timeout protection
-    const TIMEOUT_MS = 5000;
+    // Setup timeout protection - increased for production environment
+    const TIMEOUT_MS = 10000;
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
     );
@@ -116,20 +129,20 @@ export default withApiHandler(async function handler(
     // Search stock items with timeout protection
     const searchPromise = stockAdapter.searchStockItems({
       search: searchTerm,
-      category: params.category as string,
+      category: params.category,
       lowStock: params.lowStock === 'true' || params.lowStock === true,
       outOfStock: params.outOfStock === 'true' || params.outOfStock === true,
       nearExpiry: params.nearExpiry === 'true' || params.nearExpiry === true,
-      location: params.location as string,
+      location: params.location,
       page,
       limit,
-      sortBy: params.sortBy as string || 'name',
+      sortBy: params.sortBy || 'name',
       sortOrder: params.sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
       tenantId
     });
     
     try {
-      const result = await Promise.race([searchPromise, timeoutPromise]) as any;
+      const result = await Promise.race([searchPromise, timeoutPromise]) as StockSearchResult;
       
       // Store in cache for future requests
       await cacheManager.getCachedData(STOCK_SEARCH_CACHE_KEY, {
@@ -139,21 +152,17 @@ export default withApiHandler(async function handler(
       logger.info('Stock search completed successfully', { 
         endpoint: '/api/inventory/stock/search',
         searchTerm,
-        count: result.items.length,
-        isMock: result.isMock
+        count: result.items.length
       });
       
       return success(res, {
-        message: result.isMock
-          ? 'Mock stock data retrieved successfully (fallback mode)'
-          : 'Stock data retrieved successfully',
+        message: 'Stock data retrieved successfully',
         data: result.items,
         meta: {
           total: result.total,
           page: result.page,
           limit: result.limit,
-          totalPages: result.totalPages,
-          isMock: result.isMock
+          totalPages: result.totalPages
         }
       });
     } catch (dbErr) {

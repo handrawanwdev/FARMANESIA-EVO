@@ -1,6 +1,7 @@
 'use strict';
 
 const { dbAdapter, prisma, db, USE_SEQUELIZE } = require('./index');
+const { getAttachments, generateMockAttachments } = require('./attachment-adapter');
 const { Op } = require('sequelize');
 
 /**
@@ -295,62 +296,97 @@ const getGoodsReceipts = async (tenantId, limit = 100, offset = 0, filters = {})
 
 // Mendapatkan goods receipt berdasarkan ID
 const getGoodsReceiptById = async (id, tenantId) => {
-  return dbAdapter(
-    // Prisma implementation
-    async () => {
-      return prisma.goodsReceipt.findFirst({
-        where: { 
-          id,
-          tenantId
+  try {
+    // Set timeout to prevent hanging operations
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Database operation timed out')), 5000);
+    });
+
+    // Attempt database query with timeout protection
+    const receipt = await Promise.race([
+      dbAdapter(
+        // Prisma implementation
+        async () => {
+          const receipt = await prisma.goodsReceipt.findFirst({
+            where: { 
+              id,
+              tenantId
+            },
+            include: {
+              supplier: true,
+              purchaseOrder: {
+                include: {
+                  items: true
+                }
+              },
+              items: {
+                include: {
+                  product: true,
+                  purchaseOrderItem: true
+                }
+              },
+              receivedByUser: true,
+              verifiedByUser: true
+            }
+          });
+          
+          // If receipt found, get attachments
+          if (receipt) {
+            const attachments = await getAttachments('GOODS_RECEIPT', receipt.id, tenantId);
+            return { ...receipt, attachments };
+          }
+          
+          return null;
         },
-        include: {
-          supplier: true,
-          purchaseOrder: {
-            include: {
-              items: true
-            }
-          },
-          items: {
-            include: {
-              product: true,
-              purchaseOrderItem: true
-            }
-          },
-          receivedByUser: true,
-          verifiedByUser: true
+        
+        // Sequelize implementation
+        async () => {
+          const receipt = await db.GoodsReceipt.findOne({
+            where: { 
+              id,
+              tenantId
+            },
+            include: [
+              { model: db.Supplier },
+              { 
+                model: db.PurchaseOrder,
+                include: [
+                  { model: db.PurchaseOrderItem, as: 'items' }
+                ]
+              },
+              { 
+                model: db.GoodsReceiptItem, 
+                as: 'items',
+                include: [
+                  { model: db.Product },
+                  { model: db.PurchaseOrderItem }
+                ]
+              },
+              { model: db.User, as: 'receiver' },
+              { model: db.User, as: 'verifier' }
+            ]
+          });
+          
+          // If receipt found, get attachments
+          if (receipt) {
+            const attachments = await getAttachments('GOODS_RECEIPT', receipt.id, tenantId);
+            const receiptJSON = receipt.toJSON();
+            return { ...receiptJSON, attachments };
+          }
+          
+          return null;
         }
-      });
-    },
+      ),
+      timeoutPromise
+    ]);
     
-    // Sequelize implementation
-    async () => {
-      return db.GoodsReceipt.findOne({
-        where: { 
-          id,
-          tenantId
-        },
-        include: [
-          { model: db.Supplier },
-          { 
-            model: db.PurchaseOrder,
-            include: [
-              { model: db.PurchaseOrderItem, as: 'items' }
-            ]
-          },
-          { 
-            model: db.GoodsReceiptItem, 
-            as: 'items',
-            include: [
-              { model: db.Product },
-              { model: db.PurchaseOrderItem }
-            ]
-          },
-          { model: db.User, as: 'receiver' },
-          { model: db.User, as: 'verifier' }
-        ]
-      });
-    }
-  );
+    return receipt;
+    
+  } catch (error) {
+    console.error(`Error fetching goods receipt ${id}:`, error);
+    // Return null on error to allow fallback to mock data
+    return null;
+  }
 };
 
 // Membuat goods receipt baru

@@ -2,13 +2,12 @@
  * Product Adapter for Sequelize
  * 
  * Provides CRUD operations for Products with robust error handling
- * and fallback to mock data when database operations fail
+ * Uses real database operations without mock data fallbacks
  */
 
 import { Op } from 'sequelize';
 import sequelize from '@/lib/db';
 import logger from '@/lib/logger';
-import { mockProducts } from '@/modules/inventory/types';
 
 // Default error timeout
 const DB_TIMEOUT = 5000;
@@ -120,10 +119,10 @@ export const getProducts = async (filter: ProductFilter = {}, tenantId?: string)
           ]
         }),
         createTimeout(DB_TIMEOUT)
-      ]);
+      ]) as any;
       
       return {
-        products: result.rows.map(product => product.get({ plain: true })),
+        products: result.rows.map((product: any) => product.get({ plain: true })),
         total: result.count,
         page,
         limit,
@@ -131,57 +130,12 @@ export const getProducts = async (filter: ProductFilter = {}, tenantId?: string)
         isFromMock: false
       };
     } catch (queryError) {
-      logger.error('Database query for products failed:', queryError);
+      logger.error('Database query for products failed:', queryError as any);
       throw queryError;
     }
-  } catch (error) {
-    logger.error('Error getting products from database:', error);
-    
-    // Fallback to mock data - following the "Data Mock First" approach
-    let filteredProducts = [...mockProducts];
-    
-    // Apply filters to mock data
-    if (filter.isToling !== undefined) {
-      filteredProducts = filteredProducts.filter(p => !!p.isToling === filter.isToling);
-    }
-    
-    if (filter.search) {
-      const searchLower = filter.search.toLowerCase();
-      filteredProducts = filteredProducts.filter(p => 
-        p.name.toLowerCase().includes(searchLower) || 
-        (p.sku && p.sku.toLowerCase().includes(searchLower)) ||
-        (p.description && p.description.toLowerCase().includes(searchLower))
-      );
-    }
-    
-    if (filter.category) {
-      filteredProducts = filteredProducts.filter(p => p.categoryId === filter.category);
-    }
-    
-    if (filter.lowStock) {
-      filteredProducts = filteredProducts.filter(p => p.stock <= (p.reorderPoint || 10));
-    }
-    
-    // Apply pagination
-    const page = filter.page || 1;
-    const limit = filter.limit || 20;
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    
-    // Ensure red-orange color scheme consistency
-    const productsWithCorrectColors = filteredProducts.map(p => ({
-      ...p,
-      categoryColor: p.categoryColor || '#ef4444' // Default to red if not specified
-    }));
-    
-    return {
-      products: productsWithCorrectColors.slice(startIndex, endIndex),
-      total: filteredProducts.length,
-      page,
-      limit,
-      totalPages: Math.ceil(filteredProducts.length / limit),
-      isFromMock: true
-    };
+  } catch (error: any) {
+    logger.error('Error getting products from database:', error as any);
+    throw new Error('Failed to retrieve products from database: ' + error.message);
   }
 };
 
@@ -211,7 +165,7 @@ export const getProductById = async (id: string) => {
         ]
       }),
       createTimeout(DB_TIMEOUT)
-    ]);
+    ]) as any;
     
     if (!product) {
       return null;
@@ -221,21 +175,9 @@ export const getProductById = async (id: string) => {
       ...product.get({ plain: true }),
       isFromMock: false
     };
-  } catch (error) {
-    logger.error(`Error getting product by ID ${id}:`, error);
-    
-    // Fallback to mock data
-    const mockProduct = mockProducts.find(p => p.id === id);
-    
-    if (!mockProduct) {
-      return null;
-    }
-    
-    return {
-      ...mockProduct,
-      categoryColor: mockProduct.categoryColor || '#ef4444', // Enforce red-orange color scheme
-      isFromMock: true
-    };
+  } catch (error: any) {
+    logger.error(`Error getting product by ID ${id}:`, error as any);
+    throw new Error(`Failed to retrieve product with ID ${id}: ${error.message}`);
   }
 };
 
@@ -255,14 +197,14 @@ export const createProduct = async (productData: any) => {
         categoryColor: productData.categoryColor || '#ef4444' // Default red color from red-orange scheme
       }),
       createTimeout(DB_TIMEOUT)
-    ]);
+    ]) as any;
     
     return {
       ...product.get({ plain: true }),
       isFromMock: false
     };
   } catch (error) {
-    logger.error('Error creating product:', error);
+    logger.error('Error creating product:', error as any);
     throw error; // For creation, we don't fallback to mock - we want to know if it failed
   }
 };
@@ -308,7 +250,7 @@ export const updateProduct = async (id: string, productData: any) => {
       isFromMock: false
     };
   } catch (error) {
-    logger.error(`Error updating product ${id}:`, error);
+    logger.error(`Error updating product ${id}:`, error as any);
     throw error; // For updates, we don't fallback to mock - we want to know if it failed
   }
 };
@@ -336,7 +278,7 @@ export const deleteProduct = async (id: string) => {
     
     return true;
   } catch (error) {
-    logger.error(`Error deleting product ${id}:`, error);
+    logger.error(`Error deleting product ${id}:`, error as any);
     throw error; // For deletion, we don't fallback to mock - we want to know if it failed
   }
 };
@@ -377,27 +319,15 @@ export const getLowStockProducts = async (tenantId?: string) => {
         order: [['stock', 'ASC']]
       }),
       createTimeout(DB_TIMEOUT)
-    ]);
+    ]) as any[];
     
     return {
-      products: products.map(product => product.get({ plain: true })),
+      products: products.map((product: any) => product.get({ plain: true })),
       isFromMock: false
     };
-  } catch (error) {
-    logger.error('Error getting low stock products:', error);
-    
-    // Fallback to mock data
-    const lowStockProducts = mockProducts
-      .filter(p => p.stock <= (p.reorderPoint || 10))
-      .map(p => ({
-        ...p,
-        categoryColor: p.categoryColor || '#ef4444' // Maintain the red-orange color scheme
-      }));
-    
-    return {
-      products: lowStockProducts,
-      isFromMock: true
-    };
+  } catch (error: any) {
+    logger.error('Error getting low stock products:', error as any);
+    throw new Error('Failed to retrieve low stock products: ' + error.message);
   }
 };
 
@@ -477,7 +407,7 @@ export const getTolingProducts = async (filter: ProductFilter = {}, tenantId?: s
       message: result.message || 'Toling products retrieved successfully'
     };
   } catch (error) {
-    logger.error('Error fetching toling products:', error);
+    logger.error('Error fetching toling products:', error as any);
     
     // Fallback to general product retrieval with toling filter
     logger.info('Falling back to general product retrieval for toling products');

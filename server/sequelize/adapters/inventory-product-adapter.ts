@@ -8,7 +8,6 @@
 import { Op, WhereOptions, Model, ModelStatic } from 'sequelize';
 import sequelize from '@/lib/db';
 import logger from '@/lib/logger';
-import { mockProducts } from '@/modules/inventory/types';
 import { Logger } from 'winston';
 
 // Models
@@ -19,8 +18,8 @@ const { Product, ProductCategory, Supplier, ShelfPosition } = sequelize.models a
   ShelfPosition: ModelStatic<Model<any, any>>;
 };
 
-// Default error timeout
-const DB_TIMEOUT = 5000;
+// Default error timeout - increased for production environment
+const DB_TIMEOUT = 10000;
 
 export interface ProductFilter {
   search?: string;
@@ -42,23 +41,19 @@ interface ProductResult {
   page: number;
   limit: number;
   totalPages: number;
-  isMock: boolean;
 }
 
 interface SingleProductResult {
   product: any | null;
-  isMock: boolean;
 }
 
 interface UpdateResult {
   product: any | null;
   success: boolean;
-  isMock: boolean;
 }
 
 interface DeleteResult {
   success: boolean;
-  isMock: boolean;
 }
 
 /**
@@ -181,8 +176,7 @@ export const getProducts = async (filter: ProductFilter = {}): Promise<ProductRe
         total: result.count,
         page,
         limit,
-        totalPages: Math.ceil(result.count / limit),
-        isMock: false
+        totalPages: Math.ceil(result.count / limit)
       };
     } catch (queryError) {
       logger.error('Database query for products failed:', { ...logContext, error: String(queryError) });
@@ -190,72 +184,8 @@ export const getProducts = async (filter: ProductFilter = {}): Promise<ProductRe
     }
   } catch (error) {
     logger.error('Error getting products from database:', { ...logContext, error: String(error) });
-    
-    // Fallback to mock data
-    let filteredProducts = [...mockProducts];
-    
-    // Apply filters to mock data
-    if (filter.isToling !== undefined) {
-      filteredProducts = filteredProducts.filter(p => !!p.isToling === filter.isToling);
-    }
-    
-    if (filter.search) {
-      const searchLower = filter.search.toLowerCase();
-      filteredProducts = filteredProducts.filter(p => 
-        p.name.toLowerCase().includes(searchLower) || 
-        (p.sku && p.sku.toLowerCase().includes(searchLower)) || 
-        (p.description && p.description.toLowerCase().includes(searchLower))
-      );
-    }
-    
-    if (filter.category) {
-      filteredProducts = filteredProducts.filter(p => p.categoryId === filter.category);
-    }
-    
-    if (filter.lowStock) {
-      filteredProducts = filteredProducts.filter(p => p.stock <= (p.reorderPoint || 0));
-    }
-    
-    if (filter.supplierId) {
-      filteredProducts = filteredProducts.filter(p => p.supplierId === filter.supplierId);
-    }
-    
-    if (filter.shelfPositionId) {
-      filteredProducts = filteredProducts.filter(p => p.shelfPositionId === filter.shelfPositionId);
-    }
-    
-    // Apply sorting
-    if (filter.sortBy) {
-      const sortKey = filter.sortBy as keyof typeof filteredProducts[0];
-      const sortOrder = filter.sortOrder === 'DESC' ? -1 : 1;
-      
-      filteredProducts.sort((a, b) => {
-        if (a[sortKey] < b[sortKey]) return -1 * sortOrder;
-        if (a[sortKey] > b[sortKey]) return 1 * sortOrder;
-        return 0;
-      });
-    } else {
-      // Default sort by createdAt DESC
-      filteredProducts.sort((a, b) => {
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      });
-    }
-    
-    // Apply pagination
-    const page = filter.page || 1;
-    const limit = filter.limit || 20;
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    const paginatedProducts = filteredProducts.slice(startIndex, endIndex);
-    
-    return {
-      products: paginatedProducts,
-      total: filteredProducts.length,
-      page,
-      limit,
-      totalPages: Math.ceil(filteredProducts.length / limit),
-      isMock: true
-    };
+    throw error;
+  }
   }
 };
 
@@ -300,23 +230,15 @@ export const getProductById = async (id: string, tenantId?: string): Promise<Sin
     ]) as Model<any, any> | null;
     
     if (!product) {
-      return { product: null, isMock: false };
+      return { product: null };
     }
     
     return { 
-      product: product.get({ plain: true }),
-      isMock: false
+      product: product.get({ plain: true })
     };
   } catch (error) {
     logger.error('Error getting product by ID:', { ...logContext, error: String(error) });
-    
-    // Fallback to mock data
-    const mockProduct = mockProducts.find(p => p.id === id);
-    
-    return {
-      product: mockProduct || null,
-      isMock: !!mockProduct
-    };
+    throw error;
   }
 };
 
@@ -353,8 +275,7 @@ export const createProduct = async (productData: any, tenantId?: string): Promis
     ]) as Model<any, any>;
     
     return { 
-      product: newProduct.get({ plain: true }),
-      isMock: false
+      product: newProduct.get({ plain: true })
     };
   } catch (error) {
     logger.error('Error creating product:', { ...logContext, error: String(error) });
@@ -404,7 +325,7 @@ export const updateProduct = async (id: string, productData: any, tenantId?: str
     const [updated] = result;
     
     if (updated === 0) {
-      return { product: null, success: false, isMock: false };
+      return { product: null, success: false };
     }
     
     // Get updated product
@@ -419,8 +340,7 @@ export const updateProduct = async (id: string, productData: any, tenantId?: str
     
     return { 
       product: updatedProduct?.get({ plain: true }) || null,
-      success: true,
-      isMock: false
+      success: true
     };
   } catch (error) {
     logger.error('Error updating product:', { ...logContext, error: String(error) });
@@ -464,8 +384,7 @@ export const deleteProduct = async (id: string, tenantId?: string): Promise<Dele
     const [updated] = result;
     
     return { 
-      success: updated > 0,
-      isMock: false
+      success: updated > 0
     };
   } catch (error) {
     logger.error('Error deleting product:', { ...logContext, error: String(error) });
@@ -476,7 +395,7 @@ export const deleteProduct = async (id: string, tenantId?: string): Promise<Dele
 /**
  * Get all products with low stock (below reorder point)
  */
-export const getLowStockProducts = async (tenantId?: string): Promise<{ products: any[], isMock: boolean }> => {
+export const getLowStockProducts = async (tenantId?: string): Promise<{ products: any[] }> => {
   // Create log context
   const logContext = { 
     module: 'inventory-product-adapter', 
@@ -513,24 +432,11 @@ export const getLowStockProducts = async (tenantId?: string): Promise<{ products
     ]) as Model<any, any>[];
     
     return {
-      products: products.map((p: Model<any, any>) => p.get({ plain: true })),
-      isMock: false
+      products: products.map((p: Model<any, any>) => p.get({ plain: true }))
     };
   } catch (error) {
     logger.error('Error getting low stock products:', { ...logContext, error: String(error) });
-    
-    // Fallback to mock data
-    const lowStockProducts = mockProducts
-      .filter(p => (p.stock !== undefined) && (p.stock <= (p.reorderPoint || 10)))
-      .map(p => ({
-        ...p,
-        categoryColor: p.categoryColor || '#ef4444' // Maintain the red-orange color scheme
-      }));
-    
-    return {
-      products: lowStockProducts,
-      isMock: true
-    };
+    throw error;
   }
 };
 

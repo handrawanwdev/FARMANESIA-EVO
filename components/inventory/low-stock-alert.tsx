@@ -1,71 +1,23 @@
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { FaExclamationTriangle, FaShoppingCart, FaEye } from 'react-icons/fa'
 import Link from 'next/link'
-import purchasingService, { Product } from '@/services/purchasing.service'
+// Replace mock data import with real API hook
+import { useLowStockProducts } from '@/hooks/use-api-data'
+import { type Product, type LowStockProductsResponse } from '../../types/product'
 
 interface LowStockAlertProps {
   threshold?: number;
 }
 
 export function LowStockAlert({ threshold = 0 }: LowStockAlertProps) {
-  const [lowStockItems, setLowStockItems] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Use the real API data hook instead of mock data
+  const { data, isLoading: loading, error } = useLowStockProducts();
   
-  useEffect(() => {
-    // In a production app, this would call the API
-    // For now, we'll use mock data
-    const fetchLowStockItems = async () => {
-      try {
-        setLoading(true);
-        // This would be replaced with actual API call in production
-        // const response = await purchasingService.getProductsForPurchase();
-        
-        // Mock data for development
-        const mockProducts: Product[] = [
-          { 
-            id: "prod001", 
-            name: "Paracetamol 500mg", 
-            category: "Analgesic", 
-            uom: "Tab", 
-            stock: 120,
-            reorderLevel: 300,
-          },
-          { 
-            id: "prod002", 
-            name: "Amoxicillin 500mg", 
-            category: "Antibiotic", 
-            uom: "Cap", 
-            stock: 50,
-            reorderLevel: 200,
-          },
-          { 
-            id: "prod003", 
-            name: "Omeprazole 20mg", 
-            category: "Antacid", 
-            uom: "Cap", 
-            stock: 80,
-            reorderLevel: 150,
-          }
-        ];
-        
-        // Filter products with stock below reorder level
-        const lowStock = mockProducts.filter(product => 
-          product.stock < product.reorderLevel
-        );
-        
-        setLowStockItems(lowStock);
-      } catch (error) {
-        console.error("Error fetching low stock items:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchLowStockItems();
-  }, []);
+  // Extract low stock items from API response
+  const lowStockItems = (data as LowStockProductsResponse)?.products || [];
   
   const createPurchaseOrder = (productId: string) => {
     // This would navigate to the purchase order creation page with this product pre-selected
@@ -88,7 +40,28 @@ export function LowStockAlert({ threshold = 0 }: LowStockAlertProps) {
       </CardHeader>
       
       <CardContent className="p-0">
-        {loading ? (
+        {error ? (
+          <div className="flex flex-col items-center justify-center py-6 px-4 text-center">
+            <div className="rounded-full bg-red-100 p-3 mb-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                className="h-6 w-6 text-red-600"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <p className="text-muted-foreground">Gagal memuat data stok</p>
+            <p className="text-xs text-muted-foreground mt-1">{error.message}</p>
+          </div>
+        ) : loading ? (
           <div className="flex justify-center items-center h-32">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
           </div>
@@ -114,7 +87,7 @@ export function LowStockAlert({ threshold = 0 }: LowStockAlertProps) {
           </div>
         ) : (
           <div className="divide-y divide-gray-200">
-            {lowStockItems.map((item) => (
+            {lowStockItems.map((item: Product) => (
               <div key={item.id} className="p-4 hover:bg-orange-50/50 transition-colors">
                 <div className="flex items-start justify-between">
                   <div>

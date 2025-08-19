@@ -1,20 +1,25 @@
-import React, { useState, useEffect } from 'react';
-import Head from 'next/head';
+import React, { useEffect, useState, Fragment } from 'react';
 import { useRouter } from 'next/router';
-import { Disclosure } from '@headlessui/react';
-import { ChevronUpIcon, DocumentIcon, DocumentTextIcon, ArrowDownTrayIcon, ExclamationTriangleIcon, InformationCircleIcon, TruckIcon, ClipboardDocumentCheckIcon } from '@heroicons/react/24/outline';
-import generateDeliveryNoteFromReceipt, { generateReceiptAcknowledgement } from '../../../utils/delivery-note-template';
-import { DummyDataGenerator } from '../../../utils/dummy-data-generator';
+import Head from 'next/head';
+import InventoryLayout from '../../../components/inventory/InventoryLayout';
 import { FaSpinner } from 'react-icons/fa';
-import InventoryLayout from '../../../components/layouts/inventory-layout';
+import { ChevronUpIcon } from '@heroicons/react/solid';
+import { ExclamationTriangleIcon } from '@heroicons/react/24/solid';
+import { Disclosure, Dialog, Transition } from '@headlessui/react';
+import { DocumentIcon, DocumentTextIcon, ArrowDownTrayIcon, XMarkIcon, TruckIcon, ClipboardDocumentCheckIcon } from '@heroicons/react/24/outline';
+import { DummyDataGenerator } from '../../../utils/dummy-data-generator';
+import { generateDeliveryNoteFromReceipt, generateReceiptAcknowledgement } from '../../../utils/export/pdfExporter';
 
 // Type definitions
 interface Attachment {
+  id?: string;
   name: string;
   url: string;
   type: string;
   size?: number;
   uploadDate?: string;
+  referenceId?: string;
+  referenceType?: string;
 }
 
 interface GoodsReceiptItem {
@@ -49,6 +54,7 @@ interface GoodsReceipt {
   items: GoodsReceiptItem[];
   createdAt: string;
   updatedAt: string;
+  isUsingMockAttachments?: boolean;
 }
 
 const ReceiptDetailPage = () => {
@@ -58,104 +64,146 @@ const ReceiptDetailPage = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isFromMock, setIsFromMock] = useState<boolean>(false);
+  const [openAttachments, setOpenAttachments] = useState<boolean>(false);
+  const [selectedAttachment, setSelectedAttachment] = useState<Attachment | null>(null);
+  // Use receipt attachments as the displayAttachments
+  const displayAttachments = receipt?.attachments || [];
+  const [downloadingAttachment, setDownloadingAttachment] = useState<string | null>(null);
 
-  // Function to generate a mock receipt when API fails
-  const generateMockReceipt = (receiptId: string): GoodsReceipt => {
-    // Using DummyDataGenerator for consistent mock data
-    const generator = new DummyDataGenerator('default-tenant');
-    return generator.generateGoodsReceipt(receiptId) as GoodsReceipt;
-  };
-
+  // Fetch receipt data
   useEffect(() => {
-    if (!id) return;
-
-    const fetchReceiptDetail = async () => {
+    const fetchReceipt = async () => {
+      if (!id) return;
+      
       try {
         setLoading(true);
-        setError(null);
-        setIsFromMock(false);
-
-        // Cek apakah ini lingkungan development, jika ya, gunakan data mock langsung
-        if (process.env.NODE_ENV === 'development' || location.hostname === 'localhost') {
-          console.log('Using mock data in development environment');
-          setIsFromMock(true);
-          const mockReceipt = generateMockReceipt(id as string);
-          setReceipt(mockReceipt);
-          return;
-        }
-
-        try {
-          const response = await fetch(`/api/purchasing/receipts/bridge?id=${id}`);
-          
-          if (!response.ok) {
-            throw new Error(`Failed to fetch receipt details: ${response.status} ${response.statusText}`);
-          }
-          
-          const data = await response.json();
-          
-          if (!data || !data.receipt) {
-            throw new Error('Invalid response format: missing receipt data');
-          }
-          
-          setReceipt(data.receipt);
-          
-          // Jika data berasal dari mock API, set isFromMock
-          if (data.adapter === 'mock') {
-            setIsFromMock(true);
-          }
-        } catch (fetchErr) {
-          console.warn('API fetch failed, falling back to local mock data:', fetchErr);
-          // Fallback to local mock data generation
-          setIsFromMock(true);
-          const mockReceipt = generateMockReceipt(id as string);
-          setReceipt(mockReceipt);
-        }
-      } catch (err) {
-        console.error('Critical error in fetchReceiptDetail:', err);
-        setError('Terjadi kesalahan saat mengambil data penerimaan. Menggunakan data simulasi.');
+        const response = await fetch(`/api/purchasing/receipts/bridge?id=${id}`);
+        const data = await response.json();
         
-        // Last resort fallback
-        try {
-          setIsFromMock(true);
-          const mockReceipt = generateMockReceipt(id as string);
-          setReceipt(mockReceipt);
-        } catch (mockErr) {
-          console.error('Even mock data generation failed:', mockErr);
-          setError('Tidak dapat menampilkan data penerimaan. Silakan coba lagi nanti.');
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to fetch receipt data');
         }
+        
+        // Check if data is from mock
+        setIsFromMock(data.isFromMock || false);
+        
+        // Add mock attachments if needed for development testing
+        let receiptData = data.receipt;
+        
+        // If no attachments or running in development/localhost, add mock attachments
+        if (
+          (!receiptData.attachments || receiptData.attachments.length === 0) && 
+          (process.env.NODE_ENV === 'development' || window.location.hostname === 'localhost')
+        ) {
+          const mockAttachments = [
+            {
+              id: 'mock-attachment-1',
+              name: 'Invoice-123.pdf',
+              url: '/sample-document.pdf',
+              type: 'application/pdf',
+              size: 1024 * 1024,
+              uploadDate: new Date().toISOString()
+            },
+            {
+              id: 'mock-attachment-2',
+              name: 'Delivery-Note.jpg',
+              url: '/images/defaults/delivery-note.jpg',
+              type: 'image/jpeg',
+              size: 512 * 1024,
+              uploadDate: new Date().toISOString()
+            }
+          ];
+          
+          receiptData = {
+            ...receiptData,
+            attachments: mockAttachments,
+            isUsingMockAttachments: true
+          };
+        }
+        
+        setReceipt(receiptData);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching receipt:', err);
+        setError('Failed to load receipt data. Using mock data instead.');
+        
+        // Fallback to mock data
+        const dummyGenerator = new DummyDataGenerator();
+        const mockReceipt = dummyGenerator.generateReceipt(id as string);
+        setReceipt(mockReceipt);
+        setIsFromMock(true);
       } finally {
         setLoading(false);
       }
     };
-
-    fetchReceiptDetail();
+    
+    fetchReceipt();
   }, [id]);
 
-  // Mock attachments for development/testing if real ones are not available
-  const mockAttachments: Attachment[] = [
-    {
-      name: 'Surat Jalan.pdf',
-      url: '/mock/attachments/surat-jalan.pdf',
-      type: 'application/pdf',
-      size: 890000,
-      uploadDate: '2025-05-10T08:35:00Z'
-    },
-    {
-      name: 'Invoice.pdf',
-      url: '/mock/attachments/invoice.pdf',
-      type: 'application/pdf',
-      size: 1250000,
-      uploadDate: '2025-05-10T08:36:00Z'
-    },
-    {
-      name: 'Foto Barang.jpg',
-      url: '/mock/attachments/foto-barang.jpg',
-      type: 'image/jpeg',
-      size: 3500000,
-      uploadDate: '2025-05-10T08:40:00Z'
-    }
-  ];
+  // Handle opening attachment preview
+  const handleOpenAttachment = (attachment: Attachment) => {
+    setSelectedAttachment(attachment);
+    setOpenAttachments(true);
+  };
 
+  // Handle downloading attachment
+  const handleDownloadAttachment = async (attachment: Attachment) => {
+    try {
+      setDownloadingAttachment(attachment.id);
+      
+      let url;
+      if (isFromMock) {
+        // For mock data, we'll create a dummy download that works
+        url = `/api/purchasing/receipts/attachments?mockId=${attachment.id}&receiptId=${id}`;
+      } else {
+        // For real data
+        url = `/api/purchasing/receipts/attachments?id=${attachment.id}&receiptId=${id}`;
+      }
+      
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        throw new Error('Failed to download attachment');
+      }
+      
+      // Get the blob from the response
+      const blob = await response.blob();
+      
+      // Create a URL for the blob
+      const downloadUrl = window.URL.createObjectURL(blob);
+      
+      // Create a temporary anchor element and trigger download
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = attachment.name || 'download';
+      document.body.appendChild(a);
+      a.click();
+      
+      // Clean up
+      window.URL.revokeObjectURL(downloadUrl);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error('Error downloading attachment:', error);
+      setError('Gagal mengunduh lampiran. Silakan coba lagi.');
+    } finally {
+      setDownloadingAttachment(null);
+    }
+  };
+
+  // Handle downloading delivery note
+  const downloadDeliveryNote = async () => {
+    if (receipt) {
+      generateDeliveryNoteFromReceipt(receipt);
+    }
+  };
+
+  // Handle downloading receipt acknowledgement
+  const downloadReceiptAcknowledgement = () => {
+    if (receipt) {
+      generateReceiptAcknowledgement(receipt);
+    }
+  };
+  
   // Format date for display
   const formatDate = (dateString: string) => {
     if (!dateString) return '-';
@@ -167,7 +215,7 @@ const ReceiptDetailPage = () => {
       year: 'numeric'
     }).format(date);
   };
-
+  
   // Format file size for display
   const formatFileSize = (bytes?: number) => {
     if (!bytes) return '-';
@@ -178,7 +226,7 @@ const ReceiptDetailPage = () => {
     const i = Math.floor(Math.log(bytes) / Math.log(1024));
     return Math.round(bytes / Math.pow(1024, i)) + ' ' + sizes[i];
   };
-
+  
   // Function to get file icon based on type
   const getFileIcon = (fileType: string) => {
     if (fileType.includes('pdf')) {
@@ -189,70 +237,16 @@ const ReceiptDetailPage = () => {
       return <DocumentIcon className="h-6 w-6 text-gray-500" />;
     }
   };
-
-  // Function to generate and download delivery note PDF
-  const downloadDeliveryNote = () => {
-    if (!receipt) return;
-    
-    try {
-      // Generate PDF blob
-      const pdfBlob = generateDeliveryNoteFromReceipt(receipt);
-      
-      // Create download link
-      const downloadUrl = URL.createObjectURL(pdfBlob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `SuratJalan_${receipt.deliveryNoteNumber || receipt.receiptNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      
-      // Clean up
-      setTimeout(() => {
-        URL.revokeObjectURL(downloadUrl);
-        document.body.removeChild(a);
-      }, 100);
-    } catch (error) {
-      console.error('Error generating delivery note PDF:', error);
-      alert('Gagal membuat PDF surat jalan. Silakan coba lagi.');
-    }
-  };
   
-  // Function to generate and download receipt acknowledgement PDF
-  const downloadReceiptAcknowledgement = () => {
-    if (!receipt) return;
-    
-    try {
-      // Generate PDF blob
-      const pdfBlob = generateReceiptAcknowledgement(receipt);
-      
-      // Create download link
-      const downloadUrl = URL.createObjectURL(pdfBlob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `BuktiTerima_${receipt.receiptNumber}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      
-      // Clean up
-      setTimeout(() => {
-        URL.revokeObjectURL(downloadUrl);
-        document.body.removeChild(a);
-      }, 100);
-    } catch (error) {
-      console.error('Error generating receipt acknowledgement PDF:', error);
-      alert('Gagal membuat PDF bukti penerimaan. Silakan coba lagi.');
-    }
-  };
-
-  // Show attachments from real data or fallback to mock if none available
-  const displayAttachments = (receipt?.attachments && receipt.attachments.length > 0) ? 
-    receipt.attachments : mockAttachments;
+  // Alias the handleOpenAttachment function to viewAttachment for compatibility
+  const viewAttachment = handleOpenAttachment;
 
   if (loading) {
     return (
       <InventoryLayout>
         <div className="flex justify-center items-center h-64">
           <FaSpinner className="h-12 w-12 text-red-600 animate-spin" />
+          <span className="ml-2 text-gray-600">Memuat data penerimaan...</span>
         </div>
       </InventoryLayout>
     );
@@ -263,28 +257,46 @@ const ReceiptDetailPage = () => {
   return (
     <InventoryLayout>
       <Head>
-        <title>Detail Penerimaan Barang | Farmanesia</title>
+        <title>Detail Penerimaan | Farmanesia</title>
       </Head>
       
-      {isFromMock && (
-        <div className="bg-blue-50 p-4 rounded-md mb-4">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <InformationCircleIcon className="h-5 w-5 text-blue-400" aria-hidden="true" />
-            </div>
-            <div className="ml-3">
-              <h3 className="text-sm font-medium text-blue-800">
-                Informasi Data
-              </h3>
-              <div className="mt-2 text-sm text-blue-700">
-                <p>Data yang ditampilkan adalah data contoh karena server database tidak tersedia saat ini.</p>
+      <div className="px-4 py-6">
+        {/* Warning banner when using mock data */}
+        {isFromMock && (
+          <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <ExclamationTriangleIcon className="h-5 w-5 text-yellow-400" aria-hidden="true" />
+              </div>
+              <div className="ml-3">
+                <p className="text-sm text-yellow-700">
+                  <span className="font-medium">Perhatian:</span>{' '}
+                  Data yang ditampilkan adalah data simulasi untuk keperluan pengembangan.
+                </p>
+      
               </div>
             </div>
           </div>
-        </div>
-      )}
-      
-      <div className="space-y-6">
+        )}
+
+        {/* Error message if present */}
+        {error && (
+          <div className="bg-red-50 border-l-4 border-red-400 p-4 mb-6">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <ExclamationTriangleIcon className="h-5 w-5 text-red-400" aria-hidden="true" />
+              </div>
+              <div className="ml-3">
+                <p className="text-sm text-red-700">
+                  <span className="font-medium">Error:</span>{' '}
+                  {error}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        <div className="space-y-6">
         {/* Receipt Header */}
         <div className="bg-white shadow-sm rounded-lg border border-red-100 overflow-hidden">
           <div className="px-4 py-5 sm:px-6 bg-gradient-to-r from-red-600 to-orange-500">
@@ -384,33 +396,30 @@ const ReceiptDetailPage = () => {
                             <div className="text-sm text-gray-500 ml-4">
                               {attachment.uploadDate && <p>Diunggah: {formatDate(attachment.uploadDate)}</p>}
                               <div className="flex mt-4 space-x-2">
-                                {/* View attachments button */}
-                                {receipt.attachments && receipt.attachments.length > 0 && (
-                                  <button
-                                    onClick={() => setOpenAttachments(true)}
-                                    className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600"
-                                  >
-                                    <DocumentTextIcon className="w-5 h-5 mr-2" />
-                                    Lihat Lampiran ({receipt.attachments.length})
-                                  </button>
-                                )}
-                                
-                                {/* Download delivery note button */}
+                                {/* View attachment button */}
                                 <button
-                                  onClick={downloadDeliveryNote}
+                                  onClick={() => viewAttachment(attachment)}
                                   className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600"
                                 >
-                                  <TruckIcon className="w-5 h-5 mr-2" />
-                                  Unduh Surat Jalan
+                                  <DocumentTextIcon className="w-5 h-5 mr-2" />
+                                  Lihat
                                 </button>
                                 
-                                {/* Download receipt acknowledgement button */}
+                                {/* Download attachment button */}
                                 <button
-                                  onClick={downloadReceiptAcknowledgement}
-                                  className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600"
+                                  onClick={() => handleDownloadAttachment(attachment)}
+                                  disabled={downloadingAttachment === (attachment.id || attachment.name)}
+                                  className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600 disabled:opacity-50"
                                 >
-                                  <ClipboardDocumentCheckIcon className="w-5 h-5 mr-2" />
-                                  Unduh Bukti Terima
+                                  <ArrowDownTrayIcon className="w-5 h-5 mr-2" />
+                                  {downloadingAttachment === (attachment.id || attachment.name) ? (
+                                    <>
+                                      <FaSpinner className="animate-spin h-5 w-5 mr-2" />
+                                      Mengunduh...
+                                    </>
+                                  ) : (
+                                    'Unduh'
+                                  )}
                                 </button>
                               </div>
                             </div>
@@ -528,7 +537,114 @@ const ReceiptDetailPage = () => {
             </Disclosure>
           </div>
         )}
-      </div>
+        
+        {/* Action buttons for the receipt */}
+        <div className="flex justify-end space-x-4 mt-6">
+          {/* Download delivery note button */}
+          <button
+            onClick={downloadDeliveryNote}
+            className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600"
+          >
+            <TruckIcon className="w-5 h-5 mr-2" />
+            Unduh Surat Jalan
+          </button>
+          
+          {/* Download receipt acknowledgement button */}
+          <button
+            onClick={downloadReceiptAcknowledgement}
+            className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600"
+          >
+            <ClipboardDocumentCheckIcon className="w-5 h-5 mr-2" />
+            Unduh Bukti Terima
+          </button>
+      </div> {/* Closing div for space-y-6 */}
+
+      {/* Attachment Preview Modal */}
+      <Transition.Root show={openAttachments} as={Fragment}>
+        <Dialog as="div" className="relative z-10" onClose={setOpenAttachments}>
+          <Transition.Child
+            as={Fragment}
+            enter="ease-out duration-300"
+            enterFrom="opacity-0"
+            enterTo="opacity-100"
+            leave="ease-in duration-200"
+            leaveFrom="opacity-100"
+            leaveTo="opacity-0"
+          >
+            <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          </Transition.Child>
+
+          <div className="fixed inset-0 z-10 overflow-y-auto">
+            <div className="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+              <Transition.Child
+                as={Fragment}
+                enter="ease-out duration-300"
+                enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                enterTo="opacity-100 translate-y-0 sm:scale-100"
+                leave="ease-in duration-200"
+                leaveFrom="opacity-100 translate-y-0 sm:scale-100"
+                leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              >
+                <Dialog.Panel className="relative transform rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-5xl sm:p-6">
+                  <div className="absolute right-0 top-0 pr-4 pt-4">
+                    <button
+                      type="button"
+                      className="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                      onClick={() => setOpenAttachments(false)}
+                    >
+                      <span className="sr-only">Close</span>
+                      <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="sm:flex sm:items-start">
+                    <div className="mt-3 text-center sm:mt-0 sm:text-left w-full">
+                      <Dialog.Title as="h3" className="text-lg font-medium leading-6 text-gray-900">
+                        {selectedAttachment?.name || 'Lampiran'}
+                      </Dialog.Title>
+                      <div className="mt-4 w-full">
+                        {selectedAttachment?.type.includes('image') ? (
+                          // For images, display the image
+                          <img 
+                            src={selectedAttachment.url.startsWith('/') ? selectedAttachment.url : `/api/purchasing/receipts/attachments?attachmentId=${selectedAttachment.id}&mock=${isFromMock}`} 
+                            alt={selectedAttachment.name} 
+                            className="max-w-full h-auto mx-auto"
+                          />
+                        ) : selectedAttachment?.type.includes('pdf') ? (
+                          // For PDFs, use an iframe
+                          <iframe 
+                            src={selectedAttachment.url.startsWith('/') ? selectedAttachment.url : `/api/purchasing/receipts/attachments?attachmentId=${selectedAttachment.id}&mock=${isFromMock}`} 
+                            className="w-full h-[70vh]" 
+                            title={selectedAttachment.name}
+                          />
+                        ) : (
+                          // For other file types
+                          <div className="text-center py-12">
+                            <DocumentIcon className="h-12 w-12 text-gray-400 mx-auto" />
+                            <p className="mt-2 text-sm text-gray-500">
+                              Pratinjau tidak tersedia untuk tipe file ini. Silakan unduh file untuk melihatnya.
+                            </p>
+                            <div className="mt-4">
+                              <button
+                                onClick={() => selectedAttachment && handleDownloadAttachment(selectedAttachment)}
+                                className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-md shadow-sm hover:from-red-700 hover:to-orange-600"
+                              >
+                                <ArrowDownTrayIcon className="h-5 w-5 mr-2" />
+                                Unduh File
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </Dialog.Panel>
+              </Transition.Child>
+            </div>
+          </div>
+        </Dialog>
+      </Transition.Root>
+    </div>
+    </div>
     </InventoryLayout>
   );
 };

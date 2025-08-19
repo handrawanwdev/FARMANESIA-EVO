@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { ApiService } from '@/services/api-service';
 
 /**
  * Approvals API Service
@@ -7,11 +7,13 @@ import axios from 'axios';
  * Maintains red-orange color scheme for status indicators
  */
 export class ApprovalsApiService {
+  private apiService: ApiService;
   private baseUrl: string;
   private defaultErrorHandler: (error: any) => void;
 
   constructor() {
-    this.baseUrl = '/api';
+    this.apiService = ApiService.getInstance();
+    this.baseUrl = '';
     this.defaultErrorHandler = (error) => {
       console.error('Approvals API Error:', error);
       // You can add more sophisticated error handling here
@@ -31,17 +33,19 @@ export class ApprovalsApiService {
     page?: number;
   } = {}) {
     try {
-      const params = new URLSearchParams();
-      if (options.type) params.append('type', options.type);
-      if (options.status) params.append('status', options.status);
-      if (options.urgency) params.append('urgency', options.urgency);
-      if (options.startDate) params.append('startDate', options.startDate);
-      if (options.endDate) params.append('endDate', options.endDate);
-      if (options.limit) params.append('limit', options.limit.toString());
-      if (options.page) params.append('page', options.page.toString());
+      // Convert options to query params
+      const params: Record<string, any> = {};
+      if (options.type) params.type = options.type;
+      if (options.status) params.status = options.status;
+      if (options.urgency) params.urgency = options.urgency;
+      if (options.startDate) params.startDate = options.startDate;
+      if (options.endDate) params.endDate = options.endDate;
+      if (options.limit) params.limit = options.limit;
+      if (options.page) params.page = options.page;
 
-      const response = await axios.get(`${this.baseUrl}/approvals?${params.toString()}`);
-      return response.data.data || {
+      // Use ApiService instead of direct axios call for proper auth
+      const response = await this.apiService.get('/approvals', params);
+      return response.data || {
         pending: [],
         recent: []
       };
@@ -61,13 +65,15 @@ export class ApprovalsApiService {
    */
   async updateApprovalStatus(approvalId: string, status: 'approved' | 'rejected', notes?: string) {
     try {
-      const response = await axios.put(`${this.baseUrl}/approvals?id=${approvalId}`, {
+      // Use ApiService instead of direct axios call for proper auth
+      const response = await this.apiService.put(`/approvals`, {
+        id: approvalId,
         status,
         notes,
         approvedBy: 'Current User' // In a real implementation, this would come from the current user
       });
       
-      return response.data.data;
+      return response.data;
     } catch (error) {
       this.defaultErrorHandler(error);
       throw error;
@@ -89,8 +95,9 @@ export class ApprovalsApiService {
     relatedDataType?: string;
   }) {
     try {
-      const response = await axios.post(`${this.baseUrl}/approvals`, approvalData);
-      return response.data.data;
+      // Use ApiService instead of direct axios call for proper auth
+      const response = await this.apiService.post(`/approvals`, approvalData);
+      return response.data;
     } catch (error) {
       this.defaultErrorHandler(error);
       throw error;
@@ -102,11 +109,26 @@ export class ApprovalsApiService {
    */
   async getApprovalById(approvalId: string) {
     try {
-      const response = await axios.get(`${this.baseUrl}/approvals?id=${approvalId}`);
-      return response.data.data;
+      // Use ApiService instead of direct axios call for proper auth
+      const response = await this.apiService.get(`/approvals`, { id: approvalId });
+      return response.data;
     } catch (error) {
       this.defaultErrorHandler(error);
       throw error;
     }
+  }
+  
+  /**
+   * Approve an item
+   */
+  async approveItem(approvalId: string, notes?: string) {
+    return this.updateApprovalStatus(approvalId, 'approved', notes);
+  }
+  
+  /**
+   * Reject an item
+   */
+  async rejectItem(approvalId: string, notes?: string) {
+    return this.updateApprovalStatus(approvalId, 'rejected', notes);
   }
 }

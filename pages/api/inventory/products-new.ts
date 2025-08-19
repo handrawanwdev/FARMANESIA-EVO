@@ -1,14 +1,12 @@
 /**
  * API Produk Inventori (Versi Baru)
- * Implementasi yang lebih sederhana dan handal
+ * Implementasi yang lebih sederhana dan handal dengan koneksi langsung ke database
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { withApiHandler, success, error } from '@/utils/api-utils';
+import { withApiHandler, success, error, parseQueryParams } from '@/utils/api-utils';
 import logger from '@/lib/logger';
-import DummyDataGenerator from '@/utils/dummy-data-generator';
-
-// Membuat generator data dummy untuk digunakan jika diperlukan
-const dummyGenerator = new DummyDataGenerator('default-tenant');
+import { getProducts as fetchProductsFromDb, ProductFilter } from '@/lib/adapters/product-adapter';
+import { authenticateUser } from '@/middleware/auth';
 
 // Type untuk product data
 interface ProductData {
@@ -32,6 +30,14 @@ interface ProductData {
  */
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
+    // Check authentication for non-development environments
+    if (process.env.NODE_ENV !== 'development') {
+      const session = await authenticateUser(req, res);
+      if (!session) {
+        return error(res, 'Unauthorized', 401);
+      }
+    }
+
     switch (req.method) {
       case 'GET':
         return await getProducts(req, res);
@@ -45,37 +51,47 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 }
 
 /**
- * GET - Mengambil daftar produk
+ * GET - Mengambil daftar produk dari database
  */
 async function getProducts(req: NextApiRequest, res: NextApiResponse) {
+  const requestLog = logger.child({ endpoint: 'products-new', method: 'GET' });
+  requestLog.info('Fetching products from database');
+  
   try {
-    logger.info('Fetching products');
+    // Extract query parameters
+    const { search, category, page, limit, lowStock } = parseQueryParams(req.query);
     
-    // Dalam implementasi sebenarnya, di sini kita akan mengambil data
-    // dari database. Untuk versi perbaikan ini, kita mengembalikan array kosong
-    // agar frontend dapat menampilkan pesan "Tidak Ada Data" yang sudah dibuat
+    // Create filter object for database query
+    const filter: ProductFilter = {};
+    
+    // Apply filters if provided
+    if (search) filter.search = search as string;
+    if (category) filter.category = category as string;
+    if (page) filter.page = parseInt(page as string);
+    if (limit) filter.limit = parseInt(limit as string);
+    if (lowStock === 'true') filter.lowStock = true;
+    
+    // Query database through product adapter
+    const result = await fetchProductsFromDb(filter);
+    
+    requestLog.info(`Successfully fetched ${result.products.length} products`);
     
     return success(res, {
       success: true,
-      data: [] // Mengembalikan array kosong agar tampilan "Tidak Ada Data" muncul
+      data: result.products,
+      meta: {
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        pages: result.pages
+      }
     });
     
-    /* 
-    // Jika ingin menampilkan data dummy, gunakan kode berikut:
-    const dummyProducts = dummyGenerator.generateProducts(20);
-    return success(res, {
-      success: true,
-      data: dummyProducts
-    });
-    */
   } catch (err: any) {
-    logger.error('Error getting products:', err);
+    requestLog.error('Error getting products from database:', err);
     
-    // Mengembalikan array kosong sebagai fallback jika terjadi error
-    return success(res, {
-      success: true,
-      data: []
-    });
+    // Return appropriate error response
+    return error(res, 'Failed to fetch products', 500);
   }
 }
 

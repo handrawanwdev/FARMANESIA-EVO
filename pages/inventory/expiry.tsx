@@ -124,7 +124,8 @@ const ExpiryPage: NextPage = () => {
   // Filter states
   const [filterStatus, setFilterStatus] = useState<string>("all"); // all, expired, critical, warning, good
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [sortBy, setSortBy] = useState<string>("expiry-asc"); // expiry-asc, expiry-desc, name, value-desc
+  const [sortBy, setSortBy] = useState<string>("expiryDate"); // Using API field names
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [filteredItems, setFilteredItems] = useState<ExpiryItem[]>([]);
   
   // Modal states
@@ -140,24 +141,67 @@ const ExpiryPage: NextPage = () => {
   // Pagination state
   const [itemsPerPage, setItemsPerPage] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [totalItems, setTotalItems] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [paginationInfo, setPaginationInfo] = useState<any>(null);
 
-  // Fetch expiry data from API on component mount
+  // Fetch expiry data from API when filters, sorting, or pagination change
   useEffect(() => {
     loadExpiryData();
-  }, []);
+  }, [filterStatus, sortBy, sortDirection, currentPage, itemsPerPage]);
   
-  // Function to load expiry data from API using adapter
+  // Initial load with search debounce
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadExpiryData();
+    }, 500); // 500ms debounce
+    
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+  
+  // Function to load expiry data from API using adapter with filters
   const loadExpiryData = async () => {
     setIsLoading(true);
     
-    // Use the adapter to fetch expiry data
-    const result = await fetchExpiryData();
+    // Map UI sort options to API fields
+    let apiSortBy = sortBy;
+    if (sortBy === "name") {
+      apiSortBy = "productName";
+    } else if (sortBy === "expiry-asc") {
+      apiSortBy = "expiryDate";
+      setSortDirection("asc");
+    } else if (sortBy === "expiry-desc") {
+      apiSortBy = "expiryDate";
+      setSortDirection("desc");
+    } else if (sortBy === "value-desc") {
+      apiSortBy = "value";
+      setSortDirection("desc");
+    }
+    
+    // Use the adapter to fetch expiry data with filtering, sorting, and pagination
+    const result = await fetchExpiryData({
+      status: filterStatus !== "all" ? filterStatus : undefined,
+      search: searchQuery || undefined,
+      sortBy: apiSortBy,
+      sortDirection: sortDirection,
+      page: currentPage,
+      limit: itemsPerPage
+    });
     
     if (result.success) {
       setExpiryData(result.data);
+      setFilteredItems(result.data);
+      
+      // Update pagination information
+      if (result.pagination) {
+        setPaginationInfo(result.pagination);
+        setTotalItems(result.pagination.total);
+        setTotalPages(result.pagination.totalPages);
+      }
     } else {
       // Fallback to mock data
       setExpiryData(mockExpiryData);
+      setFilteredItems(mockExpiryData);
     }
     
     setIsDataFromMock(result.isFromMock);
@@ -273,67 +317,25 @@ const ExpiryPage: NextPage = () => {
     }
   };
 
-  // Filter function
-  const filteredData = useMemo(() => {
-    let filtered = [...expiryData];
+  // Current page data is the data we get from the server directly
+  const currentPageData = expiryData;
 
-    // Filter by status
-    if (filterStatus !== "all") {
-      filtered = filtered.filter(item => item.status === filterStatus);
-    }
-
-    // Filter by search query
-    if (searchQuery.trim() !== "") {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(item => 
-        item.productName.toLowerCase().includes(query) || 
-        item.sku.toLowerCase().includes(query) ||
-        item.batchNumber.toLowerCase().includes(query)
-      );
-    }
-
-    // Sort the data
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case "expiry-asc":
-          return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
-        case "expiry-desc":
-          return new Date(b.expiryDate).getTime() - new Date(a.expiryDate).getTime();
-        case "name":
-          return a.productName.localeCompare(b.productName);
-        case "value-desc":
-          return b.value - a.value;
-        default:
-          return 0;
-      }
-    });
-
-    // Set data for export
-    setFilteredItems(filtered);
-
-    return filtered;
-  }, [expiryData, filterStatus, searchQuery, sortBy]);
-
-  // Calculate pagination
-  const totalItems = filteredData.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-  
-  // Get current page data
-  const currentPageData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return filteredData.slice(startIndex, endIndex);
-  }, [filteredData, currentPage, itemsPerPage]);
-
-  // Handle page change
+  // Handle page change - will trigger useEffect to fetch data
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
   };
 
-  // Handle items per page change
+  // Handle items per page change - will trigger useEffect to fetch data
   const handleItemsPerPageChange = (value: string) => {
     setItemsPerPage(Number(value));
     setCurrentPage(1); // Reset to first page when changing items per page
+  };
+  
+  // Handle sort change - maps UI sorts to API sort parameters
+  const handleSortChange = (value: string) => {
+    setSortBy(value);
+    // Reset to first page when changing sort
+    setCurrentPage(1);
   };
 
   // Handle defecta action
@@ -709,7 +711,7 @@ const ExpiryPage: NextPage = () => {
               
               <div className="space-y-2">
                 <p className="text-sm font-medium text-red-600">Urutkan Berdasarkan</p>
-                <Select value={sortBy} onValueChange={setSortBy}>
+                <Select value={sortBy} onValueChange={handleSortChange}>
                   <SelectTrigger className="border-red-200">
                     <SelectValue placeholder="Urutan" />
                   </SelectTrigger>
@@ -772,7 +774,7 @@ const ExpiryPage: NextPage = () => {
               </div>
               
               <CardDescription className="mt-2">
-                Menampilkan {currentPageData.length} dari {totalItems} produk
+                Menampilkan {currentPageData.length} dari {totalItems} produk {isDataFromMock && "(simulasi)"}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-6">
@@ -847,67 +849,63 @@ const ExpiryPage: NextPage = () => {
                 </Table>
               </div>
             </CardContent>
-            <CardFooter className="flex justify-between px-6 py-4 border-t border-red-100">
+            <CardFooter className="flex justify-between items-center">
               <div className="text-sm text-gray-500">
-                {totalItems > 0 && (
-                  <>Menampilkan {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} item</>
+                {isLoading ? (
+                  <span className="italic">Loading...</span>
+                ) : (
+                  <span>Halaman {currentPage} dari {totalPages}</span>
                 )}
               </div>
               <div className="flex items-center space-x-2">
-                <Button
-                  variant="outline"
-                  className="px-3 h-8 text-sm border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
-                  disabled={currentPage === 1}
-                  onClick={() => handlePageChange(currentPage - 1)}
+                <Button 
+                  variant="outline" 
+                  onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+                  disabled={currentPage === 1 || isLoading}
+                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
                 >
-                  <FaArrowDown className="mr-1 rotate-90 w-3 h-3" />
-                  Sebelumnya
+                  <FaArrowLeft className="h-4 w-4" />
                 </Button>
                 
-                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                  const pageNum = i + 1;
-                  return (
-                    <Button
-                      key={i}
-                      variant={pageNum === currentPage ? "default" : "outline"}
-                      className={`w-8 h-8 p-0 ${
-                        pageNum === currentPage 
-                          ? "bg-red-600 text-white hover:bg-red-700" 
-                          : "border-red-200 text-red-600 hover:bg-red-50"
-                      }`}
-                      onClick={() => handlePageChange(pageNum)}
-                    >
-                      {pageNum}
-                    </Button>
-                  );
+                {[...Array(Math.min(totalPages, 5))].map((_, i) => {
+                  // Show first page, last page, and pages around current page
+                  const page = i + 1;
+                  if (
+                    page === 1 ||
+                    page === totalPages ||
+                    (page >= currentPage - 1 && page <= currentPage + 1)
+                  ) {
+                    return (
+                      <Button
+                        key={page}
+                        variant={currentPage === page ? "default" : "outline"}
+                        onClick={() => handlePageChange(page)}
+                        disabled={isLoading}
+                        className={currentPage === page 
+                          ? "bg-gradient-to-r from-red-600 to-orange-500 text-white" 
+                          : "border-red-200 text-red-600 hover:bg-red-50"}
+                      >
+                        {page}
+                      </Button>
+                    );
+                  } else if (
+                    (page === 2 && currentPage > 3) ||
+                    (page === totalPages - 1 && currentPage < totalPages - 2)
+                  ) {
+                    // Show dots for skipped pages
+                    return <span key={page} className="px-2">...</span>;
+                  } else {
+                    return null;
+                  }
                 })}
                 
-                {totalPages > 5 && (
-                  <span className="text-gray-500 px-1">...</span>
-                )}
-                
-                {totalPages > 5 && (
-                  <Button
-                    variant={totalPages === currentPage ? "default" : "outline"}
-                    className={`w-8 h-8 p-0 ${
-                      totalPages === currentPage 
-                        ? "bg-red-600 text-white hover:bg-red-700" 
-                        : "border-red-200 text-red-600 hover:bg-red-50"
-                    }`}
-                    onClick={() => handlePageChange(totalPages)}
-                  >
-                    {totalPages}
-                  </Button>
-                )}
-                
-                <Button
-                  variant="outline"
-                  className="px-3 h-8 text-sm border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
-                  disabled={currentPage === totalPages || totalPages === 0}
-                  onClick={() => handlePageChange(currentPage + 1)}
+                <Button 
+                  variant="outline" 
+                  onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
+                  disabled={currentPage === totalPages || isLoading || totalPages === 0}
+                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
                 >
-                  Selanjutnya
-                  <FaArrowUp className="ml-1 rotate-90 w-3 h-3" />
+                  <FaArrowRight className="h-4 w-4" />
                 </Button>
               </div>
             </CardFooter>

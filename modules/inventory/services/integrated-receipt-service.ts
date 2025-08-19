@@ -7,6 +7,9 @@ import {
   InventoryAdjustment, 
   PurchaseOrder 
 } from '../types/receipt-types';
+import supplierService, { Supplier } from '../../../services/supplier-service';
+import productService from '../../../services/api/productService';
+import { ProductWithSKU } from '../../../types/inventory';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.farmanesia.id/v1';
 const IS_DEVELOPMENT = process.env.NODE_ENV === 'development';
@@ -292,6 +295,94 @@ const MOCK_GOODS_RECEIPTS: GoodsReceipt[] = [
  * Menghubungkan modul-modul: purchasing, inventory, produk, stok, POS, finance, faktur
  */
 export class IntegratedReceiptService {
+  // Product Integration
+
+  /**
+   * Mencari produk berdasarkan kriteria pencarian
+   */
+  async searchProducts(params: { 
+    search?: string; 
+    category?: string; 
+    page?: number; 
+    limit?: number; 
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }) {
+    try {
+      const result = await productService.searchProducts(params);
+      return {
+        products: result.products,
+        pagination: result.pagination,
+        isFallback: result.isFallback
+      };
+    } catch (error: unknown) {
+      console.error('Error searching products:', error instanceof Error ? error.message : 'Unknown error');
+      throw error;
+    }
+  }
+
+  /**
+   * Mendapatkan produk berdasarkan ID
+   */
+  async getProductById(productId: string): Promise<ProductWithSKU | null> {
+    try {
+      return await productService.getProductById(productId);
+    } catch (error: unknown) {
+      console.error(`Error fetching product ${productId}:`, error instanceof Error ? error.message : 'Unknown error');
+      throw error;
+    }
+  }
+
+  /**
+   * Mendapatkan produk berdasarkan SKU
+   */
+  async getProductBySku(sku: string): Promise<ProductWithSKU | null> {
+    try {
+      return await productService.getProductBySku(sku);
+    } catch (error: unknown) {
+      console.error(`Error fetching product with SKU ${sku}:`, error instanceof Error ? error.message : 'Unknown error');
+      throw error;
+    }
+  }
+  
+  // Supplier Integration
+  
+  /**
+   * Mendapatkan daftar supplier dengan pagination dan search
+   */
+  async getSuppliers(params?: { 
+    page?: number; 
+    limit?: number; 
+    search?: string; 
+    status?: string;
+  }): Promise<{ suppliers: Supplier[], pagination: any, isFallback?: boolean }> {
+    try {
+      // Use supplier service to fetch suppliers
+      const result = await supplierService.getSuppliers(params || {});
+      return {
+        suppliers: result.suppliers,
+        pagination: result.pagination,
+        isFallback: result.isFallback
+      };
+    } catch (error: unknown) {
+      console.error('Error fetching suppliers:', error instanceof Error ? error.message : 'Unknown error');
+      throw error;
+    }
+  }
+  
+  /**
+   * Mendapatkan detail supplier berdasarkan ID
+   */
+  async getSupplierById(supplierId: string): Promise<Supplier> {
+    try {
+      // Use supplier service to fetch supplier detail
+      return await supplierService.getSupplierById(supplierId);
+    } catch (error: unknown) {
+      console.error(`Error fetching supplier ${supplierId}:`, error instanceof Error ? error.message : 'Unknown error');
+      throw error;
+    }
+  }
+  
   // Purchasing Integration
   
   /**

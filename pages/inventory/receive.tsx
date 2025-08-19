@@ -202,6 +202,12 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentView, setCurrentView] = useState<"main" | "integration-status">("main");
   
+  // Supplier states
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [isLoadingSuppliers, setIsLoadingSuppliers] = useState(false);
+  const [supplierLoadError, setSupplierLoadError] = useState<string | null>(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState("");
+  
   // State untuk dokumen yang di-upload
   const [uploadedDocuments, setUploadedDocuments] = useState<UploadedDocument[]>([]);
   
@@ -254,6 +260,60 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
     }));
   }, [receiptItems, receiptForm.taxIncluded, receiptForm.taxRate, receiptForm.discountAmount]);
   
+  // Load suppliers from API
+  const loadSuppliers = async () => {
+    // Don't proceed if receiptService is not available
+    if (!receiptService) {
+      console.warn('Receipt service not available');
+      setSupplierLoadError("Layanan supplier belum siap. Silakan coba lagi.");
+      setIsLoadingSuppliers(false);
+      return;
+    }
+
+    try {
+      setIsLoadingSuppliers(true);
+      setSupplierLoadError(null);
+      
+      // Use integrated receipt service to get suppliers
+      const result = await receiptService.getSuppliers({
+        status: 'active', // Only get active suppliers
+        limit: 100 // Limit to 100 suppliers
+      });
+      
+      console.log('Suppliers loaded:', result.suppliers);
+      
+      if (!result.suppliers || result.suppliers.length === 0) {
+        setSupplierLoadError("Tidak ada supplier yang ditemukan.");
+      }
+      
+      setSuppliers(result.suppliers || []);
+      
+      // Show fallback warning if using mock data
+      if (result.isFallback) {
+        toast({
+          title: "Informasi",
+          description: "Menggunakan data supplier lokal karena server tidak tersedia.",
+          duration: 5000
+        });
+      }
+    } catch (error) {
+      console.error('Error loading suppliers:', error);
+      setSupplierLoadError(
+        error instanceof Error 
+          ? `Gagal memuat supplier: ${error.message}` 
+          : "Terjadi kesalahan saat memuat daftar supplier."
+      );
+      
+      toast({
+        title: "Error",
+        description: "Tidak dapat memuat daftar supplier.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingSuppliers(false);
+    }
+  };
+  
   // Load pending orders on mount
   const loadPendingOrders = async () => {
     // Don't proceed if receiptService is not available
@@ -299,21 +359,59 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   const [poLoadError, setPoLoadError] = useState<string | null>(null);
   const [poValidationErrors, setPoValidationErrors] = useState<{[key: string]: string}>({});
   
+  // Search products from API
+  const [isSearchingProducts, setIsSearchingProducts] = useState(false);
+  const [productSearchError, setProductSearchError] = useState<string | null>(null);
+  
+  const searchProducts = useCallback(async () => {
+    if (!receiptService || !searchQuery || searchQuery.length < 2) {
+      setFilteredProducts([]);
+      setProductSearchError(null);
+      return;
+    }
+
+    try {
+      setIsSearchingProducts(true);
+      setProductSearchError(null);
+      
+      // Use integrated receipt service to search products
+      const result = await receiptService.searchProducts({
+        search: searchQuery,
+        limit: 10,
+        page: 1
+      });
+      
+      setFilteredProducts(result.products || []);
+      
+      // Show fallback warning if using mock data
+      if (result.isFallback) {
+        console.warn('Using fallback mock product data');
+      }
+      
+      if (result.products.length === 0) {
+        setProductSearchError("Tidak ada produk yang ditemukan.");
+      }
+    } catch (error) {
+      console.error('Error searching products:', error);
+      setProductSearchError(
+        error instanceof Error 
+          ? `Gagal mencari produk: ${error.message}` 
+          : "Terjadi kesalahan saat mencari produk."
+      );
+    } finally {
+      setIsSearchingProducts(false);
+    }
+  }, [searchQuery, receiptService]);
+
+  useEffect(() => {
+    searchProducts();
+  }, [searchProducts]);
+
   // Product search effect
   useEffect(() => {
     if (searchQuery.length >= 3) {
-      const filtered = mockProducts.filter(product => 
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (product.sku && product.sku.includes(searchQuery))
-      );
-      
-      setFilteredProducts(filtered.map(product => {
-        // Safely extract price from product.prices array
-        const basePrice = product.prices && product.prices.length > 0 && typeof product.prices[0] === 'object' ? 
-          (product.prices[0].price || 0) : 0;
-          
-        return {
-          id: product.id,
+      // Use searchProducts function to search products from API
+      searchProducts();
           sku: product.sku,
           name: product.name,
           price: basePrice,
@@ -858,10 +956,11 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   // La función validatePurchaseOrder ya está definida arriba
   // La función loadPendingOrders ya está definida arriba
 
-  // Load pending orders when component mounts and when receiptService changes
+  // Load pending orders and suppliers when component mounts and when receiptService changes
   useEffect(() => {
     if (receiptService) {
       loadPendingOrders();
+      loadSuppliers();
     } else {
       console.log('Receipt service not ready, waiting for initialization...');
     }
@@ -1167,14 +1266,56 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
                           {/* Supplier */}
                           <div className="space-y-2">
                             <Label htmlFor="supplierName">Supplier</Label>
-                            <Input 
-                              id="supplierName"
-                              value={supplierName}
-                              onChange={(e) => setSupplierName(e.target.value)}
-                              placeholder="Nama Supplier"
-                              className="flex-1 border-red-200 focus-visible:ring-red-500"
-                              readOnly={!!selectedOrder}
-                            />
+                            <div className="flex gap-2">
+                              <Select 
+                                value={selectedSupplierId}
+                                onValueChange={(value) => {
+                                  setSelectedSupplierId(value);
+                                  const supplier = suppliers.find(s => s.id === value);
+                                  if (supplier) {
+                                    setSupplierName(supplier.name);
+                                    setReceiptForm(prev => ({
+                                      ...prev,
+                                      supplierId: supplier.id
+                                    }));
+                                  }
+                                }}
+                                disabled={!!selectedOrder || isLoadingSuppliers}
+                              >
+                                <SelectTrigger className="border-red-200 focus:ring-red-500">
+                                  <SelectValue placeholder="Pilih Supplier..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {suppliers.length === 0 && (
+                                    <div className="py-2 px-2 text-sm text-gray-500 italic">
+                                      {isLoadingSuppliers ? "Memuat supplier..." : 
+                                       supplierLoadError ? supplierLoadError : "Tidak ada supplier tersedia"}
+                                    </div>
+                                  )}
+                                  {suppliers.map((supplier) => (
+                                    <SelectItem key={supplier.id} value={supplier.id}>
+                                      {supplier.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              
+                              <Button
+                                variant="outline"
+                                className="border-red-200 text-red-600 hover:bg-red-50"
+                                onClick={() => loadSuppliers()}
+                                disabled={isLoadingSuppliers}
+                              >
+                                {isLoadingSuppliers ? (
+                                  <FaSync className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <FaSync className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                            {supplierLoadError && (
+                              <p className="text-sm text-red-500">{supplierLoadError}</p>
+                            )}
                           </div>
                           
                           {/* Payment Status */}

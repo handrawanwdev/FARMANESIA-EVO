@@ -958,7 +958,7 @@ const StocktakePage: NextPage = () => {
       // Siapkan data untuk dikirim ke API
       const stocktakeData = {
         date: stocktakeDate,
-        location: selectedLocation === 'all' ? 'Semua Lokasi' : locations[selectedLocation],
+        location: selectedLocation === 'all' ? 'Semua Lokasi' : (locations[selectedLocation] || selectedLocation),
         stocktakeBy: stocktakeBy,
         approvedBy: approvedBy || null,
         notes: stocktakeNotes,
@@ -1475,9 +1475,9 @@ const StocktakePage: NextPage = () => {
                       <SelectContent>
                         <SelectGroup>
                           <SelectLabel>Lokasi</SelectLabel>
-                          {locations.map(location => (
-                            <SelectItem key={location.id} value={location.id}>
-                              {location.name}
+                          {Object.entries(locations).map(([id, name]) => (
+                            <SelectItem key={id} value={id}>
+                              {name}
                             </SelectItem>
                           ))}
                         </SelectGroup>

@@ -2,7 +2,7 @@
  * Inventory Stock Adapter for Sequelize
  * 
  * Provides operations for inventory stock management with robust error handling
- * and fallback to mock data when database operations fail
+ * for production database integration
  */
 
 import { Op, WhereOptions, Model, ModelStatic } from 'sequelize';
@@ -18,8 +18,8 @@ const { Product, ProductCategory, Supplier, ShelfPosition, StockMovement } = seq
   StockMovement: ModelStatic<Model<any, any>>;
 };
 
-// Default error timeout
-const DB_TIMEOUT = 5000;
+// Default error timeout - increased for production environment
+const DB_TIMEOUT = 10000;
 
 // Interface for stock item
 export interface StockItem {
@@ -60,99 +60,8 @@ export interface StockSearchResult {
   page: number;
   limit: number;
   totalPages: number;
-  isMock: boolean;
 }
 
-// Mock stock data for fallback
-const mockStockItems: StockItem[] = [
-  {
-    id: 'p001',
-    name: 'Paracetamol 500mg',
-    category: 'Analgesik & Antipiretik',
-    currentStock: 45,
-    location: 'Rak A3-02',
-    expiryDate: '2026-05-20',
-    boxQuantity: 3,
-    minStockLevel: 10,
-    reorderPoint: 15,
-    isLowStock: false,
-    isOutOfStock: false,
-    isNearExpiry: false
-  },
-  {
-    id: 'p002',
-    name: 'Pseudoephedrine HCl',
-    category: 'Dekongestan',
-    currentStock: 8,
-    location: 'Rak B2-04',
-    expiryDate: '2025-12-15',
-    boxQuantity: 1,
-    minStockLevel: 10,
-    reorderPoint: 15,
-    isLowStock: true,
-    isOutOfStock: false,
-    isNearExpiry: false,
-    alternativeLocations: ['Gudang Utama C2-08']
-  },
-  {
-    id: 'p003',
-    name: 'Cetirizine 10mg',
-    category: 'Antihistamin',
-    currentStock: 30,
-    location: 'Rak A5-01',
-    expiryDate: '2026-08-10',
-    boxQuantity: 2,
-    minStockLevel: 15,
-    reorderPoint: 20,
-    isLowStock: false,
-    isOutOfStock: false,
-    isNearExpiry: false
-  },
-  {
-    id: 'p004',
-    name: 'Loratadine 10mg',
-    category: 'Antihistamin',
-    currentStock: 25,
-    location: 'Rak A5-03',
-    expiryDate: '2026-04-30',
-    boxQuantity: 2,
-    minStockLevel: 15,
-    reorderPoint: 20,
-    isLowStock: false,
-    isOutOfStock: false,
-    isNearExpiry: false
-  },
-  {
-    id: 'p005',
-    name: 'Ibuprofen 400mg',
-    category: 'NSAID',
-    currentStock: 0,
-    location: 'Rak A4-02',
-    expiryDate: '2026-02-28',
-    boxQuantity: 0,
-    minStockLevel: 15,
-    reorderPoint: 20,
-    isLowStock: false,
-    isOutOfStock: true,
-    isNearExpiry: false,
-    alternativeLocations: []
-  },
-  {
-    id: 'p006',
-    name: 'Ambroxol Sirup',
-    category: 'Ekspektoran',
-    currentStock: 12,
-    location: 'Rak B4-03',
-    expiryDate: '2025-08-15',
-    boxQuantity: 1,
-    minStockLevel: 10,
-    reorderPoint: 15,
-    isLowStock: false,
-    isOutOfStock: false,
-    isNearExpiry: true,
-    alternativeLocations: []
-  }
-];
 
 /**
  * Helper function to create a timeout promise
@@ -207,17 +116,19 @@ export const searchStockItems = async (filter: StockFilter = {}): Promise<StockS
       where.tenantId = filter.tenantId;
     }
     
-    // Add search filter
+    // Add search condition if search term is provided
     if (filter.search) {
-      const searchConditions: any[] = [
-        { name: { [Op.iLike]: `%${filter.search}%` } }
-      ];
+      const searchConditions = [];
+      
+      // Search by name (primary search field)
+      searchConditions.push({ name: { [Op.iLike]: `%${filter.search}%` } });
       
       // Add more search conditions
       searchConditions.push({ sku: { [Op.iLike]: `%${filter.search}%` } });
       searchConditions.push({ id: { [Op.iLike]: `%${filter.search}%` } });
       
-      where[Op.or] = searchConditions;
+      // Use a standard approach for Sequelize operators
+      (where as any)[Op.or] = searchConditions;
     }
     
     // Add category filter
@@ -232,7 +143,7 @@ export const searchStockItems = async (filter: StockFilter = {}): Promise<StockS
     
     // Add out of stock filter
     if (filter.outOfStock) {
-      where.stock = { [Op.lte]: 0 };
+      where.stock = { [Op.eq]: 0 };
     }
     
     // Add location filter
@@ -309,8 +220,7 @@ export const searchStockItems = async (filter: StockFilter = {}): Promise<StockS
         total: result.count,
         page,
         limit,
-        totalPages: Math.ceil(result.count / limit),
-        isMock: false
+        totalPages: Math.ceil(result.count / limit)
       };
     } catch (queryError) {
       logger.error('Database query for stock items failed:', { ...logContext, error: String(queryError) });
@@ -318,78 +228,14 @@ export const searchStockItems = async (filter: StockFilter = {}): Promise<StockS
     }
   } catch (error) {
     logger.error('Error getting stock items from database:', { ...logContext, error: String(error) });
-    
-    // Fallback to mock data
-    let filteredItems = [...mockStockItems];
-    
-    // Apply filters to mock data
-    if (filter.search) {
-      const searchLower = filter.search.toLowerCase();
-      filteredItems = filteredItems.filter(item => 
-        item.name.toLowerCase().includes(searchLower) || 
-        item.category.toLowerCase().includes(searchLower) ||
-        item.id.toLowerCase().includes(searchLower)
-      );
-    }
-    
-    if (filter.category) {
-      filteredItems = filteredItems.filter(item => 
-        item.category.toLowerCase() === filter.category?.toLowerCase()
-      );
-    }
-    
-    if (filter.lowStock) {
-      filteredItems = filteredItems.filter(item => item.isLowStock);
-    }
-    
-    if (filter.outOfStock) {
-      filteredItems = filteredItems.filter(item => item.isOutOfStock);
-    }
-    
-    if (filter.nearExpiry) {
-      filteredItems = filteredItems.filter(item => item.isNearExpiry);
-    }
-    
-    if (filter.location) {
-      filteredItems = filteredItems.filter(item => 
-        item.location.toLowerCase().includes(filter.location!.toLowerCase())
-      );
-    }
-    
-    // Apply sorting
-    if (filter.sortBy) {
-      const sortKey = filter.sortBy as keyof typeof filteredItems[0];
-      const sortOrder = filter.sortOrder === 'DESC' ? -1 : 1;
-      
-      filteredItems.sort((a, b) => {
-        if (a[sortKey] < b[sortKey]) return -1 * sortOrder;
-        if (a[sortKey] > b[sortKey]) return 1 * sortOrder;
-        return 0;
-      });
-    }
-    
-    // Apply pagination
-    const page = filter.page || 1;
-    const limit = filter.limit || 20;
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    const paginatedItems = filteredItems.slice(startIndex, endIndex);
-    
-    return {
-      items: paginatedItems,
-      total: filteredItems.length,
-      page,
-      limit,
-      totalPages: Math.ceil(filteredItems.length / limit),
-      isMock: true
-    };
+    throw error;
   }
 };
 
 /**
  * Get a single stock item by ID
  */
-export const getStockItemById = async (id: string, tenantId?: string): Promise<{ item: StockItem | null; isMock: boolean }> => {
+export const getStockItemById = async (id: string, tenantId?: string): Promise<{ item: StockItem | null }> => {
   const logContext = { 
     module: 'inventory-stock-adapter', 
     method: 'getStockItemById',
@@ -425,12 +271,7 @@ export const getStockItemById = async (id: string, tenantId?: string): Promise<{
     ]) as Model<any, any> | null;
     
     if (!product) {
-      // Try fallback to mock data
-      const mockItem = mockStockItems.find(item => item.id === id);
-      return { 
-        item: mockItem || null,
-        isMock: !!mockItem
-      };
+      return { item: null };
     }
     
     const plainProduct = product.get({ plain: true });
@@ -453,19 +294,11 @@ export const getStockItemById = async (id: string, tenantId?: string): Promise<{
     };
     
     return { 
-      item: stockItem,
-      isMock: false
+      item: stockItem
     };
   } catch (error) {
     logger.error('Error getting stock item by ID:', { ...logContext, error: String(error) });
-    
-    // Fallback to mock data
-    const mockItem = mockStockItems.find(item => item.id === id);
-    
-    return {
-      item: mockItem || null,
-      isMock: !!mockItem
-    };
+    throw error;
   }
 };
 
@@ -477,7 +310,7 @@ export const updateStockQuantity = async (
   quantity: number, 
   reason: string,
   tenantId?: string
-): Promise<{ success: boolean; currentStock: number; isMock: boolean }> => {
+): Promise<{ success: boolean; currentStock: number }> => {
   const logContext = { 
     module: 'inventory-stock-adapter', 
     method: 'updateStockQuantity',
@@ -508,7 +341,7 @@ export const updateStockQuantity = async (
       
       if (!product) {
         await transaction.rollback();
-        return { success: false, currentStock: 0, isMock: false };
+        return { success: false, currentStock: 0 };
       }
       
       const plainProduct = product.get({ plain: true });
@@ -538,8 +371,7 @@ export const updateStockQuantity = async (
       
       return {
         success: true,
-        currentStock: newStock,
-        isMock: false
+        currentStock: newStock
       };
     } catch (error) {
       // Rollback transaction
@@ -548,30 +380,14 @@ export const updateStockQuantity = async (
     }
   } catch (error) {
     logger.error('Error updating stock quantity:', { ...logContext, error: String(error) });
-    
-    // Fallback with mock behavior
-    const mockItem = mockStockItems.find(item => item.id === id);
-    if (mockItem) {
-      mockItem.currentStock += quantity;
-      return {
-        success: true,
-        currentStock: mockItem.currentStock,
-        isMock: true
-      };
-    }
-    
-    return {
-      success: false,
-      currentStock: 0,
-      isMock: true
-    };
+    throw error;
   }
 };
 
 /**
  * Get low stock items
  */
-export const getLowStockItems = async (tenantId?: string): Promise<{ items: StockItem[]; isMock: boolean }> => {
+export const getLowStockItems = async (tenantId?: string): Promise<{ items: StockItem[] }> => {
   const logContext = { 
     module: 'inventory-stock-adapter', 
     method: 'getLowStockItems',
@@ -585,19 +401,11 @@ export const getLowStockItems = async (tenantId?: string): Promise<{ items: Stoc
     });
     
     return {
-      items: result.items,
-      isMock: result.isMock
+      items: result.items
     };
   } catch (error) {
     logger.error('Error getting low stock items:', { ...logContext, error: String(error) });
-    
-    // Fallback to mock data
-    const lowStockItems = mockStockItems.filter(item => item.isLowStock);
-    
-    return {
-      items: lowStockItems,
-      isMock: true
-    };
+    throw error;
   }
 };
 

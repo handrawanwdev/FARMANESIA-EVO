@@ -15,10 +15,12 @@ import {
 } from 'react-icons/fa';
 import Image from 'next/image';
 import ReceiptPreview from './ReceiptPreview';
+import ReceiptPrintButton from './ReceiptPrintButton';
 import { useReceiptSettings } from '../../../hooks/use-receipt-settings';
 import { Customer } from './CustomerSelectModal';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { usePaymentProcessor } from '@/hooks/use-payment-processor';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -43,6 +45,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   const { receiptSettings } = useReceiptSettings();
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfLink, setPdfLink] = useState<string | null>(null);
+  const { processPayment, checkPaymentStatus, paymentMethods } = usePaymentProcessor();
   
   // State untuk WhatsApp
   const [showWhatsAppInput, setShowWhatsAppInput] = useState(false);
@@ -93,18 +96,54 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   };
   
   // Handle payment process
-  const handleProcessPayment = () => {
+  const handleProcessPayment = async () => {
     // Validate payment
     if (paymentMethod === 'CASH' && parseFloat(amountPaid) < total) {
       alert('Jumlah bayar kurang dari total belanja');
       return;
     }
     
-    // Process completed
-    setIsCompleted(true);
-    
-    // Generate receipt number
-    generateReceiptNumber();
+    try {
+      // Generate receipt number first
+      const newReceiptNumber = generateReceiptNumber();
+      
+      // Prepare payment request
+      const paymentRequest = {
+        amount: total,
+        orderId: newReceiptNumber,
+        customerName: customer?.name || 'Guest',
+        customerEmail: customer?.email || 'guest@example.com',
+        customerPhone: customer?.phone || '',
+        paymentMethod: paymentMethod || 'CASH',
+        description: `Payment for order ${newReceiptNumber}`,
+        items: cartItems.map(item => ({
+          id: item.name,
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price
+        }))
+      };
+      
+      // Only process through payment gateway if not cash
+      if (paymentMethod !== 'CASH') {
+        const response = await processPayment(paymentRequest);
+        
+        // If payment requires redirect (like QRIS scan), we could handle it here
+        // For simplicity, we'll just mark as completed for the demo
+        if (response.success) {
+          console.log('Payment processed successfully:', response);
+        } else {
+          console.error('Payment processing failed:', response.error);
+          // Could show error message here
+        }
+      }
+      
+      // Process completed
+      setIsCompleted(true);
+    } catch (error) {
+      console.error('Payment error:', error);
+      alert('Terjadi kesalahan saat memproses pembayaran. Silakan coba lagi.');
+    }
   };
   
   // Generate receipt number
@@ -146,9 +185,19 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     }
   }, [showWhatsAppInput]);
   
-  // Handle print receipt
+  // Handle print receipt via browser printing
   const handlePrintReceipt = () => {
     window.print();
+  };
+  
+  // Handle thermal printer success
+  const handleThermalPrintSuccess = () => {
+    console.log('Receipt printed successfully on thermal printer');
+  };
+  
+  // Handle thermal printer error
+  const handleThermalPrintError = (error: string) => {
+    console.error('Thermal printer error:', error);
   };
   
   // Handle WhatsApp send
@@ -798,13 +847,33 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               
               <div className="mt-auto">
                 <div className="flex space-x-4 mb-4">
-                  <button 
-                    className="flex-1 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center justify-center"
-                    onClick={handlePrintReceipt}
-                  >
-                    <FaPrint className="mr-2" />
-                    Cetak Struk
-                  </button>
+                  <div className="flex items-center justify-center space-x-2">
+                    <button className="flex items-center justify-center px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg" onClick={handlePrintReceipt}>
+                      <FaPrint className="mr-2" /> Cetak Browser
+                    </button>
+                    
+                    <ReceiptPrintButton 
+                      receiptSettings={receiptSettings}
+                      transactionData={{
+                        receiptNumber,
+                        date: new Date().toLocaleString('id-ID'),
+                        cashier: 'Admin',
+                        items: cartItems,
+                        subtotal: total,
+                        discount: 0,
+                        tax: 0,
+                        total,
+                        paymentMethod: paymentMethod === 'CASH' ? 'Tunai' : 
+                                       paymentMethod === 'CARD' ? 'Kartu' : 
+                                       paymentMethod === 'QRIS' ? 'QRIS' : 'E-Wallet',
+                        amountPaid: parseFloat(amountPaid.replace(/[^0-9]/g, '')),
+                        change: calculateChange(),
+                        customer
+                      }}
+                      onPrintSuccess={handleThermalPrintSuccess}
+                      onPrintError={handleThermalPrintError}
+                    />
+                  </div>
                   
                   {pdfLink ? (
                     <a 

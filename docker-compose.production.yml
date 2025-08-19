@@ -1,0 +1,297 @@
+version: '3.8'
+
+services:
+  # API Gateway service
+  api-gateway:
+    build:
+      context: ./server/api-gateway
+      dockerfile: Dockerfile.production
+    image: farmanesia/api-gateway:1.0
+    container_name: farmanesia-api-gateway
+    restart: always
+    ports:
+      - "3001:3000"
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=farmanesia_db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Auth service
+  auth-service:
+    build:
+      context: ./server/auth
+      dockerfile: Dockerfile.production
+    image: farmanesia/auth-service:1.0
+    container_name: farmanesia-auth-service
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=farmanesia_db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRY=24h
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Inventory service
+  inventory-service:
+    build:
+      context: ./server/inventory
+      dockerfile: Dockerfile.production
+    image: farmanesia/inventory-service:1.0
+    container_name: farmanesia-inventory-service
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=farmanesia_db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # POS service
+  pos-service:
+    build:
+      context: ./server/pos
+      dockerfile: Dockerfile.production
+    image: farmanesia/pos-service:1.0
+    container_name: farmanesia-pos-service
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=farmanesia_db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Finance service
+  finance-service:
+    build:
+      context: ./server/finance
+      dockerfile: Dockerfile.production
+    image: farmanesia/finance-service:1.0
+    container_name: farmanesia-finance-service
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=farmanesia_db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Clinic service
+  clinic-service:
+    build:
+      context: ./server/clinic
+      dockerfile: Dockerfile.production
+    image: farmanesia/clinic-service:1.0
+    container_name: farmanesia-clinic-service
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=farmanesia_db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:14-alpine
+    container_name: farmanesia-postgres
+    restart: always
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=farmanesia_db
+    ports:
+      - "5432:5432"
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d farmanesia_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for caching
+  redis:
+    image: redis:6-alpine
+    container_name: farmanesia-redis
+    restart: always
+    volumes:
+      - redis-data:/data
+    networks:
+      - farmanesia-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Nginx reverse proxy
+  nginx:
+    image: nginx:alpine
+    container_name: farmanesia-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/certs:/etc/nginx/certs
+      - ./nginx/html:/usr/share/nginx/html
+      - certbot-data:/etc/letsencrypt
+    depends_on:
+      - api-gateway
+    networks:
+      - farmanesia-net
+
+  # Certbot for SSL
+  certbot:
+    image: certbot/certbot
+    container_name: farmanesia-certbot
+    volumes:
+      - certbot-data:/etc/letsencrypt
+      - ./nginx/html:/var/www/html
+    depends_on:
+      - nginx
+    command: certonly --webroot -w /var/www/html -d server1.farmanesia.id --email admin@farmanesia.id --agree-tos --non-interactive
+
+  # Logs management with ELK stack
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.14.0
+    container_name: farmanesia-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - farmanesia-net
+    restart: always
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:7.14.0
+    container_name: farmanesia-logstash
+    volumes:
+      - ./logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+    networks:
+      - farmanesia-net
+    depends_on:
+      - elasticsearch
+    restart: always
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:7.14.0
+    container_name: farmanesia-kibana
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    networks:
+      - farmanesia-net
+    depends_on:
+      - elasticsearch
+    restart: always
+
+  # Database backup service
+  backup:
+    image: postgres:14-alpine
+    container_name: farmanesia-backup
+    volumes:
+      - ./backup:/backup
+      - ./scripts/backup.sh:/backup.sh
+    environment:
+      - PGHOST=postgres
+      - PGUSER=${DB_USER}
+      - PGPASSWORD=${DB_PASSWORD}
+      - PGDATABASE=farmanesia_db
+      - BACKUP_KEEP_DAYS=7
+      - BACKUP_PREFIX=farmanesia-db
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    networks:
+      - farmanesia-net
+    restart: always
+
+volumes:
+  postgres-data:
+  redis-data:
+  elasticsearch-data:
+  certbot-data:
+
+networks:
+  farmanesia-net:
+    driver: bridge
