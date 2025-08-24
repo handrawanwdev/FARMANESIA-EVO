@@ -186,8 +186,7 @@ export const getProducts = async (filter: ProductFilter = {}): Promise<ProductRe
     logger.error('Error getting products from database:', { ...logContext, error: String(error) });
     throw error;
   }
-  }
-};
+}
 
 /**
  * Get a single product by ID
