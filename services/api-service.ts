@@ -460,8 +460,8 @@ export class ApiService {
             document.body.removeChild(notification);
           }
         }, 500);
-      }, 5000);
-    }
+      }
+    }, 5000);
   }
 
   /**
