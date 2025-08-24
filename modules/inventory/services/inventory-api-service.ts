@@ -260,4 +260,24 @@ export class InventoryApiService {
       };
     }
   }
+
+  /**
+   * Fetches product categories
+   */
+  async getCategories() {
+    try {
+      const response = await this.apiService.get<{ categories: any[] }>('/inventory/categories');
+      return response.categories;
+    } catch (error) {
+      this.defaultErrorHandler(error);
+      // Return fallback categories in case of error
+      return [
+        { id: 'cat1', name: 'Obat Resep', color: '#ef4444' },
+        { id: 'cat2', name: 'Non-Resep', color: '#f97316' },
+        { id: 'cat3', name: 'Alat Kesehatan', color: '#d97706' },
+        { id: 'cat4', name: 'Vitamin & Suplemen', color: '#a855f7' },
+        { id: 'cat5', name: 'Perawatan Tubuh', color: '#14b8a6' }
+      ];
+    }
+  }
 }
