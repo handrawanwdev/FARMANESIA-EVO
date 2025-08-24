@@ -1,12 +1,5 @@
 import axios from 'axios';
-import { useToast } from '@/components/ui/use-toast';
-
-// Temporary solution for toast outside of component
-const showToast = (props: any) => {
-  // In a component the toast would be called directly
-  console.log('Toast:', props);
-  // This will at least log the toast messages to console when not in a component
-};
+import { showToast } from './toast-utils';
 
 // Definisi tipe untuk statistik penjualan produk
 export interface ProductSalesStatistics {

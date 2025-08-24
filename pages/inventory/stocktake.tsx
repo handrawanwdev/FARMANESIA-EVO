@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import { NextPage } from 'next';
+import axios from 'axios';
 import InventoryLayout from '@/components/layouts/inventory-layout';
-import { FaClipboardCheck, FaTrash, FaHistory, FaArrowRight, FaSearch, FaFilePdf, FaPrint, FaEye, FaEllipsisV, FaExchangeAlt, FaChevronLeft, FaChevronRight, FaArrowLeft, FaClipboardList, FaSyncAlt, FaMoneyBillWave, FaChartPie } from 'react-icons/fa';
+import { FaClipboardCheck, FaTrash, FaHistory, FaArrowRight, FaSearch, FaFilePdf, FaPrint, FaEye, FaEllipsisV, FaExchangeAlt, FaChevronLeft, FaChevronRight, FaArrowLeft, FaClipboardList, FaSyncAlt, FaMoneyBillWave, FaChartPie, FaCheckCircle } from 'react-icons/fa';
 import { useReactToPrint } from 'react-to-print';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -349,7 +350,7 @@ const productsByShelf = {
 };
 
 // Data dummy untuk riwayat stock opname
-const stocktakeHistoryData: StocktakeHistory[] = [
+const mockStocktakeHistoryData: StocktakeHistory[] = [
   {
     id: 'SO-2025-001',
     date: new Date('2025-03-25'),
@@ -479,6 +480,7 @@ const StocktakePage: NextPage = () => {
   const [shelvesApiMessage, setShelvesApiMessage] = useState<string | null>(null);
   const [productsApiMessage, setProductsApiMessage] = useState<string | null>(null);
   const [historyApiMessage, setHistoryApiMessage] = useState<string | null>(null);
+  const [stocktakeHistoryData, setStocktakeHistoryData] = useState<StocktakeHistory[]>(mockStocktakeHistoryData);
 
   // State untuk dialog & fitur lihat dan cetak riwayat
   const [showHistoryDetailDialog, setShowHistoryDetailDialog] = useState(false);
@@ -746,18 +748,41 @@ const StocktakePage: NextPage = () => {
       });
       
       clearTimeout(timeoutId);
-      console.log('Response API riwayat:', response.data);
+      console.log('Response API riwayat:', response?.data);
       
-      if (response.data.success) {
+      if (response?.data?.success && Array.isArray(response?.data?.data)) {
         console.log('Data riwayat berhasil diambil:', response.data.data);
-        setStocktakeHistoryData(response.data.data);
+        
+        // Ensure all dates are properly converted to Date objects
+        const formattedData = response.data.data.map((item: any) => {
+          if (!item) return null; // Skip null items
+          
+          // Process nested items array if it exists
+          const processedItems = item.items && Array.isArray(item.items) 
+            ? item.items
+              .filter((nestedItem: any) => nestedItem != null) // Filter out null/undefined items
+              .map((nestedItem: any) => ({
+                ...nestedItem,
+                expiryDate: nestedItem.expiryDate ? new Date(nestedItem.expiryDate) : null
+              })) 
+            : undefined;
+          
+          return {
+            ...item,
+            date: item.date ? new Date(item.date) : new Date(), // Default to current date if missing
+            lastUpdatedAt: item.lastUpdatedAt ? new Date(item.lastUpdatedAt) : null,
+            items: processedItems
+          };
+        }).filter(item => item !== null); // Filter out any null results
+        
+        setStocktakeHistoryData(formattedData);
         setIsHistoryFromMock(response.data.isFromMock || false);
         setHistoryApiMessage(response.data.message || null);
       } else {
-        console.warn('API response success=false:', response.data);
-        // Tetap gunakan data mock jika API tidak sukses
+        console.warn('API response invalid structure:', response?.data);
+        // Don't change existing data if API response is invalid
         setIsHistoryFromMock(true);
-        setHistoryApiMessage('Respons API tidak sukses, menggunakan data sementara');
+        setHistoryApiMessage('Respons API tidak valid, menggunakan data sementara');
       }
     } catch (error) {
       console.error('Error fetching history data:', error);
@@ -1031,7 +1056,6 @@ const StocktakePage: NextPage = () => {
   const filteredItems = showOnlyVariance 
     ? stocktakeItems.filter(item => item.hasVariance) 
     : stocktakeItems;
-  
 
   // Fungsi untuk update status stock opname melalui API
   const updateStocktakeStatus = useCallback(async () => {
@@ -1039,12 +1063,11 @@ const StocktakePage: NextPage = () => {
       toast({
         title: "Error",
         description: "Item stock opname tidak ditemukan",
-        variant: "destructive"
+        variant: "destructive",
       });
       return;
     }
     
-    // Dapatkan status terpilih dari dropdown
     const statusElement = document.getElementById('update-status') as HTMLSelectElement;
     const newStatus = statusElement ? statusElement.value : null;
     
@@ -1179,13 +1202,13 @@ const StocktakePage: NextPage = () => {
               </div>
               <StockOpnamePaper
                 ref={stocktakePaperRef}
-                stocktakeId={selectedHistoryItem.id}
-                stocktakeDate={selectedHistoryItem.date}
-                stocktakeBy={selectedHistoryItem.stocktakeBy}
-                approvedBy={selectedHistoryItem.approvedBy || '-'}
-                location={selectedHistoryItem.location}
-                items={selectedHistoryItem.items || []}
-                notes={selectedHistoryItem.notes || ''}
+                stocktakeId={selectedHistoryItem?.id || ''}
+                stocktakeDate={selectedHistoryItem?.date instanceof Date ? selectedHistoryItem.date : new Date()}
+                stocktakeBy={selectedHistoryItem?.stocktakeBy || ''}
+                approvedBy={selectedHistoryItem?.approvedBy || '-'}
+                location={selectedHistoryItem?.location || ''}
+                items={selectedHistoryItem?.items || []}
+                notes={selectedHistoryItem?.notes || ''}
                 pharmacyName={pharmacyName}
               />
             </>
@@ -1211,21 +1234,21 @@ const StocktakePage: NextPage = () => {
                     <div className="grid grid-cols-2 gap-1 mt-2">
                       <div className="text-sm text-gray-500">Tanggal:</div>
                       <div className="text-sm font-medium">
-                        {selectedHistoryItem.date.toLocaleDateString('id-ID', {
+                        {selectedHistoryItem?.date instanceof Date ? selectedHistoryItem.date.toLocaleDateString('id-ID', {
                           day: '2-digit',
                           month: 'long',
                           year: 'numeric'
-                        })}
+                        }) : '-'}
                       </div>
                       
                       <div className="text-sm text-gray-500">Lokasi:</div>
-                      <div className="text-sm font-medium">{selectedHistoryItem.location}</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem?.location || '-'}</div>
                       
                       <div className="text-sm text-gray-500">Dilakukan Oleh:</div>
-                      <div className="text-sm font-medium">{selectedHistoryItem.stocktakeBy}</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem?.stocktakeBy || '-'}</div>
                       
                       <div className="text-sm text-gray-500">Disetujui Oleh:</div>
-                      <div className="text-sm font-medium">{selectedHistoryItem.approvedBy || '-'}</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem?.approvedBy || '-'}</div>
                     </div>
                   </div>
                 </div>
@@ -1235,33 +1258,33 @@ const StocktakePage: NextPage = () => {
                     <p className="text-sm text-orange-800 font-medium">Statistik</p>
                     <div className="grid grid-cols-2 gap-1 mt-2">
                       <div className="text-sm text-gray-500">Total Item:</div>
-                      <div className="text-sm font-medium">{selectedHistoryItem.totalItems} produk</div>
+                      <div className="text-sm font-medium">{selectedHistoryItem?.totalItems || 0} produk</div>
                       
                       <div className="text-sm text-gray-500">Item dengan Selisih:</div>
-                      <div className="text-sm font-medium text-red-600">{selectedHistoryItem.itemsWithVariance} produk</div>
+                      <div className="text-sm font-medium text-red-600">{selectedHistoryItem?.itemsWithVariance || 0} produk</div>
                       
                       <div className="text-sm text-gray-500">Status:</div>
                       <div>
                         <Badge 
                           className={
-                            selectedHistoryItem.status === 'completed' 
+                            selectedHistoryItem?.status === 'completed' 
                               ? 'bg-green-100 text-green-800 border-green-200' 
-                              : selectedHistoryItem.status === 'investigation'
+                              : selectedHistoryItem?.status === 'investigation'
                               ? 'bg-purple-100 text-purple-800 border-purple-200'
-                              : selectedHistoryItem.status === 'pending'
+                              : selectedHistoryItem?.status === 'pending'
                               ? 'bg-amber-100 text-amber-800 border-amber-200'
                               : 'bg-red-100 text-red-800 border-red-200'
                           }
                         >
-                          {selectedHistoryItem.status === 'completed' ? 'Selesai' : 
-                           selectedHistoryItem.status === 'investigation' ? 'Sedang Investigasi' :
-                           selectedHistoryItem.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}
+                          {selectedHistoryItem?.status === 'completed' ? 'Selesai' : 
+                           selectedHistoryItem?.status === 'investigation' ? 'Sedang Investigasi' :
+                           selectedHistoryItem?.status === 'pending' ? 'Menunggu' : 'Dibatalkan'}
                         </Badge>
                       </div>
                       
                       <div className="text-sm text-gray-500">Terakhir Diupdate:</div>
                       <div className="text-sm font-medium">
-                        {selectedHistoryItem.lastUpdatedBy && selectedHistoryItem.lastUpdatedAt ? 
+                        {selectedHistoryItem?.lastUpdatedBy && selectedHistoryItem?.lastUpdatedAt instanceof Date ? 
                           `${selectedHistoryItem.lastUpdatedBy}, ${selectedHistoryItem.lastUpdatedAt.toLocaleDateString('id-ID')}` : '-'}
                       </div>
                     </div>
@@ -1269,7 +1292,7 @@ const StocktakePage: NextPage = () => {
                 </div>
               </div>
               
-              {selectedHistoryItem.notes && (
+              {selectedHistoryItem?.notes && (
                 <div className="mb-6">
                   <h3 className="text-sm font-medium mb-2 text-gray-700">Catatan:</h3>
                   <div className="p-3 border border-orange-200 rounded-md bg-orange-50/50 text-sm">
@@ -1691,7 +1714,7 @@ const StocktakePage: NextPage = () => {
                                 <Input 
                                   type="date"
                                   placeholder="Kadaluarsa"
-                                  value={item.expiryDate ? new Date(item.expiryDate).toISOString().split('T')[0] : ''}
+                                  value={item.expiryDate instanceof Date ? item.expiryDate.toISOString().split('T')[0] : ''}
                                   onChange={(e) => {
                                     setStocktakeItems(prev => prev.map(i => 
                                       i.id === item.id ? { ...i, expiryDate: e.target.value ? new Date(e.target.value) : null } : i
@@ -1701,7 +1724,7 @@ const StocktakePage: NextPage = () => {
                                 />
                               ) : (
                                 <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
-                                  {item.expiryDate ? item.expiryDate.toLocaleDateString('id-ID', {
+                                  {item.expiryDate instanceof Date ? item.expiryDate.toLocaleDateString('id-ID', {
                                     day: '2-digit',
                                     month: '2-digit',
                                     year: 'numeric'

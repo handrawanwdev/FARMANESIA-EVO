@@ -43,13 +43,13 @@ const testEndpoint = async (
       responseTime,
       timestamp: new Date()
     };
-  } catch (error) {
+  } catch (error: any) {
     return {
       success: false,
       module,
       endpoint,
       responseTime: Date.now() - startTime,
-      error: error.message || 'Unknown error',
+      error: error?.message || 'Unknown error',
       timestamp: new Date()
     };
   }
@@ -62,7 +62,7 @@ const testEndpoint = async (
 export const testPOStoPurchasingFlow = async (): Promise<boolean> => {
   try {
     // 1. Dapatkan produk terlaris dari POS
-    const posResponse = await axios.get('/api/pos/analytics/top-selling?limit=5');
+    const posResponse = await axios.get('/api/pos/analytics/top-selling-products?limit=5');
     const topSellingProducts: ProductSalesStatistics[] = posResponse.data;
     
     if (!topSellingProducts || !Array.isArray(topSellingProducts) || topSellingProducts.length === 0) {
@@ -72,11 +72,11 @@ export const testPOStoPurchasingFlow = async (): Promise<boolean> => {
     
     // 2. Gunakan data untuk rekomendasi pembelian
     const productIds = topSellingProducts.map(product => product.productId);
-    const purchasingResponse = await axios.post('/api/purchasing/recommendations', { productIds });
+    const purchasingResponse = await axios.post('/api/purchasing/orders/optimize', { productIds });
     
     // 3. Verifikasi respon
     return purchasingResponse.status === 200 && Array.isArray(purchasingResponse.data);
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error dalam testing alur POS -> Purchasing:', error);
     return false;
   }
@@ -100,17 +100,19 @@ export const testInventoryToPurchasingFlow = async (): Promise<boolean> => {
     // 2. Coba buat purchase order draft berdasarkan data stok rendah
     const poData = {
       supplierId: 'sup001', // ID supplier untuk testing
-      products: lowStockProducts.map(product => ({
+      items: lowStockProducts.map(product => ({
         productId: product.id,
-        quantity: Math.max(product.reorderPoint - product.stock, 10)
+        productName: product.name,
+        quantity: Math.max(product.reorderPoint - product.stock, 10),
+        unitPrice: product.purchasePrice || 1000
       }))
     };
     
-    const purchasingResponse = await axios.post('/api/purchasing/orders/draft', poData);
+    const purchasingResponse = await axios.post('/api/purchasing/orders', poData);
     
     // 3. Verifikasi respon
     return purchasingResponse.status === 200 && purchasingResponse.data.id;
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error dalam testing alur Inventory -> Purchasing:', error);
     return false;
   }
@@ -123,8 +125,8 @@ export const testInventoryToPurchasingFlow = async (): Promise<boolean> => {
 export const testPurchasingToFinanceFlow = async (): Promise<boolean> => {
   try {
     // 1. Dapatkan purchase order terbaru
-    const purchasingResponse = await axios.get('/api/purchasing/orders/recent');
-    const recentPO = purchasingResponse.data[0];
+    const purchasingResponse = await axios.get('/api/purchasing/orders?limit=1&sortBy=created_at&sortOrder=desc');
+    const recentPO = purchasingResponse.data?.data?.[0];
     
     if (!recentPO || !recentPO.id) {
       console.error('Tidak dapat mendapatkan purchase order terbaru');
@@ -141,7 +143,7 @@ export const testPurchasingToFinanceFlow = async (): Promise<boolean> => {
     
     // 3. Verifikasi respon
     return financeResponse.status === 201 && financeResponse.data.id;
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error dalam testing alur Purchasing -> Finance:', error);
     return false;
   }
@@ -284,7 +286,7 @@ export const verifyDashboardDataUpdates = async (): Promise<{
       updatedComponents,
       failedComponents
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error verifying dashboard data updates:', error);
     return {
       success: false,

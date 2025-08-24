@@ -3,9 +3,7 @@ import { useToast } from '@/components/ui/use-toast';
 import './modal-styles.css';
 import { FaCheckCircle, FaTimes, FaMoneyBillWave, FaUserClock, FaArrowRight, FaUser, FaUserTie, FaSpinner, FaPowerOff } from 'react-icons/fa';
 import { format, parseISO } from 'date-fns';
-import { ShiftIntegrationService } from '../services/shift-integration-service';
-// Import ShiftAPI from the service
-import { ShiftAPI } from '../services/shift-integration-service';
+import { ShiftIntegrationService, ShiftAPI } from '../services/shift-integration-service';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,6 +37,35 @@ const formatRupiah = (amount: number): string => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(amount);
+};
+
+/**
+ * Helper function to safely format time strings
+ */
+const safeFormatTime = (timeValue: string | Date | null | undefined): string => {
+  if (!timeValue) return '--:--';
+  
+  try {
+    // If it's a Date object, format it to HH:mm
+    if (timeValue instanceof Date) {
+      return format(timeValue, 'HH:mm');
+    }
+    
+    // If it's an ISO string, parse and format it
+    if (typeof timeValue === 'string' && timeValue.includes('T')) {
+      return format(new Date(timeValue), 'HH:mm');
+    }
+    
+    // If it's already a time string like '08:00'
+    if (typeof timeValue === 'string' && timeValue.length >= 5) {
+      return timeValue.substring(0, 5);
+    }
+    
+    return String(timeValue);
+  } catch (error) {
+    console.error('Error formatting time:', error);
+    return '--:--';
+  }
 };
 
 /**
@@ -474,7 +501,7 @@ const EnhancedShiftCloseModal = ({ isOpen, onClose }: { isOpen: boolean; onClose
                     </div>
                     <div>
                       <p className="text-gray-500">Waktu</p>
-                      <p className="font-medium">{shiftData.startTime.substring(0, 5)} - {shiftData.endTime.substring(0, 5)}</p>
+                      <p className="font-medium">{safeFormatTime(shiftData.startTime)} - {safeFormatTime(shiftData.endTime)}</p>
                     </div>
                     <div>
                       <p className="text-gray-500">Total Transaksi</p>

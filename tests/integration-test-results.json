@@ -1,0 +1,36 @@
+{
+  "timestamp": "2025-08-19T19:47:31.201Z",
+  "summary": {
+    "totalTests": 5,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0
+  },
+  "results": [
+    {
+      "name": "Toast Utils Module",
+      "status": "passed",
+      "duration": 0
+    },
+    {
+      "name": "Finance Integration uses Toast Utils",
+      "status": "passed",
+      "duration": 0
+    },
+    {
+      "name": "POS Integration uses Toast Utils",
+      "status": "passed",
+      "duration": 0
+    },
+    {
+      "name": "Integration Tester Error Handling",
+      "status": "passed",
+      "duration": 0
+    },
+    {
+      "name": "Integration Tester Valid Endpoints",
+      "status": "passed",
+      "duration": 0
+    }
+  ]
+}
