@@ -458,6 +458,13 @@ export class ApiService {
         setTimeout(() => {
           if (document.body.contains(notification)) {
             document.body.removeChild(notification);
+          }
+        }, 500);
+      }, 5000);
+    }
+  }
+
+  /**
    * Cache data to localStorage with expiry
    */
   public cacheData(endpoint: string, data: any, expiryMinutes: number = 30): void {

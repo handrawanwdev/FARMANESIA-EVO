@@ -88,12 +88,27 @@ const Layout: React.FC<LayoutProps> = ({ children, pageTitle }) => {
           
           {/* Clinic */}
           {['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'CLINICIAN'].includes(session?.user?.role as string) && (
-            <Link href="/clinic" className={`group flex items-center rounded-md px-2 py-2 text-base font-medium ${isActive('/clinic')}`}>
-              <svg className="mr-4 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              Clinic
-            </Link>
+            <div className="space-y-1">
+              <Link href="/clinic" className={`group flex items-center rounded-md px-2 py-2 text-base font-medium ${isActive('/clinic')}`}>
+                <svg className="mr-4 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+                Clinic
+              </Link>
+              
+              {/* Clinic Submenu */}
+              <div className="pl-10 space-y-1">
+                <Link href="/clinic/patients" className={`group flex items-center rounded-md px-2 py-1 text-sm font-medium ${isActive('/clinic/patients') ? 'text-red-600' : 'text-white text-opacity-60 hover:text-white'}`}>
+                  Pasien
+                </Link>
+                <Link href="/clinic/appointments" className={`group flex items-center rounded-md px-2 py-1 text-sm font-medium ${isActive('/clinic/appointments') ? 'text-red-600' : 'text-white text-opacity-60 hover:text-white'}`}>
+                  Jadwal
+                </Link>
+                <Link href="/clinic/ai-analysis" className={`group flex items-center rounded-md px-2 py-1 text-sm font-medium ${isActive('/clinic/ai-analysis') ? 'text-red-600' : 'text-white text-opacity-60 hover:text-white'}`}>
+                  AI Analysis
+                </Link>
+              </div>
+            </div>
           )}
         </nav>
         

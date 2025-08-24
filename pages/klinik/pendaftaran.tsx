@@ -607,75 +607,24 @@ const KlinikPendaftaranPage = () => {
                 </div>
                 <div className="p-3 bg-blue-50 rounded-lg">
                   <FaUsers className="h-6 w-6 text-blue-500" />
-                </div>
+                    </div>
+            </div>
+          </CardContent>
+        </Card>
           
-          if (response.success) {
-            toast({
-              title: "Pendaftaran kunjungan berhasil",
-              description: `Kunjungan untuk ${selectedPatient.name} berhasil didaftarkan dengan nomor antrian ${response.data.queueNumber}.`,
-            });
-            
-            // Perbarui antrian secara lokal
-            const newQueue: PatientQueueItem = {
-              id: response.data.id,
-              queueNumber: response.data.queueNumber,
-              patientName: selectedPatient.name,
-              medicalRecordNumber: selectedPatient.mrNumber,
-              polyclinic: response.data.polyclinic,
-              doctor: response.data.doctor,
-              registrationTime: new Date(response.data.createdAt),
-              estimatedTime: new Date(new Date(response.data.createdAt).getTime() + 30 * 60000), // 30 menit setelah registrasi
-              status: 'WAITING'
-            };
-            
-            setQueues(prevQueues => [newQueue, ...prevQueues]);
-            setIsFromMockData(response.isFromMock);
-            
-            // Reset form dan kembali ke tab antrian
-            setShowVisitForm(false);
-            setSelectedPatientId(null);
-            setSelectedPatient(null);
-            setActiveTab('queue');
-            
-            return true;
-          } else {
-            throw new Error(response.message || 'Gagal mendaftarkan kunjungan');
-          }
-        } catch (error) {
-          console.error('Error registering new visit:', error);
-          toast({
-            title: "Pendaftaran kunjungan gagal",
-            description: "Terjadi kesalahan saat mencoba mendaftarkan kunjungan baru.",
-            variant: "destructive"
-          });
-          return false;
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      return (
-        <KlinikLayout>
-          <Head>
-            <title>Pendaftaran Pasien Klinik | FARMANESIA-EVO</title>
-          </Head>
-          
-          <style jsx global>{`
-            .custom-scrollbar::-webkit-scrollbar {
-              width: 8px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-track {
-              background: #fee2e2;
-              border-radius: 10px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-thumb {
-              background: linear-gradient(to bottom, #ef4444, #f97316);
-              border-radius: 10px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-              background: linear-gradient(to bottom, #dc2626, #ea580c);
-            }
-          `}</style>
+        <Card className="border-red-100 hover:shadow-md transition-all">
+          <CardContent className="p-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <p className="text-sm text-gray-500">Dalam Proses</p>
+                <h3 className="text-2xl font-bold text-amber-600 mt-1">3</h3>
+              </div>
+              <div className="p-3 bg-amber-50 rounded-lg">
+                <FaUserCheck className="h-6 w-6 text-amber-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
           <Card className="border-red-100 hover:shadow-md transition-all">
             <CardContent className="p-6">
               <div className="flex justify-between items-center">
