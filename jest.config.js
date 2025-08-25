@@ -21,6 +21,8 @@ const customJestConfig = {
   },
   testEnvironment: 'jest-environment-jsdom',
   collectCoverage: true,
+  coverageDirectory: '<rootDir>/coverage',
+  coverageReporters: ['json', 'lcov', 'text', 'clover', 'json-summary'],
   collectCoverageFrom: [
     'pages/api/**/*.{js,ts}',
     'services/**/*.{js,ts}',
@@ -29,6 +31,38 @@ const customJestConfig = {
     '!**/*.d.ts',
     '!**/node_modules/**',
   ],
+  coverageThreshold: {
+    global: {
+      branches: 70,
+      functions: 80,
+      lines: 80,
+      statements: 80
+    },
+    './services/base-service.ts': {
+      branches: 90,
+      functions: 95,
+      lines: 95,
+      statements: 95
+    },
+    './services/inventory-service.ts': {
+      branches: 80,
+      functions: 85,
+      lines: 90,
+      statements: 90
+    },
+    './services/finance-service.ts': {
+      branches: 80,
+      functions: 85,
+      lines: 90,
+      statements: 90
+    },
+    './services/clinic-service.ts': {
+      branches: 80,
+      functions: 85,
+      lines: 90,
+      statements: 90
+    }
+  },
   testMatch: ['**/tests/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
 };
 

@@ -26,7 +26,11 @@
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "db:create": "sequelize-cli db:create",
     "db:drop": "sequelize-cli db:drop",
-    "db:reset": "npm run db:migrate:undo:all && npm run db:migrate && npm run db:seed"
+    "db:reset": "npm run db:migrate:undo:all && npm run db:migrate && npm run db:seed",
+    "coverage:generate": "node scripts/generate-test-coverage.js",
+    "coverage:summary": "node scripts/generate-test-coverage.js --skip-tests --verbose",
+    "coverage:full": "npm run test:coverage && npm run coverage:generate",
+    "coverage:ci": "npm run test:ci && node scripts/generate-test-coverage.js --ci --skip-tests"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.9",
@@ -94,6 +98,7 @@
     "html2canvas": "^1.4.1",
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",
+    "jwt-decode": "^4.0.0",
     "lucide-react": "^0.284.0",
     "next": "^15.2.3",
     "next-auth": "^4.24.11",

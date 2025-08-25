@@ -1,8 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import prisma from '@/lib/prismaClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
-import { logger } from '@/server/monitoring/logger';
+import logger from '@/server/monitoring/logger';
+import integrationAdapter from '@/server/sequelize/adapters/clinic-integration-adapter';
 
 // Mock data yang akan digunakan jika database tidak tersedia
 const mockReportsData = {
@@ -71,207 +71,73 @@ export default async function handler(
     
     // Hanya skip autentikasi untuk development
     if (!session && process.env.NODE_ENV === 'production') {
+      logger.warn('Unauthorized access attempt to clinic integration reports API');
       return res.status(401).json({ message: 'Unauthorized' });
     }
+    
+    // Set request timeout to prevent hanging requests
+    const timeoutId = setTimeout(() => {
+      logger.warn('Request timeout in clinic integration reports API');
+      return res.status(504).json({ message: 'Request timeout' });
+    }, 15000); // 15 second timeout
 
     // Coba dapatkan data dari database
     try {
       logger.info('Fetching reports data for clinic integration');
       
-      // Di sini seharusnya ada query ke database untuk mendapatkan data laporan
-      // yang terkait dengan klinik menggunakan Sequelize (migrasi dari Prisma)
+      // Extract tenantId from session or use default for development
+      const tenantId = session?.user?.tenantId || process.env.DEFAULT_TENANT_ID || 'default';
       
-      // Contoh implementasi:
-      /*
-      const { Visit, MedicalRecord, Patient, Prescription, PrescriptionProduct, Product } = prisma;
-      const { Op, fn, col, literal } = require('sequelize');
+      // Extract query parameters
+      const { type = 'all', startDate, endDate } = req.query;
+      const reportType = Array.isArray(type) ? type[0] : type;
       
-      // Kunjungan per departemen
-      const visitsByDepartment = await Visit.findAll({
-        attributes: [
-          'departmentName',
-          [fn('COUNT', col('id')), 'count']
-        ],
-        group: ['departmentName'],
-        order: [[literal('count'), 'DESC']],
-        limit: 5
-      });
-      
-      // Format data kunjungan per departemen
-      const formattedVisitsByDepartment = visitsByDepartment.map(item => ({
-        department: item.departmentName,
-        count: parseInt(item.getDataValue('count'))
-      }));
-      
-      // Demografi pasien: gender
-      const genderDemographics = await Patient.findAll({
-        attributes: [
-          'gender',
-          [fn('COUNT', col('id')), 'count']
-        ],
-        group: ['gender']
-      });
-      
-      // Hitung total untuk persentase
-      const totalPatients = genderDemographics.reduce((sum, item) => sum + parseInt(item.getDataValue('count')), 0);
-      
-      // Format data gender
-      const formattedGenderDemographics = genderDemographics.map(item => ({
-        gender: item.gender,
-        count: parseInt(item.getDataValue('count')),
-        percentage: parseFloat(((parseInt(item.getDataValue('count')) / totalPatients) * 100).toFixed(1))
-      }));
-      
-      // Demografi pasien: kelompok umur
-      // Fungsi untuk mengelompokkan umur
-      const getAgeGroup = (birthDate) => {
-        const age = Math.floor((new Date() - new Date(birthDate)) / (365.25 * 24 * 60 * 60 * 1000));
-        if (age <= 12) return '0-12';
-        if (age <= 17) return '13-17';
-        if (age <= 30) return '18-30';
-        if (age <= 45) return '31-45';
-        if (age <= 60) return '46-60';
-        return '60+';
+      // Parse date range if provided
+      // Convert to the format expected by the adapter
+      const dateRange: { start: Date; end: Date } = {
+        start: startDate ? new Date(Array.isArray(startDate) ? startDate[0] : startDate) : new Date(new Date().setDate(new Date().getDate() - 30)), // Default to last 30 days
+        end: endDate ? new Date(Array.isArray(endDate) ? endDate[0] : endDate) : new Date()
       };
       
-      // Ini memerlukan raw query karena perlu fungsi tanggal yang kompleks
-      const ageGroupQuery = `
-        SELECT 
-          CASE 
-            WHEN EXTRACT(YEAR FROM AGE(NOW(), "birthDate")) <= 12 THEN '0-12'
-            WHEN EXTRACT(YEAR FROM AGE(NOW(), "birthDate")) <= 17 THEN '13-17'
-            WHEN EXTRACT(YEAR FROM AGE(NOW(), "birthDate")) <= 30 THEN '18-30'
-            WHEN EXTRACT(YEAR FROM AGE(NOW(), "birthDate")) <= 45 THEN '31-45'
-            WHEN EXTRACT(YEAR FROM AGE(NOW(), "birthDate")) <= 60 THEN '46-60'
-            ELSE '60+'
-          END as "ageGroup",
-          COUNT(id) as count
-        FROM "Patients"
-        GROUP BY "ageGroup"
-        ORDER BY "ageGroup"
-      `;
+      // Get reports data from adapter based on type
+      let reportData;
+      if (reportType === 'all') {
+        // Get all report types
+        const prescriptionData = await integrationAdapter.getClinicReports('prescriptions', dateRange, tenantId);
+        const inventoryData = await integrationAdapter.getClinicReports('inventory', dateRange, tenantId);
+        const visitData = await integrationAdapter.getClinicReports('visits', dateRange, tenantId);
+          
+        reportData = {
+          prescriptions: prescriptionData,
+          inventory: inventoryData,
+          visits: visitData
+        };
+      } else {
+        // Get specific report type
+        reportData = await integrationAdapter.getClinicReports(reportType, dateRange, tenantId);
+      }
       
-      const ageGroupResults = await prisma.sequelize.query(ageGroupQuery, { type: QueryTypes.SELECT });
+      // Clear the timeout since we got a response
+      clearTimeout(timeoutId);
       
-      // Format data kelompok umur
-      const totalForAgeGroups = ageGroupResults.reduce((sum, item) => sum + parseInt(item.count), 0);
-      const formattedAgeGroups = ageGroupResults.map(item => ({
-        group: item.ageGroup,
-        count: parseInt(item.count),
-        percentage: parseFloat(((parseInt(item.count) / totalForAgeGroups) * 100).toFixed(1))
-      }));
-      
-      // Demografi pasien: tipe pembayaran
-      const paymentTypes = await Visit.findAll({
-        attributes: [
-          'paymentType',
-          [fn('COUNT', col('id')), 'count']
-        ],
-        group: ['paymentType'],
-        order: [[literal('count'), 'DESC']]
-      });
-      
-      // Format data tipe pembayaran
-      const totalForPaymentTypes = paymentTypes.reduce((sum, item) => sum + parseInt(item.getDataValue('count')), 0);
-      const formattedPaymentTypes = paymentTypes.map(item => ({
-        type: item.paymentType,
-        count: parseInt(item.getDataValue('count')),
-        percentage: parseFloat(((parseInt(item.getDataValue('count')) / totalForPaymentTypes) * 100).toFixed(1))
-      }));
-      
-      // Top diagnosa
-      const topDiagnoses = await MedicalRecord.findAll({
-        attributes: [
-          'diagnosisCode',
-          'diagnosisName',
-          [fn('COUNT', col('id')), 'count']
-        ],
-        where: {
-          diagnosisCode: {
-            [Op.not]: null
-          }
-        },
-        group: ['diagnosisCode', 'diagnosisName'],
-        order: [[literal('count'), 'DESC']],
-        limit: 5
-      });
-      
-      // Format data diagnosa
-      const formattedTopDiagnoses = topDiagnoses.map(item => ({
-        code: item.diagnosisCode,
-        name: item.diagnosisName,
-        count: parseInt(item.getDataValue('count'))
-      }));
-      
-      // Top obat yang diresepkan
-      const topMedications = await PrescriptionProduct.findAll({
-        attributes: [
-          [literal('Product.name'), 'name'],
-          [fn('COUNT', col('PrescriptionProduct.id')), 'count']
-        ],
-        include: [{
-          model: Product,
-          as: 'product',
-          attributes: []
-        }],
-        group: ['Product.name'],
-        order: [[literal('count'), 'DESC']],
-        limit: 5
-      });
-      
-      // Format data obat
-      const formattedTopMedications = topMedications.map(item => ({
-        name: item.getDataValue('name'),
-        count: parseInt(item.getDataValue('count'))
-      }));
-      
-      // Kunjungan bulanan
-      const currentDate = new Date();
-      const sixMonthsAgo = new Date(currentDate.getFullYear(), currentDate.getMonth() - 5, 1);
-      
-      const monthlyVisitsQuery = `
-        SELECT 
-          TO_CHAR(DATE_TRUNC('month', "createdAt"), 'Mon') as month,
-          COUNT(id) as count
-        FROM "Visits"
-        WHERE "createdAt" >= :startDate
-        GROUP BY DATE_TRUNC('month', "createdAt"), month
-        ORDER BY DATE_TRUNC('month', "createdAt")
-      `;
-      
-      const monthlyVisitsResults = await prisma.sequelize.query(monthlyVisitsQuery, { 
-        replacements: { startDate: sixMonthsAgo },
-        type: QueryTypes.SELECT 
-      });
-      
-      // Format data kunjungan bulanan
-      const formattedMonthlyVisits = monthlyVisitsResults.map(item => ({
-        month: item.month,
-        count: parseInt(item.count)
-      }));
-      
-      // Lengkapi data demografi pasien
-      const patientDemographics = {
-        gender: formattedGenderDemographics,
-        ageGroups: formattedAgeGroups,
-        paymentTypes: formattedPaymentTypes
-      };
-      */
-      
-      // Untuk development, kita gunakan mock data
-      logger.warn('Using mock reports data for clinic integration');
+      // Return successful response with report data
       return res.status(200).json({
-        ...mockReportsData,
-        isFromMock: true
+        ...reportData,
+        isFromMock: false,
+        reportType
       });
       
     } catch (dbError) {
       logger.error('Error fetching reports data from database', { error: dbError });
       
-      // Fallback ke mock data jika database tidak tersedia - mengikuti pola yang sama di Finance Module
+      // Clear the timeout since we got a response
+      clearTimeout(timeoutId);
+      
+      // Fallback ke mock data jika database tidak tersedia
       return res.status(200).json({
         ...mockReportsData,
-        isFromMock: true
+        isFromMock: true,
+        error: process.env.NODE_ENV !== 'production' ? String(dbError) : undefined
       });
     }
     

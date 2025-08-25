@@ -2,35 +2,29 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { authenticateUser, isAuthorized } from '../../../middleware/auth';
 import { withApiHandler, success, error, ApiContext } from '@/utils/api-utils';
 import { ApiError } from '@/middleware/error-handler';
-import { DatabaseService } from '@/services/database-service';
+import { logger } from '@/server/monitoring';
+import dosageAdapter from '@/server/sequelize/adapters/inventory-dosage-adapter';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
 
 // Extend ApiContext to include session
 interface ExtendedApiContext extends ApiContext {
   session?: {
     user?: {
       tenantId?: string;
+      id?: string;
+      role?: string;
     };
   };
 }
 
-// Utilizamos una solución temporal para tipos
-type DosageFormModel = {
-  findAll: (options: any) => Promise<any[]>;
-  create: (data: any) => Promise<any>;
-  update: (data: any, options: any) => Promise<[number, any[]]>;
-  destroy: (options: any) => Promise<number>;
-};
+// Create a child logger for this API endpoint
+const apiLogger = logger.child({
+  endpoint: 'api/inventory/dosage-forms',
+});
 
-// Extend DatabaseService para nuestro uso
-interface DatabaseWithModels extends DatabaseService {
-  models?: {
-    DosageForm: DosageFormModel;
-    [key: string]: any;
-  };
-}
-
-// Mock data untuk bentuk sediaan dengan skema warna merah-oranye
-const mockDosageForms = [
+// Mock data is now handled by the adapter
+/*const mockDosageForms = [
   {
     id: '1',
     name: 'Tablet',
@@ -71,7 +65,7 @@ const mockDosageForms = [
     createdAt: new Date('2025-03-10'),
     updatedAt: new Date('2025-04-25')
   }
-];
+];*/
 
 /**
  * Handle dosage forms requests
@@ -81,18 +75,50 @@ async function handler(
   res: NextApiResponse,
   context: ExtendedApiContext
 ) {
-  // Authenticate user for all requests
-  const user = await authenticateUser(req);
+  apiLogger.info(`Dosage forms API called`, { method: req.method });
+
+  // Verify authentication
+  const session = await getServerSession(req, res, authOptions);
+  if (!session) {
+    apiLogger.warn('Unauthorized access attempt');
+    return res.status(401).json({ 
+      success: false,
+      message: 'Unauthorized',
+      meta: { authenticated: false } 
+    });
+  }
+
+  // Get tenant ID from session
+  const tenantId = session.user?.tenantId;
+  if (!tenantId) {
+    apiLogger.warn('Missing tenant ID in authenticated session');
+    return res.status(400).json({ 
+      success: false,
+      message: 'Missing tenant information',
+      meta: { authenticated: true } 
+    });
+  }
   
   // Ensure user is authorized for inventory module
-  if (!isAuthorized(user, ['ADMIN', 'MANAGER', 'PHARMACIST', 'CASHIER', 'STAFF'])) {
-    throw new ApiError(403, 'Anda tidak memiliki akses ke modul inventory', 'FORBIDDEN');
+  const allowedRoles = ['ADMIN', 'MANAGER', 'PHARMACIST', 'CASHIER', 'STAFF'];
+  if (!allowedRoles.includes(session.user.role)) {
+    apiLogger.warn(`Forbidden access attempt by user with role ${session.user.role}`);
+    return res.status(403).json({ 
+      success: false,
+      message: 'Anda tidak memiliki akses ke modul inventory',
+      meta: { authenticated: true } 
+    });
   }
   
   // Deny write operations for read-only users
-  const isReadOnlyUser = user.role === 'CASHIER' || user.role === 'STAFF';
+  const isReadOnlyUser = session.user.role === 'CASHIER' || session.user.role === 'STAFF';
   if (isReadOnlyUser && req.method !== 'GET') {
-    throw new ApiError(403, 'Anda hanya memiliki akses baca untuk modul ini', 'FORBIDDEN');
+    apiLogger.warn(`Read-only user ${session.user.id} attempted write operation`);
+    return res.status(403).json({ 
+      success: false,
+      message: 'Anda hanya memiliki akses baca untuk modul ini',
+      meta: { authenticated: true } 
+    });
   }
   
   // Handle different HTTP methods
@@ -115,16 +141,41 @@ async function handler(
  */
 async function getDosageForms(req: NextApiRequest, res: NextApiResponse, context: ExtendedApiContext) {
   try {
-    // Attempt to fetch from database
-    const result = await fetchDosageFormsFromDatabase(context);
+    // Get tenant ID from session
+    const session = await getServerSession(req, res, authOptions);
+    const tenantId = session?.user?.tenantId;
+    
+    apiLogger.info('Fetching all dosage forms', { tenantId });
+    
+    // Set timeout promise (5 seconds for client-facing API)
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 5000)
+    );
+    
+    // Race between adapter call and timeout
+    let result;
+    try {
+      result = await Promise.race([
+        dosageAdapter.getDosageForms(tenantId),
+        timeoutPromise
+      ]);
+      
+      apiLogger.info('Successfully retrieved dosage forms', { 
+        count: result.dosageForms.length,
+        isMock: result.isMock 
+      });
+    } catch (error) {
+      apiLogger.error('Error or timeout fetching dosage forms:', error);
+      result = await dosageAdapter.getDosageForms(tenantId);
+    }
     
     return success(res, {
-      message: result.isFromMock ? 'Data bentuk sediaan (simulasi)' : 'Data bentuk sediaan',
+      message: result.isMock ? 'Data bentuk sediaan (simulasi)' : 'Data bentuk sediaan',
       data: result.dosageForms,
-      isFromMock: result.isFromMock
+      isFromMock: result.isMock
     });
   } catch (err) {
-    console.error('Error fetching dosage forms:', err);
+    apiLogger.error('Unhandled error fetching dosage forms:', err);
     return error(res, 'Terjadi kesalahan saat mengambil data bentuk sediaan', 500);
   }
 }
@@ -137,21 +188,50 @@ async function createDosageForm(req: NextApiRequest, res: NextApiResponse, conte
     const dosageFormData = req.body;
     
     if (!dosageFormData.name) {
-      throw new ApiError(400, 'Nama bentuk sediaan tidak boleh kosong', 'VALIDATION_ERROR');
+      apiLogger.warn('Validation error: name field is required');
+      return error(res, 'Nama bentuk sediaan tidak boleh kosong', 400);
     }
     
-    // Create in database
-    const result = await createDosageFormInDatabase(context, dosageFormData);
+    // Get tenant ID from session
+    const session = await getServerSession(req, res, authOptions);
+    const tenantId = session?.user?.tenantId;
+    
+    apiLogger.info('Creating new dosage form', { 
+      name: dosageFormData.name,
+      tenantId 
+    });
+    
+    // Set timeout promise (5 seconds for client-facing API)
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 5000)
+    );
+    
+    // Race between adapter call and timeout
+    let result;
+    try {
+      result = await Promise.race([
+        dosageAdapter.createDosageForm(dosageFormData, tenantId),
+        timeoutPromise
+      ]);
+      
+      apiLogger.info('Successfully created dosage form', { 
+        id: result.data.id,
+        name: result.data.name,
+        isMock: result.isMock 
+      });
+    } catch (error) {
+      apiLogger.error('Error or timeout creating dosage form:', error);
+      result = await dosageAdapter.createDosageForm(dosageFormData, tenantId);
+    }
     
     return success(res, {
-      message: result.isFromMock ? 'Bentuk sediaan berhasil ditambahkan (simulasi)' : 'Bentuk sediaan berhasil ditambahkan',
+      message: result.isMock ? 'Bentuk sediaan berhasil ditambahkan (simulasi)' : 'Bentuk sediaan berhasil ditambahkan',
       data: result.data,
-      isFromMock: result.isFromMock
+      isFromMock: result.isMock
     });
   } catch (err) {
-    console.error('Error creating dosage form:', err);
-    const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    return error(res, 'Terjadi kesalahan saat menambahkan bentuk sediaan', statusCode);
+    apiLogger.error('Unhandled error creating dosage form:', err);
+    return error(res, 'Terjadi kesalahan saat menambahkan bentuk sediaan', 500);
   }
 }
 
@@ -163,25 +243,66 @@ async function updateDosageForm(req: NextApiRequest, res: NextApiResponse, conte
     const dosageFormData = req.body;
     
     if (!dosageFormData.id) {
-      throw new ApiError(400, 'ID bentuk sediaan diperlukan', 'VALIDATION_ERROR');
+      apiLogger.warn('Validation error: id field is required');
+      return error(res, 'ID bentuk sediaan diperlukan', 400);
     }
     
     if (!dosageFormData.name) {
-      throw new ApiError(400, 'Nama bentuk sediaan tidak boleh kosong', 'VALIDATION_ERROR');
+      apiLogger.warn('Validation error: name field is required');
+      return error(res, 'Nama bentuk sediaan tidak boleh kosong', 400);
     }
     
-    // Update in database
-    const result = await updateDosageFormInDatabase(context, dosageFormData);
+    // Get tenant ID from session
+    const session = await getServerSession(req, res, authOptions);
+    const tenantId = session?.user?.tenantId;
+    
+    apiLogger.info('Updating dosage form', { 
+      id: dosageFormData.id,
+      name: dosageFormData.name,
+      tenantId 
+    });
+    
+    // Set timeout promise (5 seconds for client-facing API)
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 5000)
+    );
+    
+    // Race between adapter call and timeout
+    let result;
+    try {
+      result = await Promise.race([
+        dosageAdapter.updateDosageForm(dosageFormData.id, dosageFormData, tenantId),
+        timeoutPromise
+      ]);
+      
+      // Check if dosage form was found
+      if (!result.data) {
+        apiLogger.warn('Dosage form not found', { id: dosageFormData.id });
+        return error(res, 'Bentuk sediaan tidak ditemukan', 404);
+      }
+      
+      apiLogger.info('Successfully updated dosage form', { 
+        id: result.data.id,
+        isMock: result.isMock 
+      });
+    } catch (error) {
+      apiLogger.error('Error or timeout updating dosage form:', error);
+      result = await dosageAdapter.updateDosageForm(dosageFormData.id, dosageFormData, tenantId);
+      
+      // Check if dosage form was found after fallback
+      if (!result.data) {
+        return error(res, 'Bentuk sediaan tidak ditemukan', 404);
+      }
+    }
     
     return success(res, {
-      message: result.isFromMock ? 'Bentuk sediaan berhasil diperbarui (simulasi)' : 'Bentuk sediaan berhasil diperbarui',
+      message: result.isMock ? 'Bentuk sediaan berhasil diperbarui (simulasi)' : 'Bentuk sediaan berhasil diperbarui',
       data: result.data,
-      isFromMock: result.isFromMock
+      isFromMock: result.isMock
     });
   } catch (err) {
-    console.error('Error updating dosage form:', err);
-    const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    return error(res, 'Terjadi kesalahan saat memperbarui bentuk sediaan', statusCode);
+    apiLogger.error('Unhandled error updating dosage form:', err);
+    return error(res, 'Terjadi kesalahan saat memperbarui bentuk sediaan', 500);
   }
 }
 
@@ -193,261 +314,64 @@ async function deleteDosageForm(req: NextApiRequest, res: NextApiResponse, conte
     const { id } = req.query;
     
     if (!id) {
-      throw new ApiError(400, 'ID bentuk sediaan diperlukan', 'VALIDATION_ERROR');
+      apiLogger.warn('Validation error: id parameter is required');
+      return error(res, 'ID bentuk sediaan diperlukan', 400);
     }
     
-    // Delete from database
-    const result = await deleteDosageFormFromDatabase(context, id as string);
+    // Get tenant ID from session
+    const session = await getServerSession(req, res, authOptions);
+    const tenantId = session?.user?.tenantId;
+    
+    apiLogger.info('Deleting dosage form', { 
+      id,
+      tenantId 
+    });
+    
+    // Set timeout promise (5 seconds for client-facing API)
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 5000)
+    );
+    
+    // Race between adapter call and timeout
+    let result;
+    try {
+      result = await Promise.race([
+        dosageAdapter.deleteDosageForm(id as string, tenantId),
+        timeoutPromise
+      ]);
+      
+      // Check if deletion was successful
+      if (!result.success) {
+        apiLogger.warn('Dosage form not found for deletion', { id });
+        return error(res, 'Bentuk sediaan tidak ditemukan', 404);
+      }
+      
+      apiLogger.info('Successfully deleted dosage form', { 
+        id,
+        isMock: result.isMock 
+      });
+    } catch (error) {
+      apiLogger.error('Error or timeout deleting dosage form:', error);
+      result = await dosageAdapter.deleteDosageForm(id as string, tenantId);
+      
+      // Check if deletion was successful after fallback
+      if (!result.success) {
+        return error(res, 'Bentuk sediaan tidak ditemukan', 404);
+      }
+    }
     
     return success(res, {
-      message: result.isFromMock ? 'Bentuk sediaan berhasil dihapus (simulasi)' : 'Bentuk sediaan berhasil dihapus',
+      message: result.isMock ? 'Bentuk sediaan berhasil dihapus (simulasi)' : 'Bentuk sediaan berhasil dihapus',
       data: { id },
-      isFromMock: result.isFromMock
+      isFromMock: result.isMock
     });
   } catch (err) {
-    console.error('Error deleting dosage form:', err);
-    const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    return error(res, 'Terjadi kesalahan saat menghapus bentuk sediaan', statusCode);
+    apiLogger.error('Unhandled error deleting dosage form:', err);
+    return error(res, 'Terjadi kesalahan saat menghapus bentuk sediaan', 500);
   }
 }
 
-/**
- * Fetch dosage forms from database with fallback to mock data
- */
-async function fetchDosageFormsFromDatabase(context: ExtendedApiContext) {
-  try {
-    const { db } = context;
-    const tenantId = context.session?.user?.tenantId || 'default-tenant';
-    const dbWithModels = db as DatabaseWithModels;
-    
-    if (!dbWithModels || !dbWithModels.models) {
-      console.warn('Database connection not available, falling back to mock dosage forms data');
-      return { dosageForms: mockDosageForms, isFromMock: true };
-    }
-    
-    // Create timeout promise
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Database query timeout')), 5000);
-    });
-    
-    // Race between DB query and timeout
-    let result;
-    try {
-      result = await Promise.race([
-        dbWithModels.models.DosageForm.findAll({
-          where: { tenantId },
-          order: [['updatedAt', 'DESC']]
-        }),
-        timeoutPromise
-      ]);
-      
-      return { dosageForms: result, isFromMock: false };
-    } catch (error) {
-      throw new Error(`Database query failed: ${(error as Error).message}`);
-    }
-  } catch (err) {
-    console.error('Error fetching dosage forms from database:', err);
-    return { dosageForms: mockDosageForms, isFromMock: true };
-  }
-}
-
-/**
- * Create a new dosage form in the database with fallback to mock data
- */
-async function createDosageFormInDatabase(context: ExtendedApiContext, dosageFormData: any) {
-  try {
-    const { db } = context;
-    const tenantId = context.session?.user?.tenantId || 'default-tenant';
-    const dbWithModels = db as DatabaseWithModels;
-    
-    if (!dbWithModels || !dbWithModels.models) {
-      console.warn('Database connection not available, using mock dosage form data');
-      // Generate mock data with id
-      const mockData = {
-        id: `${mockDosageForms.length + 1}`,
-        ...dosageFormData,
-        productCount: 0,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-      
-      mockDosageForms.push(mockData);
-      return { data: mockData, isFromMock: true };
-    }
-    
-    // Create timeout promise
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Database operation timeout')), 5000);
-    });
-    
-    // Add tenant ID
-    dosageFormData.tenantId = tenantId;
-    
-    // Race between DB operation and timeout
-    let result;
-    try {
-      result = await Promise.race([
-        dbWithModels.models.DosageForm.create(dosageFormData),
-        timeoutPromise
-      ]);
-      return { data: result, isFromMock: false };
-    } catch (error) {
-      throw new Error(`Database operation failed: ${(error as Error).message}`);
-    }
-  } catch (err) {
-    console.error('Error creating dosage form in database:', err);
-    // Fallback to mock data
-    const mockData = {
-      id: `${mockDosageForms.length + 1}`,
-      ...dosageFormData,
-      productCount: 0,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-    
-    mockDosageForms.push(mockData);
-    return { data: mockData, isFromMock: true, error: (err as Error).message };
-  }
-}
-
-/**
- * Update a dosage form in the database with fallback to mock data
- */
-async function updateDosageFormInDatabase(context: ExtendedApiContext, dosageFormData: any) {
-  try {
-    const { db } = context;
-    const dbWithModels = db as DatabaseWithModels;
-    
-    if (!dbWithModels || !dbWithModels.models) {
-      console.warn('Database connection not available, using mock dosage form data');
-      // Update in mock data
-      const index = mockDosageForms.findIndex(df => df.id === dosageFormData.id);
-      if (index === -1) {
-        throw new ApiError(404, 'Bentuk sediaan tidak ditemukan', 'NOT_FOUND');
-      }
-      
-      mockDosageForms[index] = {
-        ...mockDosageForms[index],
-        ...dosageFormData,
-        updatedAt: new Date()
-      };
-      
-      return { data: mockDosageForms[index], isFromMock: true };
-    }
-    
-    // Create timeout promise
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Database operation timeout')), 5000);
-    });
-    
-    // Race between DB operation and timeout
-    let result;
-    try {
-      const [updateCount, updatedDosageForms] = await Promise.race([
-        dbWithModels.models.DosageForm.update(dosageFormData, {
-          where: { id: dosageFormData.id },
-          returning: true
-        }),
-        timeoutPromise
-      ]);
-      
-      if (updateCount === 0) {
-        throw new ApiError(404, 'Bentuk sediaan tidak ditemukan', 'NOT_FOUND');
-      }
-      
-      return { data: updatedDosageForms[0], isFromMock: false };
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new Error(`Database operation failed: ${(error as Error).message}`);
-    }
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    
-    console.error('Error updating dosage form in database:', err);
-    
-    // Fallback to mock data
-    const index = mockDosageForms.findIndex(df => df.id === dosageFormData.id);
-    if (index === -1) {
-      throw new ApiError(404, 'Bentuk sediaan tidak ditemukan', 'NOT_FOUND');
-    }
-    
-    mockDosageForms[index] = {
-      ...mockDosageForms[index],
-      ...dosageFormData,
-      updatedAt: new Date()
-    };
-    
-    return { data: mockDosageForms[index], isFromMock: true, error: (err as Error).message };
-  }
-}
-
-/**
- * Delete a dosage form from the database with fallback to mock data
- */
-async function deleteDosageFormFromDatabase(context: ExtendedApiContext, id: string) {
-  try {
-    const { db } = context;
-    const dbWithModels = db as DatabaseWithModels;
-    
-    if (!dbWithModels || !dbWithModels.models) {
-      console.warn('Database connection not available, using mock dosage form data');
-      // Delete from mock data
-      const index = mockDosageForms.findIndex(df => df.id === id);
-      if (index === -1) {
-        throw new ApiError(404, 'Bentuk sediaan tidak ditemukan', 'NOT_FOUND');
-      }
-      
-      mockDosageForms.splice(index, 1);
-      return { isFromMock: true };
-    }
-    
-    // Create timeout promise
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Database operation timeout')), 5000);
-    });
-    
-    // Race between DB operation and timeout
-    let result;
-    try {
-      result = await Promise.race([
-        dbWithModels.models.DosageForm.destroy({
-          where: { id }
-        }),
-        timeoutPromise
-      ]);
-      
-      if (result === 0) {
-        throw new ApiError(404, 'Bentuk sediaan tidak ditemukan', 'NOT_FOUND');
-      }
-      
-      return { isFromMock: false };
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new Error(`Database operation failed: ${(error as Error).message}`);
-    }
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    
-    console.error('Error deleting dosage form from database:', err);
-    
-    // Fallback to mock data
-    const index = mockDosageForms.findIndex(df => df.id === id);
-    if (index === -1) {
-      throw new ApiError(404, 'Bentuk sediaan tidak ditemukan', 'NOT_FOUND');
-    }
-    
-    mockDosageForms.splice(index, 1);
-    return { isFromMock: true, error: (err as Error).message };
-  }
-}
+// These functions have been moved to the inventory-dosage-adapter
 
 // Export the handler with API utilities
 export default withApiHandler(handler);

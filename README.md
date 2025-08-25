@@ -161,6 +161,47 @@ For deployment, you'll need to configure the following secrets:
 - `DATABASE_URL`: Your database connection string
 - `NEXT_PUBLIC_API_URL`: Public API endpoint URL
 
+## 🧪 Test Coverage Dashboard
+
+Farmanesia EVO includes a built-in service test coverage dashboard to monitor the quality and coverage of standardized services.
+
+### Accessing the Dashboard
+
+1. Log in with admin or developer credentials
+2. Navigate to `/admin/test-coverage` or click on "Test Coverage" in the admin sidebar
+3. The dashboard displays coverage metrics and test results for key services
+
+### Running Test Coverage
+
+We provide several npm scripts to generate and view test coverage data:
+
+```bash
+# Run tests with coverage and generate dashboard data
+npm run coverage:full
+
+# Generate coverage summary only (skips running tests)
+npm run coverage:summary
+
+# Generate coverage report for CI environments
+npm run coverage:ci
+```
+
+### Coverage Thresholds
+
+Farmanesia EVO enforces the following code coverage thresholds:
+
+| Service | Statements | Branches | Functions | Lines |
+|---------|------------|----------|-----------|-------|
+| BaseService | 95% | 90% | 95% | 95% |
+| InventoryService | 90% | 80% | 85% | 90% |
+| FinanceService | 90% | 80% | 85% | 90% |
+| ClinicService | 90% | 80% | 85% | 90% |
+| Global | 80% | 70% | 80% | 80% |
+
+### Coverage Reports
+
+Detailed HTML coverage reports are generated at `/coverage/lcov-report/index.html` for local viewing.
+
 ## 📁 Project Structure
 
 ```

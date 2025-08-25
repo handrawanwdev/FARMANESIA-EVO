@@ -13,6 +13,7 @@ import ErrorBoundary from '@/components/common/error-boundary'
 import { SubscriptionProvider } from '@/context/subscription-context'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { SessionProvider } from 'next-auth/react'
+import NextAuthApiSync from '@/components/auth/NextAuthApiSync'
 import type { NextPage } from 'next'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -75,6 +76,7 @@ export default function App({ Component, pageProps }: AppPropsWithLayout) {
   return (
     <ErrorBoundary>
       <SessionProvider session={pageProps.session}>
+        <NextAuthApiSync />
         <AuthProvider>
           <SubscriptionProvider>
             <ClientOnly fallback={

@@ -1,5 +1,16 @@
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 import { CacheManager } from './cache-manager';
+import { jwtDecode } from 'jwt-decode';
+import { circuitBreakerRegistry, CircuitState } from './circuit-breaker';
+
+// Token diagnostics interface
+interface TokenDiagnostics {
+  isValid: boolean;
+  expiresAt: number | null;
+  timeRemaining: number | null;
+  decoded: any | null;
+  tokenState: 'valid' | 'expired' | 'invalid' | 'none';
+}
 
 /**
  * Central API Service
@@ -9,18 +20,26 @@ import { CacheManager } from './cache-manager';
 export class ApiService {
   private static instance: ApiService;
   private baseUrl: string;
-  private token: string | null;
-  private retryCount: number;
-  private maxRetries: number;
+  private token: string | null = null;
+  private tokenExpiresAt: number | null = null;
+  private offlineQueue: Array<{ endpoint: string, method: string, data?: any }> = [];
+  private networkListeners: Array<(isOnline: boolean) => void> = [];
   private cacheManager: CacheManager;
-  private isOnline: boolean = true;
+  private isOnline: boolean = navigator.onLine;
   private offlineMode: boolean = false;
-  private pendingOperations: Array<{
-    method: string;
-    url: string;
-    data?: any;
-    config?: AxiosRequestConfig;
-  }> = [];
+  private refreshInProgress = false;
+  private tokenRefreshInProgress = false;
+  private pendingRequests = new Map<string, Promise<any>>();
+  private pendingOperations: Array<{ method: string, url: string, data?: any, config?: AxiosRequestConfig }> = [];
+  private retryCount = 0;
+  private maxRetries = 3;
+  private defaultCircuitBreakerOptions = {
+    failureThreshold: 3,
+    resetTimeout: 30000, // 30 seconds
+    halfOpenSuccessThreshold: 1,
+    maxRetryAttempts: 2,
+    monitorInterval: 60000 // 1 minute
+  };
 
   private constructor() {
     this.baseUrl = '/api';
@@ -29,12 +48,16 @@ export class ApiService {
     this.maxRetries = 3;
     this.cacheManager = CacheManager.getInstance();
     this.isOnline = navigator.onLine;
+    this.offlineMode = !navigator.onLine;
     
     // Load any pending offline operations from localStorage
     try {
       const pendingOps = localStorage.getItem('farmanesia_offline_operations');
       if (pendingOps) {
-        this.pendingOperations = JSON.parse(pendingOps);
+        const parsedOps = JSON.parse(pendingOps);
+        if (Array.isArray(parsedOps)) {
+          this.pendingOperations = parsedOps;
+        }
       }
     } catch (e) {
       console.error('Failed to load pending operations:', e);
@@ -76,58 +99,105 @@ export class ApiService {
   /**
    * Set auth token
    */
+  /**
+   * Set auth token and decode expiration time
+   */
   public setToken(token: string): void {
     this.token = token;
+    
+    try {
+      // Decode the token to extract expiration
+      const decoded = jwtDecode<{exp?: number}>(token);
+      if (decoded?.exp) {
+        this.tokenExpiresAt = decoded.exp * 1000; // Convert to milliseconds
+        
+        // Log token information in development mode
+        if (process.env.NODE_ENV !== 'production') {
+          this.logTokenInfo();
+        }
+      } else {
+        console.warn('Token does not contain expiration information');
+        this.tokenExpiresAt = null;
+      }
+    } catch (error) {
+      console.error('Failed to decode authentication token', error);
+      this.tokenExpiresAt = null;
+    }
   }
   
   /**
    * Clear auth token
    */
+  /**
+   * Clear auth token and expiration
+   */
   public clearToken(): void {
     this.token = null;
+    this.tokenExpiresAt = null;
+    console.log('Auth token cleared');
   }
   
   /**
-   * Generic GET request with caching
+   * Generic GET request with caching and circuit breaker
    */
   public async get<T>(endpoint: string, params?: Record<string, any>, config?: AxiosRequestConfig): Promise<T> {
-    try {
-      // Check cache first
-      const { data, expired, exists } = this.cacheManager.getCache<T>(endpoint, params);
-      
-      // If we have valid cached data and we're not forcing a refresh, return it
-      if (exists && !expired && !config?.headers?.['X-Farmanesia-Force-Refresh']) {
-        return data;
-      }
-      
-      // If we're offline but have expired data, use it as fallback
-      if (!this.isOnline && exists) {
-        console.warn(`Using expired cache for ${endpoint} while offline`);
-        return data;
-      }
-      
-      // Make the API request
-      const response = await axios.get<T>(`${this.baseUrl}${endpoint}`, {
-        ...config,
-        params
-      });
-      
-      // Update cache with fresh data
-      this.cacheManager.setCache(endpoint, response.data, params);
-      
-      return response.data;
-    } catch (error) {
-      // If network error and we have cached data (even if expired), use it
-      if (axios.isAxiosError(error) && !error.response) {
-        const { data, exists } = this.cacheManager.getCache<T>(endpoint, params, true);
-        if (exists) {
-          console.warn(`Using cached data for ${endpoint} due to network error`);
+    // Extract module for circuit breaker service ID
+    const serviceId = endpoint.split('/').slice(0, 2).join('/');
+    const circuitBreaker = circuitBreakerRegistry.getBreaker(serviceId, this.defaultCircuitBreakerOptions);
+    
+    // Execute with circuit breaker protection
+    return circuitBreaker.execute(async () => {
+      try {
+        // Check cache first
+        const { data, expired, exists } = this.cacheManager.getCache(endpoint, params) as {
+          data: T;
+          expired: boolean;
+          exists: boolean;
+        };
+        
+        // If we have valid cached data and we're not forcing a refresh, return it
+        if (exists && !expired && !config?.headers?.['X-Farmanesia-Force-Refresh']) {
           return data;
         }
+        
+        // If we're offline but have expired data, use it as fallback
+        if (!this.isOnline && exists) {
+          console.warn(`Using expired cache for ${endpoint} while offline`);
+          return data;
+        }
+        
+        // Add auth token if available
+        const headers = {
+          ...config?.headers,
+          ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {})
+        };
+        
+        const response = await axios.get(`${this.baseUrl}${endpoint}`, {
+          ...config,
+          headers,
+          params
+        });
+        
+        // Update cache with fresh data
+        this.cacheManager.setCache(endpoint, response.data, params);
+        
+        return response.data;
+      } catch (error) {
+        // If network error and we have cached data (even if expired), use it
+        if (axios.isAxiosError(error) && !error.response) {
+          const { data, exists } = this.cacheManager.getCache(endpoint, params, true) as {
+            data: T;
+            exists: boolean;
+          };
+          if (exists) {
+            console.warn(`Using cached data for ${endpoint} due to network error`);
+            return data;
+          }
+        }
+        
+        throw this.processError(error);
       }
-      
-      throw this.processError(error);
-    }
+    });
   }
   
   /**
@@ -192,74 +262,136 @@ export class ApiService {
   /**
    * Process and standardize errors
    */
-  private processError(error: any): Error {
+  /**
+   * Process a request error
+   */
+  private processError(error: any): Promise<never> {
     if (axios.isAxiosError(error)) {
-      const axiosError = error as AxiosError;
-      
-      if (axiosError.response) {
-        const status = axiosError.response.status;
-        const data = axiosError.response.data as any;
-        
-        // Standardize error message
-        const message = data?.message || axiosError.message || 'Unknown API error';
-        
-        // Create custom error with status code and message
-        const customError = new Error(message) as any;
-        customError.status = status;
-        customError.data = data;
-        
-        return customError;
-      }
+      return this.handleApiError(error) as Promise<never>;
     }
-    
-    // If not an Axios error or no response, return original
-    return error;
+    return Promise.reject(error);
+  }
+  
+  /**
+   * Get circuit breaker status for all services
+   */
+  public getCircuitBreakerStatus(): Record<string, any> {
+    return circuitBreakerRegistry.getAllStats();
+  }
+  
+  /**
+   * Reset circuit breaker for a specific service
+   */
+  public resetCircuitBreaker(serviceId: string): void {
+    circuitBreakerRegistry.resetBreaker(serviceId);
+    console.info(`Circuit breaker for ${serviceId} has been reset`);
+  }
+  
+  /**
+   * Reset all circuit breakers
+   */
+  public resetAllCircuitBreakers(): void {
+    circuitBreakerRegistry.resetAll();
+    console.info('All circuit breakers have been reset');
   }
   
   /**
    * Handle API errors with retry logic, caching, and offline support
    */
+  /**
+   * Handle API errors with retry logic, caching, and offline support
+   * Enhanced with token diagnostics
+   */
   private async handleApiError(error: AxiosError): Promise<any> {
-    // Network errors might be due to offline status
-    if (!error.response && error.request) {
-      // Check if we have cached data
-      const endpoint = error.config.url.replace(this.baseUrl, '');
-      const cachedData = this.getCachedData(endpoint);
+    // Extract service name for circuit breaker from URL if available
+    const url = error.config?.url || 'unknown';
+    const servicePath = url.replace(this.baseUrl, '').split('?')[0];
+    const serviceId = servicePath.split('/').slice(0, 3).join('/');
+    
+    // If we have a network error, queue the request for when we're back online
+    if (error.message === 'Network Error' && error.config) {
+      const { url, method, data } = error.config;
       
-      if (cachedData) {
-        // Return cached data with flag indicating it's from cache
-        return Promise.resolve({
-          data: cachedData,
-          fromCache: true
+      if (url && method) {
+        const endpoint = url.replace(this.baseUrl, '');
+        console.warn(`Network error for ${method} ${endpoint}. Queueing for when back online.`);
+        
+        this.offlineQueue.push({
+          endpoint,
+          method,
+          data: data ? JSON.parse(data) : undefined
+        });
+        
+        // Register the network error with the circuit breaker
+        if (serviceId) {
+          const breaker = circuitBreakerRegistry.getBreaker(serviceId, this.defaultCircuitBreakerOptions);
+          // We don't await this since we're already handling the error
+          breaker.getStats(); // Just to record the failure
+        }
+        
+        return Promise.reject({
+          isOfflineQueued: true,
+          message: 'Request queued for when back online',
+          originalError: error
         });
       }
-      
-      // If no cached data and we haven't exceeded max retries
-      if (this.retryCount < this.maxRetries) {
-        this.retryCount++;
-        
-        // Retry after a delay (exponential backoff)
-        const delay = Math.pow(2, this.retryCount) * 1000;
-        await new Promise(resolve => setTimeout(resolve, delay));
-        
-        // Retry the request
-        return axios(error.config);
+    }
+    
+    // For authentication failures
+    if (error.response && error.response.status === 401) {
+      console.warn('Authentication failed (401):', error.config?.url || 'unknown endpoint');
+      const tokenDiagnostics = this.getTokenDiagnostics();
+      if (tokenDiagnostics.tokenState === 'expired' && !this.tokenRefreshInProgress) {
+        console.warn('Token expired. Could attempt refresh.');
+        this.clearToken();
+        window.location.href = '/login?reason=token_expired';
+      } else {
+        this.clearToken();
+        window.location.href = '/login?reason=auth_required';
       }
     }
     
-    // For 401 Unauthorized, clear token and redirect to login
-    if (error.response && error.response.status === 401) {
-      this.clearToken();
-      window.location.href = '/login';
-    }
-    
-    // For 403 Forbidden, show access denied
     if (error.response && error.response.status === 403) {
-      console.error('Access denied:', error.config.url);
+      console.error('Access denied:', error.config?.url || 'unknown endpoint');
+      this.logTokenInfo();
     }
     
-    this.retryCount = 0;
-    return Promise.reject(error);
+    // Circuit breaker handling for 5xx errors
+    if (error.response && error.response.status >= 500 && serviceId) {
+      const breaker = circuitBreakerRegistry.getBreaker(serviceId, this.defaultCircuitBreakerOptions);
+      // Just recording the failure, not awaiting since we're already handling the error
+      breaker.getStats();
+      
+      console.warn(`Circuit breaker for ${serviceId} recorded a failure. Current state: ${breaker.getState()}`);
+      
+      // If the circuit is in HALF_OPEN state and this caused a failure, it will transition to OPEN
+      if (breaker.getState() === CircuitState.OPEN) {
+        console.error(`Circuit for ${serviceId} is now OPEN. Requests will be blocked temporarily.`);
+      }
+    }
+    
+    // For specific API errors that provide error details
+    if (error.response && error.response.data) {
+      if (typeof error.response.data === 'object' && error.response.data && 'error' in error.response.data) {
+        return Promise.reject({
+          status: error.response.status,
+          ...(error.response.data as any)
+        });
+      }
+      return Promise.reject({
+        status: error.response.status,
+        message: typeof error.response.data === 'string' 
+          ? error.response.data 
+          : JSON.stringify(error.response.data),
+        details: error.response.data
+      });
+    }
+    
+    // For other errors
+    return Promise.reject({
+      message: error.message,
+      originalError: error
+    });
   }
   
   /**
@@ -309,7 +441,10 @@ export class ApiService {
       // Register for background sync if available
       if ('serviceWorker' in navigator && 'SyncManager' in window) {
         navigator.serviceWorker.ready.then(registration => {
-          registration.sync.register('farmanesia-offline-operations');
+          // Use registerSync if supported in the future
+          if ('sync' in registration) {
+            (registration as any).sync.register('farmanesia-offline-operations');
+          }
         });
       }
     } catch (error) {
@@ -475,6 +610,198 @@ export class ApiService {
       localStorage.setItem(key, JSON.stringify({ data, expiry }));
     } catch (error) {
       console.error('Error caching data:', error);
+    }
+  }
+  
+  /**
+   * Get cached data from localStorage
+   */
+  private getCachedData(endpoint: string): any {
+    try {
+      const key = `farmanesia_cache_${endpoint}`;
+      const cachedItem = localStorage.getItem(key);
+      
+      if (!cachedItem) return null;
+      
+      const { data, expiry } = JSON.parse(cachedItem);
+      
+      // Check if expired
+      if (expiry && expiry < Date.now()) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      
+      return data;
+    } catch (error) {
+      console.error('Error retrieving cached data:', error);
+      return null;
+    }
+  }
+  
+  /**
+   * Validate current token and return true if valid, false otherwise
+   * @param {number} minimumTimeRemaining - Minimum time remaining in seconds for token to be considered valid
+   * @returns {boolean} - True if token is valid and has sufficient time remaining
+   */
+  public validateToken(minimumTimeRemaining: number = 60): boolean {
+    const diagnostics = this.getTokenDiagnostics();
+    
+    if (!diagnostics.isValid) {
+      return false;
+    }
+    
+    // Check if token has sufficient time remaining (convert to seconds)
+    if (diagnostics.timeRemaining !== null) {
+      const secondsRemaining = diagnostics.timeRemaining / 1000;
+      return secondsRemaining > minimumTimeRemaining;
+    }
+    
+    return false;
+  }
+
+  /**
+   * Check if token needs refresh and execute refresh if necessary
+   * @param {number} refreshThreshold - Time in seconds before expiry to trigger refresh
+   * @returns {Promise<boolean>} - True if refresh was successful or not needed
+   */
+  public async checkAndRefreshToken(refreshThreshold: number = 300): Promise<boolean> {
+    const diagnostics = this.getTokenDiagnostics();
+    
+    // No token or already invalid
+    if (diagnostics.tokenState === 'none' || diagnostics.tokenState === 'invalid') {
+      return false;
+    }
+    
+    // Already expired
+    if (diagnostics.tokenState === 'expired') {
+      return false;
+    }
+    
+    // Check if token needs refresh (time remaining less than threshold)
+    if (diagnostics.timeRemaining !== null) {
+      const secondsRemaining = diagnostics.timeRemaining / 1000;
+      
+      if (secondsRemaining < refreshThreshold) {
+        // Avoid multiple simultaneous refresh attempts
+        if (this.tokenRefreshInProgress) {
+          return false;
+        }
+        
+        try {
+          this.tokenRefreshInProgress = true;
+          return await this.refreshToken();
+        } finally {
+          this.tokenRefreshInProgress = false;
+        }
+      }
+    }
+    
+    // Token is valid and doesn't need refresh
+    return true;
+  }
+  
+  /**
+   * Refresh authentication token
+   * @returns {Promise<boolean>} - True if successful, false otherwise
+   */
+  private async refreshToken(): Promise<boolean> {
+    try {
+      // Call refresh token endpoint
+      const response = await axios.post(`${this.baseUrl}/auth/refresh-token`, {}, {
+        headers: {
+          // Use current token for refresh request
+          Authorization: this.token ? `Bearer ${this.token}` : undefined
+        }
+      });
+      
+      if (response.data?.token) {
+        // Update token with new one
+        this.setToken(response.data.token);
+        console.info('Auth token refreshed successfully');
+        return true;
+      }
+      
+      return false;
+    } catch (error) {
+      console.error('Failed to refresh authentication token:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Get detailed diagnostics about the current auth token
+   */
+  public getTokenDiagnostics(): TokenDiagnostics {
+    if (!this.token) {
+      return {
+        isValid: false,
+        expiresAt: null,
+        timeRemaining: null,
+        decoded: null,
+        tokenState: 'none'
+      };
+    }
+    
+    try {
+      // Decode token
+      const decoded = jwtDecode(this.token);
+      const now = Date.now();
+      const expiresAt = this.tokenExpiresAt;
+      const timeRemaining = expiresAt ? expiresAt - now : null;
+      const isValid = expiresAt ? now < expiresAt : false;
+      
+      // Determine token state
+      let tokenState: 'valid' | 'expired' | 'invalid' | 'none';
+      
+      if (!expiresAt) {
+        tokenState = 'invalid';
+      } else if (isValid) {
+        tokenState = 'valid';
+      } else {
+        tokenState = 'expired';
+      }
+      
+      return {
+        isValid,
+        expiresAt,
+        timeRemaining,
+        decoded,
+        tokenState
+      };
+      
+    } catch (error) {
+      return {
+        isValid: false,
+        expiresAt: null,
+        timeRemaining: null,
+        decoded: null,
+        tokenState: 'invalid'
+      };
+    }
+  }
+  
+  /**
+   * Log detailed token information for debugging
+   */
+  public logTokenInfo(): void {
+    const diagnostics = this.getTokenDiagnostics();
+    
+    if (diagnostics.tokenState === 'none') {
+      console.warn('Authentication token: Not set');
+      return;
+    }
+    
+    console.info(
+      `Auth Token Status: ${diagnostics.tokenState}\n` +
+      `- Expires at: ${diagnostics.expiresAt ? new Date(diagnostics.expiresAt).toLocaleString() : 'unknown'}\n` +
+      `- Time remaining: ${diagnostics.timeRemaining ? Math.round(diagnostics.timeRemaining / 1000 / 60) + ' minutes' : 'expired'}\n` +
+      `- Subject: ${diagnostics.decoded?.sub || 'unknown'}\n` +
+      `- Token prefix: ${this.token ? this.token.substring(0, 15) + '...' : 'none'}`
+    );
+    
+    // Only log full token details in development environment
+    if (process.env.NODE_ENV === 'development' && diagnostics.decoded) {
+      console.debug('Token decoded payload:', diagnostics.decoded);
     }
   }
   

@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import prisma from '@/lib/prismaClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
-import { logger } from '@/server/monitoring/logger';
+import logger from '@/server/monitoring/logger';
+import patientAdapter from '@/server/sequelize/adapters/clinic-patient-adapter';
 
 // Mock data untuk riwayat pasien yang ditemukan
 const mockPatientHistory = [
@@ -54,81 +54,19 @@ const mockPatient = {
  */
 async function searchPatientFromDatabase(type: string, term: string) {
   try {
-    // Di sini implementasi sebenarnya akan menggunakan Sequelize
-    // untuk mencari pasien di database
+    // Extract tenantId from session or use default for development
+    const tenantId = process.env.DEFAULT_TENANT_ID || 'default';
     
-    // Contoh query Sequelize:
-    /*
-    const { Patient, MedicalRecord, Visit, Prescription } = prisma;
+    // Use the patient adapter to search for the patient
+    const patient = await patientAdapter.searchPatientByIdentifier(type, term, tenantId);
     
-    const whereClause = type === 'nik' 
-      ? { identityNumber: term }
-      : { medicalRecordNumber: term };
-    
-    const patient = await Patient.findOne({
-      where: whereClause,
-      include: [
-        {
-          model: MedicalRecord,
-          as: 'medicalRecords',
-          include: [
-            {
-              model: Visit,
-              as: 'visits',
-              include: [
-                {
-                  model: Prescription,
-                  as: 'prescriptions'
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    });
-    
-    if (!patient) return null;
-    
-    // Format data sesuai kebutuhan frontend
-    const formattedVisits = patient.medicalRecords.flatMap(record => 
-      record.visits.map(visit => ({
-        id: visit.id,
-        date: visit.date,
-        polyclinic: visit.departmentName,
-        doctor: visit.doctorName,
-        diagnosis: record.diagnosisName,
-        prescriptions: visit.prescriptions.map(p => p.name)
-      }))
-    );
-    
-    return {
-      id: patient.id,
-      name: patient.name,
-      medicalRecordNumber: patient.medicalRecordNumber,
-      identityNumber: patient.identityNumber,
-      birthDate: patient.birthDate,
-      gender: patient.gender,
-      address: patient.address,
-      phone: patient.phoneNumber,
-      insuranceType: patient.insuranceType,
-      insuranceNumber: patient.insuranceNumber,
-      lastVisit: patient.lastVisit,
-      history: formattedVisits,
-      isFromMock: false
-    };
-    */
-    
-    // Simulasi pencarian dengan timeout untuk latensi jaringan
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    // Hanya untuk demo, kita kembalikan null kecuali untuk beberapa term tertentu
-    if (term === '3275012504890001' || term === 'RM-2025-001') {
-      logger.info('Patient found in mock data:', { type, term });
-      return { ...mockPatient, isFromMock: true };
+    if (!patient) {
+      logger.info('Patient not found in database:', { type, term });
+      return null;
     }
     
-    logger.info('Patient not found in database:', { type, term });
-    return null;
+    logger.info('Patient found in database:', { type, term, patientId: patient.id });
+    return patient;
   } catch (error) {
     logger.error('Error searching patient from database:', { error, type, term });
     throw error;
@@ -148,8 +86,15 @@ export default async function handler(
     const session = await getServerSession(req, res, authOptions);
     
     if (!session && process.env.NODE_ENV === 'production') {
+      logger.warn('Unauthorized access attempt to patient search API');
       return res.status(401).json({ message: 'Unauthorized' });
     }
+    
+    // Set request timeout to prevent hanging requests
+    const timeoutId = setTimeout(() => {
+      logger.warn('Request timeout in patient search API');
+      return res.status(504).json({ message: 'Request timeout' });
+    }, 15000); // 15 second timeout
 
     const { type, term } = req.query;
     

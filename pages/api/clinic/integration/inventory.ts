@@ -1,8 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import prisma from '@/lib/prismaClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
-import { logger } from '@/server/monitoring/logger';
+import logger from '@/server/monitoring/logger';
+import integrationAdapter from '@/server/sequelize/adapters/clinic-integration-adapter';
 
 // Mock data yang akan digunakan jika database tidak tersedia
 const mockInventoryData = {
@@ -39,81 +39,67 @@ export default async function handler(
     
     // Hanya skip autentikasi untuk development
     if (!session && process.env.NODE_ENV === 'production') {
+      logger.warn('Unauthorized access attempt to clinic integration inventory API');
       return res.status(401).json({ message: 'Unauthorized' });
     }
+    
+    // Set request timeout to prevent hanging requests
+    const timeoutId = setTimeout(() => {
+      logger.warn('Request timeout in clinic integration inventory API');
+      return res.status(504).json({ message: 'Request timeout' });
+    }, 15000); // 15 second timeout
 
-    // Coba dapatkan data dari database
     try {
       logger.info('Fetching inventory data for clinic integration');
       
-      // Di sini seharusnya ada query ke database untuk mendapatkan data inventori
-      // yang terkait dengan klinik menggunakan Sequelize (migrasi dari Prisma)
+      // Extract tenantId from session or use default for development
+      const tenantId = session?.user?.tenantId || process.env.DEFAULT_TENANT_ID || 'default';
       
-      // Sebagai contoh:
-      /*
-      const { Product, Batch, StockMovement, Category, Prescription, PrescriptionProduct } = prisma;
+      // Get inventory data using the integration adapter
+      const { page = 1, limit = 10 } = req.query;
+      const filters: {search?: string; category?: string; status?: string} = {};
       
-      const totalProducts = await Product.count();
+      // Apply search filters if provided
+      if (req.query.search) {
+        filters.search = req.query.search as string;
+      }
+      if (req.query.category) {
+        filters.category = req.query.category as string;
+      }
+      if (req.query.status) {
+        filters.status = req.query.status as string;
+      }
       
-      const lowStockProducts = await Product.count({
-        where: {
-          quantity: { 
-            [Op.lt]: Sequelize.col('minimumStock') 
-          }
-        }
-      });
-      
-      const expiringProducts = await Batch.count({
-        where: {
-          expiryDate: { 
-            [Op.lt]: new Date(new Date().setDate(new Date().getDate() + 90)) 
-          }
-        }
-      });
-      
-      const categoriesCount = await Category.count();
-      
-      const recentMovements = await StockMovement.findAll({
-        where: {
-          department: { 
-            [Op.like]: '%Klinik%' 
-          }
+      // Get inventory items from the adapter
+      const inventory = await integrationAdapter.getClinicInventory(
+        filters,
+        { 
+          page: parseInt(Array.isArray(page) ? page[0] : page as string, 10) || 1, 
+          limit: parseInt(Array.isArray(limit) ? limit[0] : limit as string, 10) || 10 
         },
-        include: [{
-          model: Product,
-          as: 'product'
-        }],
-        order: [['createdAt', 'DESC']],
-        limit: 5
-      });
+        tenantId
+      );
       
-      // Raw query untuk top prescribed products
-      const topPrescribedProducts = await prisma.sequelize.query(`
-        SELECT p.id, p.name, COUNT(pp.id) as count, p.quantity as stock
-        FROM Products p
-        JOIN PrescriptionProducts pp ON p.id = pp.productId
-        JOIN Prescriptions pr ON pp.prescriptionId = pr.id
-        WHERE pr.createdAt > NOW() - INTERVAL '30 days'
-        GROUP BY p.id, p.name
-        ORDER BY count DESC
-        LIMIT 5
-      `, { type: QueryTypes.SELECT });
-      */
+      // Clear the timeout since we got a response
+      clearTimeout(timeoutId);
       
-      // Untuk development, kita gunakan mock data
-      logger.warn('Using mock inventory data for clinic integration');
+      // Return successful response
       return res.status(200).json({
-        ...mockInventoryData,
-        isFromMock: true
+        ...inventory,
+        isFromMock: false
       });
       
     } catch (dbError) {
       logger.error('Error fetching inventory data from database', { error: dbError });
       
-      // Fallback ke mock data jika database tidak tersedia - mengikuti pola yang sama di Finance Module
+      // Clear the timeout since we got a response
+      clearTimeout(timeoutId);
+      
+      // Fallback ke mock data jika database tidak tersedia
       return res.status(200).json({
         ...mockInventoryData,
-        isFromMock: true
+        isFromMock: true,
+        error: process.env.NODE_ENV !== 'production' ? String(dbError) : undefined
       });
     }
     

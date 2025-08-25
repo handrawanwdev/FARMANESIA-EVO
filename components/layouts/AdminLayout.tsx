@@ -5,7 +5,8 @@ import { useSession } from 'next-auth/react';
 import { 
   FaHome, FaUserCog, FaBuilding, FaUsers, FaFileInvoiceDollar, 
   FaCog, FaChartLine, FaCalendarAlt, FaBoxes, FaShoppingCart, 
-  FaClinicMedical, FaSignOutAlt, FaBars, FaBell, FaEnvelope
+  FaClinicMedical, FaSignOutAlt, FaBars, FaBell, FaEnvelope,
+  FaCheckSquare, FaCode
 } from 'react-icons/fa';
 
 interface AdminLayoutProps {
@@ -75,6 +76,12 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
       icon: <FaChartLine className="text-xl" />, 
       href: '/admin/reports',
       active: router.pathname.startsWith('/admin/reports')
+    },
+    { 
+      name: 'Test Coverage', 
+      icon: <FaCheckSquare className="text-xl" />, 
+      href: '/admin/test-coverage',
+      active: router.pathname.startsWith('/admin/test-coverage')
     },
     { 
       name: 'Inventory', 

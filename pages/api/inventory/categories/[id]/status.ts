@@ -1,7 +1,10 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
-import prisma from '@/lib/prisma';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { logger } from '@/server/monitoring';
+import categoryAdapter from '@/server/sequelize/adapters/inventory-category-adapter';
+
+const apiLogger = logger.child({ service: 'category-status-api' });
 
 export default async function handler(
   req: NextApiRequest,
@@ -24,37 +27,45 @@ export default async function handler(
     const { isActive } = req.body;
 
     if (typeof isActive !== 'boolean') {
-      return res.status(400).json({ message: 'isActive must be a boolean' });
+      return res.status(400).json({ success: false, message: 'isActive must be a boolean' });
     }
-
-    // Check if category exists
-    const category = await prisma.category.findUnique({
-      where: { id: id as string },
-    });
-
-    if (!category) {
-      return res.status(404).json({ message: 'Category not found' });
+    
+    // Get tenant ID from session
+    const tenantId = (session?.user as any)?.tenantId || 'default';
+    
+    // Setup timeout protection
+    const TIMEOUT_MS = 5000;
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
+    );
+    
+    apiLogger.info('Updating category status', { id, isActive, tenantId });
+    
+    // Use the adapter with timeout protection
+    const updateCategoryPromise = categoryAdapter.updateCategory(id as string, { isActive }, tenantId);
+    const result = await Promise.race([updateCategoryPromise, timeoutPromise]) as any;
+    
+    if (!result.success) {
+      if (result.error === 'Category not found') {
+        apiLogger.warn('Category not found for status update', { id });
+        return res.status(404).json({ success: false, message: 'Category not found' });
+      }
+      
+      apiLogger.warn('Failed to update category status', { id, error: result.error });
+      return res.status(400).json({ success: false, message: result.error || 'Failed to update category status' });
     }
-
-    // Update category status
-    const updatedCategory = await prisma.category.update({
-      where: { id: id as string },
-      data: { isActive },
-      include: {
-        _count: {
-          select: { products: true },
-        },
-      },
-    });
-
-    // Format response
-    const { _count, ...categoryData } = updatedCategory;
+    
+    apiLogger.info('Category status updated successfully', { id, isMock: result.isMock });
+    
     res.status(200).json({
-      ...categoryData,
-      productCount: _count.products,
+      success: true,
+      data: result.category,
+      meta: {
+        isMock: result.isMock || false
+      }
     });
   } catch (error) {
-    console.error('Error updating category status:', error);
-    res.status(500).json({ message: 'Failed to update category status' });
+    apiLogger.error('Error updating category status:', error);
+    res.status(500).json({ success: false, message: 'Failed to update category status' });
   }
 }
