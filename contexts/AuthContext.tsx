@@ -14,7 +14,7 @@ export interface User {
 }
 
 // Tipe role untuk sistem
-export type UserRole = 'PARTNER' | 'KARYAWAN' | 'ADMIN' | 'CASHIER' | 'PHARMACIST';
+export type UserRole = 'PARTNER' | 'KARYAWAN' | 'ADMIN' | 'CASHIER' | 'PHARMACIST' | 'DOCTOR' | 'NURSE' | 'CLINICIAN' | 'RECEPTIONIST' | 'MANAGER' | 'SUPER_ADMIN' | 'ADMIN_OPERASIONAL' | 'STAFF' | 'FINANCE_STAFF';
 
 // Tipe login untuk tampilan form login
 export type LoginType = 'partner' | 'karyawan' | 'admin';
@@ -89,8 +89,17 @@ const REDIRECT_PATHS: Record<UserRole, string> = {
   PARTNER: '/dashboard',
   KARYAWAN: '/dashboard/staff',
   CASHIER: '/dashboard/staff',
-  PHARMACIST: '/dashboard/staff',
+  PHARMACIST: '/inventory',
   ADMIN: '/partner-admin/dashboard',
+  DOCTOR: '/clinic',
+  NURSE: '/clinic',
+  CLINICIAN: '/clinic',
+  RECEPTIONIST: '/clinic',
+  MANAGER: '/partner-admin/dashboard',
+  SUPER_ADMIN: '/admins/dashboard',
+  ADMIN_OPERASIONAL: '/partner-admin/dashboard',
+  STAFF: '/dashboard',
+  FINANCE_STAFF: '/finance',
 };
 
 // AuthProvider component

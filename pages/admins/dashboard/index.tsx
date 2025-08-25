@@ -262,12 +262,7 @@ const SuperAdminDashboard: NextPage = (): JSX.Element => {
     fetchData();
   }, [user, loading, router, fetchData]);
   
-  useEffect(() => {
-    // Redirect to unified dashboard
-    if (!loading) {
-      router.replace('/partner-admin/dashboard');
-    }
-  }, [router, loading]);
+  // Removed redirect to partner-admin/dashboard to prevent redirect loops
   
   const renderLoadingState = () => (
     <div className="flex justify-center items-center py-12">

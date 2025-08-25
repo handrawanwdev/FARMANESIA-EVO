@@ -84,12 +84,44 @@ export const getDoctors = async (): Promise<{
   success: boolean;
 }> => {
   try {
-    // Coba ambil data dari API
-    const response = await axios.get('/api/doctors', { timeout: 5000 });
+    // Coba ambil data dari API klinik schedules yang baru
+    const response = await axios.get('/api/klinik/schedule', {
+      params: {
+        type: 'DOCTOR',
+        statistics: false
+      }, 
+      timeout: 5000
+    });
     
-    if (response.data && response.data.success) {
+    if (response.data && response.data.success && response.data.schedules) {
+      // Transform dari format API ke format Doctor
+      const uniqueDoctors = new Map();
+      
+      response.data.schedules.forEach((schedule: any) => {
+        const doctorInfo = schedule.doctorInfo;
+        if (doctorInfo && !uniqueDoctors.has(doctorInfo.id)) {
+          uniqueDoctors.set(doctorInfo.id, {
+            id: doctorInfo.id,
+            name: doctorInfo.name,
+            specialty: doctorInfo.specialty || 'Umum',
+            phone: doctorInfo.phone || '',
+            email: doctorInfo.email || ''
+          });
+        }
+      });
+      
       return {
-        data: response.data.data,
+        data: Array.from(uniqueDoctors.values()),
+        isFromMock: false,
+        success: true
+      };
+    }
+    
+    // Coba ambil dari endpoint dokter lama sebagai fallback
+    const legacyResponse = await axios.get('/api/doctors', { timeout: 3000 });
+    if (legacyResponse.data && legacyResponse.data.success) {
+      return {
+        data: legacyResponse.data.data,
         isFromMock: false,
         success: true
       };
@@ -101,12 +133,12 @@ export const getDoctors = async (): Promise<{
     
     // Coba ambil dari shared schedule store
     try {
-      const scheduleStore = useSharedScheduleStore.getState();
+      const scheduleStore = useSharedScheduleStore.getState() as any;
       if (scheduleStore && scheduleStore.staffMembers) {
         // Map staff dengan role 'apoteker' atau 'dokter' ke format Doctor
         const doctorsFromStore = scheduleStore.staffMembers
-          .filter(staff => ['apoteker', 'dokter'].includes(staff.role))
-          .map(staff => ({
+          .filter((staff: any) => ['apoteker', 'dokter'].includes(staff.role))
+          .map((staff: any) => ({
             id: `d${staff.id}`,
             name: staff.name,
             specialty: staff.role === 'apoteker' ? 'Apoteker' : 'Dokter Umum',
@@ -145,12 +177,52 @@ export const getDoctorSchedules = async (): Promise<{
   success: boolean;
 }> => {
   try {
-    // Coba ambil data dari API
-    const response = await axios.get('/api/doctors/schedules', { timeout: 5000 });
+    // Coba ambil data dari API klinik schedule yang baru
+    const now = new Date();
+    const thirtyDaysFromNow = new Date(now);
+    thirtyDaysFromNow.setDate(now.getDate() + 30);
+
+    const response = await axios.get('/api/klinik/schedule', { 
+      params: {
+        start_date: now.toISOString().split('T')[0],
+        end_date: thirtyDaysFromNow.toISOString().split('T')[0],
+        type: 'DOCTOR'
+      },
+      timeout: 5000 
+    });
     
-    if (response.data && response.data.success) {
+    if (response.data && response.data.success && response.data.schedules) {
+      // Transform dari format API ke format Schedule
+      const schedules = response.data.schedules.map((schedule: any) => {
+        const startTime = new Date(schedule.startTime);
+        const endTime = new Date(schedule.endTime);
+        return {
+          id: schedule.id,
+          doctorId: schedule.userId,
+          day: startTime.getDay(), // 0-6 (Sunday-Saturday)
+          startTime: startTime.getHours().toString().padStart(2, '0') + ':' + 
+                     startTime.getMinutes().toString().padStart(2, '0'),
+          endTime: endTime.getHours().toString().padStart(2, '0') + ':' + 
+                   endTime.getMinutes().toString().padStart(2, '0'),
+          maxPatients: schedule.capacity || 10,
+          location: schedule.location || 'Ruang Konsultasi',
+          isAvailable: true
+        };
+      });
+      
       return {
-        data: response.data.data,
+        data: schedules,
+        isFromMock: false,
+        success: true
+      };
+    }
+
+    // Coba ambil dari endpoint jadwal lama sebagai fallback
+    const legacyResponse = await axios.get('/api/doctors/schedules', { timeout: 3000 });
+    
+    if (legacyResponse.data && legacyResponse.data.success) {
+      return {
+        data: legacyResponse.data.data,
         isFromMock: false,
         success: true
       };
@@ -162,14 +234,14 @@ export const getDoctorSchedules = async (): Promise<{
     
     // Coba ambil dari shared schedule store
     try {
-      const scheduleStore = useSharedScheduleStore.getState();
+      const scheduleStore = useSharedScheduleStore.getState() as any;
       if (scheduleStore && scheduleStore.scheduleTemplates) {
         // Ubah format schedule templates ke format Schedule
         const schedulesFromStore = scheduleStore.scheduleTemplates
-          .filter(template => template.staffRole === 'apoteker' || template.staffRole === 'dokter')
-          .flatMap((template, index) => {
+          .filter((template: any) => template.staffRole === 'apoteker' || template.staffRole === 'dokter')
+          .flatMap((template: any, index: number) => {
             // Map setiap template ke satu atau lebih Schedule berdasarkan daysOfWeek
-            return template.daysOfWeek.map((day, dayIndex) => ({
+            return template.daysOfWeek.map((day: number, dayIndex: number) => ({
               id: `s${index + 1}-${dayIndex + 1}`,
               doctorId: `d${template.staffAssigned ? template.staffAssigned[0]?.replace(/[^0-9]/g, '') || '1' : '1'}`,
               day: day,

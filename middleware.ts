@@ -56,5 +56,7 @@ export const config = {
     '/pos',
     '/admin',
     '/admin/dashboard',
+    '/partner-admin',
+    '/partner-admin/dashboard',
   ],
 };

@@ -89,7 +89,7 @@ const loginUser = async (username, password, tenantId) => {
         redirectUrl = '/admins/dashboard';
         break;
       case 'MANAGER':
-        redirectUrl = '/admin/dashboard';
+        redirectUrl = '/partner-admin/dashboard';
         break;
       case 'PHARMACIST':
         redirectUrl = '/inventory';

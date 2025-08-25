@@ -25,7 +25,7 @@ export default function Login() {
     if (session.user?.role === 'ADMIN') {
       router.push('/partner-admin/dashboard');
     } else if (session.user?.role === 'MANAGER') {
-      router.push('/admin/dashboard');
+      router.push('/partner-admin/dashboard');
     } else if (session.user?.role === 'PHARMACIST') {
       router.push('/inventory');
     } else if (session.user?.role === 'CASHIER') {

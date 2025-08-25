@@ -18,14 +18,14 @@ import SidebarToggle from "./sidebar-toggle";
 
 
 const itemNavigasiSidebar: ItemSidebar[] = [
-  { title: "Dasbor", path: "/admin/dashboard", icon: "/icons/ic_round-dashboard.svg" },
+  { title: "Dasbor", path: "/partner-admin/dashboard", icon: "/icons/ic_round-dashboard.svg" },
   
   // Farmanesia Parent System
   {
     title: "Sistem Induk", path: "", icon: "/icons/solar_document-medicine-bold.svg", dropdown: [
       {
         title: 'Dasbor Admin',
-        path: '/admin/dashboard',
+        path: '/partner-admin/dashboard',
         icon: "/icons/material-symbols_circle-outline.svg"
       },
       {

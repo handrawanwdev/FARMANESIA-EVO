@@ -45,7 +45,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
       name: 'Dashboard', 
       icon: <FaHome className="text-xl" />, 
       href: '/partner-admin/dashboard',
-      active: router.pathname === '/partner-admin/dashboard' || router.pathname === '/admin/dashboard'
+      active: router.pathname === '/partner-admin/dashboard'
     },
     { 
       name: 'Pengaturan Bisnis', 

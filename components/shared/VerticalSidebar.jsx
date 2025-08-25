@@ -36,7 +36,7 @@ const VerticalSidebar = ({ activeModule = '/finance' }) => {
             {/* Dashboard link - Role-based URL */}
             <li className="relative group">
               <Link href={role === 'ADMIN' ? '/admins/dashboard' : 
-                          role === 'MANAGER' ? '/admin/dashboard' : 
+                          role === 'MANAGER' ? '/partner-admin/dashboard' : 
                           '/dashboard'}>
                 <div className="flex items-center rounded-lg p-3 cursor-pointer transition-all duration-200 text-gray-700 hover:bg-orange-50">
                   <div className="flex items-center justify-center">
