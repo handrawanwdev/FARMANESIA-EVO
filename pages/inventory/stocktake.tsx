@@ -1938,7 +1938,7 @@ const StocktakePage: NextPage = () => {
                         stocktakeDate={new Date(stocktakeDate)}
                         stocktakeBy={stocktakeBy}
                         approvedBy={approvedBy}
-                        location={locations.find(loc => loc.id === selectedLocation)?.name || ""}
+                        location={selectedLocation ? (locations[selectedLocation] || selectedLocation) : ""}
                         items={stocktakeItems}
                         notes={stocktakeNotes}
                         pharmacyName={pharmacyName}
