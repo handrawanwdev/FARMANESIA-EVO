@@ -152,8 +152,16 @@ export function checkAccess(user: User | null, module: string): boolean {
  * Used in API routes to validate user credentials and retrieve user object
  */
 export async function authenticateUser(req: any): Promise<User> {
-  // In a real implementation, this would validate JWT, session cookie, or auth header
+  // DEVELOPMENT MODE: Always return admin user without checking authentication
+  // This is for development purposes only
+  if (process.env.NODE_ENV === 'development') {
+    return {
+      ...MOCK_USERS['admin@farmanesia.com'],
+      tenantId: req.headers?.['x-tenant-id'] || req.query?.tenantId || 'default'
+    };
+  }
   
+  // In a real implementation, this would validate JWT, session cookie, or auth header
   // For now, we'll extract user information from headers or query parameters
   // or use a default admin user for testing
   

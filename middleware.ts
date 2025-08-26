@@ -7,6 +7,12 @@ import { getRedirectPathByRole, UserRole } from './middleware/auth';
  * role-specific paths when they visit general URLs
  */
 export function middleware(req: NextRequest) {
+  // DEVELOPMENT MODE: Completely bypass authentication
+  // This is for development purposes only and should be removed in production
+  if (process.env.NODE_ENV === 'development') {
+    return NextResponse.next();
+  }
+
   // Get the pathname from the URL
   const { pathname } = req.nextUrl;
 

@@ -119,12 +119,12 @@ export const useLowStockProducts = (options: UseLowStockProductsOptions = {}) =>
         queryParams.append('search', searchParam);
       }
 
-      const response = await api.get<LowStockResponse>(
+      const response = await api.get<{data: LowStockProduct[], meta: any, message: string}>(
         `/api/inventory/low-stock?${queryParams.toString()}`
       );
 
-      setProducts(response.data);
-      setMeta(response.meta);
+      setProducts(response.data.data);
+      setMeta(response.data.meta);
     } catch (err: any) {
       console.error('Failed to fetch low stock products:', err);
       setError('Gagal memuat data produk stok rendah. Menampilkan data cadangan.');

@@ -160,7 +160,7 @@ export const authOptions: NextAuthOptions = {
   // Halaman kustom
   pages: {
     signIn: '/auth/login-simple',  // Gunakan halaman login sederhana
-    error: '/auth/error',
+    error: '/auth/error',  // Path harus ke halaman error, bukan ke API route
     signOut: '/auth/logout'
   },
   

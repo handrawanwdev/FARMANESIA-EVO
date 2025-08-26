@@ -10,13 +10,14 @@ interface ShelfPositionAttributes {
   capacity: number;
   currentOccupancy: number;
   description?: string;
+  isActive: boolean;
   tenantId?: string;
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date;
 }
 
-interface ShelfPositionCreationAttributes extends Optional<ShelfPositionAttributes, 'id' | 'level' | 'section' | 'capacity' | 'currentOccupancy' | 'createdAt' | 'updatedAt'> {}
+interface ShelfPositionCreationAttributes extends Optional<ShelfPositionAttributes, 'id' | 'level' | 'section' | 'capacity' | 'currentOccupancy' | 'isActive' | 'createdAt' | 'updatedAt'> {}
 
 export class ShelfPosition extends Model<ShelfPositionAttributes, ShelfPositionCreationAttributes> implements ShelfPositionAttributes {
   public id!: string;
@@ -28,6 +29,7 @@ export class ShelfPosition extends Model<ShelfPositionAttributes, ShelfPositionC
   public capacity!: number;
   public currentOccupancy!: number;
   public description!: string;
+  public isActive!: boolean;
   public tenantId!: string;
   public createdAt!: Date;
   public updatedAt!: Date;
@@ -96,6 +98,11 @@ export class ShelfPosition extends Model<ShelfPositionAttributes, ShelfPositionC
         type: DataTypes.DATE,
         allowNull: false,
         defaultValue: DataTypes.NOW
+      },
+      isActive: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
       },
       deletedAt: {
         type: DataTypes.DATE,

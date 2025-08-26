@@ -217,7 +217,7 @@ async function createShelfPosition(req: NextApiRequest, res: NextApiResponse) {
           currentOccupancy: req.body.currentOccupancy || 0,
           productCount: 0,
           description: req.body.description || '',
-          tenantId: req.body.tenantId || (req.session?.user?.tenantId || 'default')
+          tenantId: req.body.tenantId || 'default'
         }),
         timeoutPromise
       ]);
