@@ -15,7 +15,8 @@ import {
   FaHome,
   FaTruck,
   FaCog,
-  FaDatabase
+  FaDatabase,
+  FaExclamationTriangle
 } from 'react-icons/fa';
 
 interface InventoryLayoutProps {
@@ -45,6 +46,7 @@ const InventoryLayout = ({ children, showBackButton = true }: InventoryLayoutPro
   const navItems = [
     { name: 'Beranda', path: '/inventory', icon: <FaHome className="w-4 h-4" /> },
     { name: 'Produk', path: '/inventory/products', icon: <FaBoxOpen className="w-4 h-4" /> },
+    { name: 'Stok Rendah', path: '/inventory/low-stock', icon: <FaExclamationTriangle className="w-4 h-4" /> },
     { name: 'Stock Opname', path: '/inventory/stocktake', icon: <FaClipboardList className="w-4 h-4" /> },
     { name: 'Kadaluarsa', path: '/inventory/expiry', icon: <FaCalendarAlt className="w-4 h-4" /> },
     { name: 'Laporan', path: '/inventory/reports', icon: <FaChartBar className="w-4 h-4" /> },

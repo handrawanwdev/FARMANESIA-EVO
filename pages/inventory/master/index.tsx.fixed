@@ -1,0 +1,662 @@
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { NextPage } from 'next';
+import { useRouter } from 'next/router';
+import { useToast } from '@/components/ui/use-toast';
+
+// Components
+import { DashboardLayout } from '@/components/layouts/DashboardLayout';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { 
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow 
+} from '@/components/ui/table';
+import { 
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle 
+} from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
+
+// Icons
+import { 
+  FaPlus, FaSearch, FaEdit, FaTrash, FaWarehouse, FaSave 
+} from 'react-icons/fa';
+import { Loader2 as Loader } from 'lucide-react';
+
+// Types
+type BaseEntity = {
+  id: string;
+  name: string;
+  description?: string;
+  productCount: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+  isActive?: boolean;
+};
+
+interface Category extends BaseEntity {
+  color?: string;
+}
+
+interface Warehouse extends BaseEntity {
+  code: string;
+  address: string;
+  phone?: string;
+  email?: string;
+  capacity: number;
+}
+
+interface Rack extends BaseEntity {
+  code: string;
+  warehouseId: string;
+  floor: number;
+  capacity: number;
+  warehouse?: Warehouse;
+}
+
+interface ShelfPosition {
+  id: string;
+  code: string;
+  shelfName: string;
+  rackId: string;
+  level: number;
+  section: string;
+  capacity: number;
+  currentOccupancy: number;
+  description?: string;
+}
+
+// Mock data
+const mockCategories: Category[] = [
+  { id: '3', name: 'Antasida', description: 'Obat untuk sakit maag', color: 'green', productCount: 8, isActive: true },
+  { id: '4', name: 'Vitamin', description: 'Suplemen vitamin', color: 'orange', productCount: 32, isActive: true },
+  { id: '5', name: 'Antihistamin', description: 'Obat alergi', color: 'purple', productCount: 12, isActive: true },
+];
+
+const mockWarehouses: Warehouse[] = [
+  { 
+    id: '1', 
+    code: 'WH-001', 
+    name: 'Gudang Utama', 
+    address: 'Jl. Contoh No. 123', 
+    phone: '021-1234567',
+    email: 'gudang@example.com',
+    capacity: 1000,
+    productCount: 45,
+    isActive: true 
+  },
+  { 
+    id: '2', 
+    code: 'WH-002', 
+    name: 'Gudang Cabang', 
+    address: 'Jl. Contoh No. 456',
+    capacity: 500,
+    productCount: 23,
+    isActive: true 
+  },
+];
+
+const mockRacks: Rack[] = [
+  { 
+    id: '1', 
+    code: 'R-001', 
+    name: 'Rak A1', 
+    warehouseId: '1',
+    floor: 1,
+    capacity: 100,
+    productCount: 15,
+    isActive: true,
+    warehouse: mockWarehouses[0]
+  },
+  { 
+    id: '2', 
+    code: 'R-002', 
+    name: 'Rak B1', 
+    warehouseId: '1',
+    floor: 1,
+    capacity: 80,
+    productCount: 10,
+    isActive: true,
+    warehouse: mockWarehouses[0]
+  },
+];
+
+const mockShelfPositions: ShelfPosition[] = [
+  {
+    id: '1',
+    code: 'A01',
+    shelfName: 'Rak A Tingkat 1',
+    rackId: '1',
+    level: 1,
+    section: 'Depan',
+    capacity: 100,
+    currentOccupancy: 45
+  },
+  {
+    id: '2',
+    code: 'A02',
+    shelfName: 'Rak A Tingkat 2',
+    rackId: '1',
+    level: 2,
+    section: 'Depan',
+    capacity: 100,
+    currentOccupancy: 30
+  }
+];
+
+const MasterInventoryPage: NextPage = () => {
+  const router = useRouter();
+  const { toast } = useToast();
+  
+  // UI State
+  const [activeTab, setActiveTab] = useState('warehouses');
+  const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Warehouse State
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(mockWarehouses);
+  const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null);
+  const [isWarehouseDialogOpen, setIsWarehouseDialogOpen] = useState(false);
+  const [isDeleteWarehouseDialogOpen, setIsDeleteWarehouseDialogOpen] = useState(false);
+  
+  // Rack State
+  const [racks, setRacks] = useState<Rack[]>(mockRacks);
+  const [selectedRack, setSelectedRack] = useState<Rack | null>(null);
+  const [isRackDialogOpen, setIsRackDialogOpen] = useState(false);
+  const [isDeleteRackDialogOpen, setIsDeleteRackDialogOpen] = useState(false);
+  
+  // Category State
+  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
+  const [isDeleteCategoryDialogOpen, setIsDeleteCategoryDialogOpen] = useState(false);
+  
+  // Shelf Position State
+  const [shelfPositions, setShelfPositions] = useState<ShelfPosition[]>(mockShelfPositions);
+  const [selectedShelfPosition, setSelectedShelfPosition] = useState<ShelfPosition | null>(null);
+  const [isAddShelfDialogOpen, setIsAddShelfDialogOpen] = useState(false);
+  const [isEditShelfDialogOpen, setIsEditShelfDialogOpen] = useState(false);
+  const [newShelfPosition, setNewShelfPosition] = useState<Omit<ShelfPosition, 'id'>>({
+    code: '',
+    shelfName: '',
+    rackId: '',
+    level: 1,
+    section: '',
+    capacity: 100,
+    currentOccupancy: 0,
+    description: ''
+  });
+  
+  // Form State
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Load initial data
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        setIsLoading(true);
+        // In a real application, fetch data from API here
+        // For now, we're using mock data
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Error loading data:', error);
+        toast({
+          title: 'Error',
+          description: 'Gagal memuat data. Silakan coba lagi nanti.',
+          variant: 'destructive'
+        });
+        setIsLoading(false);
+      }
+    };
+    
+    loadData();
+  }, [toast]);
+
+  // Filter warehouses based on search query
+  const filteredWarehouses = useMemo(() => {
+    return warehouses.filter(warehouse => 
+      warehouse.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      warehouse.code.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [warehouses, searchQuery]);
+
+  // Filter racks based on search query
+  const filteredRacks = useMemo(() => {
+    return racks.filter(rack => 
+      rack.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      rack.code.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [racks, searchQuery]);
+
+  // Filter categories based on search query
+  const filteredCategories = useMemo(() => {
+    return categories.filter(category => 
+      category.name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [categories, searchQuery]);
+
+  // CRUD operations for warehouses
+  const handleAddWarehouse = useCallback(async () => {
+    try {
+      setIsSubmitting(true);
+      // In a real application, send data to API here
+      
+      // Mock implementation
+      const newWarehouse: Warehouse = {
+        id: `WH-${warehouses.length + 1}`,
+        code: `WH-00${warehouses.length + 1}`,
+        name: 'New Warehouse',
+        address: 'New Address',
+        capacity: 1000,
+        productCount: 0,
+        isActive: true
+      };
+      
+      setWarehouses(prev => [...prev, newWarehouse]);
+      setIsWarehouseDialogOpen(false);
+      toast({
+        title: 'Sukses',
+        description: 'Gudang berhasil ditambahkan',
+      });
+    } catch (error) {
+      console.error('Error adding warehouse:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menambahkan gudang. Silakan coba lagi.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [warehouses, toast]);
+
+  const handleDeleteWarehouse = useCallback(async () => {
+    try {
+      setIsSubmitting(true);
+      // In a real application, send delete request to API here
+      
+      // Mock implementation
+      if (selectedWarehouse) {
+        setWarehouses(prev => prev.filter(w => w.id !== selectedWarehouse.id));
+        setIsDeleteWarehouseDialogOpen(false);
+        toast({
+          title: 'Sukses',
+          description: 'Gudang berhasil dihapus',
+        });
+      }
+    } catch (error) {
+      console.error('Error deleting warehouse:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menghapus gudang. Silakan coba lagi.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [selectedWarehouse, toast]);
+
+  // Confirm delete warehouse
+  const confirmDeleteWarehouse = () => {
+    handleDeleteWarehouse();
+  };
+
+  // CRUD operations for categories
+  const handleAddCategory = useCallback(async () => {
+    try {
+      setIsSubmitting(true);
+      // In a real application, send data to API here
+      
+      // Mock implementation
+      const newCategory: Category = {
+        id: `CAT-${categories.length + 1}`,
+        name: 'New Category',
+        description: 'New Description',
+        color: 'gray',
+        productCount: 0,
+        isActive: true
+      };
+      
+      setCategories(prev => [...prev, newCategory]);
+      setIsCategoryDialogOpen(false);
+      toast({
+        title: 'Sukses',
+        description: 'Kategori berhasil ditambahkan',
+      });
+    } catch (error) {
+      console.error('Error adding category:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menambahkan kategori. Silakan coba lagi.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [categories, toast]);
+
+  const handleDeleteCategory = useCallback(async () => {
+    try {
+      setIsSubmitting(true);
+      // In a real application, send delete request to API here
+      
+      // Mock implementation
+      if (selectedCategory) {
+        setCategories(prev => prev.filter(c => c.id !== selectedCategory.id));
+        setIsDeleteCategoryDialogOpen(false);
+        toast({
+          title: 'Sukses',
+          description: 'Kategori berhasil dihapus',
+        });
+      }
+    } catch (error) {
+      console.error('Error deleting category:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal menghapus kategori. Silakan coba lagi.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [selectedCategory, toast]);
+
+  // Shelf position handlers
+  const handleAddShelfPosition = useCallback(() => {
+    const newPosition: ShelfPosition = {
+      ...newShelfPosition as any,
+      id: `SP-${shelfPositions.length + 1}`
+    };
+    
+    setShelfPositions(prev => [...prev, newPosition]);
+    setIsAddShelfDialogOpen(false);
+    
+    // Reset form
+    setNewShelfPosition({
+      code: '',
+      shelfName: '',
+      rackId: '',
+      level: 1,
+      section: '',
+      capacity: 100,
+      currentOccupancy: 0,
+      description: ''
+    });
+    
+    toast({
+      title: 'Sukses',
+      description: 'Rak/Posisi berhasil ditambahkan',
+    });
+  }, [newShelfPosition, shelfPositions, toast]);
+
+  return (
+    <DashboardLayout>
+      <div className="container mx-auto py-8">
+        <Card className="border-red-100">
+          <CardHeader className="border-b border-red-100">
+            <CardTitle className="text-2xl font-bold">Master Data Inventaris</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="mb-4 w-full bg-white border-b border-gray-200">
+                <TabsTrigger 
+                  value="warehouses"
+                  className={`${activeTab === 'warehouses' ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'hover:bg-red-50 hover:text-red-600'} px-4 py-2`}
+                >
+                  <FaWarehouse className="mr-2" /> Gudang
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="racks"
+                  className={`${activeTab === 'racks' ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'hover:bg-red-50 hover:text-red-600'} px-4 py-2`}
+                >
+                  <FaWarehouse className="mr-2" /> Rak
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="categories"
+                  className={`${activeTab === 'categories' ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'hover:bg-red-50 hover:text-red-600'} px-4 py-2`}
+                >
+                  <FaWarehouse className="mr-2" /> Kategori
+                </TabsTrigger>
+              </TabsList>
+
+              {/* Warehouses Tab Content */}
+              <TabsContent value="warehouses">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <div className="relative w-64">
+                      <FaSearch className="absolute left-3 top-2.5 text-gray-400" />
+                      <Input 
+                        placeholder="Cari gudang..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="pl-10 border-red-100"
+                      />
+                    </div>
+                    <Button
+                      onClick={() => setIsWarehouseDialogOpen(true)}
+                      className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+                    >
+                      <FaPlus className="mr-2" /> Tambah Gudang
+                    </Button>
+                  </div>
+
+                  <Card className="border-red-100">
+                    <Table>
+                      <TableHeader className="bg-red-50">
+                        <TableRow>
+                          <TableHead>Kode</TableHead>
+                          <TableHead>Nama</TableHead>
+                          <TableHead>Alamat</TableHead>
+                          <TableHead>Kapasitas</TableHead>
+                          <TableHead>Produk</TableHead>
+                          <TableHead className="text-right">Aksi</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredWarehouses.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-4 text-gray-500">
+                              {isLoading ? (
+                                <div className="flex justify-center items-center">
+                                  <Loader className="mr-2 h-4 w-4 animate-spin" />
+                                  Memuat data...
+                                </div>
+                              ) : (
+                                "Tidak ada data gudang"
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          filteredWarehouses.map((warehouse) => (
+                            <TableRow key={warehouse.id}>
+                              <TableCell>{warehouse.code}</TableCell>
+                              <TableCell>{warehouse.name}</TableCell>
+                              <TableCell>{warehouse.address}</TableCell>
+                              <TableCell>{warehouse.capacity}</TableCell>
+                              <TableCell>{warehouse.productCount}</TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => {
+                                      setSelectedWarehouse(warehouse);
+                                      // Open edit dialog
+                                    }}
+                                    className="h-8 w-8 text-red-600 hover:text-red-800 hover:bg-red-50"
+                                  >
+                                    <FaEdit className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => {
+                                      setSelectedWarehouse(warehouse);
+                                      setIsDeleteWarehouseDialogOpen(true);
+                                    }}
+                                    className="h-8 w-8 text-red-600 hover:text-red-800 hover:bg-red-50"
+                                  >
+                                    <FaTrash className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </Card>
+                </div>
+              </TabsContent>
+
+              {/* Similar structure for racks and categories tabs */}
+              <TabsContent value="racks">
+                {/* Similar content as warehouses but for racks */}
+                <div className="text-center py-10 text-gray-500">
+                  Rak content would go here with similar structure
+                </div>
+              </TabsContent>
+
+              <TabsContent value="categories">
+                {/* Similar content as warehouses but for categories */}
+                <div className="text-center py-10 text-gray-500">
+                  Kategori content would go here with similar structure
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Dialog for adding/editing warehouses */}
+      <Dialog open={isWarehouseDialogOpen} onOpenChange={setIsWarehouseDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Tambah Gudang Baru</DialogTitle>
+            <DialogDescription>
+              Isi informasi detail untuk gudang baru.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="warehouseCode">Kode Gudang <span className="text-red-500">*</span></Label>
+                <Input
+                  id="warehouseCode"
+                  placeholder="WH-001"
+                  className="border-red-100 focus:border-red-300"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="warehouseName">Nama Gudang <span className="text-red-500">*</span></Label>
+                <Input
+                  id="warehouseName"
+                  placeholder="Gudang Utama"
+                  className="border-red-100 focus:border-red-300"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="warehouseAddress">Alamat <span className="text-red-500">*</span></Label>
+              <Input
+                id="warehouseAddress"
+                placeholder="Jl. Contoh No. 123"
+                className="border-red-100 focus:border-red-300"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="warehouseCapacity">Kapasitas</Label>
+                <Input
+                  id="warehouseCapacity"
+                  type="number"
+                  min="0"
+                  placeholder="1000"
+                  className="border-red-100 focus:border-red-300"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsWarehouseDialogOpen(false)}>Batal</Button>
+            <Button
+              onClick={handleAddWarehouse}
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : (
+                <>
+                  <FaSave className="mr-2 h-4 w-4" />
+                  Simpan
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog for confirming warehouse deletion */}
+      <AlertDialog open={isDeleteWarehouseDialogOpen} onOpenChange={setIsDeleteWarehouseDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Gudang</AlertDialogTitle>
+            <AlertDialogDescription>
+              Apakah Anda yakin ingin menghapus gudang &quot;{selectedWarehouse?.name}&quot;?
+              Tindakan ini tidak dapat dibatalkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Batal</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteWarehouse}
+              disabled={isSubmitting}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  Menghapus...
+                </>
+              ) : (
+                "Hapus"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog for confirming category deletion */}
+      <AlertDialog open={isDeleteCategoryDialogOpen} onOpenChange={setIsDeleteCategoryDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Kategori</AlertDialogTitle>
+            <AlertDialogDescription>
+              Apakah Anda yakin ingin menghapus kategori &quot;{selectedCategory?.name}&quot;?
+              Tindakan ini tidak dapat dibatalkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteCategory}
+              className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
+            >
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DashboardLayout>
+  );
+};
+
+export default MasterInventoryPage;

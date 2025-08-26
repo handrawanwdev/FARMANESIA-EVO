@@ -74,6 +74,14 @@ module.exports = {
           "25%": { transform: "rotate(0.5deg)" },
           "75%": { transform: "rotate(-0.5deg)" },
         },
+        "fadeIn": {
+          "0%": { opacity: 0 },
+          "100%": { opacity: 1 }
+        },
+        "scaleIn": {
+          "0%": { transform: "scale(0.9)", opacity: 0 },
+          "100%": { transform: "scale(1)", opacity: 1 }
+        },
         "accordion-up": {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: 0 },
@@ -201,6 +209,8 @@ module.exports = {
         "tilt": "tilt 10s infinite linear",
         "ping-slow": "ping-slow 3s ease-in-out infinite",
         "shine": "shine 1.5s ease-in-out infinite",
+        "fadeIn": "fadeIn 1s ease-out forwards",
+        "scaleIn": "scaleIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards",
         'spin-slow': 'spin-slow 8s linear infinite',
         'gradient-x': 'gradient-x 3s ease infinite',
         'gradient-y': 'gradient-y 3s ease infinite',

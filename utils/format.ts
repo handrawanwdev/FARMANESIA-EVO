@@ -15,3 +15,10 @@ export const formatRupiah = (value: number): string => {
     maximumFractionDigits: 0
   }).format(value);
 };
+
+/**
+ * Format a number as currency (alias for formatRupiah)
+ * @param value Number to format
+ * @returns Formatted currency string
+ */
+export const formatCurrency = formatRupiah;

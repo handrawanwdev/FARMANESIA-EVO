@@ -44,6 +44,7 @@ import {
 import InventoryPageLayout from '../../modules/inventory/components/InventoryPageLayout';
 import InventoryPageHeader from '../../modules/inventory/components/InventoryPageHeader';
 import InventoryStatCard from '../../modules/inventory/components/InventoryStatCard';
+import LowStockWidget from '@/components/inventory/LowStockWidget';
 
 // Datos de ejemplo
 const mockCategories = [
@@ -765,7 +766,11 @@ const InventoryPage = () => {
           </div>
 
           {/* Row for additional cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-6">
+            {/* Low Stock Widget */}
+            <div className="lg:col-span-1">
+              <LowStockWidget limit={5} showViewMore={true} compact={false} />
+            </div>
             {/* Produk yang akan kadaluarsa */}
             <Card className="overflow-hidden border-0 shadow-md bg-white">
               <div className="h-1.5 bg-gradient-to-r from-red-600 to-orange-500"></div>
