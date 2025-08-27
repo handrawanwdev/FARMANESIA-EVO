@@ -1376,7 +1376,7 @@ const StocktakePage: NextPage = () => {
           <div className="my-4 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="update-status">Status Baru</Label>
-              <Select defaultValue={selectedHistoryItem?.status}>
+              <Select defaultValue={selectedHistoryItem?.status || 'pending'}>
                 <SelectTrigger id="update-status" className="border-orange-200">
                   <SelectValue placeholder="Pilih status" />
                 </SelectTrigger>
@@ -1491,7 +1491,7 @@ const StocktakePage: NextPage = () => {
                 <div className="grid gap-6 md:grid-cols-3">
                   <div className="space-y-2">
                     <Label htmlFor="location">Lokasi</Label>
-                    <Select value={selectedLocation} onValueChange={setSelectedLocation}>
+                    <Select value={selectedLocation || ''} onValueChange={setSelectedLocation}>
                       <SelectTrigger id="location" className="w-full">
                         <SelectValue placeholder="Pilih lokasi" />
                       </SelectTrigger>
@@ -1511,7 +1511,7 @@ const StocktakePage: NextPage = () => {
                   <div className="space-y-2">
                     <Label htmlFor="shelf">Rak/Posisi</Label>
                     <Select 
-                      value={selectedShelf} 
+                      value={selectedShelf || ''} 
                       onValueChange={setSelectedShelf}
                       disabled={!selectedLocation || selectedLocation === 'all' || availableShelves.length === 0}
                     >
@@ -1763,7 +1763,7 @@ const StocktakePage: NextPage = () => {
                                 <div className="flex flex-col gap-2 mb-2">
                                   <div className="w-full">
                                     <Select 
-                                      value={item.reasonType || ''} 
+                                      value={item.reasonType ?? ''} 
                                       onValueChange={(value) => handleUpdateReasonType(item.id, value)}
                                     >
                                       <SelectTrigger className="w-full border-amber-200 bg-amber-50/50">
@@ -2050,7 +2050,7 @@ const StocktakePage: NextPage = () => {
                 <div className="mb-4 flex flex-col sm:flex-row justify-between gap-4">
                   <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
                     <Label htmlFor="status-filter" className="whitespace-nowrap">Filter Status:</Label>
-                    <Select defaultValue="all">
+                    <Select defaultValue="all" value="all">
                       <SelectTrigger id="status-filter" className="w-full sm:w-[180px] border-orange-200">
                         <SelectValue placeholder="Semua Status" />
                       </SelectTrigger>
