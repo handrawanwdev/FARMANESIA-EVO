@@ -1,9 +1,6 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-import { authenticateUser, isAuthorized } from '../../../middleware/auth';
-import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
-import { ApiError } from '@/middleware/error-handler';
+import { NextApiRequest, NextApiResponse } from 'next';
 
-// Sample suppliers data with red-orange theme for status indicators (used as fallback when database is unavailable)
+// Sample suppliers data with red-orange theme for status indicators
 const mockSuppliers = [
   {
     id: 'S001',
@@ -20,7 +17,7 @@ const mockSuppliers = [
     website: 'https://www.pharmaindonesia.com',
     taxId: '15.555.612.3-017.000',
     status: 'active',
-    statusColor: '#ef4444', // Red for active suppliers
+    statusColor: '#ef4444',
     paymentTerms: 'NET 30',
     bankName: 'Bank Mandiri',
     bankAccount: '1234567890',
@@ -48,7 +45,7 @@ const mockSuppliers = [
     website: 'https://www.medikafarma.co.id',
     taxId: '15.666.432.3-017.000',
     status: 'active',
-    statusColor: '#ef4444', // Red for active suppliers
+    statusColor: '#ef4444',
     paymentTerms: 'NET 15',
     bankName: 'BCA',
     bankAccount: '9876543210',
@@ -76,7 +73,7 @@ const mockSuppliers = [
     website: 'https://www.medicalsupplies.co.id',
     taxId: '15.777.321.3-017.000',
     status: 'active',
-    statusColor: '#ef4444', // Red for active suppliers
+    statusColor: '#ef4444',
     paymentTerms: 'NET 45',
     bankName: 'BNI',
     bankAccount: '1122334455',
@@ -104,7 +101,7 @@ const mockSuppliers = [
     website: 'https://www.nutrihealth.com',
     taxId: '15.888.542.3-017.000',
     status: 'active',
-    statusColor: '#ef4444', // Red for active suppliers
+    statusColor: '#ef4444',
     paymentTerms: 'NET 30',
     bankName: 'BRI',
     bankAccount: '5544332211',
@@ -132,7 +129,7 @@ const mockSuppliers = [
     website: 'https://www.herbalindonesia.com',
     taxId: '15.999.432.3-017.000',
     status: 'inactive',
-    statusColor: '#a1a1aa', // Gray for inactive suppliers
+    statusColor: '#a1a1aa',
     paymentTerms: 'NET 15',
     bankName: 'CIMB Niaga',
     bankAccount: '9988776655',
@@ -147,144 +144,86 @@ const mockSuppliers = [
   }
 ];
 
-async function handler(
+export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse,
-  context: ApiContext
+  res: NextApiResponse
 ) {
-  // Authenticate user
-  const user = await authenticateUser(req, res);
-  
-  // Check if user has permissions to access suppliers data
-  if (!isAuthorized(user, ['ADMIN', 'MANAGER', 'PHARMACIST'])) {
-    throw new ApiError(403, 'Unauthorized access to suppliers data', 'PERMISSION_ERROR');
-  }
-  
-  // Handle GET request to fetch suppliers
-  if (req.method === 'GET') {
-    // Parse query parameters with validation
-    const params = parseQueryParams<{
-      page: number;
-      limit: number;
-      search: string;
-      id: string;
-      status: string;
-    }>(req, {
-      page: { type: 'number', default: 1 },
-      limit: { type: 'number', default: 10 },
-      search: { type: 'string', default: '' },
-      id: { type: 'string' },
-      status: { type: 'string' }
-    });
-    
-    try {
+  try {
+    // Handle GET request to fetch suppliers
+    if (req.method === 'GET') {
+      const { page = 1, limit = 10, search = '', id, status } = req.query;
+      
       // If specific supplier ID is requested
-      if (params.id) {
-        const supplier = await getSupplierById(context, params.id);
+      if (id) {
+        const supplier = mockSuppliers.find(s => s.id === id);
         if (!supplier) {
-          throw new ApiError(404, 'Supplier not found', 'NOT_FOUND');
+          return res.status(404).json({ error: 'Supplier not found' });
         }
-        return success(res, supplier);
-      }
-      
-      // Otherwise get all suppliers with pagination
-      const suppliersData = await getSuppliers(context, params);
-      return success(res, suppliersData);
-    } catch (dbError) {
-      console.error('Database error fetching suppliers:', dbError);
-      
-      // Fall back to mock data when database is unavailable
-      console.warn('Falling back to mock supplier data');
-      
-      // If specific supplier ID is requested in offline mode
-      if (params.id) {
-        const supplier = mockSuppliers.find(s => s.id === params.id);
-        if (!supplier) {
-          throw new ApiError(404, 'Supplier not found', 'NOT_FOUND');
-        }
-        
-        // Return response with fallback warning header
-        res.setHeader('X-Data-Source', 'fallback');
-        return success(res, { ...supplier, isFallback: true });
+        return res.status(200).json(supplier);
       }
       
       // Filter suppliers based on search query
       let filteredSuppliers = [...mockSuppliers];
       
-      if (params.search) {
-        const searchLower = params.search.toLowerCase();
+      if (search) {
+        const searchLower = search.toString().toLowerCase();
         filteredSuppliers = filteredSuppliers.filter(supplier => 
           supplier.name.toLowerCase().includes(searchLower) ||
           supplier.code.toLowerCase().includes(searchLower) ||
           supplier.contactPerson?.toLowerCase().includes(searchLower) ||
           supplier.email?.toLowerCase().includes(searchLower) ||
-          supplier.phone?.includes(params.search)
+          supplier.phone?.includes(search.toString())
         );
       }
       
       // Filter by status if provided
-      if (params.status) {
+      if (status) {
         filteredSuppliers = filteredSuppliers.filter(supplier => 
-          supplier.status === params.status
+          supplier.status === status
         );
       }
       
       // Pagination logic
-      const startIndex = (params.page - 1) * params.limit;
-      const endIndex = params.page * params.limit;
+      const pageNum = parseInt(page.toString());
+      const limitNum = parseInt(limit.toString());
+      const startIndex = (pageNum - 1) * limitNum;
+      const endIndex = pageNum * limitNum;
       const paginatedSuppliers = filteredSuppliers.slice(startIndex, endIndex);
       
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, {
+      return res.status(200).json({
         suppliers: paginatedSuppliers,
         pagination: {
           total: filteredSuppliers.length,
-          page: params.page,
-          limit: params.limit,
-          totalPages: Math.ceil(filteredSuppliers.length / params.limit)
-        },
-        isFallback: true
+          page: pageNum,
+          limit: limitNum,
+          totalPages: Math.ceil(filteredSuppliers.length / limitNum)
+        }
       });
     }
-  }
-  
-  // Handle POST request to create/update supplier
-  if (req.method === 'POST') {
-    // Create a new supplier
-    const newSupplier = req.body;
     
-    // Validate required fields
-    const requiredFields = ['name', 'code', 'phone'];
-    const missingFields = requiredFields.filter(field => !newSupplier[field]);
-    
-    if (missingFields.length > 0) {
-      throw new ApiError(
-        400, 
-        `Missing required fields: ${missingFields.join(', ')}`,
-        'VALIDATION_ERROR'
-      );
-    }
-    
-    try {
-      // Create supplier in database
-      const supplier = await createSupplier(context, newSupplier);
-      return success(res, supplier, 201);
-    } catch (dbError) {
-      console.error('Database error creating supplier:', dbError);
+    // Handle POST request to create supplier
+    if (req.method === 'POST') {
+      const newSupplier = req.body;
       
-      // Fallback for offline mode - create a mock supplier
-      console.warn('Falling back to mock supplier creation');
+      // Validate required fields
+      const requiredFields = ['name', 'code', 'phone'];
+      const missingFields = requiredFields.filter(field => !newSupplier[field]);
+      
+      if (missingFields.length > 0) {
+        return res.status(400).json({
+          error: `Missing required fields: ${missingFields.join(', ')}`
+        });
+      }
       
       // Generate a unique supplier ID
       const supplierId = `S${String(mockSuppliers.length + 1).padStart(3, '0')}`;
       
-      // Create new supplier object with default values including red-orange status color
+      // Create new supplier object
       const supplier = {
         id: supplierId,
         registrationDate: new Date().toISOString().split('T')[0],
         status: 'active',
-        statusColor: '#ef4444', // Red for active suppliers (maintaining color scheme)
+        statusColor: '#ef4444',
         totalOrders: 0,
         rating: 0,
         ...newSupplier
@@ -293,40 +232,22 @@ async function handler(
       // Add to mock suppliers array
       mockSuppliers.push(supplier);
       
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, { ...supplier, isFallback: true }, 201);
-    }
-  }
-  
-  // Handle PUT request to update supplier status
-  if (req.method === 'PUT') {
-    // Update an existing supplier
-    const { id, ...updateData } = req.body;
-    
-    if (!id) {
-      throw new ApiError(400, 'Supplier ID is required', 'VALIDATION_ERROR');
+      return res.status(201).json(supplier);
     }
     
-    try {
-      // Update supplier in database
-      const updatedSupplier = await updateSupplier(context, id, updateData);
-      if (!updatedSupplier) {
-        throw new ApiError(404, 'Supplier not found', 'NOT_FOUND');
+    // Handle PUT request to update supplier
+    if (req.method === 'PUT') {
+      const { id, ...updateData } = req.body;
+      
+      if (!id) {
+        return res.status(400).json({ error: 'Supplier ID is required' });
       }
-      
-      return success(res, updatedSupplier);
-    } catch (dbError) {
-      console.error('Database error updating supplier:', dbError);
-      
-      // Fallback for offline mode - update mock supplier
-      console.warn('Falling back to mock supplier update');
       
       // Find the supplier by ID
       const supplierIndex = mockSuppliers.findIndex(s => s.id === id);
       
       if (supplierIndex === -1) {
-        throw new ApiError(404, 'Supplier not found', 'NOT_FOUND');
+        return res.status(404).json({ error: 'Supplier not found' });
       }
       
       // Update supplier data
@@ -338,212 +259,38 @@ async function handler(
       // Update the array
       mockSuppliers[supplierIndex] = updatedSupplier;
       
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, { ...updatedSupplier, isFallback: true });
-    }
-  }
-  
-  // Handle DELETE request
-  if (req.method === 'DELETE') {
-    const { id } = req.query;
-    
-    if (!id) {
-      throw new ApiError(400, 'Supplier ID is required', 'VALIDATION_ERROR');
+      return res.status(200).json(updatedSupplier);
     }
     
-    try {
-      // Delete supplier from database
-      await deleteSupplier(context, id);
-      return success(res, { message: 'Supplier deleted successfully', id });
-    } catch (dbError) {
-      console.error('Database error deleting supplier:', dbError);
+    // Handle DELETE request
+    if (req.method === 'DELETE') {
+      const { id } = req.query;
       
-      // Fallback for offline mode - delete mock supplier
-      console.warn('Falling back to mock supplier deletion');
+      if (!id) {
+        return res.status(400).json({ error: 'Supplier ID is required' });
+      }
       
       // Find the supplier by ID
-      const supplierIndex = mockSuppliers.findIndex(s => s.id === id);
+      const supplierIndex = mockSuppliers.findIndex(s => s.id === id.toString());
       
       if (supplierIndex === -1) {
-        throw new ApiError(404, 'Supplier not found', 'NOT_FOUND');
+        return res.status(404).json({ error: 'Supplier not found' });
       }
       
       // Remove supplier from array
       mockSuppliers.splice(supplierIndex, 1);
       
-      // Return response with fallback warning header
-      res.setHeader('X-Data-Source', 'fallback');
-      return success(res, { message: 'Supplier deleted successfully', id, isFallback: true });
+      return res.status(200).json({ 
+        message: 'Supplier deleted successfully', 
+        id 
+      });
     }
+    
+    // Method not allowed
+    return res.status(405).json({ error: 'Method not allowed' });
+    
+  } catch (error) {
+    console.error('API Error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
   }
-  
-  // Method not allowed
-  throw new ApiError(405, 'Method not allowed', 'METHOD_NOT_ALLOWED');
 }
-
-/**
- * Fetch a supplier by ID from the database
- */
-async function getSupplierById(context: ApiContext, id: string) {
-  return context.db.getById('suppliers', id);
-}
-
-/**
- * Fetch suppliers from database with filtering and pagination
- */
-async function getSuppliers(context: ApiContext, params: any) {
-  const { page, limit, search, status } = params;
-  
-  // Create base query
-  const query = context.db.query<any>(
-    'suppliers',
-    (q) => {
-      let query = q.select('*');
-      
-      // Apply search filter if provided
-      if (search) {
-        query = query.or(
-          `name.ilike.%${search}%,code.ilike.%${search}%,contact_person.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`
-        );
-      }
-      
-      // Apply status filter if provided
-      if (status) {
-        query = query.eq('status', status);
-      }
-      
-      // Apply sorting - sort by name ascending by default
-      query = query.order('name', { ascending: true });
-      
-      // Apply pagination
-      query = query.range((page - 1) * limit, page * limit - 1);
-      
-      return query;
-    }
-  );
-  
-  // Get total count for pagination
-  const countResult = await context.db.query<{count: number}>(
-    'suppliers',
-    (q) => {
-      let countQuery = q.select('count');
-      
-      // Apply same filters as main query
-      if (search) {
-        countQuery = countQuery.or(
-          `name.ilike.%${search}%,code.ilike.%${search}%,contact_person.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`
-        );
-      }
-      
-      if (status) {
-        countQuery = countQuery.eq('status', status);
-      }
-      
-      return countQuery;
-    }
-  );
-  
-  const total = countResult[0]?.count || 0;
-  
-  // Return formatted response
-  return {
-    suppliers: query,
-    pagination: {
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit)
-    }
-  };
-}
-
-/**
- * Create a new supplier in the database
- */
-async function createSupplier(context: ApiContext, supplierData: any) {
-  // Format supplier data for database - ensure snake_case for keys
-  const formattedData = {
-    name: supplierData.name,
-    code: supplierData.code,
-    contact_person: supplierData.contactPerson,
-    email: supplierData.email,
-    phone: supplierData.phone,
-    address: supplierData.address,
-    city: supplierData.city,
-    province: supplierData.province,
-    postal_code: supplierData.postalCode,
-    country: supplierData.country || 'Indonesia',
-    website: supplierData.website,
-    tax_id: supplierData.taxId,
-    status: supplierData.status || 'active',
-    status_color: '#ef4444', // Red for active suppliers (maintaining color scheme)
-    payment_terms: supplierData.paymentTerms,
-    bank_name: supplierData.bankName,
-    bank_account: supplierData.bankAccount,
-    bank_account_name: supplierData.bankAccountName,
-    notes: supplierData.notes,
-    rating: supplierData.rating || 0,
-    categories: supplierData.categories,
-    registration_date: new Date().toISOString(),
-    total_orders: 0
-  };
-  
-  // Insert into database
-  return context.db.insert('suppliers', formattedData);
-}
-
-/**
- * Update an existing supplier in the database
- */
-async function updateSupplier(context: ApiContext, id: string, updateData: any) {
-  // First check if supplier exists
-  const existingSupplier = await context.db.getById('suppliers', id);
-  if (!existingSupplier) {
-    return null;
-  }
-  
-  // Format update data for database - ensure snake_case for keys
-  const formattedData: Record<string, any> = {};
-  
-  // Map camelCase to snake_case
-  if (updateData.contactPerson) formattedData.contact_person = updateData.contactPerson;
-  if (updateData.postalCode) formattedData.postal_code = updateData.postalCode;
-  if (updateData.taxId) formattedData.tax_id = updateData.taxId;
-  if (updateData.statusColor) formattedData.status_color = updateData.statusColor;
-  if (updateData.paymentTerms) formattedData.payment_terms = updateData.paymentTerms;
-  if (updateData.bankName) formattedData.bank_name = updateData.bankName;
-  if (updateData.bankAccount) formattedData.bank_account = updateData.bankAccount;
-  if (updateData.bankAccountName) formattedData.bank_account_name = updateData.bankAccountName;
-  if (updateData.totalOrders) formattedData.total_orders = updateData.totalOrders;
-  
-  // Add the simple fields
-  ['name', 'code', 'email', 'phone', 'address', 'city', 'province', 'country', 
-   'website', 'status', 'notes', 'rating', 'categories'].forEach(field => {
-    if (updateData[field] !== undefined) {
-      formattedData[field] = updateData[field];
-    }
-  });
-  
-  // If status is changed, update status color accordingly (maintain red-orange color scheme)
-  if (updateData.status && !updateData.statusColor) {
-    if (updateData.status === 'active') {
-      formattedData.status_color = '#ef4444'; // Red for active
-    } else if (updateData.status === 'inactive') {
-      formattedData.status_color = '#f97316'; // Orange for inactive
-    }
-  }
-  
-  // Update supplier in database
-  return context.db.update('suppliers', id, formattedData);
-}
-
-/**
- * Delete a supplier from the database
- */
-async function deleteSupplier(context: ApiContext, id: string) {
-  return context.db.delete('suppliers', id);
-}
-
-// Export the handler with API utilities
-export default withApiHandler(handler);
