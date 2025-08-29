@@ -30,7 +30,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     
     // Handling untuk mode demo (query param 'demo=true')
     if (req.query.demo === 'true') {
-      return res.status(200).json(generateMockData());
+      return res.status(200).json({
+        success: true,
+        data: generateMockData(),
+        isLive: false
+      });
     }
     
     // Dapatkan data dari database dengan timeout
@@ -53,8 +57,49 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({
         success: true,
         data: {
-          ...summary,
-          monthlyData,
+          // Financial Summary Data
+          totalIncome: summary.currentMonthIncome || 0,
+          totalExpenses: summary.currentMonthExpense || 0,
+          netProfit: (summary.currentMonthIncome || 0) - (summary.currentMonthExpense || 0),
+          cashOnHand: summary.accountBalances?.find((acc: any) => acc.type === 'CASH')?.balance || 0,
+          accountsReceivable: summary.accountBalances?.reduce((sum: number, acc: any) => sum + (acc.balance || 0), 0) || 0,
+          accountsPayable: 0, // Will be calculated from unpaid invoices
+          assetValue: summary.accountBalances?.reduce((sum: number, acc: any) => sum + (acc.balance || 0), 0) || 0,
+          inventoryValue: 0, // Will be fetched from inventory module
+          
+          // Recent Transactions
+          recentTransactions: summary.recentTransactions || [],
+          
+          // Income vs Expense Monthly Data
+          incomeVsExpenseMonthly: {
+            months: monthlyData.months || [],
+            income: monthlyData.income || [],
+            expense: monthlyData.expense || []
+          },
+          
+          // Invoice Debt Data (mock for now, will be integrated with invoice module)
+          invoiceDebtData: {
+            totalUnpaid: 35000000,
+            overdueInvoices: 24500000,
+            upcomingDue: 17250000,
+            totalInvoices: 17,
+            overdueCount: 2,
+            criticalOverdue: 1
+          },
+          
+          // Partial Payments (mock for now)
+          partialPayments: [
+            { id: 'pp-1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
+            { id: 'pp-2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' }
+          ],
+          
+          // Unpaid Invoices (mock for now)
+          unpaidInvoices: [
+            { id: 'ui-1', supplier: 'PT Farmasi Utama', total: 35000000, paid: 21000000, percentage: 60, dueDate: '25 Apr 2025' },
+            { id: 'ui-2', supplier: 'PT Medika Sejahtera', total: 24500000, paid: 12250000, percentage: 50, dueDate: '30 Apr 2025' },
+            { id: 'ui-3', supplier: 'PT Alkes Indonesia', total: 18750000, paid: 9375000, percentage: 50, dueDate: '05 May 2025' }
+          ],
+          
           isLive: true
         },
         theme: {

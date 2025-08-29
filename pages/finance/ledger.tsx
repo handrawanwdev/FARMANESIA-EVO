@@ -846,8 +846,11 @@ const LedgerPage: NextPage = () => {
                   <Button 
                     variant="ghost" 
                     size="sm" 
-                    onClick={() => setJournalEntryModal(false)}
-                    className="h-8 w-8 p-1 rounded-full hover:bg-orange-100 text-gray-500"
+                    onClick={() => {
+                      setJournalEntryModal(false);
+                      setFormErrors({});
+                    }}
+                    className="h-8 w-8 p-1 rounded-full hover:bg-orange-100 text-gray-500 hover:text-gray-700"
                   >
                     <FaTimes className="h-4 w-4" />
                   </Button>
@@ -932,7 +935,7 @@ const LedgerPage: NextPage = () => {
                               <SelectTrigger className={`h-9 text-sm ${formErrors.lines && formErrors.lines[line.id] && formErrors.lines[line.id].accountCode ? 'border-red-500 focus-visible:ring-red-500' : 'border-orange-200 focus-visible:ring-orange-500'}`}>
                                 <SelectValue placeholder="Pilih akun" />
                               </SelectTrigger>
-                              <SelectContent>
+                              <SelectContent className="max-h-[200px] overflow-y-auto">
                                 <div className="p-2 text-xs text-gray-500 bg-orange-50 border-b border-orange-100">
                                   Kode - Nama Akun
                                 </div>
@@ -1120,13 +1123,17 @@ const LedgerPage: NextPage = () => {
                 <Button 
                   variant="outline" 
                   className="border-orange-200 text-orange-700 hover:bg-orange-50"
-                  onClick={() => setJournalEntryModal(false)}
+                  onClick={() => {
+                    setJournalEntryModal(false);
+                    setFormErrors({});
+                  }}
                 >
                   Batal
                 </Button>
                 <Button 
                   className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
                   onClick={submitJournalEntry}
+                  disabled={journalLines.length < 2}
                 >
                   <FaCheck className="mr-2 h-4 w-4" />
                   Simpan Jurnal

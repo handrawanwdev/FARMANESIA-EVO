@@ -147,8 +147,19 @@ async function getProducts(req: NextApiRequest, res: NextApiResponse, context: A
       method: 'GET'
     });
     
-    // Parse query parameters to correct types using type assertion for safety
-    const filters = parseQueryParams(req.query, querySchema) as Record<string, any>;
+    // Parse query parameters safely
+    const filters: Record<string, any> = {};
+    
+    // Extract and validate query parameters
+    filters.search = req.query.search as string || '';
+    filters.category = req.query.category as string || '';
+    filters.supplierId = req.query.supplierId as string || '';
+    filters.lowStock = req.query.lowStock === 'true';
+    filters.page = parseInt(req.query.page as string) || 1;
+    filters.limit = parseInt(req.query.limit as string) || DEFAULT_PAGE_SIZE;
+    filters.sortBy = req.query.sortBy as string || 'updatedAt';
+    filters.sortOrder = req.query.sortOrder as string || 'desc';
+    filters.isToling = req.query.isToling === 'true';
     
     // Sanitasi parameter pagination untuk mencegah overload
     const page = Math.max(1, filters.page || 1);
@@ -161,9 +172,14 @@ async function getProducts(req: NextApiRequest, res: NextApiResponse, context: A
     const cacheKey = `${PRODUCTS_CACHE_KEY}:${tenantId || 'global'}:${page}:${limit}:${filters.search || ''}:${filters.category || ''}:${filters.lowStock || 'false'}:${filters.sortBy || 'updatedAt'}:${filters.sortOrder || 'desc'}:${filters.isToling || 'false'}`;
     
     // Check cache first for optimized performance
-    const cachedData = await cacheManager.getCachedData(PRODUCTS_CACHE_KEY, {
-      cacheKey
-    }, async () => null);
+    let cachedData: any = null;
+    try {
+      cachedData = await cacheManager.getCachedData(PRODUCTS_CACHE_KEY, {
+        cacheKey
+      }, async () => null);
+    } catch (cacheError) {
+      logger.warn('Cache error, proceeding without cache', { error: cacheError });
+    }
     
     if (cachedData && cachedData.data) {
       logger.info('Returning cached products', {
@@ -172,8 +188,8 @@ async function getProducts(req: NextApiRequest, res: NextApiResponse, context: A
       });
       return success(res, {
         message: 'Cached products retrieved successfully',
-        data: cachedData.data.data,
-        meta: cachedData.data.meta
+        data: cachedData.data.data || cachedData.data,
+        meta: cachedData.data.meta || { total: 0, page: 1, limit: DEFAULT_PAGE_SIZE, totalPages: 0 }
       });
     }
     

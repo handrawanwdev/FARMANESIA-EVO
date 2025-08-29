@@ -137,7 +137,8 @@ export function CategoryList({
             ) : (
               categories.map((category) => (
                 <TableRow key={category.id}>
-                  <TableCell className="font-medium">
+                  <TableCell>
+                    <label className="text-sm font-medium">Kategori</label>
                     <div className="flex items-center space-x-2">
                       {category.color && (
                         <span 
@@ -162,9 +163,9 @@ export function CategoryList({
                         onCheckedChange={(checked) => handleStatusChange(category, checked)}
                         disabled={isUpdatingStatus[category.id]}
                       />
-                      <Label htmlFor={`status-${category.id}`} className="cursor-pointer">
+                      <label htmlFor={`status-${category.id}`} className="cursor-pointer">
                         {category.isActive ? 'Aktif' : 'Nonaktif'}
-                      </Label>
+                      </label>
                       {isUpdatingStatus[category.id] && (
                         <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
                       )}

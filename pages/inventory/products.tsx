@@ -907,10 +907,10 @@ const ProductsPage: NextPage = () => {
     : products.filter(product => product.categoryId === activeTab);
     
   const searchFilteredProducts = searchTerm 
-    ? filteredProducts.filter(product => 
+    ? (Array.isArray(filteredProducts) ? filteredProducts.filter(product => 
         product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.sku?.toLowerCase().includes(searchTerm.toLowerCase()))
-    : filteredProducts;
+        product.sku?.toLowerCase().includes(searchTerm.toLowerCase())) : [])
+    : (Array.isArray(filteredProducts) ? filteredProducts : []);
 
   const supplierAndPrincipalFilteredProducts = searchFilteredProducts.filter(product => {
     const matchesSupplier = supplierFilter === "all" || product.supplierId === supplierFilter;

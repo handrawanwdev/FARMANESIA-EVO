@@ -199,7 +199,7 @@ const mockInvoices: Invoice[] = [
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<{invoices: Invoice[]} | { error: string }>
+  res: NextApiResponse<{invoices: Invoice[]} | { error: string } | { success: boolean, message: string, invoice?: any }>
 ) {
   const { method } = req;
   
@@ -307,8 +307,105 @@ export default async function handler(
       }
       break;
       
+    case 'POST':
+      try {
+        const {
+          supplierName,
+          supplierAddress,
+          supplierPhone,
+          invoiceNumber,
+          invoiceDate,
+          dueDate,
+          purchaseOrder,
+          notes,
+          items,
+          subtotal,
+          tax,
+          discount,
+          total
+        } = req.body;
+
+        // Validation
+        if (!supplierName || !invoiceDate || !dueDate || !items || items.length === 0) {
+          return res.status(400).json({ 
+            success: false,
+            error: 'Missing required fields: supplierName, invoiceDate, dueDate, and items are required' 
+          });
+        }
+
+        // Validate items
+        for (const item of items) {
+          if (!item.productName || !item.quantity || !item.unitPrice) {
+            return res.status(400).json({ 
+              success: false,
+              error: 'Each item must have productName, quantity, and unitPrice' 
+            });
+          }
+        }
+
+        // Generate new invoice ID
+        const newInvoiceId = `INV-${new Date().getFullYear()}-${String(mockInvoices.length + 1).padStart(3, '0')}`;
+        
+        // Create new invoice object
+        const newInvoice: Invoice = {
+          id: newInvoiceId,
+          supplier: supplierName,
+          date: new Date(invoiceDate).toLocaleDateString('id-ID', { 
+            day: '2-digit', 
+            month: 'short', 
+            year: 'numeric' 
+          }),
+          dueDate: new Date(dueDate).toLocaleDateString('id-ID', { 
+            day: '2-digit', 
+            month: 'short', 
+            year: 'numeric' 
+          }),
+          amount: total || 0,
+          status: "processing",
+          type: "supplier",
+          paymentStatus: "pending",
+          totalPaid: 0,
+          remainingAmount: total || 0,
+          purchaseOrder: purchaseOrder || null,
+          paymentHistory: [],
+          items: items.map((item: any, index: number) => ({
+            id: index + 1,
+            product: item.productName,
+            quantity: item.quantity,
+            price: item.unitPrice,
+            total: item.total || (item.quantity * item.unitPrice),
+            received: 0
+          })),
+          inventoryStatus: "pending",
+          inventoryReceipts: []
+        };
+
+        // Add to mock data (in real app, this would save to database)
+        mockInvoices.unshift(newInvoice);
+
+        console.log('New invoice created:', {
+          id: newInvoiceId,
+          supplier: supplierName,
+          amount: total,
+          itemCount: items.length
+        });
+
+        res.status(201).json({
+          success: true,
+          message: 'Invoice created successfully',
+          invoice: newInvoice
+        });
+      } catch (error) {
+        console.error('Error creating invoice:', error);
+        res.status(500).json({ 
+          success: false,
+          error: 'Failed to create invoice' 
+        });
+      }
+      break;
+      
     default:
-      res.setHeader('Allow', ['GET']);
+      res.setHeader('Allow', ['GET', 'POST']);
       res.status(405).end(`Method ${method} Not Allowed`);
   }
 }

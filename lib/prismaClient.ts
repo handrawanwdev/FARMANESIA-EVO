@@ -1,8 +1,13 @@
 // Import Sequelize as a replacement for Prisma
 import db from '@/models';
-import { logger } from '@/server/monitoring';
 
-const apiLogger = logger.child({ service: 'prisma-adapter' });
+// Simple logger fallback if monitoring is not available
+const apiLogger = {
+  info: (message: string, data?: any) => console.log(`[INFO] ${message}`, data || ''),
+  warn: (message: string, data?: any) => console.warn(`[WARN] ${message}`, data || ''),
+  error: (message: string, error?: any) => console.error(`[ERROR] ${message}`, error || ''),
+  child: (context: any) => apiLogger
+};
 
 // Create an adapter that mimics PrismaClient
 // Import models with fallbacks for missing models

@@ -1,5 +1,5 @@
 import { NextPage } from "next";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import FinanceLayout from "@/components/layouts/finance-layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -75,6 +75,7 @@ import {
 } from "react-icons/fa";
 import { useToast } from "@/components/ui/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -99,9 +100,17 @@ type BankAccount = {
   name: string;
   accountNumber: string;
   bank: string;
+  bankCode?: string;
   branch: string;
   isDefault: boolean;
   icon?: string;
+};
+
+type IndonesianBank = {
+  code: string;
+  name: string;
+  shortName: string;
+  type: string;
 };
 
 type Category = {
@@ -237,10 +246,18 @@ const FinanceSettingsPage: NextPage = () => {
     name: "",
     accountNumber: "",
     accountName: "",
+    bankCode: "",
     branch: "",
     isPrimary: false,
     icon: ""
   });
+  
+  // Indonesian Banks State
+  const [indonesianBanks, setIndonesianBanks] = useState<IndonesianBank[]>([]);
+  const [bankSearchTerm, setBankSearchTerm] = useState("");
+  const [filteredBanks, setFilteredBanks] = useState<IndonesianBank[]>([]);
+  const [selectedBankType, setSelectedBankType] = useState("all");
+  const [loadingBanks, setLoadingBanks] = useState(false);
   
   // Categories State
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
@@ -274,6 +291,106 @@ const FinanceSettingsPage: NextPage = () => {
   });
   const [currentAsset, setCurrentAsset] = useState<any>(null);
   const [isDeleteAssetDialogOpen, setIsDeleteAssetDialogOpen] = useState(false);
+
+  // Fetch Indonesian Banks
+  useEffect(() => {
+    fetchIndonesianBanks();
+  }, []);
+
+  const fetchIndonesianBanks = async () => {
+    try {
+      setLoadingBanks(true);
+      const response = await fetch('/api/finance/banks', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include'
+      });
+      const result = await response.json();
+      
+      if (result.success) {
+        setIndonesianBanks(result.data.banks);
+        setFilteredBanks(result.data.banks);
+      } else {
+        // Fallback to mock data if API fails
+        const mockBanks = [
+          { code: '002', name: 'Bank Rakyat Indonesia (BRI)', shortName: 'BRI', type: 'BUMN' },
+          { code: '008', name: 'Bank Mandiri', shortName: 'Mandiri', type: 'BUMN' },
+          { code: '009', name: 'Bank Negara Indonesia (BNI)', shortName: 'BNI', type: 'BUMN' },
+          { code: '014', name: 'Bank Central Asia (BCA)', shortName: 'BCA', type: 'Swasta' },
+          { code: '013', name: 'Bank Permata', shortName: 'Permata', type: 'Swasta' },
+          { code: '022', name: 'Bank CIMB Niaga', shortName: 'CIMB Niaga', type: 'Asing' },
+          { code: '028', name: 'Bank OCBC NISP', shortName: 'OCBC NISP', type: 'Asing' },
+          { code: '041', name: 'The Hongkong & Shanghai B.C.', shortName: 'HSBC', type: 'Asing' },
+          { code: '050', name: 'Standard Chartered Bank', shortName: 'Standard Chartered', type: 'Asing' },
+          { code: '110', name: 'Bank Jabar Banten (BJB)', shortName: 'BJB', type: 'BPD' },
+          { code: '111', name: 'Bank DKI Jakarta', shortName: 'Bank DKI', type: 'BPD' },
+          { code: '147', name: 'Bank Muamalat', shortName: 'Bank Muamalat', type: 'Syariah' },
+          { code: '451', name: 'Bank Syariah Indonesia (BSI)', shortName: 'BSI', type: 'Syariah' },
+          { code: '536', name: 'Bank BCA Syariah', shortName: 'BCA Syariah', type: 'Syariah' },
+          { code: '911', name: 'Jenius (BTPN)', shortName: 'Jenius', type: 'Digital' },
+          { code: '912', name: 'Bank Jago (Artos)', shortName: 'Jago', type: 'Digital' },
+          { code: '914', name: 'Sea Bank (SeaBank)', shortName: 'SeaBank', type: 'Digital' },
+          { code: '915', name: 'Bank Neo Commerce (BNC)', shortName: 'Neo Commerce', type: 'Digital' },
+          { code: '200', name: 'Bank Tabungan Negara (BTN)', shortName: 'BTN', type: 'BUMN' },
+          { code: '441', name: 'Bank Bukopin', shortName: 'Bukopin', type: 'Swasta' }
+        ];
+        setIndonesianBanks(mockBanks);
+        setFilteredBanks(mockBanks);
+        console.log('Using fallback bank data');
+      }
+    } catch (error) {
+      console.error('Error fetching banks:', error);
+      // Use fallback data on error
+      const mockBanks = [
+        { code: '002', name: 'Bank Rakyat Indonesia (BRI)', shortName: 'BRI', type: 'BUMN' },
+        { code: '008', name: 'Bank Mandiri', shortName: 'Mandiri', type: 'BUMN' },
+        { code: '009', name: 'Bank Negara Indonesia (BNI)', shortName: 'BNI', type: 'BUMN' },
+        { code: '014', name: 'Bank Central Asia (BCA)', shortName: 'BCA', type: 'Swasta' },
+        { code: '013', name: 'Bank Permata', shortName: 'Permata', type: 'Swasta' },
+        { code: '022', name: 'Bank CIMB Niaga', shortName: 'CIMB Niaga', type: 'Asing' },
+        { code: '028', name: 'Bank OCBC NISP', shortName: 'OCBC NISP', type: 'Asing' },
+        { code: '041', name: 'The Hongkong & Shanghai B.C.', shortName: 'HSBC', type: 'Asing' },
+        { code: '050', name: 'Standard Chartered Bank', shortName: 'Standard Chartered', type: 'Asing' },
+        { code: '110', name: 'Bank Jabar Banten (BJB)', shortName: 'BJB', type: 'BPD' },
+        { code: '111', name: 'Bank DKI Jakarta', shortName: 'Bank DKI', type: 'BPD' },
+        { code: '147', name: 'Bank Muamalat', shortName: 'Bank Muamalat', type: 'Syariah' },
+        { code: '451', name: 'Bank Syariah Indonesia (BSI)', shortName: 'BSI', type: 'Syariah' },
+        { code: '536', name: 'Bank BCA Syariah', shortName: 'BCA Syariah', type: 'Syariah' },
+        { code: '911', name: 'Jenius (BTPN)', shortName: 'Jenius', type: 'Digital' },
+        { code: '912', name: 'Bank Jago (Artos)', shortName: 'Jago', type: 'Digital' },
+        { code: '914', name: 'Sea Bank (SeaBank)', shortName: 'SeaBank', type: 'Digital' },
+        { code: '915', name: 'Bank Neo Commerce (BNC)', shortName: 'Neo Commerce', type: 'Digital' },
+        { code: '200', name: 'Bank Tabungan Negara (BTN)', shortName: 'BTN', type: 'BUMN' },
+        { code: '441', name: 'Bank Bukopin', shortName: 'Bukopin', type: 'Swasta' }
+      ];
+      setIndonesianBanks(mockBanks);
+      setFilteredBanks(mockBanks);
+    } finally {
+      setLoadingBanks(false);
+    }
+  };
+
+  // Filter banks based on search and type
+  useEffect(() => {
+    let filtered = indonesianBanks;
+    
+    if (bankSearchTerm) {
+      const searchLower = bankSearchTerm.toLowerCase();
+      filtered = filtered.filter(bank => 
+        bank.name.toLowerCase().includes(searchLower) ||
+        bank.shortName.toLowerCase().includes(searchLower) ||
+        bank.code.includes(searchLower)
+      );
+    }
+    
+    if (selectedBankType !== 'all') {
+      filtered = filtered.filter(bank => bank.type === selectedBankType);
+    }
+    
+    setFilteredBanks(filtered);
+  }, [bankSearchTerm, selectedBankType, indonesianBanks]);
 
   // Journal Account States
   const [isAccountJournalDialogOpen, setIsAccountJournalDialogOpen] = useState(false);
@@ -460,10 +577,13 @@ const FinanceSettingsPage: NextPage = () => {
       name: "",
       accountNumber: "",
       accountName: "",
+      bankCode: "",
       branch: "",
       isPrimary: false,
       icon: ""
     });
+    setBankSearchTerm("");
+    setSelectedBankType("all");
     setIsBankAccountDialogOpen(true);
   };
 
@@ -473,11 +593,32 @@ const FinanceSettingsPage: NextPage = () => {
       name: account.name,
       accountNumber: account.accountNumber,
       accountName: account.accountName,
+      bankCode: account.bankCode || "",
       branch: account.branch,
       isPrimary: account.isPrimary,
       icon: account.icon
     });
+    setBankSearchTerm("");
+    setSelectedBankType("all");
     setIsBankAccountDialogOpen(true);
+  };
+
+  const handleBankSelection = (bankCode: string) => {
+    const selectedBank = indonesianBanks.find(bank => bank.code === bankCode);
+    if (selectedBank) {
+      setBankFormData({
+        ...bankFormData,
+        name: selectedBank.shortName,
+        bankCode: selectedBank.code,
+        icon: "FaUniversity"
+      });
+      
+      toast({
+        title: "Bank dipilih",
+        description: `${selectedBank.name} (${selectedBank.code}) telah dipilih`,
+        variant: "default",
+      });
+    }
   };
 
   const handleDeleteBankAccount = (account: any) => {
@@ -1288,52 +1429,124 @@ const FinanceSettingsPage: NextPage = () => {
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                   <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="bank-selection" className="text-right">
+                      Pilih Bank
+                    </Label>
+                    <div className="col-span-3 space-y-2">
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Cari bank..."
+                          value={bankSearchTerm}
+                          onChange={(e) => setBankSearchTerm(e.target.value)}
+                          className="flex-1 border-orange-200 focus-visible:ring-orange-500"
+                        />
+                        <Select value={selectedBankType} onValueChange={setSelectedBankType}>
+                          <SelectTrigger className="w-32 border-orange-200">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Semua</SelectItem>
+                            <SelectItem value="BUMN">BUMN</SelectItem>
+                            <SelectItem value="Swasta">Swasta</SelectItem>
+                            <SelectItem value="Asing">Asing</SelectItem>
+                            <SelectItem value="BPD">BPD</SelectItem>
+                            <SelectItem value="Syariah">Syariah</SelectItem>
+                            <SelectItem value="Digital">Digital</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="max-h-40 overflow-y-auto border border-orange-200 rounded-md">
+                        {loadingBanks ? (
+                          <div className="p-3 text-center text-gray-500">Memuat data bank...</div>
+                        ) : filteredBanks.length > 0 ? (
+                          filteredBanks.slice(0, 10).map((bank) => (
+                            <div
+                              key={bank.code}
+                              className={`p-2 cursor-pointer hover:bg-orange-50 border-b last:border-b-0 ${
+                                bankFormData.bankCode === bank.code ? 'bg-orange-100' : ''
+                              }`}
+                              onClick={() => handleBankSelection(bank.code)}
+                            >
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <div className="font-medium text-sm">{bank.shortName}</div>
+                                  <div className="text-xs text-gray-500">{bank.name}</div>
+                                </div>
+                                <div className="text-right">
+                                  <div className="text-xs font-mono bg-gray-100 px-1 rounded">{bank.code}</div>
+                                  <div className="text-xs text-gray-500">{bank.type}</div>
+                                </div>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="p-3 text-center text-gray-500">Tidak ada bank ditemukan</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="bank-name" className="text-right">
                       Nama Bank
                     </Label>
-                    <Input
-                      id="bank-name"
-                      value={bankFormData.name}
-                      onChange={(e) => setBankFormData({...bankFormData, name: e.target.value})}
-                      className="col-span-3 border-orange-200 focus-visible:ring-orange-500"
-                      placeholder="Contoh: Bank BCA, Mandiri"
-                    />
+                    <div className="col-span-3 flex gap-2">
+                      <Input
+                        id="bank-name"
+                        value={bankFormData.name}
+                        onChange={(e) => setBankFormData({...bankFormData, name: e.target.value})}
+                        className="flex-1 border-orange-200 focus-visible:ring-orange-500"
+                        placeholder="Nama bank akan terisi otomatis"
+                        readOnly
+                      />
+                      <Input
+                        value={bankFormData.bankCode}
+                        className="w-20 border-orange-200 focus-visible:ring-orange-500 font-mono text-center"
+                        placeholder="Kode"
+                        readOnly
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="account-number" className="text-right">
                       Nomor Rekening
                     </Label>
-                    <Input
-                      id="account-number"
-                      value={bankFormData.accountNumber}
-                      onChange={(e) => setBankFormData({...bankFormData, accountNumber: e.target.value})}
-                      className="col-span-3 border-orange-200 focus-visible:ring-orange-500"
-                      placeholder="Masukkan nomor rekening"
-                    />
+                    <div className="col-span-3">
+                      <Input
+                        id="account-number"
+                        value={bankFormData.accountNumber}
+                        onChange={(e) => setBankFormData({...bankFormData, accountNumber: e.target.value})}
+                        className="w-full border-orange-200 focus-visible:ring-orange-500"
+                        placeholder="Masukkan nomor rekening"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="account-name" className="text-right">
                       Atas Nama
                     </Label>
-                    <Input
-                      id="account-name"
-                      value={bankFormData.accountName}
-                      onChange={(e) => setBankFormData({...bankFormData, accountName: e.target.value})}
-                      className="col-span-3 border-orange-200 focus-visible:ring-orange-500"
-                      placeholder="Nama pemilik rekening"
-                    />
+                    <div className="col-span-3">
+                      <Input
+                        id="account-name"
+                        value={bankFormData.accountName}
+                        onChange={(e) => setBankFormData({...bankFormData, accountName: e.target.value})}
+                        className="w-full border-orange-200 focus-visible:ring-orange-500"
+                        placeholder="Nama pemilik rekening"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="branch" className="text-right">
                       Cabang
                     </Label>
-                    <Input
-                      id="branch"
-                      value={bankFormData.branch}
-                      onChange={(e) => setBankFormData({...bankFormData, branch: e.target.value})}
-                      className="col-span-3 border-orange-200 focus-visible:ring-orange-500"
-                      placeholder="Cabang bank"
-                    />
+                    <div className="col-span-3">
+                      <Input
+                        id="branch"
+                        value={bankFormData.branch}
+                        onChange={(e) => setBankFormData({...bankFormData, branch: e.target.value})}
+                        className="w-full border-orange-200 focus-visible:ring-orange-500"
+                        placeholder="Cabang bank"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="icon" className="text-right">

@@ -33,6 +33,7 @@
     "coverage:ci": "npm run test:ci && node scripts/generate-test-coverage.js --ci --skip-tests"
   },
   "dependencies": {
+    "@chakra-ui/react": "^3.26.0",
     "@fullcalendar/core": "^6.1.9",
     "@fullcalendar/google-calendar": "^6.1.17",
     "@fullcalendar/interaction": "^6.1.9",
@@ -120,6 +121,7 @@
     "react-dom": "^18.2.0",
     "react-draggable": "^4.4.6",
     "react-dropzone": "^14.2.3",
+    "react-feather": "^2.0.10",
     "react-hook-form": "^7.47.0",
     "react-hot-toast": "^2.5.2",
     "react-icons": "^4.12.0",

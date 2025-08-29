@@ -45,7 +45,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   const { receiptSettings } = useReceiptSettings();
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfLink, setPdfLink] = useState<string | null>(null);
-  const { processPayment, checkPaymentStatus, paymentMethods } = usePaymentProcessor();
+  const { processPayment, checkPaymentStatus } = usePaymentProcessor();
   
   // State untuk WhatsApp
   const [showWhatsAppInput, setShowWhatsAppInput] = useState(false);
@@ -106,35 +106,113 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     try {
       // Generate receipt number first
       const newReceiptNumber = generateReceiptNumber();
+      setReceiptNumber(newReceiptNumber);
       
-      // Prepare payment request
-      const paymentRequest = {
-        amount: total,
-        orderId: newReceiptNumber,
+      // Prepare transaction data for POS API
+      const transactionData = {
+        id: newReceiptNumber,
+        date: new Date().toISOString().split('T')[0],
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        customerId: customer?.id || 'GUEST',
         customerName: customer?.name || 'Guest',
-        customerEmail: customer?.email || 'guest@example.com',
-        customerPhone: customer?.phone || '',
-        paymentMethod: paymentMethod || 'CASH',
-        description: `Payment for order ${newReceiptNumber}`,
+        cashierId: 'CASHIER_01', // Should come from session
+        cashierName: 'Kasir Aktif', // Should come from session
+        branchId: 'BR001',
         items: cartItems.map(item => ({
-          id: item.name,
-          name: item.name,
+          productId: item.name.replace(/\s+/g, '_').toUpperCase(),
+          productName: item.name,
           quantity: item.quantity,
-          price: item.price
-        }))
+          unitPrice: item.price,
+          discount: 0,
+          subtotal: item.subtotal
+        })),
+        totalItems: cartItems.length,
+        subtotal: cartItems.reduce((sum, item) => sum + item.subtotal, 0),
+        discount: 0,
+        tax: Math.floor(cartItems.reduce((sum, item) => sum + item.subtotal, 0) * 0.11),
+        total: total,
+        paymentMethod: (paymentMethod?.toLowerCase() || 'cash') as 'cash' | 'card' | 'qris' | 'ewallet',
+        status: 'completed' as 'completed' | 'pending' | 'cancelled',
+        notes: `Pembayaran via ${paymentMethod}`
       };
       
-      // Only process through payment gateway if not cash
+      // Save transaction to POS API
+      const transactionResponse = await fetch('/api/pos/transactions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(transactionData)
+      });
+
+      if (transactionResponse.ok) {
+        const transactionResult = await transactionResponse.json();
+        console.log('Transaction saved successfully:', transactionResult);
+
+        // Auto-create finance journal entry
+        try {
+          const { processPOSTransactionToFinance } = await import('@/services/integration/pos-finance-integration');
+          const completeTransactionData = {
+            ...transactionData,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          };
+          const financeResult = await processPOSTransactionToFinance(completeTransactionData);
+          
+          if (financeResult.success) {
+            console.log('Finance journal entry created automatically:', financeResult.journalEntryId);
+          } else {
+            console.warn('Failed to create automatic finance entry:', financeResult.error);
+          }
+        } catch (financeError) {
+          console.warn('Finance integration not available:', financeError);
+        }
+      }
+      
+      // Process payment gateway if not cash
       if (paymentMethod !== 'CASH') {
-        const response = await processPayment(paymentRequest);
+        const paymentRequest = {
+          amount: total,
+          orderId: newReceiptNumber,
+          customerName: customer?.name || 'Guest',
+          customerEmail: customer?.email || 'guest@example.com',
+          customerPhone: customer?.phone || '',
+          paymentMethod: paymentMethod || 'CASH',
+          description: `Payment for order ${newReceiptNumber}`,
+          items: cartItems.map(item => ({
+            id: item.name,
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price
+          }))
+        };
+
+        const response = await processPayment(
+          paymentMethod as any,
+          {
+            transactionId: newReceiptNumber,
+            customerId: customer?.id,
+            customerName: customer?.name || 'Guest',
+            customerEmail: customer?.email || 'guest@example.com',
+            customerPhone: customer?.phone || '',
+            items: cartItems.map(item => ({
+              id: item.name.replace(/\s+/g, '_').toUpperCase(),
+              name: item.name,
+              price: item.price,
+              quantity: item.quantity
+            })),
+            subtotal: cartItems.reduce((sum, item) => sum + item.subtotal, 0),
+            discount: 0,
+            tax: Math.floor(cartItems.reduce((sum, item) => sum + item.subtotal, 0) * 0.11),
+            total: total
+          },
+          paymentMethod === 'CASH' ? parseFloat(amountPaid) : total
+        );
         
-        // If payment requires redirect (like QRIS scan), we could handle it here
-        // For simplicity, we'll just mark as completed for the demo
         if (response.success) {
           console.log('Payment processed successfully:', response);
         } else {
-          console.error('Payment processing failed:', response.error);
-          // Could show error message here
+          console.error('Payment processing failed:', response.message);
         }
       }
       

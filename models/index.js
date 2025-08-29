@@ -18,26 +18,42 @@ if (config.use_env_variable) {
 
 // Function to recursively load models from directories
 const loadModels = (directory) => {
-  fs.readdirSync(directory)
-    .filter(file => {
-      return (
-        file.indexOf('.') !== 0 &&
-        file !== basename &&
-        file.slice(-3) === '.js' &&
-        file.indexOf('.test.js') === -1
-      );
-    })
-    .forEach(file => {
-      const filePath = path.join(directory, file);
-      if (fs.statSync(filePath).isDirectory()) {
-        // If it's a directory, recursively load models from it
-        loadModels(filePath);
-      } else {
-        // If it's a file, load it as a model
-        const model = require(filePath)(sequelize, Sequelize.DataTypes);
-        db[model.name] = model;
-      }
-    });
+  try {
+    if (!fs.existsSync(directory)) {
+      console.warn(`Directory ${directory} does not exist, skipping...`);
+      return;
+    }
+    
+    fs.readdirSync(directory)
+      .filter(file => {
+        return (
+          file.indexOf('.') !== 0 &&
+          file !== basename &&
+          file.slice(-3) === '.js' &&
+          file.indexOf('.test.js') === -1
+        );
+      })
+      .forEach(file => {
+        try {
+          const filePath = path.join(directory, file);
+          if (fs.statSync(filePath).isDirectory()) {
+            // If it's a directory, recursively load models from it
+            loadModels(filePath);
+          } else {
+            // If it's a file, load it as a model
+            const model = require(filePath)(sequelize, Sequelize.DataTypes);
+            if (model && model.name) {
+              db[model.name] = model;
+              console.log(`Loaded model: ${model.name}`);
+            }
+          }
+        } catch (fileError) {
+          console.warn(`Failed to load model from ${file}:`, fileError.message);
+        }
+      });
+  } catch (error) {
+    console.warn(`Error loading models from ${directory}:`, error.message);
+  }
 };
 
 // Load all models, including from subdirectories

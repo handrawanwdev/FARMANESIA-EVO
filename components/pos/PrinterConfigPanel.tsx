@@ -330,6 +330,8 @@ export const PrinterConfigPanel: React.FC<PrinterConfigPanelProps> = ({
               </Button>
             </Flex>
             
+            <div className="h-4 w-4 bg-gray-400 rounded" />
+            
             <PrinterDeviceList 
               printers={availablePrinters}
               isDiscovering={isDiscovering}
@@ -564,7 +566,7 @@ const PrinterDeviceList: React.FC<PrinterDeviceListProps> = ({
           </Flex>
         ) : (
           <Flex direction="column" align="center">
-            <PrinterOff size={40} color="#718096" />
+            <div className="w-10 h-10 bg-gray-400 rounded" />
             <Text mt={4} color="gray.600">No printers found</Text>
             <Button mt={4} onClick={onRefresh} size="sm">
               Refresh

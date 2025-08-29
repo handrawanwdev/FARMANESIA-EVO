@@ -1,10 +1,25 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { authenticateUser, isAuthorized } from '../../../middleware/auth';
+import { getServerSession } from 'next-auth/next';
 import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
 import { ApiError } from '@/middleware/error-handler';
 import DummyDataGenerator from '@/utils/dummy-data-generator';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
+import logger from '@/lib/logger';
+
+// Simple auth options for session handling
+const authOptions = {
+  callbacks: {
+    session: ({ session, token }: any) => ({
+      ...session,
+      user: {
+        ...session.user,
+        id: token?.sub,
+        tenantId: 'default-tenant'
+      }
+    })
+  }
+};
 
 // Interface for transaction data
 export interface Transaction {
@@ -283,22 +298,31 @@ const querySchema = {
   sortDirection: 'string'
 };
 
-// Handle request
-const handler = async (req: NextApiRequest, res: NextApiResponse, context: ApiContext) => {
+// Main handler function
+async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  context: ApiContext
+) {
   try {
-    // Get user from auth middleware (if authentication is enabled)
-    // const user = await authenticateUser(req, res);
+    // Get session for authentication
+    let session = null;
+    try {
+      session = await getServerSession(req, res, authOptions);
+    } catch (authError) {
+      logger.warn('Auth error, continuing with limited access', { error: authError });
+    }
     
-    // For demo purposes, allow access without authentication
-    const user = { id: 'DEMO_USER', role: 'ADMIN' };
+    // In production, require authentication for write operations
+    if (process.env.NODE_ENV === 'production' && !session && req.method !== 'GET') {
+      return error(res, 'Unauthorized', 401);
+    }
+    
+    const user = session?.user;
     
     switch (req.method) {
       case 'GET':
-        if (req.query.id) {
-          return getTransactionById(req, res, context, user);
-        } else {
-          return getTransactions(req, res, context, user);
-        }
+        return getTransactions(req, res, context, user);
       case 'POST':
         return createTransaction(req, res, context, user);
       case 'PUT':
@@ -308,46 +332,52 @@ const handler = async (req: NextApiRequest, res: NextApiResponse, context: ApiCo
       default:
         return error(res, 'Method not allowed', 405);
     }
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return error(res, err.message, err.statusCode);
-    }
-    console.error(err);
-    return error(res, 'Internal server error', 500);
+  } catch (err: any) {
+    logger.error('Error in POS transactions handler:', err);
+    return error(res, err.message || 'Internal server error', err.statusCode || 500);
   }
-};
+}
 
 // GET - get all transactions with filtering and pagination
 const getTransactions = async (req: NextApiRequest, res: NextApiResponse, context: ApiContext, user: any) => {
   try {
-    // Parse and validate query parameters
-    const params = parseQueryParams(req.query, querySchema);
+    logger.info('Getting POS transactions', { method: 'GET', endpoint: '/api/pos/transactions' });
+    
+    // Parse query parameters safely
+    const params: any = {};
+    params.page = parseInt(req.query.page as string) || 1;
+    params.limit = parseInt(req.query.limit as string) || 10;
+    params.sortBy = req.query.sortBy as string || 'date';
+    params.sortDirection = req.query.sortDirection as string || 'desc';
+    params.status = req.query.status as string || 'all';
+    params.paymentMethod = req.query.paymentMethod as string || 'all';
+    params.search = req.query.search as string || '';
+    params.startDate = req.query.startDate as string || '';
+    params.endDate = req.query.endDate as string || '';
     
     // Generate 50 mock transactions
-    const allTransactions = generateMockTransactions(50, params);
+    const allTransactions = generateMockTransactions(50);
     
     // Apply filters
     let filteredTransactions = filterTransactions(allTransactions, params);
     
     // Apply sorting
-    const sortBy = params.sortBy || 'date';
-    const sortDirection = params.sortDirection || 'desc';
-    filteredTransactions = sortTransactions(filteredTransactions, sortBy, sortDirection);
+    filteredTransactions = sortTransactions(filteredTransactions, params.sortBy, params.sortDirection);
     
     // Apply pagination
-    const page = params.page || 1;
-    const limit = params.limit || 10;
     const totalItems = filteredTransactions.length;
-    const totalPages = Math.ceil(totalItems / limit);
-    const startIndex = (page - 1) * limit;
-    const endIndex = page * limit;
+    const totalPages = Math.ceil(totalItems / params.limit);
+    const startIndex = (params.page - 1) * params.limit;
+    const endIndex = params.page * params.limit;
     const paginatedTransactions = filteredTransactions.slice(startIndex, endIndex);
+    
+    logger.info(`Retrieved ${paginatedTransactions.length} transactions from ${totalItems} total`);
     
     return success(res, {
       data: paginatedTransactions,
       total: totalItems,
-      page,
-      limit,
+      page: params.page,
+      limit: params.limit,
       totalPages
     });
   } catch (err) {

@@ -1,17 +1,116 @@
 import { NextPage } from "next";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import FinanceLayout from "@/components/layouts/finance-layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   FaCalculator, FaFileAlt, FaPlus, FaFileExport, 
-  FaSearch, FaFilter, FaCalendarAlt, FaChartBar 
+  FaSearch, FaFilter, FaCalendarAlt, FaChartBar,
+  FaEdit, FaTrash, FaEye, FaCheckCircle, FaExclamationTriangle
 } from "react-icons/fa";
 
 const PPNPage: NextPage = () => {
   const [activeTab, setActiveTab] = useState("overview");
+  const [ppnData, setPpnData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    type: "Output",
+    description: "",
+    baseAmount: "",
+    vatRate: "11",
+    invoiceNumber: "",
+    customerSupplier: "",
+    date: new Date().toISOString().split('T')[0]
+  });
+
+  // Fetch PPN data
+  useEffect(() => {
+    fetchPPNData();
+  }, [activeTab, searchTerm, filterType, currentPage]);
+
+  const fetchPPNData = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        limit: "10",
+        search: searchTerm,
+        type: filterType
+      });
+      
+      const response = await fetch(`/api/finance/tax/ppn?${params}`);
+      const result = await response.json();
+      
+      if (result.success) {
+        setPpnData(result.data);
+      }
+    } catch (error) {
+      console.error('Error fetching PPN data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateTransaction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const response = await fetch('/api/finance/tax/ppn', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(formData)
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        setIsCreateModalOpen(false);
+        setFormData({
+          type: "Output",
+          description: "",
+          baseAmount: "",
+          vatRate: "11",
+          invoiceNumber: "",
+          customerSupplier: "",
+          date: new Date().toISOString().split('T')[0]
+        });
+        fetchPPNData();
+      }
+    } catch (error) {
+      console.error('Error creating PPN transaction:', error);
+    }
+  };
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('id-ID', { 
+      style: 'currency', 
+      currency: 'IDR',
+      minimumFractionDigits: 0 
+    }).format(amount);
+  };
+
+  if (loading && !ppnData) {
+    return (
+      <FinanceLayout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
+        </div>
+      </FinanceLayout>
+    );
+  }
   
   return (
     <FinanceLayout>
@@ -30,12 +129,78 @@ const PPNPage: NextPage = () => {
               <FaFileExport className="mr-2 h-4 w-4" />
               Export SPT
             </Button>
-            <Button
-              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"
-            >
-              <FaPlus className="mr-2 h-4 w-4" />
-              Transaksi Baru
-            </Button>
+            <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white">
+                  <FaPlus className="mr-2 h-4 w-4" />
+                  Transaksi Baru
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Tambah Transaksi PPN</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleCreateTransaction} className="space-y-4">
+                  <div>
+                    <Label htmlFor="type">Jenis PPN</Label>
+                    <Select value={formData.type} onValueChange={(value) => setFormData({...formData, type: value})}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Output">PPN Keluaran</SelectItem>
+                        <SelectItem value="Input">PPN Masukan</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="description">Deskripsi</Label>
+                    <Textarea
+                      id="description"
+                      value={formData.description}
+                      onChange={(e) => setFormData({...formData, description: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="baseAmount">Jumlah Dasar</Label>
+                    <Input
+                      id="baseAmount"
+                      type="number"
+                      value={formData.baseAmount}
+                      onChange={(e) => setFormData({...formData, baseAmount: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="invoiceNumber">No. Faktur</Label>
+                    <Input
+                      id="invoiceNumber"
+                      value={formData.invoiceNumber}
+                      onChange={(e) => setFormData({...formData, invoiceNumber: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="customerSupplier">Customer/Supplier</Label>
+                    <Input
+                      id="customerSupplier"
+                      value={formData.customerSupplier}
+                      onChange={(e) => setFormData({...formData, customerSupplier: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div className="flex justify-end space-x-2">
+                    <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+                      Batal
+                    </Button>
+                    <Button type="submit" className="bg-orange-500 hover:bg-orange-600">
+                      Simpan
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
         
@@ -84,11 +249,17 @@ const PPNPage: NextPage = () => {
                 </CardHeader>
                 
                 <CardContent className="p-4">
-                  <div className="text-3xl font-bold text-orange-800">Rp 28.750.000</div>
-                  <div className="text-sm text-gray-600 mt-1">87 Transaksi Penjualan</div>
+                  <div className="text-3xl font-bold text-orange-800">
+                    {ppnData?.summary ? formatCurrency(ppnData.summary.outputVAT) : 'Rp 28.750.000'}
+                  </div>
+                  <div className="text-sm text-gray-600 mt-1">
+                    {ppnData?.summary ? `${ppnData.summary.transactionCount} Transaksi` : '87 Transaksi Penjualan'}
+                  </div>
                   
                   <div className="mt-4 p-3 bg-orange-50 rounded-lg">
-                    <div className="text-sm font-medium text-gray-700">Periode Pajak: Maret 2025</div>
+                    <div className="text-sm font-medium text-gray-700">
+                      Periode Pajak: {ppnData?.summary?.period || 'Maret 2025'}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
