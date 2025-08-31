@@ -320,7 +320,6 @@ export default async function handler(
         isLive: true,
         message: 'Resep berhasil diperbarui.'
       });
-      }
     } catch (error) {
       console.error('Error updating prescription in database:', error);
       return res.status(500).json({ message: 'Gagal memperbarui resep.' });

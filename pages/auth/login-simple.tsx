@@ -1,13 +1,41 @@
 import React, { useState } from 'react';
 import Head from 'next/head';
+import { signIn, getSession } from 'next-auth/react';
+import { useRouter } from 'next/router';
 
 export default function SimpleLogin() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@farmanesia.com');
+  const [password, setPassword] = useState('admin123');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const router = useRouter();
   
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert(`Login dengan: ${email}\nHalaman ini hanya untuk mendiagnosis masalah white blank`);
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const result = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        setError('Email atau password salah');
+      } else {
+        // Check session after successful login
+        const session = await getSession();
+        if (session) {
+          router.push('/');
+        }
+      }
+    } catch (err) {
+      setError('Terjadi kesalahan saat login');
+    } finally {
+      setIsLoading(false);
+    }
   };
   
   return (
@@ -62,12 +90,19 @@ export default function SimpleLogin() {
               </div>
             </div>
 
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md text-sm">
+                {error}
+              </div>
+            )}
+
             <div>
               <button
                 type="submit"
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                disabled={isLoading}
+                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Masuk
+                {isLoading ? 'Memproses...' : 'Masuk'}
               </button>
             </div>
           </form>

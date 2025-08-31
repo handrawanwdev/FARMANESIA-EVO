@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { NextPage } from "next";
 import InventoryLayout from "@/components/layouts/inventory-layout";
 import { Breadcrumbs } from "@/components/common/breadcrumbs";
@@ -285,6 +285,11 @@ const AdjustmentPage: NextPage = () => {
   const [selectedStocktake, setSelectedStocktake] = useState<Stocktake | null>(null);
   const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([]);
   const [showStocktakeDetails, setShowStocktakeDetails] = useState<boolean>(false);
+
+  // Load adjustment history on component mount
+  useEffect(() => {
+    loadAdjustmentHistory();
+  }, []);
   
   // Format date for display
   const formatDate = (date: Date | undefined): string => {
@@ -448,8 +453,8 @@ const AdjustmentPage: NextPage = () => {
     });
   };
   
-  // Save adjustment
-  const handleSaveAdjustment = () => {
+  // Save adjustment with API integration
+  const handleSaveAdjustment = async () => {
     if (!adjustmentNumber || !adjustmentDate || !adjustmentBy) {
       toast({
         title: "Data tidak lengkap",
@@ -467,19 +472,117 @@ const AdjustmentPage: NextPage = () => {
       });
       return;
     }
+
+    // Validate adjustment items
+    const invalidItems = adjustmentItems.filter(item => 
+      !item.productId || !item.reason || item.adjustmentQuantity <= 0
+    );
+
+    if (invalidItems.length > 0) {
+      toast({
+        title: "Data item tidak valid",
+        description: "Pastikan semua item memiliki produk, alasan, dan jumlah yang valid",
+        variant: "destructive",
+      });
+      return;
+    }
     
-    // Simulate saving adjustment
-    toast({
-      title: "Penyesuaian disimpan",
-      description: `Penyesuaian ${adjustmentNumber} berhasil disimpan`,
-    });
-    
-    // Reset form
-    setAdjustmentNumber("");
-    setAdjustmentDate(new Date().toISOString().substring(0, 10));
-    setAdjustmentBy("");
-    setNotes("");
-    setAdjustmentItems([]);
+    try {
+      // Prepare adjustment data
+      const adjustmentData = {
+        adjustmentNumber,
+        date: adjustmentDate,
+        adjustedBy: adjustmentBy,
+        status: 'pending' as const,
+        notes,
+        items: adjustmentItems.map(item => ({
+          productId: item.productId,
+          productName: item.productName,
+          sku: item.sku,
+          currentStock: item.currentStock,
+          newStock: item.newStock,
+          adjustmentQuantity: item.adjustmentQuantity,
+          adjustmentType: item.adjustmentType,
+          reason: item.reason,
+          notes: item.notes || ''
+        }))
+      };
+
+      // Call API to save adjustment
+      const response = await fetch('/api/inventory/adjustments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(adjustmentData),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: "Penyesuaian disimpan",
+          description: `Penyesuaian ${result.data.adjustmentNumber} berhasil disimpan`,
+        });
+        
+        // Reset form
+        setAdjustmentNumber("");
+        setAdjustmentDate(new Date().toISOString().substring(0, 10));
+        setAdjustmentBy("");
+        setNotes("");
+        setAdjustmentItems([]);
+
+        // Refresh adjustment history
+        loadAdjustmentHistory();
+      } else {
+        throw new Error(result.error || 'Failed to save adjustment');
+      }
+    } catch (error) {
+      console.error('Error saving adjustment:', error);
+      toast({
+        title: "Gagal menyimpan",
+        description: "Terjadi kesalahan saat menyimpan penyesuaian: " + (error as Error).message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Load adjustment history from API
+  const loadAdjustmentHistory = async () => {
+    try {
+      const response = await fetch('/api/inventory/adjustments?page=1&limit=20');
+      const result = await response.json();
+
+      if (result.success) {
+        const formattedHistory: AdjustmentHistory[] = result.data.adjustments.map((adj: any) => ({
+          id: adj.id,
+          date: new Date(adj.date),
+          adjustmentNumber: adj.adjustmentNumber,
+          adjustmentBy: adj.adjustedBy,
+          approvedBy: adj.approvedBy,
+          status: adj.status,
+          notes: adj.notes,
+          totalItems: adj.totalItems,
+          items: adj.items.map((item: any) => ({
+            id: item.id,
+            productId: item.productId,
+            productName: item.productName,
+            sku: item.sku,
+            currentStock: item.currentStock,
+            newStock: item.newStock,
+            adjustmentQuantity: item.adjustmentQuantity,
+            adjustmentType: item.adjustmentType,
+            reason: item.reason,
+            fromStocktake: false
+          }))
+        }));
+
+        setAdjustmentHistory(formattedHistory);
+      }
+    } catch (error) {
+      console.error('Error loading adjustment history:', error);
+      // Keep using mock data if API fails
+    }
   };
 
   // View document handler
@@ -1441,5 +1544,33 @@ const AdjustmentPage: NextPage = () => {
     </InventoryLayout>
   );
 };
+
+// Navigation items for cross-module integration
+AdjustmentPage.navigationItems = [
+  {
+    title: "Inventaris",
+    items: [
+      { name: "Penerimaan Barang", href: "/inventory/receive", icon: "📦" },
+      { name: "Penyesuaian Stok", href: "/inventory/adjustment", icon: "⚖️", active: true },
+      { name: "Stock Opname", href: "/inventory/stocktake", icon: "📋" },
+      { name: "Laporan Stok", href: "/inventory/reports", icon: "📊" },
+      { name: "Grafik Stok", href: "/inventory/stock-graph", icon: "📈" }
+    ]
+  },
+  {
+    title: "Keuangan",
+    items: [
+      { name: "Dashboard Keuangan", href: "/finance/dashboard", icon: "💰" },
+      { name: "Buku Besar", href: "/finance/ledger", icon: "📚" }
+    ]
+  },
+  {
+    title: "Pembelian",
+    items: [
+      { name: "Purchase Order", href: "/purchasing/orders", icon: "🛒" },
+      { name: "Defekta", href: "/purchasing/defecta", icon: "⚠️" }
+    ]
+  }
+];
 
 export default AdjustmentPage;

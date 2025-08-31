@@ -5,7 +5,7 @@ import { Disclosure, Dialog, Transition } from '@headlessui/react';
 import { ChevronUpIcon, DocumentIcon, DocumentTextIcon, ArrowDownTrayIcon, ExclamationTriangleIcon, InformationCircleIcon, TruckIcon, ClipboardDocumentCheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import generateDeliveryNoteFromReceipt, { generateReceiptAcknowledgement } from '../../../utils/delivery-note-template';
 import { DummyDataGenerator } from '../../../utils/dummy-data-generator';
-import { FaSpinner } from 'react-icons/fa';
+import { FaSpinner, FaFileInvoiceDollar, FaUsers, FaCheckCircle, FaCalendarAlt, FaUniversity } from 'react-icons/fa';
 import InventoryLayout from '../../../components/layouts/inventory-layout';
 
 // Type definitions

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { NextPage } from "next";
 import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import DashboardLayout from "@/components/layouts/dashboard-layout";
@@ -168,6 +168,155 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
                 '✅ Faktur pembelian berhasil dibuat (simulasi)'
               ]
             };
+          },
+          validateReceiptForm: () => {
+            const errors: string[] = [];
+            
+            // Basic form validation
+            if (!receiptForm.receiptNumber?.trim()) {
+              errors.push("Nomor penerimaan harus diisi");
+            } else if (receiptForm.receiptNumber.length < 3) {
+              errors.push("Nomor penerimaan minimal 3 karakter");
+            }
+            
+            if (!receiptForm.supplierId) {
+              errors.push("Supplier harus dipilih");
+            }
+            
+            if (!receiptForm.receivedDate) {
+              errors.push("Tanggal penerimaan harus diisi");
+            } else {
+              const receivedDate = new Date(receiptForm.receivedDate);
+              const today = new Date();
+              const maxFutureDate = new Date();
+              maxFutureDate.setDate(today.getDate() + 7);
+              
+              if (receivedDate > maxFutureDate) {
+                errors.push("Tanggal penerimaan tidak boleh lebih dari 7 hari ke depan");
+              }
+              
+              const minPastDate = new Date();
+              minPastDate.setFullYear(today.getFullYear() - 1);
+              
+              if (receivedDate < minPastDate) {
+                errors.push("Tanggal penerimaan tidak boleh lebih dari 1 tahun yang lalu");
+              }
+            }
+            
+            if (receiptItems.length === 0) {
+              errors.push("Minimal harus ada satu item yang diterima");
+            }
+            
+            // Enhanced item validation
+            receiptItems.forEach((item, index) => {
+              const itemPrefix = `Item ${index + 1}`;
+              
+              if (!item.productId) {
+                errors.push(`${itemPrefix}: Produk harus dipilih`);
+              }
+              
+              if (!item.batchNumber?.trim()) {
+                errors.push(`${itemPrefix}: Nomor batch harus diisi`);
+              } else if (item.batchNumber.length < 2) {
+                errors.push(`${itemPrefix}: Nomor batch minimal 2 karakter`);
+              }
+              
+              if (!item.expiryDate) {
+                errors.push(`${itemPrefix}: Tanggal kadaluarsa harus diisi`);
+              } else {
+                const expiryDate = new Date(item.expiryDate);
+                const today = new Date();
+                const minExpiryDate = new Date();
+                minExpiryDate.setMonth(today.getMonth() + 1); // Minimal 1 bulan dari sekarang
+                
+                if (expiryDate <= today) {
+                  errors.push(`${itemPrefix}: Tanggal kadaluarsa sudah lewat`);
+                } else if (expiryDate < minExpiryDate) {
+                  errors.push(`${itemPrefix}: Tanggal kadaluarsa terlalu dekat (minimal 1 bulan dari sekarang)`);
+                }
+              }
+              
+              if (item.quantity <= 0) {
+                errors.push(`${itemPrefix}: Jumlah harus lebih dari 0`);
+              } else if (item.quantity > 10000) {
+                errors.push(`${itemPrefix}: Jumlah terlalu besar (maksimal 10,000)`);
+              }
+              
+              if (item.unitPrice <= 0) {
+                errors.push(`${itemPrefix}: Harga satuan harus lebih dari 0`);
+              } else if (item.unitPrice > 10000000) {
+                errors.push(`${itemPrefix}: Harga satuan terlalu besar (maksimal Rp 10,000,000)`);
+              }
+              
+              // Check for duplicate batch numbers
+              const duplicateBatch = receiptItems.find((otherItem, otherIndex) => 
+                otherIndex !== index && 
+                otherItem.productId === item.productId && 
+                otherItem.batchNumber === item.batchNumber
+              );
+              
+              if (duplicateBatch) {
+                errors.push(`${itemPrefix}: Nomor batch sudah digunakan untuk produk yang sama`);
+              }
+            });
+            
+            // Check total amount limits
+            const totalAmount = receiptItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+            if (totalAmount > 1000000000) { // 1 miliar
+              errors.push("Total nilai penerimaan terlalu besar (maksimal Rp 1,000,000,000)");
+            }
+            
+            return errors;
+          },
+          validatePurchaseOrder: (order: any) => {
+            const errors: string[] = [];
+            
+            if (!order) {
+              errors.push("Purchase order tidak ditemukan");
+              return errors;
+            }
+            
+            if (!order.items || order.items.length === 0) {
+              errors.push("Purchase order tidak memiliki item");
+            }
+            
+            if (order.status !== 'approved') {
+              errors.push(`Purchase order belum disetujui (status: ${order.status})`);
+            }
+            
+            // Check if PO is not expired
+            if (order.expectedDeliveryDate) {
+              const deliveryDate = new Date(order.expectedDeliveryDate);
+              const today = new Date();
+              const maxOverdueDate = new Date();
+              maxOverdueDate.setDate(today.getDate() - 30); // 30 hari overdue
+              
+              if (deliveryDate < maxOverdueDate) {
+                errors.push("Purchase order sudah terlalu lama overdue (lebih dari 30 hari)");
+              }
+            }
+            
+            // Validate supplier consistency
+            if (receiptForm.supplierId && order.supplierId !== receiptForm.supplierId) {
+              errors.push("Supplier pada PO tidak sesuai dengan supplier yang dipilih");
+            }
+            
+            // Check if items are valid
+            if (order.items) {
+              order.items.forEach((item: any, index: number) => {
+                if (!item.productId) {
+                  errors.push(`Item PO ${index + 1}: Product ID tidak valid`);
+                }
+                if (!item.quantity || item.quantity <= 0) {
+                  errors.push(`Item PO ${index + 1}: Quantity tidak valid`);
+                }
+                if (!item.unitPrice || item.unitPrice <= 0) {
+                  errors.push(`Item PO ${index + 1}: Unit price tidak valid`);
+                }
+              });
+            }
+            
+            return errors;
           }
         });
       }
@@ -412,48 +561,61 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
     if (searchQuery.length >= 3) {
       // Use searchProducts function to search products from API
       searchProducts();
-          sku: product.sku,
-          name: product.name,
-          price: basePrice,
-          stock: typeof product.quantity === 'number' ? product.quantity : 0,
-          unit: product.unit || 'pcs',
-          description: product.description,
-          category: product.categoryId || '',
-          purchasePrice: basePrice * 0.7 // Asumsi harga beli 70% dari harga jual
-        };
-      }));
     } else {
       setFilteredProducts([]);
     }
   }, [searchQuery]);
   
   // Add validatePurchaseOrder function
-  const validatePurchaseOrder = (order: PurchaseOrder | null): boolean => {
-    const errors: {[key: string]: string} = {};
+  const validatePurchaseOrder = (order: any) => {
+    const errors: string[] = [];
     
     if (!order) {
-      errors["order"] = "Pilih pesanan pembelian terlebih dahulu.";
-      setPoValidationErrors(errors);
-      return false;
+      errors.push("Purchase order tidak ditemukan");
+      return errors;
     }
     
-    // Validate order items
     if (!order.items || order.items.length === 0) {
-      errors["items"] = "Pesanan tidak memiliki item.";
+      errors.push("Purchase order tidak memiliki item");
     }
     
-    // Check for supplier information
-    if (!order.supplierId || !order.supplierName) {
-      errors["supplier"] = "Informasi supplier tidak lengkap.";
+    if (order.status !== 'approved') {
+      errors.push(`Purchase order belum disetujui (status: ${order.status})`);
     }
     
-    // Validate order number
-    if (!order.poNumber) {
-      errors["poNumber"] = "Nomor pesanan tidak valid.";
+    // Check if PO is not expired
+    if (order.expectedDeliveryDate) {
+      const deliveryDate = new Date(order.expectedDeliveryDate);
+      const today = new Date();
+      const maxOverdueDate = new Date();
+      maxOverdueDate.setDate(today.getDate() - 30); // 30 hari overdue
+      
+      if (deliveryDate < maxOverdueDate) {
+        errors.push("Purchase order sudah terlalu lama overdue (lebih dari 30 hari)");
+      }
     }
     
-    setPoValidationErrors(errors);
-    return Object.keys(errors).length === 0;
+    // Validate supplier consistency
+    if (receiptForm.supplierId && order.supplierId !== receiptForm.supplierId) {
+      errors.push("Supplier pada PO tidak sesuai dengan supplier yang dipilih");
+    }
+    
+    // Check if items are valid
+    if (order.items) {
+      order.items.forEach((item: any, index: number) => {
+        if (!item.productId) {
+          errors.push(`Item PO ${index + 1}: Product ID tidak valid`);
+        }
+        if (!item.quantity || item.quantity <= 0) {
+          errors.push(`Item PO ${index + 1}: Quantity tidak valid`);
+        }
+        if (!item.unitPrice || item.unitPrice <= 0) {
+          errors.push(`Item PO ${index + 1}: Unit price tidak valid`);
+        }
+      });
+    }
+    
+    return errors;
   };
   
   // Handle selecting an order
@@ -461,13 +623,17 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
     // Reset any previous validation errors
     setPoValidationErrors({});
     
-    // Validate the order before processing
-    if (!validatePurchaseOrder(order)) {
+    // Enhanced validation before processing
+    const validationErrors = validatePurchaseOrder(order);
+    if (validationErrors.length > 0) {
       toast({
         title: "Validasi Gagal",
-        description: "Pesanan pembelian tidak valid atau tidak lengkap.",
+        description: `${validationErrors.length} error ditemukan: ${validationErrors.slice(0, 3).join(", ")}${validationErrors.length > 3 ? '...' : ''}`,
         variant: "destructive",
       });
+      
+      // Log all validation errors for debugging
+      console.error('Validation errors:', validationErrors);
       return;
     }
     
@@ -759,6 +925,32 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
       return;
     }
     
+    // Enhanced validation before processing
+    const validationErrors = receiptService.validateReceiptForm();
+    if (validationErrors.length > 0) {
+      toast({
+        title: "Validasi Gagal",
+        description: `${validationErrors.length} error ditemukan: ${validationErrors.slice(0, 3).join(", ")}${validationErrors.length > 3 ? '...' : ''}`,
+        variant: "destructive",
+      });
+      
+      // Log all validation errors for debugging
+      console.error('Validation errors:', validationErrors);
+      return;
+    }
+    
+    // Additional business logic validation
+    const totalItems = receiptItems.length;
+    const totalQuantity = receiptItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalValue = receiptItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+    
+    console.log('Receipt validation passed:', {
+      totalItems,
+      totalQuantity,
+      totalValue: formatRupiah(totalValue),
+      receiptNumber: receiptForm.receiptNumber
+    });
+    
     // Start processing
     setIsProcessing(true);
     setCurrentView("integration-status");
@@ -862,62 +1054,88 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
         
         // Reset form after successful submission
         setTimeout(() => {
-          // Show success message
-          toast({
-            title: "Sukses",
-            description: "Penerimaan barang berhasil disimpan dan terintegrasi dengan semua modul.",
-          });
-          
-          // Reset form
-          setReceiptItems([]);
-          setSelectedOrder(null);
-          setReceiptNote("");
-          setReceiptForm({
-            poNumber: "",
-            invoiceNumber: "",
-            receiptDate: new Date().toISOString().split('T')[0],
-            dueDate: (() => {
-              const date = new Date();
-              date.setDate(date.getDate() + 30);
-              return date.toISOString().split('T')[0];
-            })(),
-            supplierId: "",
-            paymentStatus: "unpaid",
-            financeStatus: "paid",
-            paymentMethod: "transfer",
-            taxIncluded: false,
-            taxRate: 11,
-            discountPercentage: 0,
-            discountAmount: 0,
-            notes: ""
-          });
-          
-          // Load fresh pending orders
-          loadPendingOrders();
-          
-          // Reset processing state
-          setIsProcessing(false);
-          setCurrentView("main");
+          // Show comprehensive success message
+        const successCount = result.messages.filter(msg => msg.includes('✅')).length;
+        const warningCount = result.messages.filter(msg => msg.includes('⚠️')).length;
+        
+        toast({
+          title: "Penerimaan Berhasil",
+          description: `${successCount} integrasi berhasil${warningCount > 0 ? `, ${warningCount} peringatan` : ''}. Receipt ID: ${result.receiptId}`,
+          duration: 8000
+        });
+        
+        // Log detailed results for debugging
+        console.log('Receipt processing completed:', {
+          success: result.success,
+          receiptId: result.receiptId,
+          invoiceId: result.invoiceId,
+          messages: result.messages,
+          integrationSummary: {
+            successful: successCount,
+            warnings: warningCount
+          }
+        });
+        
+        // Reset form
+        setReceiptItems([]);
+        setSelectedOrder(null);
+        setReceiptNote("");
+        setReceiptForm({
+          poNumber: "",
+          invoiceNumber: "",
+          receiptDate: new Date().toISOString().split('T')[0],
+          dueDate: (() => {
+            const date = new Date();
+            date.setDate(date.getDate() + 30);
+            return date.toISOString().split('T')[0];
+          })(),
+          supplierId: "",
+          paymentStatus: "unpaid",
+          financeStatus: "paid",
+          paymentMethod: "transfer",
+          taxIncluded: false,
+          taxRate: 11,
+          discountPercentage: 0,
+          discountAmount: 0,
+          notes: ""
+        });
+        
+        // Load fresh pending orders
+        loadPendingOrders();
+        
+        // Reset processing state
+        setIsProcessing(false);
+        setCurrentView("main");
         }, 2500);
       } else {
-        // Handle error
+        // Show detailed error message
+        const errorMessages = result.messages.filter((msg: string) => msg.includes('❌'));
+        const firstError = errorMessages[0] || result.messages[0] || 'Unknown error';
+        
+        toast({
+          title: "Penerimaan Gagal",
+          description: `${errorMessages.length} error: ${firstError.replace('❌ ', '')}`,
+          variant: "destructive",
+        });
+        
+        // Log detailed error for debugging
+        console.error('Receipt processing failed:', {
+          success: result.success,
+          messages: result.messages,
+          errorCount: errorMessages.length
+        });
+        
+        // Reset integration status to show errors
         setTimeout(() => {
-          setIntegrationStatus(prev => {
-            return prev.map(item => ({
-              module: item.module,
-              status: item.status === 'success' ? 'success' : 'error' as const,
-              message: item.status === 'success' 
-                ? item.message 
-                : `❌ Gagal: ${item.module} tidak dapat diperbarui`
-            }));
-          });
+          setIntegrationStatus(prev => 
+            prev.map(item => ({
+              ...item,
+              status: "error" as const,
+              message: "❌ Proses gagal"
+            }))
+          );
           
           setIsProcessing(false);
-          toast({
-            title: "Error",
-            description: "Terjadi kesalahan saat menyimpan penerimaan: " + (result.messages.join(", ")),
-            variant: "destructive"
-          });
         }, 1500);
       }
     } catch (error) {
@@ -1283,15 +1501,9 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
                                 disabled={!!selectedOrder || isLoadingSuppliers}
                               >
                                 <SelectTrigger className="border-red-200 focus:ring-red-500">
-                                  <SelectValue placeholder="Pilih Supplier..." />
+                                  <SelectValue placeholder="Pilih Supplier" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {suppliers.length === 0 && (
-                                    <div className="py-2 px-2 text-sm text-gray-500 italic">
-                                      {isLoadingSuppliers ? "Memuat supplier..." : 
-                                       supplierLoadError ? supplierLoadError : "Tidak ada supplier tersedia"}
-                                    </div>
-                                  )}
                                   {suppliers.map((supplier) => (
                                     <SelectItem key={supplier.id} value={supplier.id}>
                                       {supplier.name}
@@ -1299,17 +1511,18 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
                                   ))}
                                 </SelectContent>
                               </Select>
-                              
                               <Button
+                                type="button"
                                 variant="outline"
-                                className="border-red-200 text-red-600 hover:bg-red-50"
-                                onClick={() => loadSuppliers()}
+                                size="sm"
+                                onClick={() => window.open('/inventory/master/suppliers', '_blank')}
+                                className="ml-2 border-red-200 text-red-600 hover:bg-red-50"
                                 disabled={isLoadingSuppliers}
                               >
                                 {isLoadingSuppliers ? (
                                   <FaSync className="h-4 w-4 animate-spin" />
                                 ) : (
-                                  <FaSync className="h-4 w-4" />
+                                  <FaPlus className="h-4 w-4" />
                                 )}
                               </Button>
                             </div>

@@ -32,7 +32,7 @@ export function NextAuthApiSync() {
       }
       
       // 2. Try to get from cookies (local dev environment or when using cookie session strategy)
-      if (!sessionToken) {
+      if (!sessionToken && typeof document !== 'undefined') {
         // Try both possible cookie names that NextAuth might use
         sessionToken = document.cookie
           .split('; ')
@@ -55,16 +55,11 @@ export function NextAuthApiSync() {
         console.log('Setting API token from NextAuth session');
         apiService.setToken(sessionToken);
         // Show a toast notification for debugging
-        toast.success('Authentication token synchronized', { 
-          id: 'auth-sync',
-          duration: 2000
-        });
+        // Silent sync - no toast notification to avoid spam
+        console.log('Authentication token synchronized successfully');
       } else {
         console.warn('No NextAuth session token found in session or cookies');
-        toast.error('Failed to sync authentication token', {
-          id: 'auth-sync-error',
-          duration: 3000
-        });
+        // Silent warning - no toast to avoid user confusion
       }
     } else {
       // No session, clear the token in ApiService

@@ -119,12 +119,27 @@ export const useLowStockProducts = (options: UseLowStockProductsOptions = {}) =>
         queryParams.append('search', searchParam);
       }
 
-      const response = await api.get<{data: LowStockProduct[], meta: any, message: string}>(
-        `/api/inventory/low-stock?${queryParams.toString()}`
+      const response = await api.get<{success: boolean, data: any[], meta: any}>(
+        `/api/inventory/stock/search?lowStock=true&${queryParams.toString()}`
       );
 
-      setProducts(response.data.data);
-      setMeta(response.data.meta);
+      // Transform API data to match expected interface
+      const transformedProducts: LowStockProduct[] = response.data.map((item: any) => ({
+        id: item.id,
+        name: item.name,
+        sku: item.sku,
+        stock: item.currentStock,
+        reorderPoint: item.reorderPoint,
+        price: item.price,
+        category: item.category ? { id: '1', name: item.category } : undefined,
+        supplier: item.supplier ? { id: '1', name: item.supplier } : undefined,
+      }));
+
+      setProducts(transformedProducts);
+      setMeta({
+        ...response.meta,
+        isMock: response.meta.isMock || false
+      });
     } catch (err: any) {
       console.error('Failed to fetch low stock products:', err);
       setError('Gagal memuat data produk stok rendah. Menampilkan data cadangan.');

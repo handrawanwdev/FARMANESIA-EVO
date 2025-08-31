@@ -1,18 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { authenticateUser, isAuthorized } from '../../../middleware/auth';
-import { withApiHandler, success, error, ApiContext } from '@/utils/api-utils';
-import { ApiError } from '@/middleware/error-handler';
-import logger from '@/lib/logger';
-import DummyDataGenerator from '@/utils/dummy-data-generator';
-
-// Extend ApiContext to include session
-interface ExtendedApiContext extends ApiContext {
-  session?: {
-    user?: {
-      tenantId?: string;
-    };
-  };
-}
+import { getServerSession } from 'next-auth/next';
 
 // Interface untuk item stocktake
 interface StocktakeItem {
@@ -28,6 +15,10 @@ interface StocktakeItem {
   reason?: string;
   batchNumber?: string;
   manufacturer?: string;
+  supplierId?: string;
+  supplierName?: string;
+  principalId?: string;
+  principalName?: string;
   expiryDate?: Date | null;
   location?: string;
   shelf?: string;
@@ -92,6 +83,10 @@ const productsByShelf = {
       systemStock: 100,
       batchNumber: 'B12345',
       manufacturer: 'Kimia Farma',
+      supplierId: 'S001',
+      supplierName: 'PT Kimia Farma Tbk',
+      principalId: 'P001',
+      principalName: 'Kimia Farma',
       expiryDate: new Date('2025-12-31'),
       location: 'gudang-utama',
       shelf: 'gu-a1'
@@ -104,6 +99,10 @@ const productsByShelf = {
       systemStock: 50,
       batchNumber: 'B67890',
       manufacturer: 'Dexa Medica',
+      supplierId: 'S002',
+      supplierName: 'PT Dexa Medica',
+      principalId: 'P002',
+      principalName: 'Dexa Medica',
       expiryDate: new Date('2026-06-30'),
       location: 'gudang-utama',
       shelf: 'gu-a1'
@@ -118,6 +117,10 @@ const productsByShelf = {
       systemStock: 75,
       batchNumber: 'B45678',
       manufacturer: 'Indofarma',
+      supplierId: 'S003',
+      supplierName: 'PT Indofarma Tbk',
+      principalId: 'P003',
+      principalName: 'Indofarma',
       expiryDate: new Date('2026-02-15'),
       location: 'gudang-utama',
       shelf: 'gu-a2'
@@ -132,6 +135,10 @@ const productsByShelf = {
       systemStock: 120,
       batchNumber: 'B78901',
       manufacturer: 'Kalbe Farma',
+      supplierId: 'S004',
+      supplierName: 'PT Kalbe Farma Tbk',
+      principalId: 'P004',
+      principalName: 'Kalbe Farma',
       expiryDate: new Date('2026-08-20'),
       location: 'rak-display',
       shelf: 'rd-1'
@@ -194,39 +201,82 @@ const stocktakeHistoryMockData: StocktakeHistory[] = [
   }
 ];
 
+// Helper function to generate mock stocktake items
+function generateMockStocktakeItems(totalItems: number, itemsWithVariance: number): StocktakeItem[] {
+  const items: StocktakeItem[] = [];
+  
+  for (let i = 0; i < totalItems; i++) {
+    const hasVariance = i < itemsWithVariance;
+    const systemStock = Math.floor(Math.random() * 100) + 10;
+    const physicalStock = hasVariance ? systemStock + Math.floor(Math.random() * 20) - 10 : systemStock;
+    
+    items.push({
+      id: `item-${i + 1}`,
+      productName: `Product ${i + 1}`,
+      sku: `SKU-${String(i + 1).padStart(3, '0')}`,
+      unit: 'Tablet',
+      systemStock,
+      physicalStock,
+      variance: physicalStock - systemStock,
+      hasVariance,
+      reasonType: hasVariance ? 'adjustment' : undefined,
+      reason: hasVariance ? 'Stock adjustment' : undefined,
+      batchNumber: `B${Math.floor(Math.random() * 10000)}`,
+      manufacturer: 'PT Pharma',
+      expiryDate: new Date(Date.now() + Math.random() * 365 * 24 * 60 * 60 * 1000),
+      location: 'gudang-utama',
+      shelf: 'gu-a1'
+    });
+  }
+  
+  return items;
+}
+
 /**
  * Handle stocktake API requests
  */
-async function handler(
+export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse,
-  context: ExtendedApiContext
+  res: NextApiResponse
 ) {
-  // Authenticate user for all requests
-  const user = await authenticateUser(req);
+  // Authentication check for production
+  const session = await getServerSession(req, res, {});
   
-  // Ensure user is authorized for inventory module
-  if (!isAuthorized(user, ['ADMIN', 'MANAGER', 'PHARMACIST'])) {
-    throw new ApiError(403, 'Anda tidak memiliki akses ke modul inventory', 'FORBIDDEN');
+  if (!session) {
+    return res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHORIZED', message: 'Authentication required' }
+    });
   }
-  
-  // Handle different HTTP methods
-  switch (req.method) {
-    case 'GET':
-      return getStocktakeData(req, res, context);
-    case 'POST':
-      return saveStocktakeData(req, res, context);
-    case 'PUT':
-      return updateStocktakeStatus(req, res, context);
-    default:
-      throw new ApiError(405, 'Metode tidak diperbolehkan', 'METHOD_NOT_ALLOWED');
+
+  try {
+    // Handle different HTTP methods
+    switch (req.method) {
+      case 'GET':
+        return getStocktakeData(req, res);
+      case 'POST':
+        return saveStocktakeData(req, res);
+      case 'PUT':
+        return updateStocktakeStatus(req, res);
+      default:
+        return res.status(405).json({ 
+          success: false, 
+          error: { code: 'METHOD_NOT_ALLOWED', message: 'Metode tidak diperbolehkan' }
+        });
+    }
+  } catch (error) {
+    console.error('Stocktake API error:', error);
+    return res.status(500).json({ 
+      success: false, 
+      error: { code: 'SERVER_ERROR', message: 'Terjadi kesalahan server' }
+    });
   }
 }
 
 /**
  * GET - Fetch stocktake data based on query parameters
  */
-async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, context: ExtendedApiContext) {
+async function getStocktakeData(req: NextApiRequest, res: NextApiResponse) {
   try {
     const { dataType, location, shelf, id } = req.query;
 
@@ -236,7 +286,7 @@ async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, conte
     
     if (dataType === 'locations') {
       // Mendapatkan daftar lokasi
-      return success(res, {
+      return res.status(200).json({
         success: true,
         message: isFromMock ? 'Data lokasi (simulasi)' : 'Data lokasi dari database',
         data: locations,
@@ -247,7 +297,7 @@ async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, conte
       // Mendapatkan daftar rak berdasarkan lokasi
       const locationShelves = shelves[location as keyof typeof shelves] || [];
       
-      return success(res, {
+      return res.status(200).json({
         success: true,
         message: isFromMock ? 'Data rak (simulasi)' : 'Data rak dari database',
         data: locationShelves,
@@ -258,7 +308,7 @@ async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, conte
       // Mendapatkan daftar produk berdasarkan rak
       const shelfProducts = productsByShelf[shelf as keyof typeof productsByShelf] || [];
       
-      return success(res, {
+      return res.status(200).json({
         success: true,
         message: isFromMock ? 'Data produk (simulasi)' : 'Data produk dari database',
         data: shelfProducts,
@@ -267,7 +317,7 @@ async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, conte
     } 
     else if (dataType === 'history') {
       // Mendapatkan riwayat stock opname
-      return success(res, {
+      return res.status(200).json({
         success: true,
         message: isFromMock ? 'Riwayat stock opname (simulasi)' : 'Riwayat stock opname dari database',
         data: stocktakeHistoryMockData,
@@ -279,16 +329,19 @@ async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, conte
       const historyItem = stocktakeHistoryMockData.find(item => item.id === id);
       
       if (!historyItem) {
-        return error(res, 'Riwayat stock opname tidak ditemukan', 404);
+        return res.status(404).json({
+          success: false,
+          error: { code: 'NOT_FOUND', message: 'Riwayat stock opname tidak ditemukan' }
+        });
       }
       
       // Tambahkan data item detail jika diminta
       const detailedItem = { 
         ...historyItem,
-        items: DummyDataGenerator.generateStocktakeItems(historyItem.totalItems, historyItem.itemsWithVariance)
+        items: generateMockStocktakeItems(historyItem.totalItems, historyItem.itemsWithVariance)
       };
       
-      return success(res, {
+      return res.status(200).json({
         success: true,
         message: isFromMock ? 'Detail stock opname (simulasi)' : 'Detail stock opname dari database',
         data: detailedItem,
@@ -296,28 +349,40 @@ async function getStocktakeData(req: NextApiRequest, res: NextApiResponse, conte
       });
     } 
     else {
-      return error(res, 'Parameter query tidak valid', 400);
+      return res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_QUERY', message: 'Parameter query tidak valid' }
+      });
     }
   } catch (err) {
-    logger.error('Error fetching stocktake data:', err);
-    return error(res, 'Terjadi kesalahan saat mengambil data stock opname', 500);
+    console.error('Error fetching stocktake data:', err);
+    return res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: 'Terjadi kesalahan saat mengambil data stock opname' }
+    });
   }
 }
 
 /**
  * POST - Save new stocktake data
  */
-async function saveStocktakeData(req: NextApiRequest, res: NextApiResponse, context: ExtendedApiContext) {
+async function saveStocktakeData(req: NextApiRequest, res: NextApiResponse) {
   try {
     const stocktakeData = req.body;
     
     if (!stocktakeData) {
-      throw new ApiError(400, 'Data stock opname tidak boleh kosong', 'VALIDATION_ERROR');
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Data stock opname tidak boleh kosong' }
+      });
     }
     
     // Validasi data
     if (!stocktakeData.date || !stocktakeData.location || !stocktakeData.stocktakeBy || !stocktakeData.items || stocktakeData.items.length === 0) {
-      throw new ApiError(400, 'Data stock opname tidak lengkap', 'VALIDATION_ERROR');
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Data stock opname tidak lengkap' }
+      });
     }
     
     // Simulasi penyimpanan ke database
@@ -346,39 +411,47 @@ async function saveStocktakeData(req: NextApiRequest, res: NextApiResponse, cont
     // Untuk simulasi, kita hanya menambahkan ke array data mock
     if (!isFromMock) {
       // Kode nyata untuk menyimpan ke database akan ada di sini
-      logger.info('Saving stocktake data to database:', { id: nextId });
+      console.log('Saving stocktake data to database:', { id: nextId });
     } else {
       // Simulasi - tambahkan ke array data mock
       stocktakeHistoryMockData.push(newStocktake);
-      logger.info('Saving stocktake data to mock storage:', { id: nextId, isFromMock });
+      console.log('Saving stocktake data to mock storage:', { id: nextId, isFromMock });
     }
     
-    return success(res, {
+    return res.status(201).json({
       success: true,
       message: isFromMock ? 'Data stock opname berhasil disimpan (simulasi)' : 'Data stock opname berhasil disimpan ke database',
       data: { id: nextId },
       isFromMock
     });
   } catch (err) {
-    logger.error('Error saving stocktake data:', err);
-    const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    return error(res, 'Terjadi kesalahan saat menyimpan data stock opname', statusCode);
+    console.error('Error saving stocktake data:', err);
+    return res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: 'Terjadi kesalahan saat menyimpan data stock opname' }
+    });
   }
 }
 
 /**
  * PUT - Update stocktake status
  */
-async function updateStocktakeStatus(req: NextApiRequest, res: NextApiResponse, context: ExtendedApiContext) {
+async function updateStocktakeStatus(req: NextApiRequest, res: NextApiResponse) {
   try {
     const { id, status, notes, approvedBy } = req.body;
     
     if (!id || !status) {
-      throw new ApiError(400, 'ID dan status diperlukan', 'VALIDATION_ERROR');
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'ID dan status diperlukan' }
+      });
     }
     
     if (!['completed', 'investigation', 'pending', 'cancelled'].includes(status)) {
-      throw new ApiError(400, 'Status tidak valid', 'VALIDATION_ERROR');
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Status tidak valid' }
+      });
     }
     
     // Simulasi pembaruan ke database
@@ -389,13 +462,16 @@ async function updateStocktakeStatus(req: NextApiRequest, res: NextApiResponse, 
     const stocktakeIndex = stocktakeHistoryMockData.findIndex(item => item.id === id);
     
     if (stocktakeIndex === -1) {
-      return error(res, 'Stock opname tidak ditemukan', 404);
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Stock opname tidak ditemukan' }
+      });
     }
     
     // Update stocktake data
     if (!isFromMock) {
       // Kode nyata untuk update database akan ada di sini
-      logger.info('Updating stocktake status in database:', { id, status });
+      console.log('Updating stocktake status in database:', { id, status });
     } else {
       // Simulasi - update dalam array data mock
       stocktakeHistoryMockData[stocktakeIndex] = {
@@ -404,22 +480,21 @@ async function updateStocktakeStatus(req: NextApiRequest, res: NextApiResponse, 
         notes: notes || stocktakeHistoryMockData[stocktakeIndex].notes,
         approvedBy: approvedBy || stocktakeHistoryMockData[stocktakeIndex].approvedBy,
         lastUpdatedAt: new Date(),
-        lastUpdatedBy: context.session?.user?.tenantId || 'Unknown'
+        lastUpdatedBy: 'Current User'
       };
-      logger.info('Updating stocktake status in mock storage:', { id, status, isFromMock });
+      console.log('Updating stocktake status in mock storage:', { id, status, isFromMock });
     }
     
-    return success(res, {
+    return res.status(200).json({
       success: true,
       message: isFromMock ? 'Status stock opname berhasil diperbarui (simulasi)' : 'Status stock opname berhasil diperbarui',
       isFromMock
     });
   } catch (err) {
-    logger.error('Error updating stocktake status:', err);
-    const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    return error(res, 'Terjadi kesalahan saat memperbarui status stock opname', statusCode);
+    console.error('Error updating stocktake status:', err);
+    return res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: 'Terjadi kesalahan saat memperbarui status stock opname' }
+    });
   }
 }
-
-// Export the handler with API utilities
-export default withApiHandler(handler);

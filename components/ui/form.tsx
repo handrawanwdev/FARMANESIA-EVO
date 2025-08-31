@@ -44,11 +44,14 @@ const useFormField = () => {
   const itemContext = React.useContext(FormItemContext)
   const form = useFormContext()
   
+  // Generate ID at the top level to avoid conditional hook calls
+  const fallbackId = React.useId()
+  
   // If no form context is available, return a fallback field state
   if (!form) {
     // This provides basic functionality when no form is present
     // rather than throwing an error
-    const id = itemContext?.id || React.useId()
+    const id = itemContext?.id || fallbackId
     
     return {
       id,
@@ -68,7 +71,7 @@ const useFormField = () => {
 
   if (!fieldContext) {
     // Handle missing field context with fallback
-    const id = itemContext?.id || React.useId()
+    const id = itemContext?.id || fallbackId
     return {
       id,
       name: '',
@@ -79,7 +82,7 @@ const useFormField = () => {
     }
   }
 
-  const { id } = itemContext || { id: React.useId() }
+  const { id } = itemContext || { id: fallbackId }
 
   return {
     id,

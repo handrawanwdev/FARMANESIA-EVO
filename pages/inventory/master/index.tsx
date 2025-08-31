@@ -1,32 +1,47 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { useToast } from '@/components/ui/use-toast';
-import axios from 'axios';
-
-// Components
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { 
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow 
+  Tabs, TabsContent, TabsList, TabsTrigger 
+} from '@/components/ui/tabs';
+import { 
+  Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle 
+} from '@/components/ui/card';
+import { 
+  Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow 
 } from '@/components/ui/table';
 import { 
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle 
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger 
 } from '@/components/ui/dialog';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
-} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
-// Icons
+import { Badge } from '@/components/ui/badge';
+import InventoryLayout from '@/components/layouts/inventory-layout';
+import { FaPlus, FaPencilAlt, FaTrash, FaTag, FaBox, FaRuler, FaWarehouse, FaSave, FaBuilding, FaTruck, FaMoneyBillWave, FaPills, FaUsers, FaIndustry, FaSearch, FaEdit } from 'react-icons/fa';
 import { 
-  FaPlus, FaSearch, FaEdit, FaTrash, FaWarehouse, FaSave 
-} from 'react-icons/fa';
+  mockCategories, mockPackagings, mockUnitSizes, mockLocations, 
+  Category, Packaging, UnitSize, Location 
+} from '@/modules/inventory/types';
+import useSupplier from '@/hooks/use-supplier';
+import { Supplier } from '@/types/supplier';
+import { toastAlert } from '@/components/common/alerts';
+import { DrugClassification, getDrugClassInfo, getAllDrugClassifications } from '@/modules/inventory/utils/drug-classifications';
 import { Loader2 as Loader } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
+import DashboardLayout from '@/components/layouts/dashboard-layout';
+import Link from 'next/link';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import axios from 'axios';
 
 // Types
 type BaseEntity = {
@@ -2040,6 +2055,93 @@ const MasterInventoryPage: NextPage = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Quick Access Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-8">
+        <Card className="border-orange-200 hover:shadow-lg transition-shadow cursor-pointer">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <FaUsers className="h-6 w-6 text-orange-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg text-gray-900">Supplier/PBF</CardTitle>
+                  <CardDescription>Kelola data supplier dan PBF</CardDescription>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex justify-between items-center">
+              <div className="text-sm text-gray-600">
+                Manajemen lengkap supplier dan pricelist
+              </div>
+              <Link href="/inventory/master/suppliers">
+                <Button size="sm" className="bg-gradient-to-r from-orange-500 to-amber-500">
+                  Kelola
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-orange-200 hover:shadow-lg transition-shadow cursor-pointer">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <FaIndustry className="h-6 w-6 text-orange-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg text-gray-900">Principal/Produsen</CardTitle>
+                  <CardDescription>Kelola data principal dan manufaktur</CardDescription>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex justify-between items-center">
+              <div className="text-sm text-gray-600">
+                Manajemen principal dan manufacturer
+              </div>
+              <Link href="/inventory/master/suppliers?tab=principals">
+                <Button size="sm" className="bg-gradient-to-r from-orange-500 to-amber-500">
+                  Kelola
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-orange-200 hover:shadow-lg transition-shadow cursor-pointer">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <FaMoneyBillWave className="h-6 w-6 text-orange-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg text-gray-900">Pricelist</CardTitle>
+                  <CardDescription>Upload dan kelola pricelist</CardDescription>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex justify-between items-center">
+              <div className="text-sm text-gray-600">
+                Upload Excel/CSV dan manajemen harga
+              </div>
+              <Link href="/inventory/master/suppliers?tab=pricelists">
+                <Button size="sm" className="bg-gradient-to-r from-orange-500 to-amber-500">
+                  Kelola
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </DashboardLayout>
   );
 }

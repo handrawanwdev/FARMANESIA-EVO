@@ -16,9 +16,9 @@ services:
     networks:
       - farmanesia_network
     ports:
-      - "7072:7072"
+      - "3000:3000"
     expose:
-      - "7072"
+      - "3000"
     depends_on:
       - api-gateway
       - postgres-db
@@ -29,7 +29,7 @@ services:
       - NEXT_PUBLIC_COLOR_SCHEME=red-orange
       - NEXT_PUBLIC_GRADIENT_FROM=red-600
       - NEXT_PUBLIC_GRADIENT_TO=orange-500
-      - PORT=7072
+      - PORT=3000
 
   # API Gateway - Entry point untuk semua microservices
   api-gateway:

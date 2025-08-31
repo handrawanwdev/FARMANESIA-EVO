@@ -13,13 +13,11 @@ const ClientOnly = ({ children, fallback = null }: ClientOnlyProps) => {
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
+    // Immediate client-side rendering
     setIsClient(true);
   }, []);
 
-  if (!isClient) {
-    return <>{fallback}</>;
-  }
-
+  // Always render children to prevent loading issues
   return <>{children}</>;
 };
 

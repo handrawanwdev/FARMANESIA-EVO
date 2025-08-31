@@ -4,8 +4,8 @@ import { authOptions } from '@/pages/api/auth/[...nextauth]';
 import { Op, Model } from 'sequelize';
 import { Session } from 'next-auth';
 
-// Import models langsung untuk menghindari error TypeScript
-const models = require('../../../models');
+// Import models with proper path resolution
+const models = require('../../../../models');
 const db = models.default || models;
 
 // Extended session user type

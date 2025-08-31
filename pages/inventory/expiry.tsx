@@ -65,7 +65,9 @@ import {
   FaCapsules,
   FaFlask,
   FaInfoCircle,
-  FaTrashAlt
+  FaTrashAlt,
+  FaArrowLeft,
+  FaArrowRight
 } from "react-icons/fa";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import {
@@ -322,20 +324,41 @@ const ExpiryPage: NextPage = () => {
 
   // Handle page change - will trigger useEffect to fetch data
   const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+    if (page !== currentPage && page >= 1 && page <= totalPages) {
+      setCurrentPage(page);
+    }
   };
 
   // Handle items per page change - will trigger useEffect to fetch data
   const handleItemsPerPageChange = (value: string) => {
-    setItemsPerPage(Number(value));
-    setCurrentPage(1); // Reset to first page when changing items per page
+    const newItemsPerPage = Number(value);
+    if (newItemsPerPage !== itemsPerPage && newItemsPerPage > 0) {
+      setItemsPerPage(newItemsPerPage);
+      setCurrentPage(1); // Reset to first page when changing items per page
+    }
   };
   
   // Handle sort change - maps UI sorts to API sort parameters
   const handleSortChange = (value: string) => {
-    setSortBy(value);
-    // Reset to first page when changing sort
-    setCurrentPage(1);
+    if (value !== sortBy) {
+      setSortBy(value);
+      // Reset to first page when changing sort
+      setCurrentPage(1);
+    }
+  };
+
+  // Handle filter status change
+  const handleFilterStatusChange = (value: string) => {
+    if (value !== filterStatus) {
+      setFilterStatus(value);
+      setCurrentPage(1); // Reset to first page when changing filter
+    }
+  };
+
+  // Handle search query change
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1); // Reset to first page when searching
   };
 
   // Handle defecta action
@@ -614,7 +637,7 @@ const ExpiryPage: NextPage = () => {
         </div>
         
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 px-6">
           <Card className="bg-gradient-to-br from-red-50 to-orange-50 border-red-100 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
@@ -685,58 +708,68 @@ const ExpiryPage: NextPage = () => {
         </div>
         
         {/* Filter Section */}
-        <Card className="border-red-100 bg-white shadow-sm mx-6 mb-5">
+        <Card className="border-red-100 bg-white shadow-sm mx-6 mb-8">
           <CardHeader className="pb-4 border-b border-red-100 bg-gradient-to-r from-red-50 to-orange-50">
-            <CardTitle className="text-lg flex items-center">
-              <FaFilter className="mr-2 text-red-600" /> Filter & Pencarian
+            <CardTitle className="text-lg font-semibold text-red-700 flex items-center">
+              <FaFilter className="mr-2" /> Filter & Pencarian
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-red-600">Status Kadaluarsa</p>
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="border-red-200">
-                    <SelectValue placeholder="Filter status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Semua Status</SelectItem>
-                    <SelectItem value="expired">Kadaluarsa</SelectItem>
-                    <SelectItem value="critical">Kritis (&lt;30 hari)</SelectItem>
-                    <SelectItem value="warning">Perhatian (&lt;90 hari)</SelectItem>
-                    <SelectItem value="good">Aman (&gt;90 hari)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-red-600">Urutkan Berdasarkan</p>
-                <Select value={sortBy} onValueChange={handleSortChange}>
-                  <SelectTrigger className="border-red-200">
-                    <SelectValue placeholder="Urutan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="expiry-asc">Tanggal Kadaluarsa (Terdekat)</SelectItem>
-                    <SelectItem value="expiry-desc">Tanggal Kadaluarsa (Terjauh)</SelectItem>
-                    <SelectItem value="name">Nama Produk</SelectItem>
-                    <SelectItem value="value-desc">Nilai Tertinggi</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-red-600">Cari Produk</p>
-                <div className="relative">
-                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-red-400" />
-                  <Input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Nama, SKU, atau batch"
-                    className="pl-10 border-red-200"
-                  />
+          <CardContent className="pt-6 pb-6">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Input
+                      placeholder="Cari produk, SKU, atau batch..."
+                      value={searchQuery}
+                      onChange={(e) => handleSearchChange(e.target.value)}
+                      className="pl-10 border-red-200 focus:border-red-400 focus:ring-red-200"
+                      disabled={isLoading}
+                    />
+                  </div>
+                </div>
+                
+                <div className="flex gap-2">
+                  <Select value={filterStatus} onValueChange={handleFilterStatusChange} disabled={isLoading}>
+                    <SelectTrigger className="w-40 border-red-200 focus:border-red-400">
+                      <FaFilter className="mr-2 h-4 w-4" />
+                      <SelectValue placeholder="Filter Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Semua Status</SelectItem>
+                      <SelectItem value="expired">Kadaluarsa</SelectItem>
+                      <SelectItem value="critical">Kritis</SelectItem>
+                      <SelectItem value="warning">Perhatian</SelectItem>
+                      <SelectItem value="good">Aman</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  
+                  <Select value={sortBy} onValueChange={handleSortChange} disabled={isLoading}>
+                    <SelectTrigger className="w-48 border-red-200 focus:border-red-400">
+                      {sortDirection === 'asc' ? <FaArrowUp className="mr-2 h-4 w-4" /> : <FaArrowDown className="mr-2 h-4 w-4" />}
+                      <SelectValue placeholder="Urutkan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="expiryDate">Tanggal Kadaluarsa</SelectItem>
+                      <SelectItem value="productName">Nama Produk</SelectItem>
+                      <SelectItem value="value">Nilai Produk</SelectItem>
+                      <SelectItem value="quantity">Jumlah Stok</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  
+                  <Select value={itemsPerPage.toString()} onValueChange={handleItemsPerPageChange} disabled={isLoading}>
+                    <SelectTrigger className="w-24 border-red-200 focus:border-red-400">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="5">5</SelectItem>
+                      <SelectItem value="10">10</SelectItem>
+                      <SelectItem value="25">25</SelectItem>
+                      <SelectItem value="50">50</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-            </div>
           </CardContent>
         </Card>
         
@@ -745,7 +778,7 @@ const ExpiryPage: NextPage = () => {
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
           </div>
         ) : (
-          <Card className="border-red-100 bg-white shadow-sm mx-6 mb-6">
+          <Card className="border-red-100 bg-white shadow-sm mx-6 mb-6 mt-2">
             <CardHeader className="p-6 pb-0">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -829,7 +862,7 @@ const ExpiryPage: NextPage = () => {
                           </TableCell>
                           <TableCell>
                             <span className="font-medium">
-                              {item.quantity} {item.uom}
+                              {item.quantity} unit
                             </span>
                           </TableCell>
                           <TableCell className="text-right">
@@ -852,9 +885,17 @@ const ExpiryPage: NextPage = () => {
             <CardFooter className="flex justify-between items-center">
               <div className="text-sm text-gray-500">
                 {isLoading ? (
-                  <span className="italic">Loading...</span>
+                  <span className="italic flex items-center">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-red-600 mr-2"></div>
+                    Memuat data...
+                  </span>
                 ) : (
-                  <span>Halaman {currentPage} dari {totalPages}</span>
+                  <span>
+                    Menampilkan {Math.min((currentPage - 1) * itemsPerPage + 1, totalItems)} - {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} item
+                    {paginationInfo && paginationInfo.isFromMock && (
+                      <span className="ml-2 text-orange-600 text-xs">(Data Simulasi)</span>
+                    )}
+                  </span>
                 )}
               </div>
               <div className="flex items-center space-x-2">
@@ -929,8 +970,8 @@ const ExpiryPage: NextPage = () => {
                 <div className="flex justify-between items-start">
                   <div>
                     <h3 className="text-xl font-bold text-gray-800">{selectedProduct.productName}</h3>
-                    <div className="text-sm text-gray-500 mt-1">
-                      SKU: {selectedProduct.sku} | Batch: {selectedProduct.batchNumber}
+                    <div className="text-sm text-gray-600 mt-1">
+                      Lokasi: {selectedProduct.location}
                     </div>
                   </div>
                   <div>
@@ -965,9 +1006,6 @@ const ExpiryPage: NextPage = () => {
                       <div className="text-sm text-red-700 font-medium mb-1">Penyimpanan</div>
                       <div>
                         <span className="font-medium">{selectedProduct.location}</span>
-                        {selectedProduct.shelf && (
-                          <span> - Rak {selectedProduct.shelf}</span>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -999,13 +1037,13 @@ const ExpiryPage: NextPage = () => {
                             {orderHistory.map((order) => (
                               <TableRow key={order.id} className="border-b border-red-50">
                                 <TableCell className="py-2 text-sm">
-                                  {new Date(order.date).toLocaleDateString('id-ID')}
+                                  {new Date(order.orderDate).toLocaleDateString('id-ID')}
                                 </TableCell>
                                 <TableCell className="py-2 text-sm">
                                   {order.orderNumber}
                                 </TableCell>
                                 <TableCell className="py-2 text-sm text-right">
-                                  {order.quantity} {selectedProduct.uom}
+                                  {order.quantity} unit
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -1114,7 +1152,7 @@ const ExpiryPage: NextPage = () => {
                     Batch: <span className="font-medium">{selectedProduct.batchNumber}</span>
                   </div>
                   <div className="text-sm">
-                    Stok: <span className="font-medium">{selectedProduct.quantity} {selectedProduct.uom}</span>
+                    Stok: <span className="font-medium">{selectedProduct.quantity} unit</span>
                   </div>
                 </div>
                 

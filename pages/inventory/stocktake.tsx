@@ -3,7 +3,7 @@ import Head from 'next/head';
 import { NextPage } from 'next';
 import axios from 'axios';
 import InventoryLayout from '@/components/layouts/inventory-layout';
-import { FaClipboardCheck, FaTrash, FaHistory, FaArrowRight, FaSearch, FaFilePdf, FaPrint, FaEye, FaEllipsisV, FaExchangeAlt, FaChevronLeft, FaChevronRight, FaArrowLeft, FaClipboardList, FaSyncAlt, FaMoneyBillWave, FaChartPie, FaCheckCircle } from 'react-icons/fa';
+import { FaClipboardCheck, FaTrash, FaHistory, FaArrowRight, FaSearch, FaFilePdf, FaPrint, FaEye, FaEllipsisV, FaExchangeAlt, FaChevronLeft, FaChevronRight, FaArrowLeft, FaClipboardList, FaSyncAlt, FaMoneyBillWave, FaChartPie, FaCheckCircle, FaInfoCircle } from 'react-icons/fa';
 import { useReactToPrint } from 'react-to-print';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -26,9 +26,15 @@ import {
   Tabs, TabsContent, TabsList, TabsTrigger
 } from '@/components/ui/tabs';
 import {
-  Dialog, DialogContent, DialogDescription,
-  DialogFooter, DialogHeader, DialogTitle, DialogTrigger
-} from '@/components/ui/dialog';
+  AlertDialog as Dialog, 
+  AlertDialogAction as DialogAction,
+  AlertDialogCancel as DialogCancel,
+  AlertDialogContent as DialogContent,
+  AlertDialogDescription as DialogDescription,
+  AlertDialogFooter as DialogFooter,
+  AlertDialogHeader as DialogHeader,
+  AlertDialogTitle as DialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -64,6 +70,10 @@ interface StocktakeItem {
   reason?: string;
   batchNumber?: string;
   manufacturer?: string;
+  supplierId?: string;
+  supplierName?: string;
+  principalId?: string;
+  principalName?: string;
   expiryDate?: Date | null;
   location?: string;
   shelf?: string;
@@ -773,7 +783,7 @@ const StocktakePage: NextPage = () => {
             lastUpdatedAt: item.lastUpdatedAt ? new Date(item.lastUpdatedAt) : null,
             items: processedItems
           };
-        }).filter(item => item !== null); // Filter out any null results
+        }).filter((item: any) => item !== null); // Filter out any null results
         
         setStocktakeHistoryData(formattedData);
         setIsHistoryFromMock(response.data.isFromMock || false);
@@ -1621,6 +1631,7 @@ const StocktakePage: NextPage = () => {
                           <TableHead>Unit</TableHead>
                           <TableHead>No. Batch</TableHead>
                           <TableHead>Pabrikan</TableHead>
+                          <TableHead>Supplier</TableHead>
                           <TableHead>Kadaluarsa</TableHead>
                           <TableHead className="text-right">Stok Sistem</TableHead>
                           <TableHead>Stok Fisik</TableHead>
@@ -1706,6 +1717,24 @@ const StocktakePage: NextPage = () => {
                               ) : (
                                 <div className="px-2 py-1 text-sm bg-amber-50 border border-amber-100 rounded text-amber-800 font-medium">
                                   {item.manufacturer || '-'}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {item.isManualEntry ? (
+                                <Input 
+                                  placeholder="Supplier"
+                                  value={item.supplierName || ''}
+                                  onChange={(e) => {
+                                    setStocktakeItems(prev => prev.map(i => 
+                                      i.id === item.id ? { ...i, supplierName: e.target.value } : i
+                                    ));
+                                  }}
+                                  className="w-full"
+                                />
+                              ) : (
+                                <div className="px-2 py-1 text-sm bg-blue-50 border border-blue-100 rounded text-blue-800 font-medium">
+                                  {item.supplierName || '-'}
                                 </div>
                               )}
                             </TableCell>

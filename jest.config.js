@@ -64,6 +64,14 @@ const customJestConfig = {
     }
   },
   testMatch: ['**/tests/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
+  // Exclude integration tests from coverage requirements
+  coveragePathIgnorePatterns: [
+    '/node_modules/',
+    '/tests/integration/',
+    '/tests/e2e/',
+    '/.next/',
+    '/coverage/'
+  ],
 };
 
 // createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async

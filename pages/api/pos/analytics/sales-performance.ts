@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../../auth/[...nextauth]';
-import { Op, fn, col, literal, Sequelize } from 'sequelize';
+import { Op, fn, col, literal, Sequelize, QueryTypes } from 'sequelize';
 import { Session } from 'next-auth';
 
 // Import models
@@ -257,7 +257,7 @@ async function getSalesPerformanceFromDatabase(): Promise<SalesPerformanceData> 
       ORDER BY hour ASC`,
       {
         replacements: { startDate: startOfCurrentMonth },
-        type: db.sequelize.QueryTypes.SELECT
+        type: QueryTypes.SELECT
       }
     );
 
@@ -280,7 +280,7 @@ async function getSalesPerformanceFromDatabase(): Promise<SalesPerformanceData> 
       ORDER BY DAYOFWEEK(transactionDate)`,
       {
         replacements: { startDate: startOfCurrentMonth },
-        type: db.sequelize.QueryTypes.SELECT
+        type: QueryTypes.SELECT
       }
     );
 

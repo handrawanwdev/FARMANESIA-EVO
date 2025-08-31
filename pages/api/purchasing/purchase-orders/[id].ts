@@ -1,11 +1,13 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../../../auth/[...nextauth]';
+import { authOptions } from '../../auth/[...nextauth]';
 import { 
   getPurchaseOrderById, 
   updatePurchaseOrderStatus 
-} from '../../../../../server/sequelize/adapters/purchasing-adapter';
-import { logger } from '../../../../../lib/logger';
+} from '../../../../server/sequelize/adapters/purchasing-adapter';
+import { getLogger } from '../../../../lib/logging';
+
+const logger = getLogger('api-purchase-orders');
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -18,7 +20,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
 
-    const tenantId = session.user.tenant_id;
+    const tenantId = session.user.tenantId;
     const userId = session.user.id;
     const { id } = req.query;
 
@@ -26,6 +28,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({
         success: false,
         error: 'Purchase order ID is required'
+      });
+    }
+
+    if (!tenantId || !userId) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid session data'
       });
     }
 

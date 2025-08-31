@@ -58,6 +58,14 @@ import {
   printStockValueSummary
 } from "@/modules/inventory/utils/exportUtils";
 
+import {
+  fetchStockValueReport,
+  fetchStockMovementReport,
+  fetchLowStockReport,
+  fetchProductAnalysisReport,
+  generateReport
+} from "@/lib/adapters/reports-adapter";
+
 // Helper function to format date
 const formatDate = (date: Date) => {
   return new Date(date).toLocaleDateString('id-ID', {
@@ -135,6 +143,9 @@ const ReportsPage: NextPage = () => {
   const [exportFormat, setExportFormat] = useState("pdf");
   const [valueView, setValueView] = useState<'category' | 'product' | 'group'>('category');
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
+  const [isLoading, setIsLoading] = useState(false);
+  const [apiData, setApiData] = useState<any>(null);
+  const [isFromMock, setIsFromMock] = useState(false);
   
   // State untuk filter tanggal
   const today = new Date();
@@ -151,10 +162,48 @@ const ReportsPage: NextPage = () => {
   // State for Stock Movement History Modal
   const [showMovementHistory, setShowMovementHistory] = useState(false);
   
-  // Get data from utilities
+  // Get data from utilities (fallback data)
   const { totalStockValue, previousTotalValue, categoryValues } = generateStockValueData();
   const productValues = generateProductStockValueData();
   const { totalValue: groupTotalValue, groupValues } = getProductGroupValueData();
+  
+  // Load reports data from API
+  const loadReportsData = async () => {
+    setIsLoading(true);
+    try {
+      let result;
+      switch (tab) {
+        case 'stock-value':
+          result = await fetchStockValueReport({ branch: selectedBranch, period });
+          break;
+        case 'stock-movement':
+          result = await fetchStockMovementReport({ branch: selectedBranch, period });
+          break;
+        case 'low-stock':
+          result = await fetchLowStockReport({ branch: selectedBranch });
+          break;
+        case 'product-analysis':
+          result = await fetchProductAnalysisReport({ branch: selectedBranch, period });
+          break;
+        default:
+          result = await fetchStockValueReport({ branch: selectedBranch, period });
+      }
+      
+      if (result.success) {
+        setApiData(result.data);
+        setIsFromMock(result.isFromMock);
+      }
+    } catch (error) {
+      console.error('Error loading reports data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  // Load data on component mount and when filters change
+  React.useEffect(() => {
+    loadReportsData();
+  }, [tab, selectedBranch, period]);
   // Mock branch data
   const mockBranches = [
     {
@@ -197,30 +246,96 @@ const ReportsPage: NextPage = () => {
   const lowStockData = generateLowStockData();
   
   // Handle data export
-  const handleExportData = () => {
-    if (!categoryValues.length) {
+  const handleExportData = async () => {
+    if (isLoading) {
+      alert('Sedang memuat data, silakan tunggu...');
+      return;
+    }
+    
+    if (!categoryValues.length && !apiData) {
       alert('Tidak ada data untuk diekspor');
       return;
     }
+    
+    // Try to generate report via API first
+    try {
+      const result = await generateReport(tab, {
+        branch: selectedBranch,
+        period: period,
+        format: exportFormat
+      }, exportFormat);
+      
+      if (result.success && result.data) {
+        // Show success message with download option
+        const downloadConfirm = confirm(`Laporan berhasil dibuat!\nID: ${result.data.reportId}\n\nKlik OK untuk mengunduh atau Cancel untuk menutup.`);
+        if (downloadConfirm && result.data.downloadUrl) {
+          window.open(result.data.downloadUrl, '_blank');
+        }
+        return;
+      }
+    } catch (error) {
+      console.warn('API export failed, using fallback:', error);
+    }
 
-    switch (exportFormat) {
-      case 'pdf':
-        exportStockValueSummaryToPDF(
-          categoryValues,
-          `laporan-nilai-stok-${selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : ''}${new Date().toISOString().split('T')[0]}.pdf`
+    // Fallback export based on current tab
+    const branchCode = selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : '';
+    const dateStr = new Date().toISOString().split('T')[0];
+    
+    switch (tab) {
+      case 'stock-value':
+        switch (exportFormat) {
+          case 'pdf':
+            exportStockValueSummaryToPDF(
+              categoryValues,
+              `laporan-nilai-stok-${branchCode}${dateStr}.pdf`
+            );
+            break;
+          case 'excel':
+            exportStockValueSummaryToExcel(
+              categoryValues,
+              `laporan-nilai-stok-${branchCode}${dateStr}.xlsx`
+            );
+            break;
+          case 'csv':
+            exportStockValueSummaryToExcel(
+              categoryValues,
+              `laporan-nilai-stok-${branchCode}${dateStr}.csv`
+            );
+            break;
+        }
+        break;
+      case 'stock-movement':
+        exportProductsToExcel(
+          movementData.map(m => ({
+            id: m.id,
+            code: m.reference,
+            name: m.productName,
+            category: m.type,
+            stockQty: m.quantity,
+            buyPrice: 0,
+            stockValue: 0,
+            unit: 'Movement'
+          })),
+          `laporan-pergerakan-stok-${branchCode}${dateStr}.xlsx`
         );
         break;
-      case 'excel':
-        exportStockValueSummaryToExcel(
-          categoryValues,
-          `laporan-nilai-stok-${selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : ''}${new Date().toISOString().split('T')[0]}.xlsx`
+      case 'low-stock':
+        exportProductsToExcel(
+          lowStockData.map(p => ({
+            id: p.id,
+            code: p.sku,
+            name: p.name,
+            category: p.categoryName,
+            stockQty: p.currentStock,
+            buyPrice: p.price,
+            stockValue: p.currentStock * p.price,
+            unit: 'Pcs'
+          })),
+          `laporan-stok-minimum-${branchCode}${dateStr}.xlsx`
         );
         break;
-      case 'csv':
-        exportStockValueSummaryToExcel(
-          categoryValues,
-          `laporan-nilai-stok-${selectedBranch !== 'all' ? mockBranches.find(b => b.id === selectedBranch)?.code + '-' : ''}${new Date().toISOString().split('T')[0]}.csv`
-        );
+      case 'product-analysis':
+        alert('Export analisis produk akan segera tersedia');
         break;
       default:
         alert('Format export tidak didukung');
@@ -229,7 +344,12 @@ const ReportsPage: NextPage = () => {
   
   // Handle print report
   const handlePrintReport = () => {
-    if (!categoryValues.length) {
+    if (isLoading) {
+      alert('Sedang memuat data, silakan tunggu...');
+      return;
+    }
+    
+    if (!categoryValues.length && !apiData) {
       alert('Tidak ada data untuk dicetak');
       return;
     }
@@ -348,9 +468,22 @@ const ReportsPage: NextPage = () => {
               <Button 
                 className="bg-orange-600 hover:bg-orange-700"
                 onClick={handleExportData}
+                disabled={isLoading}
               >
-                <FaFileExport className="mr-2 h-4 w-4" /> Export
+                {isLoading ? (
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                ) : (
+                  <FaFileExport className="mr-2 h-4 w-4" />
+                )}
+                Export
               </Button>
+              
+              {isFromMock && (
+                <Badge className="bg-yellow-100 text-yellow-800">
+                  <FaInfoCircle className="mr-1 h-3 w-3" />
+                  Data Simulasi
+                </Badge>
+              )}
             </div>
           </div>
           
@@ -430,13 +563,21 @@ const ReportsPage: NextPage = () => {
                 </div>
               </div>
               
+              {/* Loading State */}
+              {isLoading && (
+                <div className="flex justify-center items-center p-10">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
+                  <span className="ml-3 text-gray-600">Memuat data laporan...</span>
+                </div>
+              )}
+              
               {/* Category View */}
-              {valueView === 'category' && (
+              {!isLoading && valueView === 'category' && (
                 <div className="grid grid-cols-1 gap-6">
                   <StockValueSummaryCard
-                    totalValue={totalStockValue}
-                    previousTotalValue={previousTotalValue}
-                    categoryValues={categoryValues}
+                    totalValue={apiData?.summary?.totalValue || totalStockValue}
+                    previousTotalValue={apiData?.summary?.previousTotalValue || previousTotalValue}
+                    categoryValues={apiData?.summary?.categories || categoryValues}
                     onPrint={handlePrintReport}
                     onExport={handleExportData}
                   />
@@ -496,7 +637,7 @@ const ReportsPage: NextPage = () => {
               )}
               
               {/* Product View */}
-              {valueView === 'product' && (
+              {!isLoading && valueView === 'product' && (
                 <div className="space-y-6">
                   <Card className="border-orange-200 shadow-md">
                     <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
@@ -609,7 +750,7 @@ const ReportsPage: NextPage = () => {
               )}
               
               {/* Group View */}
-              {valueView === 'group' && (
+              {!isLoading && valueView === 'group' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <Card className="border-orange-200 md:col-span-2 shadow-md">
                     <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
@@ -982,23 +1123,221 @@ const ReportsPage: NextPage = () => {
             
             {/* Product Analysis Tab Content */}
             <TabsContent value="product-analysis" className="space-y-6 mt-6">
-              <Card className="border-orange-200">
-                <CardHeader className="border-b">
-                  <CardTitle>Analisis Produk</CardTitle>
-                  <CardDescription>
-                    Analisis performa dan penjualan produk
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6">
-                  <div className="text-center py-12">
-                    <FaChartPie className="h-16 w-16 mx-auto text-gray-300 mb-4" />
-                    <h3 className="text-lg font-medium text-gray-700">Analisis Produk Segera Hadir</h3>
-                    <p className="text-gray-500 mt-2 max-w-md mx-auto">
-                      Fitur analisis produk sedang dalam pengembangan dan akan segera tersedia untuk membantu Anda memahami performa produk lebih baik.
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              {/* Loading State */}
+              {isLoading && (
+                <div className="flex justify-center items-center p-10">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
+                  <span className="ml-3 text-gray-600">Memuat data analisis produk...</span>
+                </div>
+              )}
+              
+              {!isLoading && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Top Selling Products */}
+                  <Card className="border-orange-200">
+                    <CardHeader className="border-b bg-gradient-to-r from-green-50 to-emerald-50">
+                      <CardTitle className="flex items-center">
+                        <FaArrowUp className="mr-2 h-5 w-5 text-green-600" />
+                        Produk Terlaris
+                      </CardTitle>
+                      <CardDescription>
+                        Produk dengan penjualan tertinggi dalam periode ini
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                      <div className="space-y-4">
+                        {(apiData?.topSellingProducts || [
+                          {
+                            id: 'top-1',
+                            productName: 'Paracetamol 500mg',
+                            sku: 'MED-PCT-500',
+                            totalSold: 450,
+                            revenue: 5400000,
+                            profit: 1350000,
+                            profitMargin: 25,
+                            trend: 'up'
+                          },
+                          {
+                            id: 'top-2',
+                            productName: 'Vitamin C 1000mg',
+                            sku: 'SUP-VTC-1000',
+                            totalSold: 320,
+                            revenue: 4800000,
+                            profit: 1200000,
+                            profitMargin: 25,
+                            trend: 'stable'
+                          },
+                          {
+                            id: 'top-3',
+                            productName: 'Amoxicillin 500mg',
+                            sku: 'MED-AMX-500',
+                            totalSold: 280,
+                            revenue: 7000000,
+                            profit: 1750000,
+                            profitMargin: 25,
+                            trend: 'up'
+                          }
+                        ]).map((product, index) => (
+                          <div key={product.id} className="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
+                            <div className="flex items-center">
+                              <div className="flex items-center justify-center w-8 h-8 bg-green-600 text-white rounded-full text-sm font-bold mr-3">
+                                {index + 1}
+                              </div>
+                              <div>
+                                <p className="font-medium text-gray-900">{product.productName}</p>
+                                <p className="text-sm text-gray-500">{product.sku}</p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-bold text-green-600">{product.totalSold} terjual</p>
+                              <p className="text-sm text-gray-600">{formatRupiah(product.revenue)}</p>
+                              <div className="flex items-center mt-1">
+                                {product.trend === 'up' && <FaArrowUp className="h-3 w-3 text-green-500 mr-1" />}
+                                {product.trend === 'down' && <FaArrowDown className="h-3 w-3 text-red-500 mr-1" />}
+                                <span className="text-xs text-gray-500">Margin: {product.profitMargin}%</span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  {/* Slow Moving Products */}
+                  <Card className="border-orange-200">
+                    <CardHeader className="border-b bg-gradient-to-r from-red-50 to-pink-50">
+                      <CardTitle className="flex items-center">
+                        <FaExclamationTriangle className="mr-2 h-5 w-5 text-red-600" />
+                        Produk Slow Moving
+                      </CardTitle>
+                      <CardDescription>
+                        Produk dengan pergerakan lambat yang perlu perhatian
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                      <div className="space-y-4">
+                        {(apiData?.slowMovingProducts || [
+                          {
+                            id: 'slow-1',
+                            productName: 'Obat Khusus X',
+                            sku: 'MED-OKX-001',
+                            currentStock: 45,
+                            lastSaleDate: '2024-11-15',
+                            daysSinceLastSale: 76,
+                            value: 2250000,
+                            recommendation: 'Consider discount or return to supplier'
+                          },
+                          {
+                            id: 'slow-2',
+                            productName: 'Suplemen Langka Y',
+                            sku: 'SUP-SLY-002',
+                            currentStock: 28,
+                            lastSaleDate: '2024-10-20',
+                            daysSinceLastSale: 102,
+                            value: 1400000,
+                            recommendation: 'Consider promotional pricing'
+                          }
+                        ]).map((product) => (
+                          <div key={product.id} className="p-4 bg-red-50 rounded-lg border border-red-200">
+                            <div className="flex justify-between items-start mb-2">
+                              <div>
+                                <p className="font-medium text-gray-900">{product.productName}</p>
+                                <p className="text-sm text-gray-500">{product.sku}</p>
+                              </div>
+                              <Badge className="bg-red-100 text-red-800">
+                                {product.daysSinceLastSale} hari
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                              <div>
+                                <p className="text-gray-600">Stok Tersisa</p>
+                                <p className="font-medium">{product.currentStock} unit</p>
+                              </div>
+                              <div>
+                                <p className="text-gray-600">Nilai Stok</p>
+                                <p className="font-medium">{formatRupiah(product.value)}</p>
+                              </div>
+                            </div>
+                            <div className="mt-3 p-2 bg-yellow-50 rounded border border-yellow-200">
+                              <p className="text-xs text-yellow-800">
+                                <FaInfoCircle className="inline mr-1" />
+                                {product.recommendation}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  {/* Product Performance Summary */}
+                  <Card className="border-orange-200 lg:col-span-2">
+                    <CardHeader className="border-b bg-gradient-to-r from-orange-50 to-amber-50">
+                      <CardTitle className="flex items-center">
+                        <FaChartBar className="mr-2 h-5 w-5 text-orange-600" />
+                        Ringkasan Performa Produk
+                      </CardTitle>
+                      <CardDescription>
+                        Analisis komprehensif performa produk berdasarkan kategori dan lokasi
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div className="text-center p-4 bg-blue-50 rounded-lg">
+                          <FaCubes className="h-8 w-8 mx-auto text-blue-600 mb-2" />
+                          <p className="text-2xl font-bold text-blue-600">156</p>
+                          <p className="text-sm text-gray-600">Total Produk Aktif</p>
+                        </div>
+                        <div className="text-center p-4 bg-green-50 rounded-lg">
+                          <FaArrowUp className="h-8 w-8 mx-auto text-green-600 mb-2" />
+                          <p className="text-2xl font-bold text-green-600">89%</p>
+                          <p className="text-sm text-gray-600">Produk Bergerak Aktif</p>
+                        </div>
+                        <div className="text-center p-4 bg-red-50 rounded-lg">
+                          <FaExclamationTriangle className="h-8 w-8 mx-auto text-red-600 mb-2" />
+                          <p className="text-2xl font-bold text-red-600">17</p>
+                          <p className="text-sm text-gray-600">Produk Slow Moving</p>
+                        </div>
+                        <div className="text-center p-4 bg-orange-50 rounded-lg">
+                          <FaChartLine className="h-8 w-8 mx-auto text-orange-600 mb-2" />
+                          <p className="text-2xl font-bold text-orange-600">23%</p>
+                          <p className="text-sm text-gray-600">Rata-rata Margin</p>
+                        </div>
+                      </div>
+                      
+                      <div className="mt-6">
+                        <h4 className="font-medium text-gray-900 mb-4">Analisis per Kategori</h4>
+                        <div className="space-y-3">
+                          {[
+                            { name: 'Obat Keras', products: 45, revenue: 1250000000, margin: 28, trend: 'up' },
+                            { name: 'Obat Bebas', products: 32, revenue: 850000000, margin: 25, trend: 'up' },
+                            { name: 'Vitamin & Suplemen', products: 28, revenue: 425000000, margin: 22, trend: 'stable' },
+                            { name: 'Obat Luar', products: 18, revenue: 322500000, margin: 20, trend: 'down' }
+                          ].map((category) => (
+                            <div key={category.name} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                              <div className="flex items-center">
+                                <div className="w-3 h-3 bg-orange-500 rounded-full mr-3"></div>
+                                <div>
+                                  <p className="font-medium">{category.name}</p>
+                                  <p className="text-sm text-gray-500">{category.products} produk</p>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-medium">{formatRupiah(category.revenue)}</p>
+                                <div className="flex items-center">
+                                  {category.trend === 'up' && <FaArrowUp className="h-3 w-3 text-green-500 mr-1" />}
+                                  {category.trend === 'down' && <FaArrowDown className="h-3 w-3 text-red-500 mr-1" />}
+                                  <span className="text-sm text-gray-600">Margin: {category.margin}%</span>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
             </TabsContent>
           </Tabs>
         </div>

@@ -1,6 +1,13 @@
 import pino from 'pino';
-import pinoElastic from 'pino-elasticsearch';
 import { v4 as uuidv4 } from 'uuid';
+
+// Optional pino-elasticsearch import
+let pinoElastic: any = null;
+try {
+  pinoElastic = require('pino-elasticsearch');
+} catch (error) {
+  console.warn('pino-elasticsearch not available, Elasticsearch logging disabled');
+}
 
 // Environment variables with defaults
 const LOG_LEVEL = process.env.LOG_LEVEL || 'info';
@@ -18,18 +25,22 @@ streams.push({
   stream: process.stdout 
 });
 
-// Add Elasticsearch transport if enabled
-if (ELASTICSEARCH_ENABLED) {
-  const elasticTransport = pinoElastic({
-    node: ELASTICSEARCH_NODE,
-    index: ELASTICSEARCH_INDEX,
-    flushBytes: 1000,
-    flushInterval: 1000,
-  });
+// Add Elasticsearch transport if enabled and available
+if (ELASTICSEARCH_ENABLED && pinoElastic) {
+  try {
+    const elasticTransport = pinoElastic({
+      node: ELASTICSEARCH_NODE,
+      index: ELASTICSEARCH_INDEX,
+      flushBytes: 1000,
+      flushInterval: 1000,
+    });
 
-  streams.push({
-    stream: elasticTransport
-  });
+    streams.push({
+      stream: elasticTransport
+    });
+  } catch (error) {
+    console.warn('Failed to initialize Elasticsearch transport:', error);
+  }
 }
 
 // Create base logger

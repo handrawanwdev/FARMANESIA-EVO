@@ -207,12 +207,6 @@ export default async function handler(
         createdAt: completeAppointment.createdAt.toISOString(),
         updatedAt: completeAppointment.updatedAt.toISOString(),
         updatedBy: completeAppointment.updatedBy
-        type: updatedAppointment.type,
-        status: updatedAppointment.status,
-        notes: updatedAppointment.notes,
-        createdAt: updatedAppointment.createdAt.toISOString(),
-        updatedAt: updatedAppointment.updatedAt.toISOString(),
-        updatedBy: updatedAppointment.updatedBy
       };
       
       return res.status(200).json(formattedAppointment);

@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/pages/api/auth/[...nextauth]';
-import { Op, Sequelize } from 'sequelize';
+import { Op, Sequelize, QueryTypes } from 'sequelize';
 import db from '@/models';
 import type { ExtendedSession } from '@/types/next-auth';
 
@@ -188,7 +188,7 @@ async function getDashboardDataFromDatabase() {
     // Mendapatkan appointments by type
     const appointmentTypesQuery = await db.sequelize.query(
       `SELECT type, COUNT(*) as count FROM Appointments GROUP BY type`,
-      { type: db.sequelize.QueryTypes.SELECT }
+      { type: QueryTypes.SELECT }
     );
     
     const appointmentsByType = appointmentTypesQuery.map((type: any) => ({
@@ -199,7 +199,7 @@ async function getDashboardDataFromDatabase() {
     // Mendapatkan patients by gender
     const patientsByGenderQuery = await db.sequelize.query(
       `SELECT gender, COUNT(*) as count FROM Patients GROUP BY gender`,
-      { type: db.sequelize.QueryTypes.SELECT }
+      { type: QueryTypes.SELECT }
     );
     
     const formattedPatientsByGender = patientsByGenderQuery.map((gender: any) => ({
@@ -210,7 +210,7 @@ async function getDashboardDataFromDatabase() {
     // Mendapatkan appointments by doctor
     const appointmentsByDoctorQuery = await db.sequelize.query(
       `SELECT doctorId, COUNT(*) as count FROM Appointments GROUP BY doctorId`,
-      { type: db.sequelize.QueryTypes.SELECT }
+      { type: QueryTypes.SELECT }
     );
     
     // Mengambil nama dokter

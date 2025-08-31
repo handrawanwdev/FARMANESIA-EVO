@@ -142,23 +142,28 @@ export default function DefectaList({ onDragStart, onAddItemToPO }: DefectaListP
         const response = await axios.get('/api/purchasing/defecta');
         
         // Transform API data to match component's expected format
-        const apiData = response.data;
+        const apiData = response.data.items || response.data; // Handle both formats
         const formattedData = apiData.map((item: any) => ({
           id: item.id,
           name: item.productName,
-          sku: item.productId, // Using productId as SKU if not available
-          categoryId: '1', // Default category if not available
+          sku: item.sku || item.productId, // Use SKU if available, fallback to productId
+          categoryId: item.category || '1', // Use category if available
           unit: item.unit || 'Unit',
-          minStock: item.minimumStock,
-          description: '',
-          purchasePrice: 0,
-          sellingPrice: 0,
+          minStock: item.minimumStock || item.reorderPoint,
+          description: item.reason || '',
+          purchasePrice: item.lastPurchasePrice || 0,
+          sellingPrice: item.price || 0,
           dateAdded: new Date(),
-          reason: item.notes || `Stock below minimum (${item.currentStock}/${item.minimumStock})`,
+          reason: item.reason || `Stock below minimum (${item.currentStock}/${item.minimumStock || item.reorderPoint})`,
           requestDate: new Date(item.createdAt),
           priority: item.priority || 'medium',
           requestedBy: 'System',
-          status: item.status || 'pending'
+          status: item.status || 'pending',
+          // Additional fields for better integration
+          currentStock: item.currentStock,
+          supplier: item.supplier,
+          location: item.location,
+          expiry: item.expiry
         }));
         
         setDefectaItems(formattedData);

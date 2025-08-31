@@ -78,7 +78,7 @@ const PrinterSettingsPage: NextPage = () => {
     openCashDrawer: false,
   });
   
-  const { receiptSettings, updateReceiptSettings } = useReceiptSettings();
+  const { receiptSettings, updateReceiptSetting } = useReceiptSettings();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -238,10 +238,7 @@ const PrinterSettingsPage: NextPage = () => {
       localStorage.setItem('printerConfig', JSON.stringify(printerConfig));
       
       // Update receipt settings related to printer
-      updateReceiptSettings({
-        ...receiptSettings,
-        paperWidth: printerConfig.defaultPaperWidth
-      });
+      updateReceiptSetting('paperWidth', printerConfig.defaultPaperWidth);
       
       toast({
         title: 'Settings Saved',

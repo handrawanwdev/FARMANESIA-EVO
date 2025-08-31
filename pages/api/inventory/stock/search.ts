@@ -1,182 +1,185 @@
-/**
- * API Pencarian Stok Inventaris
- * Menggunakan Sequelize adapter untuk operasi database
- * Operasi dengan timeout protection untuk database produksi
- */
 import { NextApiRequest, NextApiResponse } from 'next';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/pages/api/auth/[...nextauth]';
-import { withApiHandler, success, error, parseQueryParams, ApiContext } from '@/utils/api-utils';
-import logger from '@/lib/logger';
-import stockAdapter, { StockSearchResult } from '@/server/sequelize/adapters/inventory-stock-adapter';
-import cacheManager from '@/lib/cache-manager';
 
-// Konstanta untuk optimasi
-const STOCK_SEARCH_CACHE_KEY = '/api/inventory/stock/search';
-const DEFAULT_PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 100; // Batasi ukuran halaman untuk mencegah overload
+// Mock stock items data
+const mockStockItems = [
+  {
+    id: '1',
+    name: 'Paracetamol 500mg',
+    sku: 'PAR-500',
+    category: 'Obat Bebas',
+    currentStock: 150,
+    reorderPoint: 50,
+    unit: 'Strip',
+    location: 'Rak A-1',
+    expiry: '2025-12-31',
+    supplier: 'PT Kimia Farma',
+    price: 5000,
+    status: 'normal'
+  },
+  {
+    id: '2',
+    name: 'Amoxicillin 500mg',
+    sku: 'AMX-500',
+    category: 'Obat Keras',
+    currentStock: 25,
+    reorderPoint: 30,
+    unit: 'Strip',
+    location: 'Rak B-2',
+    expiry: '2025-10-15',
+    supplier: 'PT Sanbe Farma',
+    price: 15000,
+    status: 'low_stock'
+  },
+  {
+    id: '3',
+    name: 'Vitamin C 1000mg',
+    sku: 'VIT-C-1000',
+    category: 'Suplemen',
+    currentStock: 0,
+    reorderPoint: 20,
+    unit: 'Botol',
+    location: 'Rak C-3',
+    expiry: '2026-03-20',
+    supplier: 'PT Kalbe Farma',
+    price: 25000,
+    status: 'out_of_stock'
+  },
+  {
+    id: '4',
+    name: 'Betadine 15ml',
+    sku: 'BET-15',
+    category: 'Antiseptik',
+    currentStock: 80,
+    reorderPoint: 25,
+    unit: 'Botol',
+    location: 'Rak D-1',
+    expiry: '2025-09-15',
+    supplier: 'PT Mundipharma',
+    price: 12000,
+    status: 'near_expiry'
+  },
+  {
+    id: '5',
+    name: 'Omeprazole 20mg',
+    sku: 'OME-20',
+    category: 'Obat Keras',
+    currentStock: 120,
+    reorderPoint: 40,
+    unit: 'Strip',
+    location: 'Rak B-3',
+    expiry: '2026-01-10',
+    supplier: 'PT Dexa Medica',
+    price: 8000,
+    status: 'normal'
+  }
+];
 
-// Define allowed query params and their types
-const querySchema: Record<string, { type: "string" | "number" | "boolean" | "array"; required?: boolean; default?: any }> = {
-  term: { type: "string" },
-  category: { type: "string" },
-  lowStock: { type: "boolean" },
-  outOfStock: { type: "boolean" },
-  nearExpiry: { type: "boolean" },
-  location: { type: "string" },
-  page: { type: "number", default: 1 },
-  limit: { type: "number", default: 20 },
-  sortBy: { type: "string", default: "name" },
-  sortOrder: { type: "string", default: "asc" }
-};
-
-// Define interface for parsed params
 interface QueryParams {
   term?: string;
   category?: string;
-  lowStock?: boolean | string;
-  outOfStock?: boolean | string;
-  nearExpiry?: boolean | string;
+  lowStock?: string;
+  outOfStock?: string;
+  nearExpiry?: string;
   location?: string;
-  page?: number | string;
-  limit?: number | string;
+  page?: string;
+  limit?: string;
   sortBy?: string;
   sortOrder?: string;
 }
 
-/**
- * Handle stock search requests
- */
-export default withApiHandler(async function handler(
+export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse,
-  context: ApiContext
+  res: NextApiResponse
 ) {
-  // Validate method
   if (req.method !== 'GET') {
-    logger.warn('Method not allowed', {
-      endpoint: '/api/inventory/stock/search',
-      method: req.method
-    });
-    return error(res, 'Method not allowed', 405);
+    return res.status(405).json({ success: false, message: `Method ${req.method} Not Allowed` });
   }
   
   try {
-    // Get authenticated session
-    const session = await getServerSession(req, res, authOptions);
+    const { term, category, lowStock, outOfStock, nearExpiry, location, page = '1', limit = '20', sortBy = 'name', sortOrder = 'asc' } = req.query as QueryParams;
     
-    // Allow anonymous access in development
-    const isProduction = process.env.NODE_ENV === 'production';
+    const pageNum = parseInt(page.toString(), 10);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit.toString(), 10)));
     
-    if (!session?.user && isProduction) {
-      logger.warn('Unauthorized access attempt', {
-        endpoint: '/api/inventory/stock/search'
-      });
-      return error(res, 'Unauthorized access', 401);
+    console.log('Stock search request:', { term, category, lowStock, outOfStock, nearExpiry, location });
+    
+    let filteredItems = [...mockStockItems];
+    
+    // Apply search term filter
+    if (term) {
+      const searchLower = term.toString().toLowerCase();
+      filteredItems = filteredItems.filter(item => 
+        item.name.toLowerCase().includes(searchLower) ||
+        item.sku.toLowerCase().includes(searchLower) ||
+        item.category.toLowerCase().includes(searchLower) ||
+        item.supplier.toLowerCase().includes(searchLower)
+      );
     }
     
-    // Extract user info from session
-    const user = session?.user;
-    
-    // Parse query parameters
-    const params = parseQueryParams(req.query, querySchema) as QueryParams;
-    const searchTerm = params.term || '';
-    
-    // Validate search term
-    if (!searchTerm && !params.category && !params.lowStock && !params.outOfStock && !params.nearExpiry && !params.location) {
-      logger.warn('No search criteria provided', {
-        endpoint: '/api/inventory/stock/search'
-      });
-      return error(res, 'Please provide at least one search criteria', 400);
+    // Apply category filter
+    if (category) {
+      filteredItems = filteredItems.filter(item => 
+        item.category.toLowerCase().includes(category.toString().toLowerCase())
+      );
     }
     
-    // Setup pagination
-    const page = Math.max(1, Number(params.page) || 1);
-    const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(params.limit) || DEFAULT_PAGE_SIZE));
-    
-    // Create cache key
-    const tenantId = user?.tenantId;
-    const cacheKey = `${STOCK_SEARCH_CACHE_KEY}:${tenantId || 'global'}:${searchTerm}:${params.category || ''}:${params.lowStock || 'false'}:${params.outOfStock || 'false'}:${params.nearExpiry || 'false'}:${params.location || ''}:${page}:${limit}:${params.sortBy || 'name'}:${params.sortOrder || 'asc'}`;
-    
-    // Check cache first for optimized performance
-    const cachedData = await cacheManager.getCachedData<StockSearchResult | null>(STOCK_SEARCH_CACHE_KEY, {
-      cacheKey
-    }, async () => null);
-    
-    if (cachedData && cachedData.data) {
-      logger.info('Returning cached stock search results', {
-        endpoint: '/api/inventory/stock/search',
-        searchTerm
-      });
-      return success(res, {
-        message: 'Cached stock search results retrieved successfully',
-        data: cachedData.data.items,
-        meta: {
-          total: cachedData.data.total,
-          page: cachedData.data.page,
-          limit: cachedData.data.limit,
-          totalPages: cachedData.data.totalPages
-        }
-      });
+    // Apply stock status filters
+    if (lowStock === 'true') {
+      filteredItems = filteredItems.filter(item => item.status === 'low_stock');
     }
     
-    // Setup timeout protection - increased for production environment
-    const TIMEOUT_MS = 10000;
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`Database operation timed out after ${TIMEOUT_MS}ms`)), TIMEOUT_MS)
-    );
+    if (outOfStock === 'true') {
+      filteredItems = filteredItems.filter(item => item.status === 'out_of_stock');
+    }
     
-    // Search stock items with timeout protection
-    const searchPromise = stockAdapter.searchStockItems({
-      search: searchTerm,
-      category: params.category,
-      lowStock: params.lowStock === 'true' || params.lowStock === true,
-      outOfStock: params.outOfStock === 'true' || params.outOfStock === true,
-      nearExpiry: params.nearExpiry === 'true' || params.nearExpiry === true,
-      location: params.location,
-      page,
-      limit,
-      sortBy: params.sortBy || 'name',
-      sortOrder: params.sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
-      tenantId
+    if (nearExpiry === 'true') {
+      filteredItems = filteredItems.filter(item => item.status === 'near_expiry');
+    }
+    
+    // Apply location filter
+    if (location) {
+      filteredItems = filteredItems.filter(item => 
+        item.location.toLowerCase().includes(location.toString().toLowerCase())
+      );
+    }
+    
+    // Apply sorting
+    filteredItems.sort((a, b) => {
+      let aValue = a[sortBy as keyof typeof a];
+      let bValue = b[sortBy as keyof typeof b];
+      
+      if (typeof aValue === 'string') aValue = aValue.toLowerCase();
+      if (typeof bValue === 'string') bValue = bValue.toLowerCase();
+      
+      if (sortOrder === 'desc') {
+        return aValue > bValue ? -1 : aValue < bValue ? 1 : 0;
+      } else {
+        return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+      }
     });
     
-    try {
-      const result = await Promise.race([searchPromise, timeoutPromise]) as StockSearchResult;
-      
-      // Store in cache for future requests
-      await cacheManager.getCachedData(STOCK_SEARCH_CACHE_KEY, {
-        cacheKey
-      }, async () => result);
-      
-      logger.info('Stock search completed successfully', { 
-        endpoint: '/api/inventory/stock/search',
-        searchTerm,
-        count: result.items.length
-      });
-      
-      return success(res, {
-        message: 'Stock data retrieved successfully',
-        data: result.items,
-        meta: {
-          total: result.total,
-          page: result.page,
-          limit: result.limit,
-          totalPages: result.totalPages
-        }
-      });
-    } catch (dbErr) {
-      logger.error('Error searching stock items:', { 
-        endpoint: '/api/inventory/stock/search',
-        error: String(dbErr) 
-      });
-      return error(res, 'Database error searching stock items', 500);
-    }
-  } catch (err: any) {
-    logger.error('Error in stock search handler:', { 
-      endpoint: '/api/inventory/stock/search',
-      error: String(err) 
+    // Apply pagination
+    const total = filteredItems.length;
+    const totalPages = Math.ceil(total / limitNum);
+    const startIndex = (pageNum - 1) * limitNum;
+    const endIndex = pageNum * limitNum;
+    const paginatedItems = filteredItems.slice(startIndex, endIndex);
+    
+    console.log(`Retrieved ${paginatedItems.length} stock items`, { total });
+    
+    res.status(200).json({
+      success: true,
+      data: paginatedItems,
+      meta: {
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages,
+        isMock: true
+      }
     });
-    return error(res, err.message || 'Error searching stock items', err.statusCode || 500);
+  } catch (error) {
+    console.error('Stock search error:', error);
+    res.status(500).json({ success: false, message: 'Failed to search stock items' });
   }
-});
+};

@@ -81,8 +81,13 @@ export async function fetchExpiryData(filter?: ExpiryFilter) {
     clearTimeout(timeoutId);
     
     if (response.data.success) {
+      // Handle nested response structure
+      const responseData = response.data.data || response.data;
+      const dataArray = Array.isArray(responseData.data) ? responseData.data : 
+                       Array.isArray(responseData) ? responseData : [];
+      
       // Process dates (convert string dates to Date objects)
-      const processedData = (response.data.data || []).map((item: any) => ({
+      const processedData = dataArray.map((item: any) => ({
         ...item,
         expiryDate: new Date(item.expiryDate),
         createdAt: new Date(item.createdAt),
@@ -92,10 +97,10 @@ export async function fetchExpiryData(filter?: ExpiryFilter) {
       
       return {
         data: processedData,
-        isFromMock: response.data.isFromMock || false,
-        message: response.data.message || 'Data produk kadaluarsa',
+        isFromMock: responseData.isFromMock || response.data.isFromMock || false,
+        message: responseData.message || response.data.message || 'Data produk kadaluarsa',
         success: true,
-        pagination: response.data.pagination || {
+        pagination: responseData.pagination || response.data.pagination || {
           total: processedData.length,
           page: filter?.page || 1,
           limit: filter?.limit || processedData.length,
@@ -141,16 +146,21 @@ export async function fetchOrderHistory(productId: string) {
     clearTimeout(timeoutId);
     
     if (response.data.success) {
+      // Handle nested response structure
+      const responseData = response.data.data || response.data;
+      const dataArray = Array.isArray(responseData.data) ? responseData.data : 
+                       Array.isArray(responseData) ? responseData : [];
+      
       // Process dates (convert string dates to Date objects)
-      const processedData = (response.data.data || []).map((item: any) => ({
+      const processedData = dataArray.map((item: any) => ({
         ...item,
         orderDate: new Date(item.orderDate)
       }));
       
       return {
         data: processedData,
-        isFromMock: response.data.isFromMock || false,
-        message: response.data.message || 'Riwayat pemesanan produk',
+        isFromMock: responseData.isFromMock || response.data.isFromMock || false,
+        message: responseData.message || response.data.message || 'Riwayat pemesanan produk',
         success: true
       };
     } else {

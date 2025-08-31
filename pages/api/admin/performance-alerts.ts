@@ -136,9 +136,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         };
         
         // Save to storage
-        const alerts = readAlertsData();
-        alerts.push(newAlert);
-        writeAlertsData(alerts);
+        const existingAlerts = readAlertsData();
+        existingAlerts.push(newAlert);
+        writeAlertsData(existingAlerts);
         
         // Notify all admins
         const adminIds = await getAdminUserIds();

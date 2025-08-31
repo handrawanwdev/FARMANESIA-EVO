@@ -42,12 +42,8 @@ export default function App({ Component, pageProps }: AppPropsWithLayout) {
     };
 
     const handleComplete = () => {
+      // Immediate loading state reset
       setIsLoading(false);
-      
-      // Force a reflow on route change completion to ensure proper rendering
-      setTimeout(() => {
-        window.dispatchEvent(new Event('resize'));
-      }, 100);
     };
 
     router.events.on('routeChangeStart', handleStart);

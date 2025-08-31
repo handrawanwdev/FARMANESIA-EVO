@@ -750,7 +750,7 @@ export function IntegratedDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Card className="border border-green-100">
                     <CardHeader className="pb-2 bg-green-50">
-{{ ... }}
+                      <CardTitle className="text-sm font-medium text-green-600">Stok Tersedia</CardTitle>
                     </CardHeader>
                     <CardContent className="pt-4">
                       <div className="text-2xl font-bold text-green-700">85</div>

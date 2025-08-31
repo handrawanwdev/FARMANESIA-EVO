@@ -1,7 +1,8 @@
 import { createSecureHeaders } from "next-secure-headers";
 
-// API server configuration
+// API server configuration - disable proxy for local development
 const API_SERVER = process.env.BACKEND_URL || 'https://api.farmanesia.id';
+const IS_DEVELOPMENT = process.env.NODE_ENV === 'development';
 
 const hostnames = [
   "avatars.githubusercontent.com",
@@ -26,16 +27,9 @@ const hostnames = [
 const isExport = process.env.NEXT_EXPORT === 'true';
 
 const nextConfig = {
-  // API rewrites for local development to connect to backend server
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${API_SERVER}/api/:path*` // Proxy API requests to the backend server
-      }
-    ];
-  },
-  reactStrictMode: true,
+  // Enable standalone output for Docker deployment
+  output: 'standalone',
+  reactStrictMode: false,
   eslint: {
     ignoreDuringBuilds: true,
   },

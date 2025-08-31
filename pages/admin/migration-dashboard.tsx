@@ -2,7 +2,7 @@ import React, { useState, useEffect, Fragment } from 'react';
 import { useSession } from 'next-auth/react';
 import axios from 'axios';
 import Head from 'next/head';
-import { ArrowDownIcon, ArrowUpIcon, ChartBarIcon, ClockIcon, CogIcon, ExclamationCircleIcon, RefreshIcon, XIcon, UserGroupIcon, AdjustmentsIcon, BellIcon } from '@heroicons/react/outline';
+import { ArrowDownIcon, ArrowUpIcon, ChartBarIcon, ClockIcon, CogIcon, ExclamationCircleIcon, RefreshIcon, XIcon, UserGroupIcon, AdjustmentsIcon, BellIcon, DownloadIcon, CheckCircleIcon } from '@heroicons/react/outline';
 import notificationService from '../../services/api/notificationService';
 import { Dialog, Transition } from '@headlessui/react';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend } from 'chart.js';

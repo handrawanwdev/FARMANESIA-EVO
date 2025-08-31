@@ -1,8 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import handler from './ledger-sequelize';
+import handler from './ledger';
 
 /**
- * Finance Ledger API - Wrapper
+ * Finance Ledger API - Updated Wrapper
+ * Redirects to main ledger implementation to avoid code duplication
  * Mengalihkan ke implementasi Sequelize untuk mengurangi duplikasi kode
  * dan memastikan perilaku yang konsisten di seluruh aplikasi
  */

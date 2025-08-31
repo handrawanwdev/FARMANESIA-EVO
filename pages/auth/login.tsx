@@ -1,18 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { signIn, useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
-import LoginSlider from '@/components/login/LoginSlider';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
 import { ArrowLeftCircleIcon } from 'lucide-react';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@farmanesia.com');
+  const [password, setPassword] = useState('admin123');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -23,11 +22,11 @@ export default function Login() {
   if (session) {
     // Redirect berdasarkan role
     if (session.user?.role === 'ADMIN') {
-      router.push('/partner-admin/dashboard');
+      router.push('/admin/dashboard');
     } else if (session.user?.role === 'MANAGER') {
-      router.push('/partner-admin/dashboard');
+      router.push('/finance');
     } else if (session.user?.role === 'PHARMACIST') {
-      router.push('/inventory');
+      router.push('/inventory/master');
     } else if (session.user?.role === 'CASHIER') {
       router.push('/pos/kasir');
     } else if (session.user?.role === 'DOCTOR' || session.user?.role === 'NURSE') {
@@ -76,7 +75,7 @@ export default function Login() {
       </Head>
 
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className='container relative hidden h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0'>
+        <div className='container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0'>
           <Link
             href="/"
             className={cn(
@@ -86,7 +85,60 @@ export default function Login() {
           >
             <ArrowLeftCircleIcon className='w-4 h-4 mr-2' /> Beranda
           </Link>
-          <LoginSlider />
+          
+          {/* Left side - Image/Slider */}
+          <div className="relative hidden h-full flex-col bg-muted text-white lg:flex overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-red-600/90 via-red-500/85 to-orange-500/90" />
+            <div className="relative z-10 flex items-center text-lg font-medium p-8">
+              <div className="flex items-center gap-3">
+                <div className="relative w-10 h-10">
+                  <Image
+                    src="/icons/analytics.png"
+                    alt="Farmanesia Logo"
+                    fill
+                    className="object-contain drop-shadow-lg"
+                  />
+                </div>
+                <span className="font-bold text-xl">FARMANESIA</span>
+              </div>
+            </div>
+            
+            <div className="relative z-10 mt-10 flex-1 flex flex-col items-center justify-center p-8">
+              <div className="w-full max-w-sm">
+                <div className="bg-white/10 backdrop-blur-sm p-6 rounded-lg border border-white/20 shadow-xl">
+                  <h3 className="text-xl font-bold mb-5">Demo Accounts</h3>
+                  <div className="space-y-3 text-sm">
+                    <div className="flex justify-between">
+                      <span>Admin:</span>
+                      <span>admin@farmanesia.com / admin123</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Dokter:</span>
+                      <span>dokter@farmanesia.com / dokter123</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Apoteker:</span>
+                      <span>apoteker@farmanesia.com / apoteker123</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Kasir:</span>
+                      <span>kasir@farmanesia.com / kasir123</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="relative z-10 p-8">
+              <blockquote className="space-y-2">
+                <p className="text-lg">
+                  "Sistem manajemen apotek dan klinik terpadu untuk meningkatkan efisiensi operasional."
+                </p>
+                <footer className="text-sm font-medium text-orange-200">FARMANESIA-EVO</footer>
+              </blockquote>
+            </div>
+          </div>
+          
           <div className="lg:p-8">
             <div className='mx-auto flex w-full flex-col justify-center space-y-6 lg:max-w-lg'>
               <div>
@@ -160,7 +212,7 @@ export default function Login() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="frm-btn-primary w-full font-poppins"
+                      className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed font-poppins"
                     >
                       {loading ? (
                         <>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '../../components/ui/button';
 import {
@@ -13,6 +13,9 @@ import { Progress } from '../../components/ui/progress';
 import { Pie } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Badge } from '../../components/ui/badge';
+import ProductDetailModal, { ProductDetail } from '@/components/inventory/ProductDetailModal';
+import { InventoryDefektaIntegrationService } from '@/services/integration/inventory-defekta-integration';
+import { toast } from '@/components/ui/use-toast';
 
 // Icons
 import {
@@ -241,6 +244,10 @@ const menuCards = [
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 const InventoryPage = () => {
+  // State for product detail modal
+  const [selectedProduct, setSelectedProduct] = useState<ProductDetail | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   // Helper function untuk format Rupiah
   const formatRupiah = (amount: number): string => {
     return new Intl.NumberFormat('id-ID', {
@@ -264,6 +271,76 @@ const InventoryPage = () => {
   const getDayDifference = (date1: Date, date2: Date): number => {
     const diffTime = Math.abs(date2.getTime() - date1.getTime());
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  };
+
+  // Convert mock product to ProductDetail interface
+  const convertToProductDetail = (product: any): ProductDetail => {
+    const today = new Date();
+    let status: 'normal' | 'low_stock' | 'out_of_stock' | 'expiring' | 'expired' = 'normal';
+    
+    if (product.stock === 0) {
+      status = 'out_of_stock';
+    } else if (product.stock < product.minStock) {
+      status = 'low_stock';
+    } else if (product.expiryDate) {
+      const daysUntilExpiry = Math.ceil((product.expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (daysUntilExpiry <= 0) {
+        status = 'expired';
+      } else if (daysUntilExpiry <= 90) {
+        status = 'expiring';
+      }
+    }
+
+    return {
+      id: product.id,
+      name: product.name,
+      sku: `SKU-${product.id}`,
+      category: product.category,
+      currentStock: product.stock,
+      minStock: product.minStock,
+      reorderPoint: product.minStock,
+      price: product.price,
+      purchasePrice: product.purchasePrice,
+      expiryDate: product.expiryDate,
+      location: `Rak ${product.category.charAt(0)}-${product.id}`,
+      shelf: `Shelf ${product.id}`,
+      supplier: `PT Supplier ${product.category}`,
+      unit: 'Strip',
+      status,
+      condition: status === 'expired' ? 'expired' : 'good',
+      lastUpdated: new Date(),
+      description: `${product.category} - ${product.name}`
+    };
+  };
+
+  // Handle product click
+  const handleProductClick = (product: any) => {
+    const productDetail = convertToProductDetail(product);
+    setSelectedProduct(productDetail);
+    setIsModalOpen(true);
+  };
+
+  // Handle add to defekta
+  const handleAddToDefekta = async (product: ProductDetail) => {
+    try {
+      const result = await InventoryDefektaIntegrationService.addProductToDefekta(product);
+      if (result.success) {
+        toast({
+          title: "Berhasil",
+          description: result.message,
+        });
+        // Navigate to defekta page
+        InventoryDefektaIntegrationService.navigateToDefektaWithProduct(product.id);
+      } else {
+        throw new Error(result.error || 'Failed to add to defekta');
+      }
+    } catch (error: any) {
+      toast({
+        title: "Gagal",
+        description: error.message || "Terjadi kesalahan saat menambahkan ke defekta",
+        variant: "destructive",
+      });
+    }
   };
 
   // Hitung nilai inventory per kategori
@@ -311,48 +388,81 @@ const InventoryPage = () => {
   const mediumMovingProducts = mockProducts.filter(p => p.movingCategory === "medium");
   const slowMovingProducts = mockProducts.filter(p => p.movingCategory === "slow");
 
-  // Data Stock Opname
-  const stockOpnameHistory = [
-    {
-      id: "SO-001",
-      date: addDays(today, -15),
-      status: "Selesai",
-      user: "Budi Santoso",
-      totalItems: 125,
-      matchedItems: 119,
-      discrepancies: 6,
-      notes: "Kekurangan Paracetamol (-5), Kelebihan Amoxicillin (+2), Kekurangan Vitamin C (-2), Kekurangan Antasida (-1)",
-      categories: ["Analgesik", "Antibiotik", "Vitamin", "Saluran Cerna"],
-      accuracy: 95.2,
-      valueDifference: -450000,
-    },
-    {
-      id: "SO-002",
-      date: addDays(today, -45),
-      status: "Selesai",
-      user: "Siti Rahayu",
-      totalItems: 110,
-      matchedItems: 103,
-      discrepancies: 7,
-      notes: "Kekurangan Captopril (-3), Kelebihan Dexamethasone (+1), Kekurangan Ibuprofen (-5)",
-      categories: ["Kardiovaskular", "Kortikosteroid", "Analgesik"],
-      accuracy: 93.6,
-      valueDifference: -620000,
-    },
-    {
-      id: "SO-003",
-      date: addDays(today, -75),
-      status: "Selesai",
-      user: "Ahmad Hidayat",
-      totalItems: 98,
-      matchedItems: 96,
-      discrepancies: 2,
-      notes: "Kekurangan Loratadine (-1), Kelebihan Cetirizine (+1)",
-      categories: ["Antihistamin"],
-      accuracy: 98.0,
-      valueDifference: -30000,
-    }
-  ];
+  // Data Stock Opname - Fetch from API
+  const [stockOpnameHistory, setStockOpnameHistory] = useState([]);
+  const [stockOpnameLoading, setStockOpnameLoading] = useState(true);
+
+  // Fetch stock opname history from API
+  useEffect(() => {
+    const fetchStockOpnameHistory = async () => {
+      try {
+        setStockOpnameLoading(true);
+        const response = await fetch('/api/inventory/stocktake?dataType=history');
+        const result = await response.json();
+        
+        if (result.success && result.data) {
+          // Transform API data to match dashboard format
+          const transformedData = result.data.map((item: any) => ({
+            id: item.id,
+            date: new Date(item.date),
+            status: item.status === 'completed' ? 'Selesai' : 
+                   item.status === 'pending' ? 'Menunggu' : 
+                   item.status === 'investigation' ? 'Investigasi' : 'Dibatalkan',
+            user: item.stocktakeBy,
+            totalItems: item.totalItems,
+            matchedItems: item.totalItems - (item.itemsWithVariance || 0),
+            discrepancies: item.itemsWithVariance || 0,
+            notes: item.notes || 'Tidak ada catatan',
+            accuracy: item.totalItems > 0 ? 
+              Math.round(((item.totalItems - (item.itemsWithVariance || 0)) / item.totalItems) * 100 * 10) / 10 : 0,
+            valueDifference: (item.itemsWithVariance || 0) * -50000, // Estimated value difference
+            approvedBy: item.approvedBy
+          }));
+          
+          setStockOpnameHistory(transformedData);
+        } else {
+          // Fallback to mock data if API fails
+          setStockOpnameHistory([
+            {
+              id: "SO-001",
+              date: addDays(today, -15),
+              status: "Selesai",
+              user: "Budi Santoso",
+              totalItems: 125,
+              matchedItems: 119,
+              discrepancies: 6,
+              notes: "Kekurangan Paracetamol (-5), Kelebihan Amoxicillin (+2), Kekurangan Vitamin C (-2), Kekurangan Antasida (-1)",
+              categories: ["Analgesik", "Antibiotik", "Vitamin", "Saluran Cerna"],
+              accuracy: 95.2,
+              valueDifference: -450000,
+            }
+          ]);
+        }
+      } catch (error) {
+        console.error('Error fetching stock opname history:', error);
+        // Fallback to mock data
+        setStockOpnameHistory([
+          {
+            id: "SO-001",
+            date: addDays(today, -15),
+            status: "Selesai",
+            user: "Budi Santoso",
+            totalItems: 125,
+            matchedItems: 119,
+            discrepancies: 6,
+            notes: "Kekurangan Paracetamol (-5), Kelebihan Amoxicillin (+2), Kekurangan Vitamin C (-2), Kekurangan Antasida (-1)",
+            categories: ["Analgesik", "Antibiotik", "Vitamin", "Saluran Cerna"],
+            accuracy: 95.2,
+            valueDifference: -450000,
+          }
+        ]);
+      } finally {
+        setStockOpnameLoading(false);
+      }
+    };
+
+    fetchStockOpnameHistory();
+  }, []);
 
   try {
     return (
@@ -617,7 +727,12 @@ const InventoryPage = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {stockOpnameHistory.length > 0 ? (
+              {stockOpnameLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+                  <span className="ml-2 text-gray-600">Memuat data stock opname...</span>
+                </div>
+              ) : stockOpnameHistory.length > 0 ? (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center border-b pb-3">
                     <div>
@@ -799,7 +914,11 @@ const InventoryPage = () => {
                       }
                       
                       return (
-                        <div key={product.id} className={`flex items-center justify-between p-3 border rounded-lg ${bgColor}`}>
+                        <div 
+                          key={product.id} 
+                          className={`flex items-center justify-between p-3 border rounded-lg ${bgColor} cursor-pointer hover:shadow-md transition-shadow`}
+                          onClick={() => handleProductClick(product)}
+                        >
                           <div className="flex items-center">
                             <div className="w-9 h-9 rounded-full bg-gradient-to-r from-red-600 to-orange-500 flex items-center justify-center mr-3 text-white">
                               <FaBoxOpen className="h-3.5 w-3.5" />
@@ -815,6 +934,10 @@ const InventoryPage = () => {
                             <div className={`font-medium ${textColor}`}>{formatDate(product.expiryDate)}</div>
                             <div className={`text-xs ${daysLeft <= 30 ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
                               {daysLeft} hari lagi
+                            </div>
+                            <div className="text-xs text-blue-600 mt-1 flex items-center">
+                              <FaArrowRight className="h-2 w-2 mr-1" />
+                              Klik untuk detail
                             </div>
                           </div>
                         </div>
@@ -857,7 +980,11 @@ const InventoryPage = () => {
                       }
                       
                       return (
-                        <div key={product.id} className={`flex items-center justify-between p-3 border rounded-lg ${bgColor}`}>
+                        <div 
+                          key={product.id} 
+                          className={`flex items-center justify-between p-3 border rounded-lg ${bgColor} cursor-pointer hover:shadow-md transition-shadow`}
+                          onClick={() => handleProductClick(product)}
+                        >
                           <div className="flex items-center">
                             <div className="w-9 h-9 rounded-full bg-gradient-to-r from-red-600 to-orange-500 flex items-center justify-center mr-3 text-white">
                               <FaExclamationTriangle className="h-3.5 w-3.5" />
@@ -883,6 +1010,10 @@ const InventoryPage = () => {
                             <div className="text-xs text-red-600 font-medium mt-1">
                               Order {product.minStock - product.stock} unit
                             </div>
+                            <div className="text-xs text-blue-600 mt-1 flex items-center">
+                              <FaArrowRight className="h-2 w-2 mr-1" />
+                              Klik untuk detail
+                            </div>
                           </div>
                         </div>
                       );
@@ -898,6 +1029,17 @@ const InventoryPage = () => {
 
           </div>
         </div>
+
+        {/* Product Detail Modal */}
+        <ProductDetailModal
+          product={selectedProduct}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setSelectedProduct(null);
+          }}
+          onAddToDefekta={handleAddToDefekta}
+        />
       </InventoryPageLayout>
     );
   } catch (error) {

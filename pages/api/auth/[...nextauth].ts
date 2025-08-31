@@ -145,21 +145,22 @@ export const authOptions: NextAuthOptions = {
 
     // Redirect sesuai role setelah login
     async redirect({ url, baseUrl }) {
-      // Jika URL sudah lengkap atau URL relatif, gunakan as is
-      if (url.startsWith("/")) {
-        return baseUrl + url;
-      }
+      // Jika URL sudah lengkap, gunakan as is
       if (url.startsWith("http")) {
         return url;
       }
-      // Secara default kembali ke baseUrl
+      // Jika URL relatif, gabungkan dengan baseUrl
+      if (url.startsWith("/")) {
+        return `${baseUrl}${url}`;
+      }
+      // Default redirect ke dashboard
       return baseUrl;
     }
   },
   
   // Halaman kustom
   pages: {
-    signIn: '/auth/login-simple',  // Gunakan halaman login sederhana
+    signIn: '/auth/login',  // Gunakan halaman login utama
     error: '/auth/error',  // Path harus ke halaman error, bukan ke API route
     signOut: '/auth/logout'
   },

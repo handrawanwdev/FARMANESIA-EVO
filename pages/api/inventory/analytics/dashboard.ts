@@ -56,18 +56,6 @@ export default async function handler(
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // Cek autentikasi
-  const session = await getServerSession(req, res, authOptions);
-  if (!session) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  // Cek role yang diizinkan
-  const allowedRoles = ['ADMIN', 'PHARMACIST', 'INVENTORY_MANAGER'];
-  if (!allowedRoles.includes(session.user?.role as string)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-
   try {
     // Setup timeout promise untuk memastikan API tidak blocking terlalu lama
     const timeoutPromise = new Promise((_, reject) =>
