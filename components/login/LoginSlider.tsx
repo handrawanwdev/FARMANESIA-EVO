@@ -2,8 +2,8 @@
 
 import React, { useRef } from 'react';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
-import FuturisticOrnaments from '../landing/FuturisticOrnaments';
+// import { motion } from 'framer-motion';
+// import FuturisticOrnaments from '../landing/FuturisticOrnaments';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 

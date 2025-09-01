@@ -1,9 +1,10 @@
 import React from 'react';
+import dynamic from "next/dynamic";
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { TextReveal, ScrollDownIndicator, AnimatedBackground } from './AnimatedElements';
-import FuturisticOrnaments from './FuturisticOrnaments';
+const FuturisticOrnaments = dynamic(() => import("./FuturisticOrnaments"), { ssr: false });
 
 const Hero = () => {
   return (
