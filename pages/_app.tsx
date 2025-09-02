@@ -26,7 +26,9 @@ type AppPropsWithLayout = AppProps & {
 }
 
 export default function App({ Component, pageProps }: AppPropsWithLayout) {
-  const [isLoading, setIsLoading] = useState(false); 
+  console.log("Session: ", pageProps);
+
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   
   // Check if we're on a POS page

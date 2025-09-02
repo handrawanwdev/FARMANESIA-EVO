@@ -1,0 +1,35 @@
+// role.service.ts
+import { RoleRepository } from "./role.repository";
+import { Role } from "./role.interface";
+
+export class RoleService {
+  private roleRepo: RoleRepository;
+
+  constructor() {
+    this.roleRepo = new RoleRepository();
+  }
+
+  async createRole(data: Partial<Role>) {
+    return this.roleRepo.createRole(data);
+  }
+
+  async getRoles() {
+    return this.roleRepo.getRoles();
+  }
+
+  async getRoleById(id: string) {
+    return this.roleRepo.getRoleById(id);
+  }
+
+  async updateRole(id: string, data: Partial<Role>) {
+    return this.roleRepo.updateRole(id, data);
+  }
+
+  async deleteRole(id: string) {
+    return this.roleRepo.deleteRole(id);
+  }
+
+  async assignPermission(roleId: string, permissionId: string) {
+    return this.roleRepo.assignPermission(roleId, permissionId);
+  }
+}

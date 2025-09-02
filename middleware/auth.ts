@@ -65,6 +65,8 @@ export function hasPermission(user: User, permission: string): boolean {
  * Get redirect path based on user role
  */
 export function getRedirectPathByRole(role: UserRole): string {
+  console.log("Ini getRedirectPathByRole: ", role);
+
   switch (role) {
     case 'ADMIN':
       return '/partner-admin/dashboard';

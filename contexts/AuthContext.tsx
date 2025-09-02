@@ -149,6 +149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Find matching user from mock data
       const userGroup = MOCK_USERS[userType] || [];
       const foundUser = userGroup.find(u => u.email.toLowerCase() === email.toLowerCase());
+      console.log("Found user:", foundUser);
 
       if (!foundUser) {
         throw new Error('Email atau password tidak valid');
