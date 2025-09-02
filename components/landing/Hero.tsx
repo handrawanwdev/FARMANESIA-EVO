@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import dynamic from "next/dynamic";
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useSession } from 'next-auth/react';
 import { TextReveal, ScrollDownIndicator, AnimatedBackground } from './AnimatedElements';
-import FuturisticOrnaments from './FuturisticOrnaments';
+const FuturisticOrnaments = dynamic(() => import("./FuturisticOrnaments"), { ssr: false });
 import HeroButtons from './HeroButtons';
 
 const Hero = () => {
