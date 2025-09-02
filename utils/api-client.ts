@@ -10,7 +10,7 @@ import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
 // Create axios instance with default configuration
 const apiClient = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || '/api',
-  timeout: 15000, // 15 seconds timeout
+  timeout: 8000, // 8 seconds timeout (reduced from 15s)
   headers: {
     'Content-Type': 'application/json',
   }

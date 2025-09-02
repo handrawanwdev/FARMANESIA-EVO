@@ -289,7 +289,7 @@ const StockOpnamePaper = React.forwardRef<HTMLDivElement, {
       
       {/* Footer */}
       <div className="mt-8 pt-4 border-t text-center text-sm text-gray-500">
-        <p>Dokumen ini dicetak pada {new Date().toLocaleString('id-ID')} | FARMAX Pharmacy Management System</p>
+        <p suppressHydrationWarning>Dokumen ini dicetak pada {new Date().toLocaleString('id-ID')} | FARMAX Pharmacy Management System</p>
       </div>
     </div>
   );
@@ -1992,7 +1992,7 @@ const StocktakePage: NextPage = () => {
                       
                       <div className="my-4 rounded-md border border-green-200 bg-green-50 p-4 text-center text-green-800">
                         <p className="mb-1 text-sm">Stok sistem akan diperbarui berdasarkan data stok fisik yang telah diinput.</p>
-                        <p className="text-xs">Waktu: {new Date().toLocaleString('id-ID')}</p>
+                        <p className="text-xs" suppressHydrationWarning>Waktu: {new Date().toLocaleString('id-ID')}</p>
                       </div>
 
                       <div className="my-3">

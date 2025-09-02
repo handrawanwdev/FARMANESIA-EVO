@@ -96,6 +96,11 @@ export default async function handler(
   }
   
   try {
+    // Add immediate response for health check
+    if (req.query.health === 'check') {
+      return res.status(200).json({ success: true, status: 'healthy' });
+    }
+    
     const { term, category, lowStock, outOfStock, nearExpiry, location, page = '1', limit = '20', sortBy = 'name', sortOrder = 'asc' } = req.query as QueryParams;
     
     const pageNum = parseInt(page.toString(), 10);
@@ -103,79 +108,95 @@ export default async function handler(
     
     console.log('Stock search request:', { term, category, lowStock, outOfStock, nearExpiry, location });
     
-    let filteredItems = [...mockStockItems];
+    // Connect to real database using Sequelize models
+    const db = require('@/models');
+    const { Op } = require('sequelize');
     
-    // Apply search term filter
+    // Check if Product model exists, if not return empty data
+    if (!db.Product) {
+      console.warn('Product model not found, returning empty data');
+      return res.status(200).json({
+        success: true,
+        data: [],
+        meta: {
+          total: 0,
+          page: pageNum,
+          limit: limitNum,
+          totalPages: 0,
+          isMock: false
+        }
+      });
+    }
+    
+    const Product = db.Product;
+    let whereConditions: any = {};
+    
+    // Build where conditions for Sequelize
     if (term) {
-      const searchLower = term.toString().toLowerCase();
-      filteredItems = filteredItems.filter(item => 
-        item.name.toLowerCase().includes(searchLower) ||
-        item.sku.toLowerCase().includes(searchLower) ||
-        item.category.toLowerCase().includes(searchLower) ||
-        item.supplier.toLowerCase().includes(searchLower)
-      );
+      whereConditions[Op.or] = [
+        { name: { [Op.iLike]: `%${term}%` } },
+        { sku: { [Op.iLike]: `%${term}%` } }
+      ];
     }
     
-    // Apply category filter
     if (category) {
-      filteredItems = filteredItems.filter(item => 
-        item.category.toLowerCase().includes(category.toString().toLowerCase())
-      );
+      whereConditions.category = { [Op.iLike]: `%${category}%` };
     }
     
-    // Apply stock status filters
     if (lowStock === 'true') {
-      filteredItems = filteredItems.filter(item => item.status === 'low_stock');
+      whereConditions[Op.and] = [
+        { stock: { [Op.lte]: require('sequelize').col('reorderPoint') } },
+        { stock: { [Op.gt]: 0 } }
+      ];
     }
     
     if (outOfStock === 'true') {
-      filteredItems = filteredItems.filter(item => item.status === 'out_of_stock');
+      whereConditions.stock = { [Op.lte]: 0 };
     }
     
-    if (nearExpiry === 'true') {
-      filteredItems = filteredItems.filter(item => item.status === 'near_expiry');
-    }
-    
-    // Apply location filter
     if (location) {
-      filteredItems = filteredItems.filter(item => 
-        item.location.toLowerCase().includes(location.toString().toLowerCase())
-      );
+      whereConditions.location = { [Op.iLike]: `%${location}%` };
     }
     
-    // Apply sorting
-    filteredItems.sort((a, b) => {
-      let aValue = a[sortBy as keyof typeof a];
-      let bValue = b[sortBy as keyof typeof b];
-      
-      if (typeof aValue === 'string') aValue = aValue.toLowerCase();
-      if (typeof bValue === 'string') bValue = bValue.toLowerCase();
-      
-      if (sortOrder === 'desc') {
-        return aValue > bValue ? -1 : aValue < bValue ? 1 : 0;
-      } else {
-        return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
-      }
+    // Query real database
+    const { count: totalCount, rows: items } = await Product.findAndCountAll({
+      where: whereConditions,
+      order: [[sortBy, sortOrder.toUpperCase()]],
+      offset: (pageNum - 1) * limitNum,
+      limit: limitNum,
+      paranoid: true // Exclude soft-deleted items
     });
     
-    // Apply pagination
-    const total = filteredItems.length;
-    const totalPages = Math.ceil(total / limitNum);
-    const startIndex = (pageNum - 1) * limitNum;
-    const endIndex = pageNum * limitNum;
-    const paginatedItems = filteredItems.slice(startIndex, endIndex);
+    // Transform database results
+    const transformedItems = items.map((item: any) => ({
+      id: item.id.toString(),
+      name: item.name,
+      sku: item.sku,
+      category: item.category || 'Tidak Dikategorikan',
+      currentStock: item.stock || 0,
+      reorderPoint: item.reorderPoint || 0,
+      unit: item.unit || 'Unit',
+      location: item.location || 'Tidak Diketahui',
+      expiry: item.expiry || null,
+      supplier: item.supplier || 'Tidak Diketahui',
+      price: parseFloat(item.price) || 0,
+      status: (item.stock || 0) <= 0 ? 'out_of_stock' : 
+              (item.stock || 0) <= (item.reorderPoint || 0) ? 'low_stock' : 'normal'
+    }));
     
-    console.log(`Retrieved ${paginatedItems.length} stock items`, { total });
+    let filteredItems = transformedItems;
     
-    res.status(200).json({
+    console.log(`Retrieved ${filteredItems.length} stock items`, { total: totalCount });
+
+    return res.status(200).json({
       success: true,
-      data: paginatedItems,
+      data: filteredItems,
       meta: {
-        total,
+        total: totalCount,
         page: pageNum,
         limit: limitNum,
-        totalPages,
-        isMock: true
+        totalPages: Math.ceil(totalCount / limitNum),
+        isMock: false
       }
     });
   } catch (error) {

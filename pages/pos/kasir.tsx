@@ -10,9 +10,17 @@ import {
   FaTags,
   FaPercent,
   FaCalendarAlt,
-  FaTimesCircle
+  FaTimesCircle,
+  FaLock,
+  FaPlay
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRolePermissions } from '@/hooks/useRolePermissions';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 // Import custom components
 import PremiumSidebar from '../../components/pos/premium/PremiumSidebar';
@@ -196,7 +204,21 @@ const categories = Array.from(new Set(mockProducts.map(product => product.catego
 
 const KasirPremium = () => {
   const { data: session, status } = useSession();
+  const { user } = useAuth();
+  const { hasPermission } = useRolePermissions();
   const router = useRouter();
+  
+  // Permission and shift states
+  const [showAccessDenied, setShowAccessDenied] = useState(false);
+  const [shiftActive, setShiftActive] = useState(false);
+  const [showShiftDialog, setShowShiftDialog] = useState(false);
+  const [shiftData, setShiftData] = useState({
+    startingCash: '',
+    notes: ''
+  });
+  
+  // Check POS access permission
+  const canAccessPOS = hasPermission('pos', 'view') || hasPermission('pos', 'edit');
   const [isLoading, setIsLoading] = useState(true);
   
   // State management
@@ -207,6 +229,66 @@ const KasirPremium = () => {
   const [productDetailModal, setProductDetailModal] = useState<Product | null>(null);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+
+  // Check authentication and permissions on mount
+  useEffect(() => {
+    if (status === 'loading') return;
+    
+    if (status === 'unauthenticated' || (!session && !user)) {
+      router.push('/auth/login');
+      return;
+    }
+
+    if (!canAccessPOS) {
+      setShowAccessDenied(true);
+      return;
+    }
+
+    // Check if shift is active from localStorage
+    const activeShift = localStorage.getItem('pos_active_shift');
+    if (activeShift) {
+      setShiftActive(true);
+    }
+    
+    setIsLoading(false);
+  }, [status, session, user, canAccessPOS, router]);
+
+  // Handle shift opening
+  const handleOpenShift = () => {
+    if (!shiftData.startingCash || parseFloat(shiftData.startingCash) < 0) {
+      toast.error('Masukkan jumlah kas awal yang valid');
+      return;
+    }
+
+    const shiftInfo = {
+      startTime: new Date().toISOString(),
+      startingCash: parseFloat(shiftData.startingCash),
+      notes: shiftData.notes,
+      userId: user?.id || session?.user?.id,
+      userName: user?.name || session?.user?.name
+    };
+
+    localStorage.setItem('pos_active_shift', JSON.stringify(shiftInfo));
+    setShiftActive(true);
+    setShowShiftDialog(false);
+    toast.success('Shift berhasil dibuka!');
+  };
+
+  // Handle access denied dialog close
+  const handleAccessDeniedClose = () => {
+    setShowAccessDenied(false);
+    router.push('/dashboard');
+  };
+
+  // Prevent POS actions if shift not active
+  const handlePOSAction = (action: () => void) => {
+    if (!shiftActive) {
+      toast.error('Silakan buka shift terlebih dahulu untuk melakukan transaksi');
+      setShowShiftDialog(true);
+      return;
+    }
+    action();
+  };
   const [voucher, setVoucher] = useState<{
     code: string;
     discountAmount: number;
@@ -392,34 +474,31 @@ const KasirPremium = () => {
     setIsLoading(false);
   }, [session, status, router]);
   
-  // Cart management functions
+  // Add to cart function with shift check
   const handleAddToCart = (product: Product) => {
-    const existingCartItemIndex = cart.findIndex(item => item.product.id === product.id);
-    
-    if (existingCartItemIndex >= 0) {
-      // Update quantity if product already in cart
-      const updatedCart = [...cart];
-      const currentItem = updatedCart[existingCartItemIndex];
-      updatedCart[existingCartItemIndex] = {
-        ...currentItem,
-        quantity: currentItem.quantity + 1,
-        subtotal: (currentItem.quantity + 1) * (product.discount 
-          ? product.price - (product.price * product.discount / 100)
-          : product.price)
-      };
-      setCart(updatedCart);
-    } else {
-      // Add new item to cart
-      const price = product.discount 
-        ? product.price - (product.price * product.discount / 100)
-        : product.price;
+    handlePOSAction(() => {
+      const existingItem = cart.find(item => item.product.id === product.id);
       
-      setCart([...cart, {
-        product,
-        quantity: 1,
-        subtotal: price
-      }]);
-    }
+      if (existingItem) {
+        setCart(cart.map(item => 
+          item.product.id === product.id 
+            ? { ...item, quantity: item.quantity + 1, subtotal: (item.quantity + 1) * (product.discount ? product.price - (product.price * product.discount / 100) : product.price) }
+            : item
+        ));
+      } else {
+        const price = product.discount 
+          ? product.price - (product.price * product.discount / 100)
+          : product.price;
+        
+        setCart([...cart, {
+          product,
+          quantity: 1,
+          subtotal: price
+        }]);
+      }
+      
+      toast.success(`${product.name} ditambahkan ke keranjang`);
+    });
   };
   
   const handleUpdateQuantity = (index: number, newQuantity: number) => {
@@ -531,12 +610,12 @@ const KasirPremium = () => {
   };
   
   // If loading, show loading state
-  if (isLoading) {
+  if (isLoading || status === 'loading') {
     return (
-      <div className="flex items-center justify-center h-screen bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <FaSpinner className="animate-spin text-4xl text-orange-500 mx-auto mb-4" />
-          <p className="text-gray-600">Memuat POS Kasir Premium...</p>
+          <p className="text-gray-600">Memuat...</p>
         </div>
       </div>
     );
@@ -880,6 +959,130 @@ const KasirPremium = () => {
                 Tambahkan ke Keranjang
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Access Denied Dialog */}
+      <Dialog open={showAccessDenied} onOpenChange={setShowAccessDenied}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <FaLock className="text-xl" />
+              Akses Ditolak
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="text-center mb-4">
+              <FaExclamationTriangle className="text-6xl text-red-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                Anda tidak memiliki akses ke halaman POS
+              </h3>
+              <p className="text-gray-600">
+                Silakan hubungi administrator untuk mendapatkan hak akses yang diperlukan untuk menggunakan sistem Point of Sale.
+              </p>
+            </div>
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+              <p className="text-sm text-yellow-800">
+                <strong>Role Anda:</strong> {user?.role || session?.user?.role || 'Tidak diketahui'}
+              </p>
+              <p className="text-sm text-yellow-800 mt-1">
+                <strong>Diperlukan:</strong> Hak akses POS (view/edit)
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={handleAccessDeniedClose}>
+              Kembali ke Dashboard
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Shift Management Dialog */}
+      <Dialog open={showShiftDialog} onOpenChange={setShowShiftDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-blue-600">
+              <FaPlay className="text-xl" />
+              Buka Shift
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="text-center mb-4">
+              <div className="bg-blue-100 rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                <FaPlay className="text-2xl text-blue-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                Mulai Shift Kerja
+              </h3>
+              <p className="text-gray-600 text-sm">
+                Anda harus membuka shift terlebih dahulu sebelum melakukan transaksi POS
+              </p>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="startingCash">Kas Awal (Rp)</Label>
+                <Input
+                  id="startingCash"
+                  type="number"
+                  placeholder="0"
+                  value={shiftData.startingCash}
+                  onChange={(e) => setShiftData({...shiftData, startingCash: e.target.value})}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="notes">Catatan (Opsional)</Label>
+                <Input
+                  id="notes"
+                  placeholder="Catatan shift..."
+                  value={shiftData.notes}
+                  onChange={(e) => setShiftData({...shiftData, notes: e.target.value})}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowShiftDialog(false)}>
+              Batal
+            </Button>
+            <Button onClick={handleOpenShift} className="bg-blue-600 hover:bg-blue-700">
+              <FaPlay className="mr-2" />
+              Buka Shift
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Shift Status Indicator */}
+      {shiftActive && (
+        <div className="fixed top-4 right-4 z-50">
+          <div className="bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg flex items-center gap-2">
+            <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+            <span className="text-sm font-medium">Shift Aktif</span>
+          </div>
+        </div>
+      )}
+
+      {/* Shift Required Notice */}
+      {!shiftActive && (
+        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
+          <div className="bg-orange-500 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+            <FaExclamationTriangle className="text-lg" />
+            <span className="text-sm font-medium">Buka shift untuk memulai transaksi</span>
+            <Button 
+              size="sm" 
+              variant="secondary"
+              onClick={() => setShowShiftDialog(true)}
+              className="ml-2"
+            >
+              Buka Shift
+            </Button>
           </div>
         </div>
       )}

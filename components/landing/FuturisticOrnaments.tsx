@@ -105,8 +105,8 @@ const FuturisticOrnaments = () => {
             key={index}
             className="absolute text-[8px] text-white/20 font-mono"
             style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`
+              left: `${(index * 13.7) % 100}%`,
+              top: `${(index * 17.3) % 100}%`
             }}
             initial={{ opacity: 0 }}
             animate={{ 
@@ -116,11 +116,11 @@ const FuturisticOrnaments = () => {
             transition={{
               duration: 3,
               repeat: Infinity,
-              delay: Math.random() * 5,
-              repeatDelay: Math.random() * 5
+              delay: index * 0.2,
+              repeatDelay: 2
             }}
           >
-            {Math.random() > 0.5 ? '1' : '0'}
+            {index % 2 === 0 ? '1' : '0'}
           </motion.div>
         ))}
       </div>
@@ -314,9 +314,9 @@ const FuturisticOrnaments = () => {
               ]
             }}
             transition={{
-              duration: 2 + Math.random(),
+              duration: 2 + (index * 0.1),
               repeat: Infinity,
-              delay: Math.random() * 2
+              delay: index * 0.3
             }}
           />
         );

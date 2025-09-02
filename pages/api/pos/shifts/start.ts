@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { withApiHandler, success, error } from '@/utils/api-utils';
 import { authenticateUser, isAuthorized } from '@/middleware/auth';
-import prisma from '@/lib/prismaClient';
+import { getCurrentShift, startShift } from '@/server/sequelize/adapters/pos-shift-adapter';
 
 /**
  * API endpoint to start a new cashier shift
@@ -41,21 +41,31 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const targetUserId = userId || user.id;
     const targetBranchId = branchId || user.branchId;
 
+    if (!targetUserId || !user.tenantId) {
+      return error(res, 'User ID and tenant ID are required', 400);
+    }
+
     try {
       // Check if user already has an active shift
-      const existingShift = await findActiveShift(targetUserId, targetBranchId);
+      const existingShift = await getCurrentShift(targetUserId, user.tenantId);
       
       if (existingShift) {
         return error(res, 'User already has an active shift', 400);
       }
 
-      // Create new shift in the database
-      const newShift = await createShift({
+      // Create new shift using Sequelize adapter
+      const newShift = await startShift({
         userId: targetUserId,
         branchId: targetBranchId,
-        startingCash,
-        expectedDuration,
-        notes
+        startTime: new Date(),
+        endTime: null,
+        startingCash: Number(startingCash),
+        endingCash: null,
+        status: 'OPEN',
+        notes,
+        tenantId: user.tenantId,
+        approvedById: null,
+        approvedAt: null
       });
 
       return success(res, {
@@ -74,64 +84,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 }
 
-/**
- * Find an active shift for the user in the database
- */
-async function findActiveShift(userId: string, branchId: string) {
-  try {
-    // This is where you would query your database to find an active shift
-    // For now, we'll return null to indicate no active shift
-    // In a real implementation, you might use Prisma like this:
-    /*
-    const shift = await prisma.cashierShift.findFirst({
-      where: {
-        userId,
-        branchId,
-        endTime: null,  // No end time means the shift is still active
-        status: 'ACTIVE'
-      }
-    });
-    return shift;
-    */
-    
-    // For testing, we'll return null to indicate no active shift
-    return null;
-  } catch (error) {
-    console.error('Error finding active shift:', error);
-    throw error;
-  }
-}
-
-/**
- * Create a new shift in the database
- */
-async function createShift(shiftData: any) {
-  try {
-    // This is where you would create a new shift in your database
-    // For now, we'll return a mock response
-    // In a real implementation, you might use Prisma like this:
-    /*
-    const shift = await prisma.cashierShift.create({
-      data: {
-        userId: shiftData.userId,
-        branchId: shiftData.branchId,
-        startTime: new Date(),
-        expectedEndTime: new Date(Date.now() + (shiftData.expectedDuration * 3600000)),
-        startingCash: shiftData.startingCash,
-        status: 'ACTIVE',
-        notes: shiftData.notes
-      }
-    });
-    return shift;
-    */
-    
-    // For testing, we'll throw an error to trigger the mock response
-    throw new Error('Database not yet implemented');
-  } catch (error) {
-    console.error('Error creating shift:', error);
-    throw error;
-  }
-}
 
 /**
  * Generate a mock start shift response for testing

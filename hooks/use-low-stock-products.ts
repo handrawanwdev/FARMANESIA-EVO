@@ -109,22 +109,30 @@ export const useLowStockProducts = (options: UseLowStockProductsOptions = {}) =>
 
     try {
       const queryParams = new URLSearchParams({
+        lowStock: 'true',
         page: pageParam.toString(),
         limit: limitParam.toString(),
         sortBy: sortByParam,
         sortOrder: sortOrderParam,
+        ...(searchParam && { term: searchParam })
       });
 
-      if (searchParam) {
-        queryParams.append('search', searchParam);
+      const response = await fetch(`/api/inventory/stock/search?${queryParams}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(5000) // 5 second timeout
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const response = await api.get<{success: boolean, data: any[], meta: any}>(
-        `/api/inventory/stock/search?lowStock=true&${queryParams.toString()}`
-      );
+      const data = await response.json();
 
       // Transform API data to match expected interface
-      const transformedProducts: LowStockProduct[] = response.data.map((item: any) => ({
+      const transformedProducts: LowStockProduct[] = data.data.map((item: any) => ({
         id: item.id,
         name: item.name,
         sku: item.sku,
@@ -137,22 +145,44 @@ export const useLowStockProducts = (options: UseLowStockProductsOptions = {}) =>
 
       setProducts(transformedProducts);
       setMeta({
-        ...response.meta,
-        isMock: response.meta.isMock || false
+        ...data.meta,
+        isMock: data.meta.isMock || false
       });
     } catch (err: any) {
       console.error('Failed to fetch low stock products:', err);
-      setError('Gagal memuat data produk stok rendah. Menampilkan data cadangan.');
-      // Keep mock data as fallback (Data Mock First pattern)
+      
+      // Handle different error types
+      if (err.name === 'AbortError' || err.message?.includes('timeout')) {
+        setError('Koneksi timeout. Tidak ada data yang dapat ditampilkan.');
+      } else if (err.message?.includes('Network Error') || err.message?.includes('fetch')) {
+        setError('Masalah jaringan. Tidak ada data yang dapat ditampilkan.');
+      } else {
+        setError('Gagal memuat data produk stok rendah. Tidak ada data yang dapat ditampilkan.');
+      }
+      
+      // Show empty state instead of mock data
+      setProducts([]);
+      setMeta({
+        total: 0,
+        page: pageParam,
+        limit: limitParam,
+        totalPages: 0,
+        isMock: false
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  // Initial fetch when enabled
+  // Initial fetch when enabled - with delay to prevent blocking page load
   useEffect(() => {
     if (autoFetch) {
-      fetchLowStockProducts(page, search, limit, sortBy, sortOrder);
+      // Add a small delay to prevent blocking initial page render
+      const timer = setTimeout(() => {
+        fetchLowStockProducts(page, search, limit, sortBy, sortOrder);
+      }, 100);
+      
+      return () => clearTimeout(timer);
     }
   }, [autoFetch, page, search, limit, sortBy, sortOrder]);
 

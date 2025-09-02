@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 // Role types
-export type UserRole = 'ADMIN' | 'MANAGER' | 'PHARMACIST' | 'CASHIER' | 'STAFF' | 'FINANCE_STAFF' | 'DOCTOR' | 'NURSE' | 'CLINICIAN' | 'RECEPTIONIST' | 'SUPER_ADMIN' | 'ADMIN_OPERASIONAL';
+export type UserRole = 'ADMIN' | 'MANAGER' | 'PHARMACIST' | 'CASHIER' | 'STAFF' | 'FINANCE_STAFF' | 'DOCTOR' | 'NURSE' | 'CLINICIAN' | 'RECEPTIONIST' | 'SUPER_ADMIN' | 'ADMIN_OPERASIONAL' | 'OWNER' | 'PARTNER';
 
 // User object with role
 export interface User {
@@ -67,7 +67,7 @@ export function hasPermission(user: User, permission: string): boolean {
 export function getRedirectPathByRole(role: UserRole): string {
   switch (role) {
     case 'ADMIN':
-      return '/partner-admin/dashboard';
+      return '/admins/dashboard';
     case 'MANAGER':
       return '/partner-admin/dashboard';
     case 'PHARMACIST':
@@ -84,6 +84,9 @@ export function getRedirectPathByRole(role: UserRole): string {
       return '/admins/dashboard';
     case 'ADMIN_OPERASIONAL':
       return '/partner-admin/dashboard';
+    case 'OWNER':
+    case 'PARTNER':
+      return '/partner/dashboard';
     default:
       return '/dashboard';
   }

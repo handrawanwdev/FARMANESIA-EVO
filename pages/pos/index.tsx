@@ -275,7 +275,7 @@ const PosPage = () => {
             ` : ''}
             
             <div class="footer">
-              <p>Laporan dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+              <p suppressHydrationWarning>Laporan dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
               <p>FARMANESIA EVO - Sistem Manajemen Apotek</p>
             </div>
             
@@ -771,10 +771,12 @@ const PosPage = () => {
                           <div className="flex justify-between items-center">
                             <span className="text-sm text-gray-500">Waktu Mulai:</span>
                             <span className="text-sm font-medium">
-                              {currentShift.startTime?.toLocaleString('id-ID', {
-                                dateStyle: 'short',
-                                timeStyle: 'short'
-                              }) || '-'}
+                              <span suppressHydrationWarning>
+                                {currentShift.startTime?.toLocaleString('id-ID', {
+                                  dateStyle: 'short',
+                                  timeStyle: 'short'
+                                }) || '-'}
+                              </span>
                             </span>
                           </div>
                           <div className="flex justify-between items-center">
@@ -864,8 +866,8 @@ const PosPage = () => {
               toast({
                 title: isActive ? "Shift dibuka" : "Shift ditutup",
                 description: isActive
-                  ? `Shift berhasil dibuka pada ${new Date().toLocaleTimeString()} dengan kas awal ${formatIDR(cashAmount || 0)}`
-                  : `Shift berhasil ditutup pada ${new Date().toLocaleTimeString()}`,
+                  ? `Shift berhasil dibuka dengan kas awal ${formatIDR(cashAmount || 0)}`
+                  : `Shift berhasil ditutup`,
                 variant: "default",
               });
             }}

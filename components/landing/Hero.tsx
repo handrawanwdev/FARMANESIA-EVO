@@ -1,11 +1,20 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
+import { useSession } from 'next-auth/react';
 import { TextReveal, ScrollDownIndicator, AnimatedBackground } from './AnimatedElements';
 import FuturisticOrnaments from './FuturisticOrnaments';
+import HeroButtons from './HeroButtons';
 
 const Hero = () => {
+  const { data: session, status } = useSession();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  
   return (
     <section className="relative h-screen flex items-center overflow-hidden">
       {/* Background Image */}
@@ -150,33 +159,7 @@ const Hero = () => {
               Kelola apotek Anda dengan lebih efisien, pantau persediaan, dan tingkatkan penjualan dengan solusi terpadu kami.
             </p>
             
-            <div className="flex flex-wrap gap-6">
-              <Link href="/dashboard">
-                <motion.div
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.6, delay: 1.8 }}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="px-8 py-4 bg-white text-red-600 rounded-lg font-medium hover:bg-red-50 transition-colors duration-300 inline-block"
-                >
-                  Buka Dashboard
-                </motion.div>
-              </Link>
-              
-              <Link href="/register">
-                <motion.div
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.6, delay: 2 }}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="px-8 py-4 border border-white/70 text-white rounded-lg font-medium hover:bg-white/10 transition-all duration-300 inline-block"
-                >
-                  Daftar
-                </motion.div>
-              </Link>
-            </div>
+            <HeroButtons />
           </motion.div>
         </div>
       </div>

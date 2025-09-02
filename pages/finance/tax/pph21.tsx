@@ -427,7 +427,7 @@ const PPh21Page: NextPage = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="text-3xl font-bold">{formatCurrency(pph21Data?.summary?.monthlyTax || 0)}</div>
-                  <p className="text-xs text-muted-foreground mt-1">Bulan {new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
+                  <p className="text-xs text-muted-foreground mt-1" suppressHydrationWarning>Bulan {new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
                 </CardContent>
               </Card>
               

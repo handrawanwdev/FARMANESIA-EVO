@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getSession } from 'next-auth/react';
-import prisma from '@/lib/prisma';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { adminStaffAdapter } from '@/server/sequelize/adapters/admin-staff-adapter';
+import type { ExtendedSession } from '@/types/next-auth';
 
 // Mock data untuk staff
 const mockStaffData = [
@@ -147,7 +149,7 @@ export default async function handler(
   }
 
   // Cek autentikasi
-  const session = await getSession({ req });
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession;
   if (!session) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -157,104 +159,82 @@ export default async function handler(
     return res.status(403).json({ error: 'Forbidden' });
   }
 
+  const tenantId = session.user?.tenantId;
+
   // Handle GET request (daftar staff)
   if (req.method === 'GET') {
-    try {
-      // Dapatkan semua data staff dari database
-      const staffList = await prisma.user.findMany({
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          position: true,
-          department: true,
-          workLocation: true,
-          status: true,
-          joinDate: true,
-          phoneNumber: true,
-          address: true,
-          specialization: true,
-          licenseNumber: true,
-          biography: true
-        },
-        orderBy: {
-          name: 'asc'
-        }
-      });
+    const { role, department, status, search, page, limit } = req.query;
+    
+    const filters = {
+      role: role as string,
+      department: department as string,
+      status: status as string,
+      search: search as string,
+      page: page ? parseInt(page as string) : 1,
+      limit: limit ? parseInt(limit as string) : 50
+    };
 
-      return res.status(200).json(staffList);
-    } catch (error) {
-      console.error('Error fetching staff list:', error);
-      
-      // Fallback ke mock data jika terjadi error
-      console.log('Using mock staff data instead');
-      return res.status(200).json(mockStaffData);
-    }
+    const result = await adminStaffAdapter.getAllStaff(filters, tenantId);
+    
+    return res.status(200).json({
+      success: true,
+      data: result.staff,
+      pagination: result.pagination,
+      isFromMock: result.isFromMock
+    });
   }
   
   // Handle POST request (tambah staff baru)
   if (req.method === 'POST') {
+    const staffData = req.body;
+    
+    // Validasi data yang diperlukan
+    if (!staffData.name || !staffData.email || !staffData.role || !staffData.department || !staffData.position || !staffData.workLocation) {
+      return res.status(400).json({ 
+        success: false,
+        error: 'Missing required fields' 
+      });
+    }
+    
     try {
-      const staffData = req.body;
+      const result = await adminStaffAdapter.createStaff(staffData, tenantId);
       
-      // Validasi data yang diperlukan
-      if (!staffData.name || !staffData.email || !staffData.role || !staffData.department || !staffData.position || !staffData.workLocation) {
-        return res.status(400).json({ error: 'Missing required fields' });
+      if (result.isFromMock) {
+        return res.status(201).json({
+          success: true,
+          data: result,
+          message: 'Staff created successfully (mock response)',
+          isFromMock: true
+        });
       }
-      
-      // Cek apakah email sudah terdaftar
-      const existingUser = await prisma.user.findUnique({
-        where: { email: staffData.email }
-      });
-      
-      if (existingUser) {
-        return res.status(400).json({ error: 'Email already registered' });
-      }
-      
-      // Generate password sementara
-      const tempPassword = Math.random().toString(36).slice(-8);
-      
-      // Buat staff baru di database
-      const newStaff = await prisma.user.create({
-        data: {
-          name: staffData.name,
-          email: staffData.email,
-          role: staffData.role,
-          position: staffData.position,
-          department: staffData.department,
-          workLocation: staffData.workLocation,
-          status: staffData.status || 'ACTIVE',
-          joinDate: new Date(staffData.joinDate),
-          phoneNumber: staffData.phoneNumber,
-          address: staffData.address,
-          specialization: staffData.specialization,
-          licenseNumber: staffData.licenseNumber,
-          biography: staffData.biography,
-          // Hash password sementara (dalam produksi harus menggunakan bcrypt atau library serupa)
-          password: `hashed_${tempPassword}`
-        }
-      });
-      
-      // TODO: Kirim email dengan password sementara ke staff baru
       
       return res.status(201).json({
-        id: newStaff.id,
-        name: newStaff.name,
-        email: newStaff.email,
-        role: newStaff.role,
-        message: 'Staff created successfully'
+        success: true,
+        data: {
+          id: result.id,
+          name: result.name,
+          email: result.email,
+          role: result.role,
+          position: result.position,
+          department: result.department,
+          workLocation: result.workLocation,
+          status: result.status
+        },
+        message: 'Staff created successfully',
+        tempPassword: result.tempPassword, // For admin notification
+        isFromMock: false
       });
     } catch (error) {
-      console.error('Error creating new staff:', error);
+      if (error.message === 'Email already registered') {
+        return res.status(400).json({ 
+          success: false,
+          error: 'Email already registered' 
+        });
+      }
       
-      // Fallback mode untuk testing
-      return res.status(201).json({
-        id: `staff-${Date.now()}`,
-        name: req.body.name,
-        email: req.body.email,
-        role: req.body.role,
-        message: 'Staff created successfully (mock response)'
+      return res.status(500).json({ 
+        success: false,
+        error: 'Internal server error' 
       });
     }
   }

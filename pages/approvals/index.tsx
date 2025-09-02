@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { NextPage } from 'next'
 import Head from 'next/head'
+import { useSession } from 'next-auth/react'
+import { useRouter } from 'next/router'
 import MainLayout from '@/components/layouts/main-layout'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,10 +17,13 @@ import {
 import {
   FaCheckCircle, FaTimesCircle, FaClock, FaEye, FaFileDownload, 
   FaHistory, FaBox, FaCalendarAlt, FaSortAmountDown, FaFilter,
-  FaStamp, FaUsers, FaClipboardList
+  FaStamp, FaUsers, FaClipboardList, FaExclamationTriangle
 } from 'react-icons/fa'
 import { format } from 'date-fns'
 import { ApprovalsApiService } from '@/modules/approvals/services/approvals-api-service'
+import { useAuth } from '@/contexts/AuthContext'
+import { useRolePermissions } from '@/hooks/useRolePermissions'
+import { RolePermissionGate } from '@/components/auth/PermissionGate'
 
 // Define types for approval items
 interface ApprovalItem {
@@ -148,6 +153,11 @@ const getUrgencyBadge = (urgency: string, urgencyColor?: string) => {
 
 const ApprovalsPage: NextPage = () => {
   const { toast } = useToast();
+  const { data: session, status } = useSession();
+  const { user } = useAuth();
+  const { hasPermission: hasRolePermission } = useRolePermissions();
+  const router = useRouter();
+  
   const [activeTab, setActiveTab] = useState('pending');
   const [filterType, setFilterType] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -162,6 +172,31 @@ const ApprovalsPage: NextPage = () => {
   const [filteredPendingApprovals, setFilteredPendingApprovals] = useState<ApprovalItem[]>([]);
   const [filteredRecentApprovals, setFilteredRecentApprovals] = useState<ApprovalItem[]>([]);
 
+  // Check permissions using role-based system
+  const canViewApprovals = hasRolePermission('approvals', 'view');
+  const canApproveItems = hasRolePermission('approvals', 'approve');
+  const canManageApprovals = hasRolePermission('approvals', 'manage');
+
+  // Check authentication and permissions on mount
+  useEffect(() => {
+    if (status === 'loading') return; // Still loading session
+    
+    if (status === 'unauthenticated' || (!session && !user)) {
+      router.push('/auth/login');
+      return;
+    }
+
+    if (!canViewApprovals) {
+      toast({
+        title: 'Akses Ditolak',
+        description: 'Anda tidak memiliki izin untuk mengakses halaman persetujuan.',
+        variant: 'destructive'
+      });
+      router.push('/dashboard');
+      return;
+    }
+  }, [status, session, user, canViewApprovals, router, toast]);
+
   // Update document title
   useEffect(() => {
     document.title = "FARMAX - Persetujuan";
@@ -169,6 +204,8 @@ const ApprovalsPage: NextPage = () => {
 
   // Fetch approvals data from API
   useEffect(() => {
+    if (!canViewApprovals) return; // Don't fetch if no permission
+    
     const fetchApprovals = async () => {
       setLoading(true);
       try {
@@ -191,7 +228,7 @@ const ApprovalsPage: NextPage = () => {
     };
     
     fetchApprovals();
-  }, [toast]);
+  }, [toast, canViewApprovals]);
 
   // Apply filters when filter values change
   useEffect(() => {
@@ -247,6 +284,15 @@ const ApprovalsPage: NextPage = () => {
 
   // Function to handle approval
   const handleApprove = (id: string) => {
+    if (!canApproveItems) {
+      toast({
+        title: "Akses Ditolak",
+        description: "Anda tidak memiliki izin untuk menyetujui item",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Call API to approve
     approvalsService.approveItem(id)
       .then(() => {
@@ -273,6 +319,15 @@ const ApprovalsPage: NextPage = () => {
   
   // Function to handle rejection
   const handleReject = (id: string) => {
+    if (!canApproveItems) {
+      toast({
+        title: "Akses Ditolak",
+        description: "Anda tidak memiliki izin untuk menolak item",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Call API to reject
     approvalsService.rejectItem(id)
       .then(() => {
@@ -305,6 +360,46 @@ const ApprovalsPage: NextPage = () => {
     });
   };
 
+  // Early return if no permission to view
+  if (status === 'loading') {
+    return (
+      <>
+        <Head>
+          <title>FARMAX - Persetujuan</title>
+        </Head>
+        <MainLayout>
+          <div className="flex justify-center items-center min-h-screen">
+            <div className="animate-pulse flex flex-col items-center">
+              <div className="h-12 w-12 bg-gray-200 rounded-full mb-4"></div>
+              <div className="h-4 w-32 bg-gray-200 rounded mb-2"></div>
+              <div className="h-3 w-24 bg-gray-200 rounded"></div>
+            </div>
+          </div>
+        </MainLayout>
+      </>
+    );
+  }
+
+  if (!canViewApprovals) {
+    return (
+      <>
+        <Head>
+          <title>FARMAX - Akses Ditolak</title>
+        </Head>
+        <MainLayout>
+          <div className="flex flex-col items-center justify-center min-h-screen">
+            <FaExclamationTriangle className="h-16 w-16 text-red-500 mb-4" />
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">Akses Ditolak</h1>
+            <p className="text-gray-600 mb-4">Anda tidak memiliki izin untuk mengakses halaman persetujuan.</p>
+            <Button onClick={() => router.push('/dashboard')}>
+              Kembali ke Dashboard
+            </Button>
+          </div>
+        </MainLayout>
+      </>
+    );
+  }
+
   return (
     <>
       <Head>
@@ -326,6 +421,14 @@ const ApprovalsPage: NextPage = () => {
               <p className="text-gray-600">
                 Kelola dan proses semua permintaan persetujuan dari berbagai departemen
               </p>
+              {/* Show user role and permissions info */}
+              {user && (
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <span>Role: {user.role}</span>
+                  {canApproveItems && <Badge variant="outline" className="text-xs">Dapat Menyetujui</Badge>}
+                  {canManageApprovals && <Badge variant="outline" className="text-xs">Dapat Mengelola</Badge>}
+                </div>
+              )}
             </div>
             
             {/* Filters */}
@@ -490,20 +593,50 @@ const ApprovalsPage: NextPage = () => {
                                     >
                                       <FaEye className="h-4 w-4" />
                                     </Button>
-                                    <Button
-                                      variant="destructive"
-                                      size="sm"
-                                      onClick={() => handleReject(approval.id)}
+                                    <RolePermissionGate 
+                                      resource="approvals" 
+                                      action="approve"
+                                      fallback={
+                                        <Button
+                                          variant="destructive"
+                                          size="sm"
+                                          disabled
+                                          title="Tidak memiliki izin untuk menolak"
+                                        >
+                                          <FaTimesCircle className="h-4 w-4" />
+                                        </Button>
+                                      }
                                     >
-                                      <FaTimesCircle className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                      variant="default"
-                                      size="sm"
-                                      onClick={() => handleApprove(approval.id)}
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => handleReject(approval.id)}
+                                      >
+                                        <FaTimesCircle className="h-4 w-4" />
+                                      </Button>
+                                    </RolePermissionGate>
+                                    <RolePermissionGate 
+                                      resource="approvals" 
+                                      action="approve"
+                                      fallback={
+                                        <Button
+                                          variant="default"
+                                          size="sm"
+                                          disabled
+                                          title="Tidak memiliki izin untuk menyetujui"
+                                        >
+                                          <FaCheckCircle className="h-4 w-4" />
+                                        </Button>
+                                      }
                                     >
-                                      <FaCheckCircle className="h-4 w-4" />
-                                    </Button>
+                                      <Button
+                                        variant="default"
+                                        size="sm"
+                                        onClick={() => handleApprove(approval.id)}
+                                      >
+                                        <FaCheckCircle className="h-4 w-4" />
+                                      </Button>
+                                    </RolePermissionGate>
                                   </div>
                                 </TableCell>
                               </TableRow>

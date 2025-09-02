@@ -1,51 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRedirectPathByRole, UserRole } from './middleware/auth';
+import { getToken } from 'next-auth/jwt';
 
 /**
- * Next.js middleware for handling role-based redirects
- * This will run on every request and redirect users to their appropriate
- * role-specific paths when they visit general URLs
+ * Next.js middleware for handling role-based redirects and partner authentication
  */
-export function middleware(req: NextRequest) {
-  // DEVELOPMENT MODE: Completely bypass authentication
-  // This is for development purposes only and should be removed in production
-  if (process.env.NODE_ENV === 'development') {
-    return NextResponse.next();
-  }
-
-  // Get the pathname from the URL
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-
-  // Get the user information from the request cookie or JWT
-  // In a real application, decode the JWT token here
-  let userRole: UserRole | null = null;
   
-  // For testing/mocking purposes: parse role from cookies
-  const authCookie = req.cookies.get('farmanesia_auth')?.value;
-  if (authCookie) {
-    try {
-      const userData = JSON.parse(authCookie);
-      // Type assertion to ensure we get a valid UserRole
-      userRole = userData.role as UserRole;
-    } catch (error) {
-      console.error('Error parsing auth cookie:', error);
+  // Get JWT token for authentication
+  const token = await getToken({ 
+    req, 
+    secret: process.env.JWT_SECRET || "FARMANESIA-EVO-SECRET-KEY" 
+  });
+
+  // Handle partner routes
+  if (pathname.startsWith('/partner')) {
+    // Allow access to partner login page
+    if (pathname === '/partner/login') {
+      // Redirect to dashboard if already logged in as partner
+      if (token?.role === 'OWNER' || token?.role === 'PARTNER') {
+        return NextResponse.redirect(new URL('/partner/dashboard', req.url));
+      }
+      return NextResponse.next();
+    }
+
+    // For other partner routes, check authentication and role
+    if (!token) {
+      return NextResponse.redirect(new URL('/partner/login', req.url));
+    }
+
+    // Check if user has partner/owner role
+    if (token.role !== 'OWNER' && token.role !== 'PARTNER') {
+      return NextResponse.redirect(new URL('/auth/login', req.url));
     }
   }
-  
+
   // Apply redirects based on specific paths and roles
-  if (pathname === '/dashboard' && userRole) {
-    const redirectPath = getRedirectPathByRole(userRole);
+  if (pathname === '/dashboard' && token?.role) {
+    const redirectPath = getRedirectPathByRole(token.role as UserRole);
     if (redirectPath !== '/dashboard') {
       return NextResponse.redirect(new URL(redirectPath, req.url));
     }
   }
   
-  if (pathname === '/pos' && userRole === 'CASHIER') {
+  if (pathname === '/pos' && token?.role === 'CASHIER') {
     return NextResponse.redirect(new URL('/pos/kasir', req.url));
-  }
-  
-  if (userRole === 'ADMIN' && !req.nextUrl.pathname.startsWith('/partner-admin')) {
-    return NextResponse.redirect(new URL('/partner-admin/dashboard', req.url));
   }
   
   // Continue with the request if no redirects are needed
@@ -64,5 +64,6 @@ export const config = {
     '/admin/dashboard',
     '/partner-admin',
     '/partner-admin/dashboard',
+    '/partner/:path*',
   ],
 };

@@ -249,11 +249,7 @@ const FinanceIncomePage: NextPage = () => {
             // Transform API data format to match UI requirements
             const formattedTransactions = data.transactions.map((item: any) => ({
               id: item.id || `INC-${Math.random().toString(36).substr(2, 9)}`,
-              date: item.date || new Date().toLocaleDateString('id-ID', {
-                day: '2-digit', 
-                month: 'short', 
-                year: 'numeric'
-              }),
+              date: item.date || '01 Sep 2025',
               description: item.description || 'Transaksi',
               amount: item.amount || 0,
               category: item.category || 'Penjualan',
@@ -597,7 +593,7 @@ const FinanceIncomePage: NextPage = () => {
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-sm font-medium text-gray-600 mb-1">Total Pemasukan Bulan Ini</p>
-                <h3 className="text-3xl font-bold text-gray-800">Rp{totalIncome.toLocaleString('id-ID')}</h3>
+                <h3 className="text-3xl font-bold text-gray-800" suppressHydrationWarning>Rp{totalIncome.toLocaleString('id-ID')}</h3>
                 <p className="text-xs text-green-600 mt-2 flex items-center">
                   <FaSortUp className="h-3 w-3 mr-1" />
                   +10.2% dibanding bulan lalu
@@ -833,11 +829,13 @@ const FinanceIncomePage: NextPage = () => {
                   {currentIncomes.map((transaction) => (
                     <TableRow key={transaction.id} className="hover:bg-orange-50 border-b border-orange-100">
                       <TableCell className="font-medium py-3">
-                        {new Date(transaction.date).toLocaleDateString('id-ID', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
+                        <span suppressHydrationWarning>
+                          {new Date(transaction.date).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
                       </TableCell>
                       <TableCell className="py-3">
                         <div className="flex flex-col">

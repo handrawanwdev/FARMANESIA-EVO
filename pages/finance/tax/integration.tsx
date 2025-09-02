@@ -90,15 +90,15 @@ const TaxIntegrationPage: NextPage = () => {
         ...integrationData,
         posIntegration: {
           ...integrationData.posIntegration,
-          lastSync: new Date().toLocaleString('id-ID')
+          lastSync: typeof window !== 'undefined' ? new Date().toLocaleString('id-ID') : ''
         },
         inventoryIntegration: {
           ...integrationData.inventoryIntegration,
-          lastSync: new Date().toLocaleString('id-ID')
+          lastSync: typeof window !== 'undefined' ? new Date().toLocaleString('id-ID') : ''
         },
         financeIntegration: {
           ...integrationData.financeIntegration,
-          lastSync: new Date().toLocaleString('id-ID')
+          lastSync: typeof window !== 'undefined' ? new Date().toLocaleString('id-ID') : ''
         }
       });
     }, 2000);

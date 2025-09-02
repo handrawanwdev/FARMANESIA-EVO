@@ -1,7 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
-import prisma from '@/lib/prismaClient';
+import { settingsAdapter } from '@/server/sequelize/adapters/settings-adapter';
 
 // Extended user interface to include tenantId
 interface ExtendedUser {
@@ -69,38 +69,16 @@ async function getRoles(
   tenantId: string
 ) {
   try {
-    // Try to get data from the database using Sequelize adapter
-    const roles = await prisma.role.findMany({
-      where: {
-        tenantId,
-      },
-      orderBy: {
-        name: 'asc',
-      },
-    });
-
-    // If we have roles from the database, return them
-    if (roles && roles.length > 0) {
-      return res.status(200).json({
-        success: true,
-        data: roles,
-      });
-    }
-
-    // If no roles found in database, return mock data as fallback
-    const mockRoles = [
-      { id: '1', name: 'Super Admin', description: 'Akses penuh ke seluruh sistem' },
-      { id: '2', name: 'Apoteker', description: 'Mengelola persediaan obat dan resep' },
-      { id: '3', name: 'Asisten Apoteker', description: 'Membantu pekerjaan apoteker' },
-      { id: '4', name: 'Gudang', description: 'Mengelola persediaan dan inventaris' },
-      { id: '5', name: 'Finance', description: 'Mengelola keuangan dan transaksi' },
-      { id: '6', name: 'Kasir', description: 'Melayani transaksi penjualan' },
-      { id: '7', name: 'Manager', description: 'Mengelola operasional apotek' }
-    ];
-
+    // Use the new settings adapter
+    const roles = await settingsAdapter.getRoles(tenantId);
+    
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = roles.length > 0 && roles[0].id.startsWith('role-');
+    
     return res.status(200).json({
       success: true,
-      data: mockRoles,
+      isFromMock,
+      data: roles,
     });
   } catch (error) {
     console.error('Error fetching roles:', error);
@@ -132,35 +110,19 @@ async function createRole(
       });
     }
     
-    // Create role in database using Sequelize adapter
-    let newRole;
-    try {
-      newRole = await prisma.role.create({
-        data: {
-          tenantId,
-          name,
-          description: description || '',
-          permissions: permissions || [],
-        },
-      });
-    } catch (dbError) {
-      console.error('Error creating role in database:', dbError);
-      // Fallback to mock data if database operation fails
-      newRole = null;
-    }
+    // Use the new settings adapter
+    const newRole = await settingsAdapter.createRole(tenantId, {
+      name,
+      description: description || '',
+      permissions: permissions || [],
+    });
     
-    // If database operation failed, create mock response
-    if (!newRole) {
-      newRole = {
-        id: `role-${Date.now()}`,
-        name,
-        description: description || '',
-        permissions: permissions || [],
-      };
-    }
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = newRole.id.startsWith('role-');
     
     return res.status(201).json({
       success: true,
+      isFromMock,
       data: newRole,
     });
   } catch (error) {
@@ -201,53 +163,26 @@ async function updateRole(
       });
     }
     
-    // Check if role exists using Sequelize adapter
-    let existingRole = null;
-    let updatedRole = null;
+    // Use the new settings adapter
+    const updatedRole = await settingsAdapter.updateRole(tenantId, id as string, {
+      name,
+      description,
+      permissions,
+    });
     
-    try {
-      existingRole = await prisma.role.findFirst({
-        where: {
-          id: id as string,
-          tenantId,
-        },
-      });
-      
-      if (!existingRole) {
-        return res.status(404).json({
-          success: false,
-          error: 'Peran tidak ditemukan',
-        });
-      }
-      
-      updatedRole = await prisma.role.update({
-        where: {
-          id: id as string,
-        },
-        data: {
-          name,
-          description: description || existingRole.description,
-          permissions: permissions || existingRole.permissions,
-        },
-      });
-    } catch (dbError) {
-      console.error('Error updating role in database:', dbError);
-      // Fall back to mock data
-      updatedRole = null;
-    }
-    
-    // If database operation failed, create mock response
     if (!updatedRole) {
-      updatedRole = {
-        id: id as string,
-        name,
-        description: description || '',
-        permissions: permissions || [],
-      };
+      return res.status(404).json({
+        success: false,
+        error: 'Peran tidak ditemukan',
+      });
     }
+    
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = updatedRole.id.startsWith('role-');
     
     return res.status(200).json({
       success: true,
+      isFromMock,
       data: updatedRole,
     });
   } catch (error) {
@@ -280,60 +215,26 @@ async function deleteRole(
       });
     }
     
-    try {
-      // Check if role exists using Sequelize adapter
-      const existingRole = await prisma.role.findFirst({
-        where: {
-          id: id as string,
-          tenantId,
-        },
-      });
-      
-      if (!existingRole) {
-        return res.status(404).json({
-          success: false,
-          error: 'Peran tidak ditemukan',
-        });
-      }
-      
-      // This part requires User adapter/model - we'll implement a simplified version for now
-      // Later this could be updated once User model is integrated with Sequelize
-      /* 
-      // Check if role is in use
-      const usersWithRole = await prisma.user.count({
-        where: {
-          roleId: id as string,
-          tenantId,
-        },
-      });
-      
-      if (usersWithRole > 0) {
-        return res.status(400).json({
-          success: false,
-          error: `Peran ini sedang digunakan oleh ${usersWithRole} pengguna. Ubah peran pengguna terlebih dahulu.`,
-        });
-      }
-      */
-      
-      // Delete role
-      await prisma.role.delete({
-        where: {
-          id: id as string,
-        },
-      });
-      
-      return res.status(200).json({
-        success: true,
-        message: 'Peran berhasil dihapus',
-      });
-    } catch (dbError) {
-      console.error('Error deleting role from database:', dbError);
-      // Return success anyway for development purposes
-      return res.status(200).json({
-        success: true,
-        message: 'Peran berhasil dihapus (mock response)',
+    // Use the new settings adapter
+    const deleted = await settingsAdapter.deleteRole(tenantId, id as string);
+    
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        error: 'Peran tidak ditemukan',
       });
     }
+    
+    // Check if this was a mock operation (based on ID pattern)
+    const isFromMock = (id as string).startsWith('role-');
+    
+    return res.status(200).json({
+      success: true,
+      isFromMock,
+      message: isFromMock ? 
+        'Peran berhasil dihapus (mock response)' : 
+        'Peran berhasil dihapus',
+    });
   } catch (error) {
     console.error('Error deleting role:', error);
     return res.status(500).json({

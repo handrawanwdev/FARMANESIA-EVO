@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
-import prisma from '@/lib/prismaClient';
+import { settingsAdapter } from '@/server/sequelize/adapters/settings-adapter';
 
 // Extended user interface to include tenantId
 interface ExtendedUser {
@@ -103,42 +103,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
  */
 async function getSettings(req: NextApiRequest, res: NextApiResponse, tenantId: string) {
   try {
-    let settings = null;
+    // Use the new settings adapter
+    const settings = await settingsAdapter.getGeneralSettings(tenantId);
     
-    try {
-      // Coba gunakan Sequelize melalui adapter Prisma
-      if (prisma && typeof prisma.generalSettings === 'object') {
-        // Pastikan model ada sebelum memanggil findFirst
-        settings = await prisma.generalSettings.findFirst({ where: { tenantId } });
-      } else if (prisma && typeof prisma.models === 'object' && prisma.models.GeneralSettings) {
-        // Alternate path jika model diakses melalui prisma.models (adapter Sequelize)
-        settings = await prisma.models.GeneralSettings.findOne({ 
-          where: { tenantId, deleted: false } 
-        });
-        
-        if (settings) {
-          // Convert Sequelize model instance to plain object
-          settings = settings.get({ plain: true });
-        }
-      }
-    } catch (dbError) {
-      console.warn('Database error when fetching settings, using mock data:', dbError);
-      // Jika error pada database, gunakan mock data
-      settings = null;
-    }
-    
-    // Jika tidak ada data di database, gunakan data mock
     if (!settings) {
-      // Generate ID for mock data
-      const mockId = `settings-${tenantId}`;
-      
-      // Combine mock data with tenant ID for the response
-      settings = {
-        id: mockId,
-        tenantId,
-        ...mockSettings,
-        updatedAt: new Date(),
-      };
+      return res.status(404).json({
+        success: false,
+        error: 'Settings not found'
+      });
     }
     
     // Map database fields to frontend expected format
@@ -166,7 +138,7 @@ async function getSettings(req: NextApiRequest, res: NextApiResponse, tenantId: 
     return res.status(200).json({
       success: true,
       data: mappedSettings,
-      isFromMock: !settings.id.includes('settings-') // Flag to indicate if data is from mock
+      isFromMock: settings.id.includes('settings-') // Flag to indicate if data is from mock
     });
   } catch (error) {
     console.error('Error fetching settings:', error);
@@ -191,6 +163,7 @@ async function getSettings(req: NextApiRequest, res: NextApiResponse, tenantId: 
     return res.status(200).json({
       success: true,
       data: mappedSettings,
+      isFromMock: true
     });
   }
 }
@@ -251,113 +224,24 @@ async function updateSettings(req: NextApiRequest, res: NextApiResponse, tenantI
       }
     }
     
-    let updatedSettings;
-    let isFromMock = false;
+    // Prepare the settings data for update
+    const settingsData = {
+      businessName: finalBusinessName,
+      logoUrl: '/images/logo-pharmacy.png', // Default logo
+      address,
+      phone,
+      email,
+      website,
+      taxId,
+      currency: currency || 'IDR',
+      language: language || 'id-ID',
+      timezone: timezone || 'Asia/Jakarta',
+      theme: themeObj,
+    };
     
-    try {
-      // Coba akses database dengan Sequelize adapter
-      let existingSettings = null;
-      
-      if (prisma && typeof prisma.generalSettings === 'object') {
-        // Prisma API
-        existingSettings = await prisma.generalSettings.findFirst({ where: { tenantId } });
-      } else if (prisma && typeof prisma.models === 'object' && prisma.models.GeneralSettings) {
-        // Sequelize API
-        existingSettings = await prisma.models.GeneralSettings.findOne({ 
-          where: { tenantId, deleted: false } 
-        });
-      }
-      
-      // Update atau create settings
-      if (existingSettings) {
-        const settingsData = {
-          businessName: finalBusinessName,
-          address,
-          phone,
-          email,
-          website,
-          taxId,
-          currency: currency || 'IDR',
-          language: language || 'id-ID',
-          timezone: timezone || 'Asia/Jakarta',
-          theme: themeObj,
-          updatedAt: new Date(),
-        };
-        
-        if (prisma && typeof prisma.generalSettings === 'object') {
-          // Prisma API
-          updatedSettings = await prisma.generalSettings.update({
-            where: { id: existingSettings.id },
-            data: settingsData,
-          });
-        } else if (prisma && typeof prisma.models === 'object' && prisma.models.GeneralSettings) {
-          // Sequelize API
-          if (typeof existingSettings.update === 'function') {
-            await existingSettings.update(settingsData);
-            updatedSettings = await prisma.models.GeneralSettings.findOne({ 
-              where: { tenantId, deleted: false } 
-            });
-            if (updatedSettings) {
-              updatedSettings = updatedSettings.get({ plain: true });
-            }
-          }
-        }
-      } else {
-        const settingsData = {
-          id: `settings-${tenantId}-${Date.now()}`,
-          tenantId,
-          businessName: finalBusinessName,
-          logoUrl: '/images/logo-pharmacy.png', // Default logo
-          address,
-          phone,
-          email,
-          website,
-          taxId,
-          currency: currency || 'IDR',
-          language: language || 'id-ID',
-          timezone: timezone || 'Asia/Jakarta',
-          theme: themeObj,
-          updatedAt: new Date(),
-        };
-        
-        if (prisma && typeof prisma.generalSettings === 'object') {
-          // Prisma API
-          updatedSettings = await prisma.generalSettings.create({
-            data: settingsData,
-          });
-        } else if (prisma && typeof prisma.models === 'object' && prisma.models.GeneralSettings) {
-          // Sequelize API
-          const newSettings = await prisma.models.GeneralSettings.create(settingsData);
-          if (newSettings) {
-            updatedSettings = newSettings.get({ plain: true });
-          }
-        }
-      }
-    } catch (dbError) {
-      console.warn('Database error when updating settings, using mock data:', dbError);
-      isFromMock = true;
-    }
-    
-    // Jika gagal atau error database, fallback ke mock
-    if (!updatedSettings) {
-      isFromMock = true;
-      updatedSettings = {
-        id: `settings-${tenantId}-${Date.now()}`,
-        tenantId,
-        businessName: finalBusinessName,
-        logoUrl: '/images/logo-pharmacy.png',
-        address,
-        phone,
-        email,
-        website,
-        taxId,
-        currency: currency || 'IDR',
-        language: language || 'id-ID',
-        timezone: timezone || 'Asia/Jakarta',
-        theme: themeObj,
-        updatedAt: new Date()
-      };
-    }
+    // Use the new settings adapter to update settings
+    const updatedSettings = await settingsAdapter.updateGeneralSettings(tenantId, settingsData);
+    const isFromMock = updatedSettings.id.includes('settings-');
     
     // Map to frontend format
     const mappedSettings = {

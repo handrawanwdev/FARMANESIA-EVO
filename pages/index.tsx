@@ -5,6 +5,7 @@ import Head from 'next/head';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
+import toast from 'react-hot-toast';
 
 // Import custom components
 import BurgerMenu from '../components/landing/BurgerMenu';
@@ -16,32 +17,31 @@ const Home: NextPage = () => {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  // Check authentication and redirect if logged in
+  // Remove auto-redirect to allow users to see homepage with proper buttons
+  // Users can manually click "Buka Dashboard" to access their dashboard
+
+  // Handle logout success message
   useEffect(() => {
-    if (status === 'authenticated' && session) {
-      // Redirect based on user role
-      const role = session.user?.role;
-      switch (role) {
-        case 'ADMIN':
-          router.push('/admin/dashboard');
-          break;
-        case 'DOCTOR':
-          router.push('/clinic');
-          break;
-        case 'PHARMACIST':
-          router.push('/inventory/master');
-          break;
-        case 'CASHIER':
-          router.push('/pos/kasir');
-          break;
-        case 'MANAGER':
-          router.push('/finance');
-          break;
-        default:
-          router.push('/dashboard');
-      }
+    if (router.query.logout === 'success') {
+      toast.success('Anda berhasil logout', {
+        duration: 4000,
+        position: 'top-center',
+        style: {
+          background: '#10B981',
+          color: 'white',
+          fontWeight: '500',
+          fontSize: '14px',
+          padding: '12px 20px',
+          borderRadius: '8px',
+          boxShadow: '0 4px 12px rgba(16, 185, 129, 0.15)',
+        },
+        icon: '✓',
+      });
+      
+      // Clean up URL parameter
+      router.replace('/', undefined, { shallow: true });
     }
-  }, [session, status, router]);
+  }, [router.query.logout, router]);
 
   // Simulate loading effect for smoother animations
   useEffect(() => {

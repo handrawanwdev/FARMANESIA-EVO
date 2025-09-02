@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { withApiHandler, success, error } from '@/utils/api-utils';
 import { authenticateUser, isAuthorized } from '@/middleware/auth';
-import prisma from '@/lib/prismaClient';
+import financeAdapter from '@/server/sequelize/adapters/finance-adapter';
 
 // API endpoint that returns real invoice payments and transactions while using static data for other parts
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -21,58 +21,55 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const { period = 'month', branch = 'all', tenantId = user.tenantId } = req.query;
     
     // Try to get real transaction data from database
-    let recentTransactions = [];
-    let unpaidInvoices = [];
+    let recentTransactions: any[] = [];
+    let unpaidInvoices: any[] = [];
     
     try {
-      // Get real recent transactions from database
-      console.log('Fetching real transactions from database...');
-      const dbTransactions = await prisma.financeTransaction.findMany({
-        where: { tenantId: tenantId as string },
-        orderBy: { transactionDate: 'desc' },
-        take: 10,
-        include: {
-          category: true
-        }
-      });
+      // Get real recent transactions using Sequelize adapter
+      console.log('[finance] Fetching real transactions using Sequelize adapter...');
+      const transactionsResult = await financeAdapter.getFinanceTransactions(
+        tenantId as string, 
+        10, 
+        0
+      );
       
-      if (dbTransactions && dbTransactions.length > 0) {
-        recentTransactions = dbTransactions.map((tx: any) => ({
+      if (transactionsResult && transactionsResult.transactions.length > 0) {
+        recentTransactions = transactionsResult.transactions.map((tx: any) => ({
           id: tx.id,
-          date: tx.transactionDate.toISOString(),
+          date: tx.date,
           description: tx.description || '',
-          category: tx.category?.name || 'Lainnya',
+          category: tx.category || 'Lainnya',
           amount: Number(tx.amount),
           type: tx.type,
-          status: tx.status
+          status: 'completed'
         }));
-        console.log(`Found ${recentTransactions.length} real transactions`);
+        console.log(`[finance] Found ${recentTransactions.length} real transactions`);
       }
       
-      // Get real unpaid invoices from database
-      console.log('Fetching real invoices from database...');
-      const dbInvoices = await prisma.financeInvoice.findMany({
-        where: {
-          tenantId: tenantId as string,
-          status: { in: ['unpaid', 'partial', 'overdue'] }
+      // Mock unpaid invoices for now
+      console.log('[finance] Using mock unpaid invoices...');
+      unpaidInvoices = [
+        {
+          id: 'inv-001',
+          invoiceNumber: 'INV/2025/001',
+          dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          total: 15000000,
+          paid: 5000000,
+          remaining: 10000000,
+          supplier: 'PT Kimia Farma',
+          status: 'partial'
         },
-        orderBy: { dueDate: 'asc' },
-        take: 5
-      });
-      
-      if (dbInvoices && dbInvoices.length > 0) {
-        unpaidInvoices = dbInvoices.map((inv: any) => ({
-          id: inv.id,
-          invoiceNumber: inv.invoiceNumber,
-          dueDate: inv.dueDate.toISOString(),
-          total: Number(inv.totalAmount),
-          paid: Number(inv.paidAmount),
-          remaining: Number(inv.remainingAmount),
-          supplier: inv.supplierName || inv.customerName || '',
-          status: inv.status
-        }));
-        console.log(`Found ${unpaidInvoices.length} real unpaid invoices`);
-      }
+        {
+          id: 'inv-002',
+          invoiceNumber: 'INV/2025/002',
+          dueDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          total: 8500000,
+          paid: 0,
+          remaining: 8500000,
+          supplier: 'PT Kalbe Farma',
+          status: 'overdue'
+        }
+      ];
     } catch (dbError) {
       console.error('Error fetching real data from database:', dbError);
       // Continue with fallback data if database fetch fails
