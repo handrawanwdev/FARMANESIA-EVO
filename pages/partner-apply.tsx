@@ -223,7 +223,7 @@ const PartnerApplicationForm = () => {
                 Terima kasih telah mengajukan kemitraan dengan Farmanesia. Pengajuan Anda sedang kami proses. 
                 Tim kami akan menghubungi Anda dalam 1-3 hari kerja untuk informasi lebih lanjut.
               </p>
-              <p className="text-sm text-gray-500 mb-8">
+              <p className="text-sm text-gray-500 mb-8" suppressHydrationWarning>
                 Nomor referensi pengajuan Anda: <span className="font-semibold">APP-{Math.floor(Math.random() * 900000) + 100000}-{new Date().getFullYear()}</span>
               </p>
               <div className="flex justify-center space-x-4">
@@ -624,7 +624,7 @@ const PartnerApplicationForm = () => {
           <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
             <div className="md:flex md:items-center md:justify-between">
               <div className="flex justify-center space-x-6 md:order-2">
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-gray-500" suppressHydrationWarning>
                   © {new Date().getFullYear()} Farmanesia. Hak Cipta Dilindungi.
                 </p>
               </div>

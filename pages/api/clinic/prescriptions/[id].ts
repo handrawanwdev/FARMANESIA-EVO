@@ -315,17 +315,20 @@ export default async function handler(
           ]
         });
       
-      return res.status(200).json({
-        ...(updatedPrescription?.get({ plain: true }) || {}),
-        isLive: true,
-        message: 'Resep berhasil diperbarui.'
-      });
+        return res.status(200).json({
+          ...(updatedPrescription?.get({ plain: true }) || {}),
+          isLive: true,
+          message: 'Resep berhasil diperbarui.'
+        });
+      } catch (error) {
+        console.error('Error updating prescription in database:', error);
+        return res.status(500).json({ message: 'Gagal memperbarui resep.' });
+      }
     } catch (error) {
-      console.error('Error updating prescription in database:', error);
+      console.error('Error updating prescription:', error);
       return res.status(500).json({ message: 'Gagal memperbarui resep.' });
     }
   }
-  
   // Menangani metode DELETE - Hapus resep
   else if (req.method === 'DELETE') {
     try {

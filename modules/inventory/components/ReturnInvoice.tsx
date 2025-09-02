@@ -277,7 +277,7 @@ const ReturnInvoice = forwardRef<HTMLDivElement, ReturnInvoiceProps>(
           {/* Footer */}
           <div className="text-center text-xs text-gray-500 pt-6 border-t border-gray-200">
             <p>Dokumen ini dibuat secara elektronik oleh Sistem Manajemen Apotek Farmanesia dan sah tanpa tanda tangan.</p>
-            <p className="mt-1">Formulir Retur #{data.returnNumber} | Dicetak pada: {new Date().toLocaleString('id-ID')}</p>
+            <p className="mt-1" suppressHydrationWarning>Formulir Retur #{data.returnNumber} | Dicetak pada: {new Date().toLocaleString('id-ID')}</p>
           </div>
         </div>
       </div>

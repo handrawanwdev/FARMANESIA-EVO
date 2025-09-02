@@ -204,8 +204,8 @@ const ReceiptGenerator: React.FC<ReceiptGeneratorProps> = ({
           {/* Transaction Info */}
           <div className="flex justify-between items-center mb-3 text-xs">
             <div className="space-y-1">
-              <p className="text-gray-500">Tanggal: <span className="text-gray-800 font-medium">{new Date().toLocaleDateString('id-ID', {day: '2-digit', month: 'long', year: 'numeric'})}</span></p>
-              <p className="text-gray-500">Waktu: <span className="text-gray-800 font-medium">{new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</span></p>
+              <p className="text-gray-500" suppressHydrationWarning>Tanggal: <span className="text-gray-800 font-medium">{new Date().toLocaleDateString('id-ID', {day: '2-digit', month: 'long', year: 'numeric'})}</span></p>
+              <p className="text-gray-500" suppressHydrationWarning>Waktu: <span className="text-gray-800 font-medium">{new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</span></p>
             </div>
             <div className="space-y-1 text-right">
               <p className="text-gray-500">Kasir: <span className="text-gray-800 font-medium">Admin</span></p>

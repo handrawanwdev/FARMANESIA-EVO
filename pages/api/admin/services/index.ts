@@ -1,6 +1,19 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getSession } from 'next-auth/react';
-import prisma from '@/lib/prisma';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { adminServicesAdapter } from '@/server/sequelize/adapters/admin-services-adapter';
+
+// Define session type locally
+interface ExtendedSession {
+  user?: {
+    id?: string;
+    name?: string;
+    email?: string;
+    role?: string;
+    tenantId?: string;
+  };
+  expires: string;
+}
 
 // Mock data untuk layanan
 const mockServices = [
@@ -156,45 +169,67 @@ export default async function handler(
 ) {
   // Method validation
   if (req.method !== 'GET' && req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+    return res.status(405).json({ 
+      success: false, 
+      error: 'Method not allowed',
+      message: 'Only GET and POST methods are allowed'
+    });
   }
   
-  // Authentication check
-  const session = await getSession({ req });
-  if (!session) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  
-  // Authorization check
-  const allowedRoles = ['ADMIN', 'MANAGER'];
-  if (!allowedRoles.includes(session.user?.role as string)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-  
-  // Handle GET request - List all services
-  if (req.method === 'GET') {
-    try {
-      // Get services from database
-      const services = await prisma.service.findMany({
-        orderBy: {
-          category: 'asc',
-        },
-      });
-      
-      return res.status(200).json({ services });
-    } catch (error) {
-      console.error('Error fetching services:', error);
-      
-      // Return mock data as fallback
-      return res.status(200).json({ 
-        services: mockServices
+  try {
+    // Authentication check
+    const session = await getServerSession(req, res, authOptions) as ExtendedSession;
+    if (!session?.user) {
+      return res.status(401).json({ 
+        success: false, 
+        error: 'Unauthorized',
+        message: 'Authentication required'
       });
     }
-  }
-  
-  // Handle POST request - Create a new service
-  if (req.method === 'POST') {
-    try {
+    
+    // Authorization check
+    const allowedRoles = ['ADMIN', 'MANAGER'];
+    if (!allowedRoles.includes(session.user.role as string)) {
+      return res.status(403).json({ 
+        success: false, 
+        error: 'Forbidden',
+        message: 'Insufficient permissions'
+      });
+    }
+    
+    const tenantId = session.user.tenantId;
+    
+    // Handle GET request - List all services
+    if (req.method === 'GET') {
+      console.log('[admin-services] Fetching services list', { 
+        userId: session.user.id, 
+        tenantId 
+      });
+      
+      const { category, isActive, requiredRole } = req.query;
+      const filters = {
+        category: category as string,
+        isActive: isActive ? isActive === 'true' : undefined,
+        requiredRole: requiredRole as string
+      };
+      
+      const result = await adminServicesAdapter.getServices(filters, tenantId);
+      
+      return res.status(200).json({
+        success: true,
+        services: result.data,
+        isFromMock: result.isFromMock,
+        timestamp: new Date().toISOString()
+      });
+    }
+    
+    // Handle POST request - Create a new service
+    if (req.method === 'POST') {
+      console.log('[admin-services] Creating new service', { 
+        userId: session.user.id, 
+        tenantId 
+      });
+      
       const { 
         name, 
         description, 
@@ -207,40 +242,45 @@ export default async function handler(
       
       // Validate required fields
       if (!name || !category || price === undefined) {
-        return res.status(400).json({ error: 'Name, category, and price are required' });
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Validation failed',
+          message: 'Name, category, and price are required'
+        });
       }
       
-      // Create new service
-      const service = await prisma.service.create({
-        data: {
-          name,
-          description,
-          category,
-          price: Number(price),
-          duration: duration ? Number(duration) : null,
-          requiredRole,
-          isActive: Boolean(isActive),
-        },
-      });
+      const serviceData = {
+        name,
+        description,
+        category,
+        price: Number(price),
+        duration: duration ? Number(duration) : null,
+        requiredRole,
+        isActive: Boolean(isActive)
+      };
       
-      return res.status(201).json(service);
-    } catch (error) {
-      console.error('Error creating service:', error);
+      const result = await adminServicesAdapter.createService(serviceData, tenantId);
       
-      // Create mock response
-      const mockId = `serv_${Date.now()}`;
       return res.status(201).json({
-        id: mockId,
-        name: req.body.name,
-        description: req.body.description,
-        category: req.body.category,
-        price: Number(req.body.price),
-        duration: req.body.duration ? Number(req.body.duration) : null,
-        requiredRole: req.body.requiredRole,
-        isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        success: true,
+        data: result.data,
+        isFromMock: result.isFromMock,
+        timestamp: new Date().toISOString()
       });
     }
+    
+  } catch (error: any) {
+    console.error('[admin-services] Error in services endpoint', { 
+      error: error.message,
+      stack: error.stack 
+    });
+    
+    return res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: 'Failed to process request',
+      isFromMock: false,
+      timestamp: new Date().toISOString()
+    });
   }
 }

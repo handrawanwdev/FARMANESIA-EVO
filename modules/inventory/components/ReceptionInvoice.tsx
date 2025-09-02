@@ -283,7 +283,7 @@ const ReceptionInvoice = forwardRef<HTMLDivElement, ReceptionInvoiceProps>(
           {/* Footer */}
           <div className="text-center text-xs text-gray-500 pt-6 border-t border-gray-200">
             <p>Dokumen ini dibuat secara elektronik oleh Sistem Manajemen Apotek Farmanesia dan sah tanpa tanda tangan.</p>
-            <p className="mt-1">Faktur Penerimaan #{data.invoiceNumber} | Dicetak pada: {new Date().toLocaleString('id-ID')}</p>
+            <p className="mt-1" suppressHydrationWarning>Faktur Penerimaan #{data.invoiceNumber} | Dicetak pada: {new Date().toLocaleString('id-ID')}</p>
           </div>
         </div>
       </div>

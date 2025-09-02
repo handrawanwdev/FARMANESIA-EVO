@@ -62,14 +62,22 @@ const users = [
   },
   {
     id: "8",
-    name: "Admin Operasional",
-    email: "partner@farmanesia.com",
-    password: "partner123",
-    role: "ADMIN_OPERASIONAL",
-    workLocation: "Partner Office"
+    name: "Pemilik Apotek Sehat",
+    email: "owner@apotek-sehat.com",
+    password: "owner123",
+    role: "OWNER",
+    workLocation: "Apotek Sehat"
   },
   {
     id: "9",
+    name: "Partner Kimia Farma",
+    email: "partner@kimiafarma.com",
+    password: "partner123",
+    role: "PARTNER",
+    workLocation: "Kimia Farma Cabang"
+  },
+  {
+    id: "10",
     name: "Admin",
     email: "admin@farmanesia.co.id",
     password: "password123",
@@ -145,6 +153,11 @@ export const authOptions: NextAuthOptions = {
 
     // Redirect sesuai role setelah login
     async redirect({ url, baseUrl }) {
+      // Handle logout redirect
+      if (url.includes('/auth/logout') || url.includes('signout')) {
+        return `${baseUrl}/?logout=success`;
+      }
+      
       // Jika URL sudah lengkap, gunakan as is
       if (url.startsWith("http")) {
         return url;
@@ -161,7 +174,7 @@ export const authOptions: NextAuthOptions = {
   // Halaman kustom
   pages: {
     signIn: '/auth/login',  // Gunakan halaman login utama
-    error: '/auth/error',  // Path harus ke halaman error, bukan ke API route
+    error: '/auth/error',
     signOut: '/auth/logout'
   },
   

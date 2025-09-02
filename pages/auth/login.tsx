@@ -7,9 +7,10 @@ import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
-import { ArrowLeftCircleIcon } from 'lucide-react';
+import { ArrowLeftCircleIcon, Users, Building2 } from 'lucide-react';
 
 export default function Login() {
+  const [loginType, setLoginType] = useState<'staff' | 'partner'>('staff');
   const [email, setEmail] = useState('admin@farmanesia.com');
   const [password, setPassword] = useState('admin123');
   const [error, setError] = useState('');
@@ -17,6 +18,18 @@ export default function Login() {
 
   const router = useRouter();
   const { data: session, status } = useSession();
+
+  // Update form values when login type changes
+  useEffect(() => {
+    if (loginType === 'staff') {
+      setEmail('admin@farmanesia.com');
+      setPassword('admin123');
+    } else {
+      setEmail('owner@apotek-sehat.com');
+      setPassword('owner123');
+    }
+    setError('');
+  }, [loginType]);
 
   // Redirect jika sudah login
   if (session) {
@@ -31,6 +44,8 @@ export default function Login() {
       router.push('/pos/kasir');
     } else if (session.user?.role === 'DOCTOR' || session.user?.role === 'NURSE') {
       router.push('/clinic');
+    } else if (session.user?.role === 'OWNER' || session.user?.role === 'PARTNER') {
+      router.push('/partner/dashboard');
     } else {
       router.push('/dashboard');
     }
@@ -107,22 +122,40 @@ export default function Login() {
               <div className="w-full max-w-sm">
                 <div className="bg-white/10 backdrop-blur-sm p-6 rounded-lg border border-white/20 shadow-xl">
                   <h3 className="text-xl font-bold mb-5">Demo Accounts</h3>
-                  <div className="space-y-3 text-sm">
-                    <div className="flex justify-between">
-                      <span>Admin:</span>
-                      <span>admin@farmanesia.com / admin123</span>
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2 text-orange-200">Staff Login</h4>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between">
+                          <span>Admin:</span>
+                          <span>admin@farmanesia.com / admin123</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Dokter:</span>
+                          <span>dokter@farmanesia.com / dokter123</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Apoteker:</span>
+                          <span>apoteker@farmanesia.com / apoteker123</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Kasir:</span>
+                          <span>kasir@farmanesia.com / kasir123</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Dokter:</span>
-                      <span>dokter@farmanesia.com / dokter123</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Apoteker:</span>
-                      <span>apoteker@farmanesia.com / apoteker123</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Kasir:</span>
-                      <span>kasir@farmanesia.com / kasir123</span>
+                    <div className="border-t border-white/20 pt-3">
+                      <h4 className="text-sm font-semibold mb-2 text-orange-200">Partner Login</h4>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between">
+                          <span>Owner:</span>
+                          <span>owner@apotek-sehat.com / owner123</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Partner:</span>
+                          <span>partner@kimiafarma.com / partner123</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -163,6 +196,39 @@ export default function Login() {
               </div>
 
               <div className="w-[80%] mx-auto"> {/* bg-white p-8 rounded-lg shadow-md */}
+                
+                {/* Login Type Tabs */}
+                <div className="mb-6">
+                  <div className="flex bg-gray-100 rounded-lg p-1">
+                    <button
+                      type="button"
+                      onClick={() => setLoginType('staff')}
+                      className={cn(
+                        "flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200",
+                        loginType === 'staff'
+                          ? "bg-white text-red-600 shadow-sm"
+                          : "text-gray-600 hover:text-gray-900"
+                      )}
+                    >
+                      <Users className="w-4 h-4" />
+                      Staff Login
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLoginType('partner')}
+                      className={cn(
+                        "flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200",
+                        loginType === 'partner'
+                          ? "bg-white text-red-600 shadow-sm"
+                          : "text-gray-600 hover:text-gray-900"
+                      )}
+                    >
+                      <Building2 className="w-4 h-4" />
+                      Partner Login
+                    </button>
+                  </div>
+                </div>
+
                 <form className="space-y-6" onSubmit={handleSubmit}>
                   <div>
                     <label htmlFor="email" className="block text-sm font-medium text-gray-700 font-poppins text-[12px]">
@@ -241,20 +307,30 @@ export default function Login() {
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-sm text-gray-600">
-                    <div>
-                      <p><strong>Email:</strong> admin@farmanesia.com</p>
-                      <p><strong>Password:</strong> admin123</p>
-                    </div>
-                    <div>
-                      <p><strong>Email:</strong> dokter@farmanesia.com</p>
-                      <p><strong>Password:</strong> dokter123</p>
-                    </div>
+                  <div className="mt-4 text-sm text-gray-600">
+                    {loginType === 'staff' ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <p><strong>Email:</strong> admin@farmanesia.com</p>
+                          <p><strong>Password:</strong> admin123</p>
+                        </div>
+                        <div>
+                          <p><strong>Email:</strong> dokter@farmanesia.com</p>
+                          <p><strong>Password:</strong> dokter123</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <p><strong>Email:</strong> owner@apotek-sehat.com</p>
+                        <p><strong>Password:</strong> owner123</p>
+                        <p className="text-xs text-gray-500 mt-2">Akun demo untuk pemilik apotek</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <div className="text-center text-xs text-gray-500">
+              <div className="text-center text-xs text-gray-500" suppressHydrationWarning>
                 &copy; {new Date().getFullYear()} FARMANESIA-EVO. All rights reserved.
               </div>
             </div>

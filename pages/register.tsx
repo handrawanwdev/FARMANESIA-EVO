@@ -229,12 +229,8 @@ const RegisterPage = () => {
         // Simulasi pengiriman data ke server dengan kemungkinan error
         await new Promise((resolve, reject) => {
           setTimeout(() => {
-            // Random success (90% probability)
-            if (Math.random() < 0.9) {
-              resolve(true);
-            } else {
-              reject(new Error('Koneksi server terputus'));
-            }
+            // Always succeed for consistent behavior
+            resolve(true);
           }, 1500);
         });
         
@@ -266,6 +262,7 @@ const RegisterPage = () => {
   
   // Save partially completed form to localStorage
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     // Load saved form data from localStorage on mount
     const savedFormData = localStorage.getItem('farmanesia_registration');
     if (savedFormData) {
@@ -280,6 +277,7 @@ const RegisterPage = () => {
 
   // Save form data to localStorage when it changes
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     localStorage.setItem('farmanesia_registration', JSON.stringify(formData));
   }, [formData]);
   
@@ -288,10 +286,10 @@ const RegisterPage = () => {
     return (
       <>
         {[...Array(5)].map((_, index) => {
-          const size = Math.floor(Math.random() * 100) + 50;
-          const top = Math.floor(Math.random() * 100);
-          const left = Math.floor(Math.random() * 100);
-          const animationDelay = Math.random() * 5;
+          const size = 50 + (index * 15);
+          const top = (index * 20) % 100;
+          const left = (index * 25) % 100;
+          const animationDelay = index * 1;
           
           return (
             <div 

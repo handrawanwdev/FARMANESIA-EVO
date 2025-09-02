@@ -316,7 +316,7 @@ export default function ClinicPharmacyAnalytics() {
                           Total Pendapatan
                         </dt>
                         <dd>
-                          <div className="text-lg font-medium text-gray-900">
+                          <div className="text-lg font-medium text-gray-900" suppressHydrationWarning>
                             {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(analyticsData.summaryData.totalRevenue)}
                           </div>
                         </dd>
@@ -338,7 +338,7 @@ export default function ClinicPharmacyAnalytics() {
                           Rata-rata Nilai Resep
                         </dt>
                         <dd>
-                          <div className="text-lg font-medium text-gray-900">
+                          <div className="text-lg font-medium text-gray-900" suppressHydrationWarning>
                             {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(analyticsData.summaryData.avgPrescriptionValue)}
                           </div>
                         </dd>
@@ -578,7 +578,7 @@ export default function ClinicPharmacyAnalytics() {
                       </div>
                       <div className="bg-white px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-500">Total pendapatan</dt>
-                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2" suppressHydrationWarning>
                           {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(analyticsData.summaryData.totalRevenue)}
                         </dd>
                       </div>

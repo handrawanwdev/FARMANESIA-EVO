@@ -462,7 +462,7 @@ const StocktakePage: NextPage = () => {
           
           <div className="my-4 rounded-md border border-green-200 bg-green-50 p-4 text-center text-green-800">
             <p className="mb-1 text-sm">Stok sistem akan diperbarui berdasarkan data stok fisik yang telah diinput.</p>
-            <p className="text-xs">Waktu: {new Date().toLocaleString('id-ID')}</p>
+            <p className="text-xs" suppressHydrationWarning>Waktu: {new Date().toLocaleString('id-ID')}</p>
           </div>
           
           <DialogFooter className="flex-col gap-2 sm:flex-row">

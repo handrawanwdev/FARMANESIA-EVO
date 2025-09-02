@@ -25,8 +25,8 @@ export function generateSampleReceipt() {
     storeAddress: 'Jl. Kemang Raya No. 123, Jakarta Selatan',
     storePhone: '021-12345678',
     receiptTitle: 'STRUK PEMBELIAN',
-    receiptNumber: 'INV-' + new Date().getTime().toString().substring(5),
-    date: new Date().toLocaleString('id-ID'),
+    receiptNumber: 'INV-12345',
+    date: '02 Sep 2025, 09:51',
     cashier: 'Admin',
     items: [
       {

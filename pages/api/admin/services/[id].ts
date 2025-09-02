@@ -1,124 +1,100 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getSession } from 'next-auth/react';
-import prisma from '@/lib/prisma';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { adminServicesAdapter } from '@/server/sequelize/adapters/admin-services-adapter';
 
-// Mendapatkan mock data untuk layanan dengan ID tertentu
-const getMockServiceById = (id: string) => {
-  // Simulasi data dari /api/admin/services/index.ts
-  const mockServices = [
-    {
-      id: 'serv_consultation_general',
-      name: 'Konsultasi Dokter Umum',
-      description: 'Konsultasi dengan dokter umum untuk keluhan kesehatan umum',
-      category: 'Konsultasi',
-      price: 50000,
-      duration: 15,
-      isActive: true,
-      requiredRole: 'DOCTOR',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: 'serv_consultation_specialist',
-      name: 'Konsultasi Dokter Spesialis',
-      description: 'Konsultasi dengan dokter spesialis',
-      category: 'Konsultasi',
-      price: 150000,
-      duration: 30,
-      isActive: true,
-      requiredRole: 'DOCTOR',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: 'serv_medical_checkup_basic',
-      name: 'Medical Check Up Dasar',
-      description: 'Pemeriksaan kesehatan dasar termasuk tekanan darah, gula darah, dan kolesterol',
-      category: 'Pemeriksaan',
-      price: 200000,
-      duration: 60,
-      isActive: true,
-      requiredRole: 'NURSE',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    // Mock data lainnya
-  ];
-  
-  // Cari layanan dengan ID yang sesuai
-  const service = mockServices.find(s => s.id === id);
-  
-  // Jika ID tidak ditemukan, coba tambahkan logika untuk handle ID yang dinamis
-  if (!service && id.startsWith('serv_')) {
-    return {
-      id: id,
-      name: 'Layanan Dinamis',
-      description: 'Deskripsi untuk layanan dinamis',
-      category: 'Lainnya',
-      price: 50000,
-      duration: 15,
-      isActive: true,
-      requiredRole: 'STAFF',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-  }
-  
-  return service;
-};
+// Define session type locally
+interface ExtendedSession {
+  user?: {
+    id?: string;
+    name?: string;
+    email?: string;
+    role?: string;
+    tenantId?: string;
+  };
+  expires: string;
+}
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  // Get service ID from request
-  const { id } = req.query;
-  
-  if (!id || typeof id !== 'string') {
-    return res.status(400).json({ error: 'Service ID is required' });
+  // Method validation
+  if (!['GET', 'PUT', 'DELETE'].includes(req.method!)) {
+    return res.status(405).json({ 
+      success: false, 
+      error: 'Method not allowed',
+      message: 'Only GET, PUT, and DELETE methods are allowed'
+    });
   }
   
-  // Authentication check
-  const session = await getSession({ req });
-  if (!session) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  
-  // Authorization check
-  const allowedRoles = ['ADMIN', 'MANAGER'];
-  if (!allowedRoles.includes(session.user?.role as string)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-  
-  // Handle GET request - Get service by ID
-  if (req.method === 'GET') {
-    try {
-      const service = await prisma.service.findUnique({
-        where: { id },
+  try {
+    // Authentication check
+    const session = await getServerSession(req, res, authOptions) as ExtendedSession;
+    if (!session?.user) {
+      return res.status(401).json({ 
+        success: false, 
+        error: 'Unauthorized',
+        message: 'Authentication required'
+      });
+    }
+    
+    // Authorization check
+    const allowedRoles = ['ADMIN', 'MANAGER'];
+    if (!allowedRoles.includes(session.user.role as string)) {
+      return res.status(403).json({ 
+        success: false, 
+        error: 'Forbidden',
+        message: 'Insufficient permissions'
+      });
+    }
+    
+    const { id } = req.query;
+    const tenantId = session.user.tenantId;
+    
+    if (!id || typeof id !== 'string') {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Invalid ID',
+        message: 'Service ID is required'
+      });
+    }
+    
+    // Handle GET request - Get service by ID
+    if (req.method === 'GET') {
+      console.log('[admin-services] Fetching service by ID', { 
+        id, 
+        userId: session.user.id, 
+        tenantId 
       });
       
-      if (!service) {
-        return res.status(404).json({ error: 'Service not found' });
+      const result = await adminServicesAdapter.getServiceById(id, tenantId);
+      
+      if (!result.data) {
+        return res.status(404).json({ 
+          success: false, 
+          error: 'Service not found',
+          message: `Service with ID ${id} not found`,
+          isFromMock: result.isFromMock
+        });
       }
       
-      return res.status(200).json(service);
-    } catch (error) {
-      console.error(`Error fetching service with ID ${id}:`, error);
-      
-      // Return mock data as fallback
-      const mockService = getMockServiceById(id);
-      
-      if (!mockService) {
-        return res.status(404).json({ error: 'Service not found' });
-      }
-      
-      return res.status(200).json(mockService);
+      return res.status(200).json({
+        success: true,
+        data: result.data,
+        isFromMock: result.isFromMock,
+        timestamp: new Date().toISOString()
+      });
     }
-  }
-  
-  // Handle PUT request - Update service
-  if (req.method === 'PUT') {
-    try {
+    
+    // Handle PUT request - Update service
+    if (req.method === 'PUT') {
+      console.log('[admin-services] Updating service', { 
+        id, 
+        userId: session.user.id, 
+        tenantId 
+      });
+      
       const { 
         name, 
         description, 
@@ -129,129 +105,65 @@ export default async function handler(
         isActive 
       } = req.body;
       
-      // Validate required fields
-      if (!name || !category || price === undefined) {
-        return res.status(400).json({ error: 'Name, category, and price are required' });
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (description !== undefined) updateData.description = description;
+      if (category !== undefined) updateData.category = category;
+      if (price !== undefined) updateData.price = Number(price);
+      if (duration !== undefined) updateData.duration = duration ? Number(duration) : null;
+      if (requiredRole !== undefined) updateData.requiredRole = requiredRole;
+      if (isActive !== undefined) updateData.isActive = Boolean(isActive);
+      
+      const result = await adminServicesAdapter.updateService(id, updateData, tenantId);
+      
+      if (!result.data) {
+        return res.status(404).json({ 
+          success: false, 
+          error: 'Service not found',
+          message: `Service with ID ${id} not found`,
+          isFromMock: result.isFromMock
+        });
       }
       
-      // Check if service exists
-      const existingService = await prisma.service.findUnique({
-        where: { id },
+      return res.status(200).json({
+        success: true,
+        data: result.data,
+        isFromMock: result.isFromMock,
+        timestamp: new Date().toISOString()
       });
-      
-      if (!existingService) {
-        return res.status(404).json({ error: 'Service not found' });
-      }
-      
-      // Update service
-      const updatedService = await prisma.service.update({
-        where: { id },
-        data: {
-          name,
-          description,
-          category,
-          price: Number(price),
-          duration: duration ? Number(duration) : null,
-          requiredRole,
-          isActive: isActive !== undefined ? Boolean(isActive) : existingService.isActive,
-          updatedAt: new Date(),
-        },
-      });
-      
-      return res.status(200).json(updatedService);
-    } catch (error) {
-      console.error(`Error updating service with ID ${id}:`, error);
-      
-      // Simulate successful update with mock data
-      const mockService = getMockServiceById(id);
-      
-      if (!mockService) {
-        return res.status(404).json({ error: 'Service not found' });
-      }
-      
-      const updatedMockService = {
-        ...mockService,
-        ...req.body,
-        price: Number(req.body.price),
-        duration: req.body.duration ? Number(req.body.duration) : mockService.duration,
-        isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : mockService.isActive,
-        updatedAt: new Date().toISOString(),
-      };
-      
-      return res.status(200).json(updatedMockService);
     }
-  }
-  
-  // Handle PATCH request - Partial update (typically for toggling status)
-  if (req.method === 'PATCH') {
-    try {
-      const updateData = req.body;
-      
-      // Check if service exists
-      const existingService = await prisma.service.findUnique({
-        where: { id },
+    
+    // Handle DELETE request - Delete service
+    if (req.method === 'DELETE') {
+      console.log('[admin-services] Deleting service', { 
+        id, 
+        userId: session.user.id, 
+        tenantId 
       });
       
-      if (!existingService) {
-        return res.status(404).json({ error: 'Service not found' });
-      }
+      const result = await adminServicesAdapter.deleteService(id, tenantId);
       
-      // Update service with partial data
-      const updatedService = await prisma.service.update({
-        where: { id },
-        data: {
-          ...updateData,
-          updatedAt: new Date(),
-        },
+      return res.status(200).json({
+        success: true,
+        message: 'Service deleted successfully',
+        isFromMock: result.isFromMock,
+        timestamp: new Date().toISOString()
       });
-      
-      return res.status(200).json(updatedService);
-    } catch (error) {
-      console.error(`Error patching service with ID ${id}:`, error);
-      
-      // Simulate successful update with mock data
-      const mockService = getMockServiceById(id);
-      
-      if (!mockService) {
-        return res.status(404).json({ error: 'Service not found' });
-      }
-      
-      const updatedMockService = {
-        ...mockService,
-        ...req.body,
-        updatedAt: new Date().toISOString(),
-      };
-      
-      return res.status(200).json(updatedMockService);
     }
+    
+  } catch (error: any) {
+    console.error('[admin-services] Error in service endpoint', { 
+      error: error.message,
+      stack: error.stack,
+      id: req.query.id
+    });
+    
+    return res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: 'Failed to process request',
+      isFromMock: false,
+      timestamp: new Date().toISOString()
+    });
   }
-  
-  // Handle DELETE request - Delete service
-  if (req.method === 'DELETE') {
-    try {
-      // Check if service exists
-      const existingService = await prisma.service.findUnique({
-        where: { id },
-      });
-      
-      if (!existingService) {
-        return res.status(404).json({ error: 'Service not found' });
-      }
-      
-      // Delete service
-      await prisma.service.delete({
-        where: { id },
-      });
-      
-      return res.status(200).json({ message: 'Service deleted successfully' });
-    } catch (error) {
-      console.error(`Error deleting service with ID ${id}:`, error);
-      
-      // Simulate successful delete
-      return res.status(200).json({ message: 'Service deleted successfully' });
-    }
-  }
-  
-  // If method is not supported
-  return res.status(405).json({ error: 'Method not allowed' });
 }

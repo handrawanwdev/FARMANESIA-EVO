@@ -510,7 +510,7 @@ const FinanceExpensesPage: NextPage = () => {
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-sm font-medium text-gray-600 mb-1">Total Pengeluaran Bulan Ini</p>
-                <h3 className="text-3xl font-bold text-gray-800">Rp{totalExpense.toLocaleString('id-ID')}</h3>
+                <h3 className="text-3xl font-bold text-gray-800" suppressHydrationWarning>Rp{totalExpense.toLocaleString('id-ID')}</h3>
                 <p className="text-xs text-amber-600 mt-2 flex items-center">
                   <FaSortUp className="h-3 w-3 mr-1" />
                   +5.2% dibanding bulan lalu
@@ -560,7 +560,7 @@ const FinanceExpensesPage: NextPage = () => {
                         },
                         ticks: {
                           callback: function(value: any) {
-                            return 'Rp' + value.toLocaleString('id-ID');
+                            return 'Rp' + Number(value).toLocaleString('id-ID');
                           }
                         }
                       },

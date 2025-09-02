@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
-import prisma from '@/lib/prismaClient';
+import { settingsAdapter } from '@/server/sequelize/adapters/settings-adapter';
 import { logger } from '@/server/monitoring';
 
 const apiLogger = logger.child({ service: 'employees-api' });
@@ -191,46 +191,13 @@ export default async function handler(
  */
 async function getEmployees(req: NextApiRequest, res: NextApiResponse, tenantId: string) {
   try {
-    // Try to get employees from database using Sequelize adapter
-    let employees = [];
-    let isFromMock = false;
+    // Use the new settings adapter
+    const employees = await settingsAdapter.getEmployees(tenantId);
     
-    try {
-      // Attempt to get data from database
-      employees = await prisma.employee.findMany({
-        where: { tenantId }
-      });
-      
-      apiLogger.info(`Retrieved ${employees.length} employees from database`);
-      
-      // If no employees found, fallback to mock data
-      if (employees.length === 0) {
-        apiLogger.warn('No employees found in database, using mock data as fallback');
-        isFromMock = true;
-        
-        // Generate mock data with ID and tenantId
-        employees = mockEmployees.map((emp, index) => ({
-          ...emp,
-          id: `mock-emp-${index + 1}`,
-          tenantId,
-          updatedAt: new Date(),
-          createdAt: new Date()
-        }));
-      }
-    } catch (error) {
-      // If database query fails, log error and use mock data
-      apiLogger.error('Error fetching employees from database:', error);
-      isFromMock = true;
-      
-      // Generate mock data with ID and tenantId
-      employees = mockEmployees.map((emp, index) => ({
-        ...emp,
-        id: `mock-emp-${index + 1}`,
-        tenantId,
-        updatedAt: new Date(),
-        createdAt: new Date()
-      }));
-    }
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = employees.length > 0 && employees[0].id.startsWith('emp-');
+    
+    apiLogger.info(`Retrieved ${employees.length} employees`, { isFromMock });
     
     return res.status(200).json({
       success: true,
@@ -241,20 +208,10 @@ async function getEmployees(req: NextApiRequest, res: NextApiResponse, tenantId:
   } catch (err) {
     apiLogger.error('Error in getEmployees handler:', err);
     
-    // Fallback ke mock data jika terjadi error
-    const mockedEmployees = mockEmployees.map((emp, index) => ({
-      ...emp,
-      id: `mock-emp-${index + 1}`,
-      tenantId,
-      updatedAt: new Date(),
-      createdAt: new Date()
-    }));
-    
-    return res.status(200).json({
-      success: true,
-      isFromMock: true,
-      error: 'Error retrieving data, using mock data',
-      data: mockedEmployees
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to retrieve employees',
+      message: err instanceof Error ? err.message : 'Unknown error'
     });
   }
 }
@@ -264,51 +221,8 @@ async function getEmployees(req: NextApiRequest, res: NextApiResponse, tenantId:
  */
 async function getEmployee(req: NextApiRequest, res: NextApiResponse, tenantId: string, id: string) {
   try {
-    let employee = null;
-    let isFromMock = false;
-    
-    // Try to get employee from database using Sequelize adapter
-    try {
-      // First check if ID starts with "mock-emp-" which indicates mock data
-      if (id.startsWith('mock-emp-')) {
-        const index = parseInt(id.replace('mock-emp-', '')) - 1;
-        if (index >= 0 && index < mockEmployees.length) {
-          employee = {
-            ...mockEmployees[index],
-            id,
-            tenantId,
-            updatedAt: new Date(),
-            createdAt: new Date()
-          };
-          isFromMock = true;
-        }
-      } else {
-        // Try to get employee from database
-        employee = await prisma.employee.findUnique({
-          where: { id, tenantId }
-        });
-        
-        apiLogger.info(`Retrieved employee with ID ${id} from database`);
-      }
-    } catch (error) {
-      // If database query fails, log error and try fallback to mock
-      apiLogger.error('Error fetching employee from database:', error);
-      
-      // Check if this could be a mock ID
-      if (id.startsWith('mock-emp-')) {
-        const index = parseInt(id.replace('mock-emp-', '')) - 1;
-        if (index >= 0 && index < mockEmployees.length) {
-          employee = {
-            ...mockEmployees[index],
-            id,
-            tenantId,
-            updatedAt: new Date(),
-            createdAt: new Date()
-          };
-          isFromMock = true;
-        }
-      }
-    }
+    // Use the new settings adapter
+    const employee = await settingsAdapter.getEmployee(tenantId, id);
     
     // If employee not found, return 404
     if (!employee) {
@@ -317,6 +231,11 @@ async function getEmployee(req: NextApiRequest, res: NextApiResponse, tenantId: 
         error: 'Employee not found'
       });
     }
+    
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = employee.id.startsWith('emp-');
+    
+    apiLogger.info(`Retrieved employee with ID ${id}`, { isFromMock });
     
     return res.status(200).json({
       success: true,
@@ -348,54 +267,25 @@ async function createEmployee(req: NextApiRequest, res: NextApiResponse, tenantI
       });
     }
     
-    let newEmployee = null;
-    let isFromMock = false;
+    // Use the new settings adapter
+    const newEmployee = await settingsAdapter.createEmployee(tenantId, data);
     
-    try {
-      // Try to create employee in database using Sequelize adapter
-      newEmployee = await prisma.employee.create({
-        data: {
-          ...data,
-          tenantId
-        }
-      });
-      
-      apiLogger.info(`Created new employee with name: ${data.name}`);
-    } catch (error) {
-      // If database operation fails, create mock employee
-      apiLogger.error('Error creating employee in database:', error);
-      isFromMock = true;
-      
-      // Create mock employee data
-      const newId = `mock-emp-${mockEmployees.length + 1}`;
-      newEmployee = {
-        id: newId,
-        tenantId,
-        ...data,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-    }
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = newEmployee.id.startsWith('emp-');
+    
+    apiLogger.info(`Created new employee with name: ${data.name}`, { isFromMock });
     
     // Ensure password is not returned in response
-    if (newEmployee) {
-      const { password, ...employeeResponse } = newEmployee as any;
-      
-      return res.status(201).json({
-        success: true,
-        isFromMock,
-        data: employeeResponse,
-        message: isFromMock ? 
-          'Employee created successfully (mock data)' : 
-          'Employee created successfully'
-      });
-    } else {
-      // Handle unexpected case where employee creation failed
-      return res.status(500).json({
-        success: false,
-        error: 'Failed to create employee'
-      });
-    }
+    const { password, ...employeeResponse } = newEmployee as any;
+    
+    return res.status(201).json({
+      success: true,
+      isFromMock,
+      data: employeeResponse,
+      message: isFromMock ? 
+        'Employee created successfully (mock data)' : 
+        'Employee created successfully'
+    });
   } catch (err: any) {
     apiLogger.error('Error in createEmployee handler:', err);
     return res.status(500).json({
@@ -420,56 +310,8 @@ async function updateEmployee(req: NextApiRequest, res: NextApiResponse, tenantI
       });
     }
     
-    let updatedEmployee = null;
-    let isFromMock = false;
-    
-    try {
-      // First check if this is a mock ID
-      if (id.startsWith('mock-emp-')) {
-        const index = parseInt(id.replace('mock-emp-', '')) - 1;
-        if (index >= 0 && index < mockEmployees.length) {
-          // Update mock employee
-          updatedEmployee = {
-            ...mockEmployees[index],
-            ...data,
-            id,
-            tenantId,
-            updatedAt: new Date()
-          };
-          isFromMock = true;
-        }
-      } else {
-        // Try to update real employee in database
-        await prisma.employee.update({
-          where: { id, tenantId },
-          data
-        });
-        
-        // Fetch updated employee to return in response
-        updatedEmployee = await prisma.employee.findUnique({
-          where: { id, tenantId }
-        });
-        
-        apiLogger.info(`Updated employee with ID: ${id}`);
-      }
-    } catch (error) {
-      // If database operation fails but it's a mock ID, still try to provide mock response
-      apiLogger.error('Error updating employee in database:', error);
-      
-      if (id.startsWith('mock-emp-')) {
-        const index = parseInt(id.replace('mock-emp-', '')) - 1;
-        if (index >= 0 && index < mockEmployees.length) {
-          updatedEmployee = {
-            ...mockEmployees[index],
-            ...data,
-            id,
-            tenantId,
-            updatedAt: new Date()
-          };
-          isFromMock = true;
-        }
-      }
-    }
+    // Use the new settings adapter
+    const updatedEmployee = await settingsAdapter.updateEmployee(tenantId, id, data);
     
     // If employee not found, return 404
     if (!updatedEmployee) {
@@ -478,6 +320,11 @@ async function updateEmployee(req: NextApiRequest, res: NextApiResponse, tenantI
         error: 'Employee not found'
       });
     }
+    
+    // Check if data is from mock (based on ID pattern)
+    const isFromMock = updatedEmployee.id.startsWith('emp-');
+    
+    apiLogger.info(`Updated employee with ID: ${id}`, { isFromMock });
     
     // Ensure password is not returned in response
     const { password, ...employeeResponse } = updatedEmployee as any;
@@ -505,55 +352,21 @@ async function updateEmployee(req: NextApiRequest, res: NextApiResponse, tenantI
  */
 async function deleteEmployee(req: NextApiRequest, res: NextApiResponse, tenantId: string, id: string) {
   try {
-    let deletedEmployee = null;
-    let isFromMock = false;
-    
-    try {
-      // First check if this is a mock ID
-      if (id.startsWith('mock-emp-')) {
-        const index = parseInt(id.replace('mock-emp-', '')) - 1;
-        if (index >= 0 && index < mockEmployees.length) {
-          // Simulated delete of mock employee
-          // In a real app, we might track which mock employees have been "deleted"
-          deletedEmployee = { id };
-          isFromMock = true;
-        }
-      } else {
-        // Try to delete real employee from database
-        // First get the employee to return its info after deletion
-        deletedEmployee = await prisma.employee.findUnique({
-          where: { id, tenantId }
-        });
-        
-        if (deletedEmployee) {
-          // Delete the employee
-          await prisma.employee.delete({
-            where: { id, tenantId }
-          });
-          
-          apiLogger.info(`Deleted employee with ID: ${id}`);
-        }
-      }
-    } catch (error) {
-      // If database operation fails but it's a mock ID, still try to provide mock response
-      apiLogger.error('Error deleting employee from database:', error);
-      
-      if (id.startsWith('mock-emp-')) {
-        const index = parseInt(id.replace('mock-emp-', '')) - 1;
-        if (index >= 0 && index < mockEmployees.length) {
-          deletedEmployee = { id };
-          isFromMock = true;
-        }
-      }
-    }
+    // Use the new settings adapter
+    const deleted = await settingsAdapter.deleteEmployee(tenantId, id);
     
     // If employee not found, return 404
-    if (!deletedEmployee) {
+    if (!deleted) {
       return res.status(404).json({
         success: false,
         error: 'Employee not found'
       });
     }
+    
+    // Check if this was a mock operation (based on ID pattern)
+    const isFromMock = id.startsWith('emp-');
+    
+    apiLogger.info(`Deleted employee with ID: ${id}`, { isFromMock });
     
     return res.status(200).json({
       success: true,

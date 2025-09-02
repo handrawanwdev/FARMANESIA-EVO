@@ -1,8 +1,39 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/router';
+import { useRolePermissions } from '@/hooks/useRolePermissions';
+import { useAuth } from '@/contexts/AuthContext';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { FaLock, FaExclamationTriangle } from 'react-icons/fa';
 
 const MainHeader = () => {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { hasPermission } = useRolePermissions();
+  const [showAccessDenied, setShowAccessDenied] = useState(false);
+  
+  // Check if user has approvals permission
+  const canAccessApprovals = hasPermission('approvals', 'view') || hasPermission('approvals', 'approve') || hasPermission('approvals', 'manage');
+  
+  // Handle approvals click with permission check
+  const handleApprovalsClick = (e) => {
+    e.preventDefault();
+    
+    if (!canAccessApprovals) {
+      setShowAccessDenied(true);
+      return;
+    }
+    
+    router.push('/approvals');
+  };
+  
+  // Handle access denied dialog close
+  const handleAccessDeniedClose = () => {
+    setShowAccessDenied(false);
+  };
+
   return (
     <div className="w-full h-16 border-b border-gray-100 px-4 transition-all duration-200 bg-white fixed top-0 left-0 right-0 z-50">
       <div className="max-w-[1280px] relative z-10 h-full mx-auto flex items-center justify-between">
@@ -61,15 +92,16 @@ const MainHeader = () => {
           </Link>
           
           {/* Approvals */}
-          <Link href="/approvals">
-            <button className="relative p-2 rounded-md hover:bg-orange-50 text-gray-600 hover:text-orange-600 group">
-              <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="h-5 w-5" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
-                <path d="M32 512h448v-64H32v64zm384-256h-66.56c-16.26 0-29.44-13.18-29.44-29.44v-9.46c0-27.37 8.88-53.41 21.46-77.72 9.11-17.61 12.9-38.39 9.05-60.42-6.77-38.78-38.47-70.7-77.26-77.45C212.62-9.04 160 37.33 160 96c0 14.16 3.12 27.54 8.69 39.58C182.02 164.43 192 194.7 192 226.49v.07c0 16.26-13.18 29.44-29.44 29.44H96c-53.02 0-96 42.98-96 96v32c0 17.67 14.33 32 32 32h448c17.67 0 32-14.33 32-32v-32c0-53.02-42.98-96-96-96z"></path>
-              </svg>
-              <div className="rounded-md border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent text-primary-foreground shadow hover:bg-primary/80 absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0 bg-orange-500">5</div>
-              <span className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-gray-800 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">Persetujuan</span>
-            </button>
-          </Link>
+          <button 
+            onClick={handleApprovalsClick}
+            className="relative p-2 rounded-md hover:bg-orange-50 text-gray-600 hover:text-orange-600 group"
+          >
+            <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="h-5 w-5" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
+              <path d="M32 512h448v-64H32v64zm384-256h-66.56c-16.26 0-29.44-13.18-29.44-29.44v-9.46c0-27.37 8.88-53.41 21.46-77.72 9.11-17.61 12.9-38.39 9.05-60.42-6.77-38.78-38.47-70.7-77.26-77.45C212.62-9.04 160 37.33 160 96c0 14.16 3.12 27.54 8.69 39.58C182.02 164.43 192 194.7 192 226.49v.07c0 16.26-13.18 29.44-29.44 29.44H96c-53.02 0-96 42.98-96 96v32c0 17.67 14.33 32 32 32h448c17.67 0 32-14.33 32-32v-32c0-53.02-42.98-96-96-96z"></path>
+            </svg>
+            <div className="rounded-md border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent text-primary-foreground shadow hover:bg-primary/80 absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0 bg-orange-500">5</div>
+            <span className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-gray-800 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">Persetujuan</span>
+          </button>
           
           {/* Notifications */}
           <button className="relative p-2 rounded-md hover:bg-orange-50 text-gray-600 hover:text-orange-600">
@@ -113,6 +145,42 @@ const MainHeader = () => {
           </button>
         </div>
       </div>
+
+      {/* Access Denied Dialog */}
+      <Dialog open={showAccessDenied} onOpenChange={setShowAccessDenied}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <FaLock className="text-xl" />
+              Akses Ditolak
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="text-center mb-4">
+              <FaExclamationTriangle className="text-6xl text-red-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                Anda tidak memiliki hak akses
+              </h3>
+              <p className="text-gray-600">
+                Silakan hubungi administrator untuk mendapatkan hak akses yang diperlukan untuk melihat halaman persetujuan.
+              </p>
+            </div>
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+              <p className="text-sm text-yellow-800">
+                <strong>Role Anda:</strong> {user?.role || 'Tidak diketahui'}
+              </p>
+              <p className="text-sm text-yellow-800 mt-1">
+                <strong>Diperlukan:</strong> Hak akses Approvals (view/approve/manage)
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={handleAccessDeniedClose}>
+              Tutup
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

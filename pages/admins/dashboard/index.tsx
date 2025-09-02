@@ -16,7 +16,7 @@ import {
 import dynamic from 'next/dynamic';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import EmptyState from '@/components/common/EmptyState';
+// import EmptyState from '@/components/common/EmptyState';
 
 // Import recharts components directly to avoid dynamic import issues
 import { 
@@ -115,76 +115,77 @@ const SuperAdminDashboard: NextPage = (): JSX.Element => {
     branches: null
   });
   
-  // Initial data fetch
-  useEffect(() => {
-    const loadData = async () => {
-      if (!user) return;
+  // Define loadData function outside useEffect so it can be accessed by button
+  const loadData = useCallback(async () => {
+    if (!user) return;
+    
+    try {
+      // Reset loading states
+      setIsLoading(prev => ({ ...prev, financial: true, tenants: true, branches: true }));
       
+      // Fetch data in parallel
+      const [financialRes, tenantsRes, branchesRes] = await Promise.all([
+        axios.get('/api/finance/summary'),
+        axios.get('/api/tenants'),
+        axios.get('/api/branches')
+      ]);
+      
+      setFinancialData(financialRes.data);
+      setTenants(tenantsRes.data || []);
+      setBranches(branchesRes.data || []);
+      
+      // Clear any previous errors
+      setError({
+        financial: null,
+        tenants: null,
+        branches: null
+      });
+      
+      // Cache the data
+      localStorage.setItem('farmanesia_financial_summary', JSON.stringify(financialRes.data));
+      localStorage.setItem('farmanesia_tenants', JSON.stringify(tenantsRes.data || []));
+      localStorage.setItem('farmanesia_branches', JSON.stringify(branchesRes.data || []));
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat data';
+      
+      // Try to use cached data if available
       try {
-        // Reset loading states
-        setIsLoading(prev => ({ ...prev, financial: true, tenants: true, branches: true }));
+        const cachedFinancial = localStorage.getItem('farmanesia_financial_summary');
+        const cachedTenants = localStorage.getItem('farmanesia_tenants');
+        const cachedBranches = localStorage.getItem('farmanesia_branches');
         
-        // Fetch data in parallel
-        const [financialRes, tenantsRes, branchesRes] = await Promise.all([
-          axios.get('/api/finance/summary'),
-          axios.get('/api/tenants'),
-          axios.get('/api/branches')
-        ]);
+        if (cachedFinancial) setFinancialData(JSON.parse(cachedFinancial));
+        if (cachedTenants) setTenants(JSON.parse(cachedTenants));
+        if (cachedBranches) setBranches(JSON.parse(cachedBranches));
         
-        setFinancialData(financialRes.data);
-        setTenants(tenantsRes.data || []);
-        setBranches(branchesRes.data || []);
-        
-        // Clear any previous errors
+        // Set error states
         setError({
-          financial: null,
-          tenants: null,
-          branches: null
+          financial: errorMessage,
+          tenants: errorMessage,
+          branches: errorMessage
         });
         
-        // Cache the data
-        localStorage.setItem('farmanesia_financial_summary', JSON.stringify(financialRes.data));
-        localStorage.setItem('farmanesia_tenants', JSON.stringify(tenantsRes.data || []));
-        localStorage.setItem('farmanesia_branches', JSON.stringify(branchesRes.data || []));
-      } catch (error) {
-        console.error('Error fetching data:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat data';
-        
-        // Try to use cached data if available
-        try {
-          const cachedFinancial = localStorage.getItem('farmanesia_financial_summary');
-          const cachedTenants = localStorage.getItem('farmanesia_tenants');
-          const cachedBranches = localStorage.getItem('farmanesia_branches');
-          
-          if (cachedFinancial) setFinancialData(JSON.parse(cachedFinancial));
-          if (cachedTenants) setTenants(JSON.parse(cachedTenants));
-          if (cachedBranches) setBranches(JSON.parse(cachedBranches));
-          
-          // Set error states
-          setError({
-            financial: errorMessage,
-            tenants: errorMessage,
-            branches: errorMessage
-          });
-          
-          toast.error('Gagal memuat beberapa data. Menampilkan data terakhir yang tersedia.');
-        } catch (cacheError) {
-          console.error('Error reading from cache:', cacheError);
-          setError({
-            financial: 'Gagal memuat data',
-            tenants: 'Gagal memuat data',
-            branches: 'Gagal memuat data'
-          });
-        }
-      } finally {
-        setIsLoading({
-          financial: false,
-          tenants: false,
-          branches: false
+        toast.error('Gagal memuat beberapa data. Menampilkan data terakhir yang tersedia.');
+      } catch (cacheError) {
+        console.error('Error reading from cache:', cacheError);
+        setError({
+          financial: 'Gagal memuat data',
+          tenants: 'Gagal memuat data',
+          branches: 'Gagal memuat data'
         });
       }
-    };
-    
+    } finally {
+      setIsLoading({
+        financial: false,
+        tenants: false,
+        branches: false
+      });
+    }
+  }, [user]);
+
+  // Initial data fetch
+  useEffect(() => {
     // Redirect if not a super admin
     if (!loading && user && user.role !== 'ADMIN') {
       const redirectPath = getRedirectPathByRole(user.role);
@@ -200,67 +201,7 @@ const SuperAdminDashboard: NextPage = (): JSX.Element => {
       
       return () => clearInterval(interval);
     }
-  }, [user, loading, router]);
-          
-          setFinancialData(financialRes.data);
-          setTenants(tenantsRes.data || []);
-          setBranches(branchesRes.data || []);
-          
-          // Clear any previous errors
-          setError({
-            financial: null,
-            tenants: null,
-            branches: null
-          });
-          
-          // Cache the data
-          localStorage.setItem('farmanesia_financial_summary', JSON.stringify(financialRes.data));
-          localStorage.setItem('farmanesia_tenants', JSON.stringify(tenantsRes.data || []));
-          localStorage.setItem('farmanesia_branches', JSON.stringify(branchesRes.data || []));
-        } catch (error) {
-          console.error('Error fetching data:', error);
-          const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat data';
-          
-          // Try to use cached data if available
-          try {
-            const cachedFinancial = localStorage.getItem('farmanesia_financial_summary');
-            const cachedTenants = localStorage.getItem('farmanesia_tenants');
-            const cachedBranches = localStorage.getItem('farmanesia_branches');
-            
-            if (cachedFinancial) setFinancialData(JSON.parse(cachedFinancial));
-            if (cachedTenants) setTenants(JSON.parse(cachedTenants));
-            if (cachedBranches) setBranches(JSON.parse(cachedBranches));
-            
-            // Set error states
-            setError(prev => ({
-              ...prev,
-              financial: errorMessage,
-              tenants: errorMessage,
-              branches: errorMessage
-            }));
-            
-            toast.error('Gagal memuat beberapa data. Menampilkan data terakhir yang tersedia.');
-          } catch (cacheError) {
-            console.error('Error reading from cache:', cacheError);
-            setError(prev => ({
-              ...prev,
-              financial: 'Gagal memuat data',
-              tenants: 'Gagal memuat data',
-              branches: 'Gagal memuat data'
-            }));
-          }
-        }
-      } finally {
-        setIsLoading({
-          financial: false,
-          tenants: false,
-          branches: false
-        });
-      }
-    }, []);
-    
-    fetchData();
-  }, [user, loading, router, fetchData]);
+  }, [user, loading, router, loadData]);
   
   // Removed redirect to partner-admin/dashboard to prevent redirect loops
   
@@ -288,7 +229,8 @@ const SuperAdminDashboard: NextPage = (): JSX.Element => {
         <button
           onClick={() => {
             setIsLoading({ financial: true, tenants: true, branches: true });
-            fetchData();
+            // Call loadData instead of fetchData
+            loadData();
           }}
           disabled={isLoading.financial || isLoading.tenants || isLoading.branches}
           className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -356,7 +298,7 @@ const SuperAdminDashboard: NextPage = (): JSX.Element => {
             <h3 className="text-lg font-semibold text-gray-800 mb-4">Distribusi Pendapatan</h3>
             {financialData ? (
               <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
+                <RechartsPieChart>
                   <Pie
                     data={[
                       { name: 'Obat Resep', value: financialData.revenueByCategory?.prescription || 0 },
@@ -382,7 +324,7 @@ const SuperAdminDashboard: NextPage = (): JSX.Element => {
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                </PieChart>
+                </RechartsPieChart>
               </ResponsiveContainer>
             ) : (
               <div className="flex justify-center items-center h-48 text-gray-500">

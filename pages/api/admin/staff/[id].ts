@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getSession } from 'next-auth/react';
-import prisma from '@/lib/prisma';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/pages/api/auth/[...nextauth]';
+import { adminStaffAdapter } from '@/server/sequelize/adapters/admin-staff-adapter';
+import type { ExtendedSession } from '@/types/next-auth';
 
 // Mock data untuk detail staff
 const mockStaffDetails = {
@@ -46,7 +48,7 @@ export default async function handler(
   }
 
   // Cek autentikasi
-  const session = await getSession({ req });
+  const session = await getServerSession(req, res, authOptions) as ExtendedSession;
   if (!session) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -56,6 +58,8 @@ export default async function handler(
     return res.status(403).json({ error: 'Forbidden' });
   }
 
+  const tenantId = session.user?.tenantId;
+
   const { id } = req.query;
 
   if (!id || typeof id !== 'string') {
@@ -64,126 +68,68 @@ export default async function handler(
 
   // Handle GET request (detail staff)
   if (req.method === 'GET') {
-    try {
-      // Dapatkan data staff dari database berdasarkan ID
-      const staff = await prisma.user.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          position: true,
-          department: true,
-          workLocation: true,
-          status: true,
-          joinDate: true,
-          phoneNumber: true,
-          address: true,
-          specialization: true,
-          licenseNumber: true,
-          biography: true
-        }
+    const staff = await adminStaffAdapter.getStaffById(id, tenantId);
+    
+    if (!staff) {
+      return res.status(404).json({ 
+        success: false,
+        error: 'Staff not found' 
       });
-
-      if (!staff) {
-        return res.status(404).json({ error: 'Staff not found' });
-      }
-
-      return res.status(200).json(staff);
-    } catch (error) {
-      console.error(`Error fetching staff with ID ${id}:`, error);
-      
-      // Fallback ke mock data jika terjadi error
-      console.log('Using mock staff data instead');
-      
-      // Cek apakah ID ada di mock data
-      if (mockStaffDetails[id as keyof typeof mockStaffDetails]) {
-        return res.status(200).json(mockStaffDetails[id as keyof typeof mockStaffDetails]);
-      } else {
-        return res.status(404).json({ error: 'Staff not found' });
-      }
     }
+
+    return res.status(200).json({
+      success: true,
+      data: staff,
+      isFromMock: staff.isFromMock
+    });
   }
   
   // Handle PUT request (update staff)
   if (req.method === 'PUT') {
+    const staffData = req.body;
+    
+    // Validasi data yang diperlukan
+    if (!staffData.name || !staffData.email || !staffData.role || !staffData.department || !staffData.position || !staffData.workLocation) {
+      return res.status(400).json({ 
+        success: false,
+        error: 'Missing required fields' 
+      });
+    }
+    
     try {
-      const staffData = req.body;
+      const result = await adminStaffAdapter.updateStaff({ id, ...staffData }, tenantId);
       
-      // Validasi data yang diperlukan
-      if (!staffData.name || !staffData.email || !staffData.role || !staffData.department || !staffData.position || !staffData.workLocation) {
-        return res.status(400).json({ error: 'Missing required fields' });
-      }
-      
-      // Cek apakah staff ada
-      const existingStaff = await prisma.user.findUnique({
-        where: { id }
-      });
-      
-      if (!existingStaff) {
-        return res.status(404).json({ error: 'Staff not found' });
-      }
-      
-      // Cek apakah email sudah terdaftar oleh staff lain
-      if (staffData.email !== existingStaff.email) {
-        const emailExists = await prisma.user.findFirst({
-          where: {
-            email: staffData.email,
-            id: { not: id }
-          }
+      if (!result) {
+        return res.status(404).json({ 
+          success: false,
+          error: 'Staff not found' 
         });
-        
-        if (emailExists) {
-          return res.status(400).json({ error: 'Email already registered by another staff' });
-        }
       }
       
-      // Update data staff
-      const updatedStaff = await prisma.user.update({
-        where: { id },
-        data: {
-          name: staffData.name,
-          email: staffData.email,
-          role: staffData.role,
-          position: staffData.position,
-          department: staffData.department,
-          workLocation: staffData.workLocation,
-          status: staffData.status,
-          joinDate: new Date(staffData.joinDate),
-          phoneNumber: staffData.phoneNumber,
-          address: staffData.address,
-          specialization: staffData.specialization,
-          licenseNumber: staffData.licenseNumber,
-          biography: staffData.biography
-        },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          position: true,
-          department: true,
-          workLocation: true,
-          status: true,
-          joinDate: true,
-          phoneNumber: true,
-          address: true,
-          specialization: true,
-          licenseNumber: true,
-          biography: true
-        }
-      });
-      
-      return res.status(200).json(updatedStaff);
-    } catch (error) {
-      console.error(`Error updating staff with ID ${id}:`, error);
-      
-      // Fallback mode untuk testing
       return res.status(200).json({
-        id,
-        ...req.body,
-        message: 'Staff updated successfully (mock response)'
+        success: true,
+        data: result,
+        message: 'Staff updated successfully',
+        isFromMock: result.isFromMock
+      });
+    } catch (error) {
+      if (error.message === 'Staff not found') {
+        return res.status(404).json({ 
+          success: false,
+          error: 'Staff not found' 
+        });
+      }
+      
+      if (error.message === 'Email already registered by another staff') {
+        return res.status(400).json({ 
+          success: false,
+          error: 'Email already registered by another staff' 
+        });
+      }
+      
+      return res.status(500).json({ 
+        success: false,
+        error: 'Internal server error' 
       });
     }
   }
@@ -191,28 +137,31 @@ export default async function handler(
   // Handle DELETE request (hapus staff)
   if (req.method === 'DELETE') {
     try {
-      // Cek apakah staff ada
-      const existingStaff = await prisma.user.findUnique({
-        where: { id }
-      });
+      const result = await adminStaffAdapter.deleteStaff(id, tenantId);
       
-      if (!existingStaff) {
-        return res.status(404).json({ error: 'Staff not found' });
+      if (!result.success) {
+        return res.status(404).json({ 
+          success: false,
+          error: 'Staff not found' 
+        });
       }
       
-      // Hapus staff dari database
-      await prisma.user.delete({
-        where: { id }
-      });
-      
-      return res.status(200).json({ message: 'Staff deleted successfully' });
-    } catch (error) {
-      console.error(`Error deleting staff with ID ${id}:`, error);
-      
-      // Fallback mode untuk testing
       return res.status(200).json({
-        id,
-        message: 'Staff deleted successfully (mock response)'
+        success: true,
+        message: 'Staff deleted successfully',
+        isFromMock: result.isFromMock
+      });
+    } catch (error) {
+      if (error.message === 'Staff not found') {
+        return res.status(404).json({ 
+          success: false,
+          error: 'Staff not found' 
+        });
+      }
+      
+      return res.status(500).json({ 
+        success: false,
+        error: 'Internal server error' 
       });
     }
   }
