@@ -52,7 +52,7 @@ export const PurchasingReportCharts: React.FC<ReportChartProps> = ({
         <CardContent className="pt-6">
           <div className="h-64 relative">
             <div className="absolute inset-0 flex items-end justify-between px-2">
-              {monthlyPurchases.map((value, index) => (
+              {/* {monthlyPurchases.map((value, index) => (
                 <div key={index} className="flex flex-col items-center">
                   <div
                     className="w-6 bg-gradient-to-t from-red-600 to-orange-500 rounded-t-sm"
@@ -60,7 +60,7 @@ export const PurchasingReportCharts: React.FC<ReportChartProps> = ({
                   ></div>
                   <span className="text-xs mt-1 text-gray-600">{months[index]}</span>
                 </div>
-              ))}
+              ))} */}
             </div>
           </div>
         </CardContent>
@@ -73,7 +73,7 @@ export const PurchasingReportCharts: React.FC<ReportChartProps> = ({
         </CardHeader>
         <CardContent className="pt-6">
           <div className="space-y-4">
-            {supplierDistribution.map((supplier, index) => (
+            {/* {supplierDistribution.map((supplier, index) => (
               <div key={index} className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span>{supplier.name}</span>
@@ -86,7 +86,7 @@ export const PurchasingReportCharts: React.FC<ReportChartProps> = ({
                   ></div>
                 </div>
               </div>
-            ))}
+            ))} */}
           </div>
         </CardContent>
       </Card>

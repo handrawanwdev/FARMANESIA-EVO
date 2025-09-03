@@ -542,7 +542,7 @@ export function NewPurchaseOrderFixed() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Tanggal Pengiriman</label>
-                  <Input placeholder="Pilih tanggal" />
+                  <Input type="date" className="form-control" placeholder="Pilih tanggal" />
                 </div>
                 
                 <div className="pt-4">

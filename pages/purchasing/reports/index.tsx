@@ -118,7 +118,7 @@ const PurchasingReportsPage = () => {
         }
       } catch (error) {
         console.error(`Error fetching ${reportType} reports:`, error);
-        setError(`Gagal memuat data ${reportType}. Silakan coba lagi nanti.`);
+        // setError(`Gagal memuat data ${(reportType as any)}. Silakan coba lagi nanti.`);
       } finally {
         setIsLoading(false);
       }
@@ -275,7 +275,7 @@ const PurchasingReportsPage = () => {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {purchaseReports.filter(purchase => 
+                          {/* {purchaseReports.filter(purchase => 
                             purchase.supplier.toLowerCase().includes(filter.toLowerCase()) ||
                             purchase.id.toLowerCase().includes(filter.toLowerCase())
                           ).map((purchase) => (
@@ -300,7 +300,7 @@ const PurchasingReportsPage = () => {
                                 </Button>
                               </TableCell>
                             </TableRow>
-                          ))}
+                          ))} */}
                         </TableBody>
                       </Table>
                     </div>
@@ -320,7 +320,7 @@ const PurchasingReportsPage = () => {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {supplierReports.filter(supplier =>
+                          {/* {supplierReports.filter(supplier =>
                             supplier.name.toLowerCase().includes(filter.toLowerCase())
                           ).map((supplier) => (
                             <TableRow key={supplier.id} className="hover:bg-red-50">
@@ -349,7 +349,7 @@ const PurchasingReportsPage = () => {
                                 </Button>
                               </TableCell>
                             </TableRow>
-                          ))}
+                          ))} */}
                         </TableBody>
                       </Table>
                     </div>
@@ -369,7 +369,7 @@ const PurchasingReportsPage = () => {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {productReports.filter(product =>
+                          {/* {productReports.filter(product =>
                             product.name.toLowerCase().includes(filter.toLowerCase()) ||
                             product.supplier.toLowerCase().includes(filter.toLowerCase())
                           ).map((product) => (
@@ -385,7 +385,7 @@ const PurchasingReportsPage = () => {
                                 </Button>
                               </TableCell>
                             </TableRow>
-                          ))}
+                          ))} */}
                         </TableBody>
                       </Table>
                     </div>
