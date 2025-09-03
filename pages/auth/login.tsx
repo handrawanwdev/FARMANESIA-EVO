@@ -20,7 +20,7 @@ export default function Login() {
   const { data: session, status } = useSession();
 
   // Update form values when login type changes
-  useEffect(() => {
+  React.useEffect(() => {
     if (loginType === 'staff') {
       setEmail('admin@farmanesia.com');
       setPassword('admin123');

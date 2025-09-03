@@ -13,7 +13,15 @@ export class RoleController {
   async create(req: Request, res: Response) {
     try {
       const role = await this.roleService.createRole(req.body);
-      return ResponseHandler.ok(role, res);
+
+      return ResponseHandler.ok(role, res, "Role berhasil dibuat", {
+        description: "Role berhasil dibuat",
+        schema: {
+          code: 200,
+          message: "Role berhasil dibuat",
+          result: { id: 1, name: "Admin" },
+        },
+      });
     } catch (err) {
       return ResponseHandler.error(err, res);
     }
