@@ -5,11 +5,13 @@ import productRouter from '../resources/product/product.routes';
 import drugRegulationRouter from '../resources/drugRegulation/drugRegulation.routes';
 import productPricesRouter from '../resources/productPrices/productPrices.routes';
 import productPackingRouter from '../resources/productPackaging/productPackaging.routes';
+import productCategory from '../resources/productCategory/productCategory.routes';
 
 const router = Router();
 
 router.use('/products', productRouter);
 router.use('/drug-regulations', drugRegulationRouter);
+router.use('/product-categories', productCategory);
 router.use('/product-prices', productPricesRouter);
 router.use('/product-packaging', productPackingRouter);
 // Add more routes here as needed
