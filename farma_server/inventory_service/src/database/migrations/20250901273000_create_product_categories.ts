@@ -10,6 +10,7 @@ export async function up(knex: Knex): Promise<void> {
 
     table.string("name", 255).notNullable(); // nama kategori
     table.string("description", 500).nullable(); // deskripsi kategori
+    table.text("color").nullable(); // warna kategori
 
     table.uuid("parent_id").nullable()
       .references("id").inTable("product_categories").onDelete("SET NULL"); // self-referencing parent
