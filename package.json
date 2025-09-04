@@ -96,6 +96,7 @@
     "lucide-react": "^0.284.0",
     "next": "^15.2.3",
     "next-auth": "^4.24.11",
+    "node-cache": "^5.1.2",
     "node-fetch": "^3.3.2",
     "pg": "^8.15.6",
     "pg-hstore": "^2.3.4",

@@ -1,11 +1,10 @@
 import { Router } from 'express';
 
-// import roleRouter from '../resources/role/role.routes';
+import suppliersRouter from '../resources/suppliers/suppliers.routes';
 
 const router = Router();
 
-// router.use('/role', roleRouter);
-
+router.use('/suppliers', suppliersRouter);
 // Add more routes here as needed
 
 export default router;
