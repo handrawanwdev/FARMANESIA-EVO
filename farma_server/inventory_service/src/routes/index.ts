@@ -2,10 +2,16 @@ import { Router } from 'express';
 
 // import suppliersRouter from '../resources/suppliers/suppliers.routes';
 import productRouter from '../resources/product/product.routes';
+import drugRegulationRouter from '../resources/drugRegulation/drugRegulation.routes';
+import productPricesRouter from '../resources/productPrices/productPrices.routes';
+import productPackingRouter from '../resources/productPackaging/productPackaging.routes';
 
 const router = Router();
 
 router.use('/products', productRouter);
+router.use('/drug-regulations', drugRegulationRouter);
+router.use('/product-prices', productPricesRouter);
+router.use('/product-packaging', productPackingRouter);
 // Add more routes here as needed
 
 export default router;

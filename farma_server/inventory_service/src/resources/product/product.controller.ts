@@ -1,38 +1,62 @@
 // product.controller.ts
 import { Request, Response } from "express";
 import { ProductService } from "./product.service";
+import { responseHandler as ResponseHandler } from "../../utils/responseHandler";
 
 export class ProductController {
-  private service: ProductService;
-
-  constructor() {
-    this.service = new ProductService();
-  }
+  private service = new ProductService();
 
   async create(req: Request, res: Response) {
-    const product = await this.service.createProduct(req.body);
-    res.json(product);
+    try {
+      const product = await this.service.create(req.body);
+      return ResponseHandler.ok(product, res, "Product berhasil dibuat", {
+        description: "Product berhasil dibuat",
+        schema: {
+          code: 200,
+          message: "Product berhasil dibuat",
+          result: product,
+        },
+      });
+    } catch (err) {
+      return ResponseHandler.error(err, res);
+    }
   }
 
   async findAll(req: Request, res: Response) {
-    const products = await this.service.getProducts();
-    res.json(products);
+    try {
+      const tenantId = req.query.tenantId as string;
+      const products = await this.service.findAll(tenantId);
+      return ResponseHandler.ok(products, res, "Daftar product berhasil diambil");
+    } catch (err) {
+      return ResponseHandler.error(err, res);
+    }
   }
 
   async findById(req: Request, res: Response) {
-    const product = await this.service.getProductById(req.params.id);
-    if (!product) return res.status(404).json({ message: "Product not found" });
-    res.json(product);
+    try {
+      const product = await this.service.findById(req.params.id);
+      if (!product) return ResponseHandler.notFound(null, res, "Product tidak ditemukan");
+      return ResponseHandler.ok(product, res);
+    } catch (err) {
+      return ResponseHandler.error(err, res);
+    }
   }
 
   async update(req: Request, res: Response) {
-    const product = await this.service.updateProduct(req.params.id, req.body);
-    if (!product) return res.status(404).json({ message: "Product not found" });
-    res.json(product);
+    try {
+      const product = await this.service.update(req.params.id, req.body);
+      return ResponseHandler.ok(product, res, "Product berhasil diupdate");
+    } catch (err) {
+      return ResponseHandler.error(err, res);
+    }
   }
 
-  async delete(req: Request, res: Response) {
-    await this.service.deleteProduct(req.params.id);
-    res.json({ message: "Product deleted (soft)" });
+  async softDelete(req: Request, res: Response) {
+    try {
+      await this.service.softDelete(req.params.id);
+      return ResponseHandler.ok({}, res, "Product berhasil dihapus");
+    } catch (err) {
+      return ResponseHandler.error(err, res);
+    }
   }
 }

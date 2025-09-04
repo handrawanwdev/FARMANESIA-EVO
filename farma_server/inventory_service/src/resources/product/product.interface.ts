@@ -1,25 +1,46 @@
 // product.interface.ts
+
+export interface PackagingLevel {
+  name?: string;
+  quantity?: number;
+}
+
+export interface DrugRegulation {
+  id: string;
+  product_id: string;
+  drug_class: string;
+  requirements?: string;
+  storage_requirements?: string;
+  requires_prescription: boolean;
+  is_active: boolean;
+  created_at?: Date;
+  updated_at?: Date;
+}
+
 export interface Product {
   id: string;
+  tenant_id: string;
   name: string;
-  sku?: string;
+  sku: string;
+  barcode?: string;
+  brand?: string;
+  product_type?: string;
   description?: string;
-  category: string;
-  categoryColor?: string;
-  price: number;
-  stock: number;
-  unit?: string;
-  location?: string;
-  expiry?: Date;
-  supplier?: string;
-  supplierId?: string;
-  reorderPoint: number;
-  image?: string;
-  isTooling: boolean;
-  composition?: string;
-  tenantId?: string;
-  isActive: boolean;
-  deletedAt?: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
+  image_url?: string;
+  category_id?: string;
+  manufacturer_id?: string;
+  supplier_id?: string;
+  min_stock?: number;
+  max_stock?: number;
+  unit: string;
+  requires_batch?: boolean;
+  requires_expiry?: boolean;
+  is_active?: boolean;
+  packaging_primary?: PackagingLevel;
+  packaging_secondary?: PackagingLevel;
+  packaging_tertiary?: PackagingLevel;
+  drug_regulations?: DrugRegulation;
+  created_at?: Date;
+  updated_at?: Date;
+  deleted_at?: Date;
 }

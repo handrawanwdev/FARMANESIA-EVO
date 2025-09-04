@@ -7,10 +7,10 @@ import { createProductSchema, updateProductSchema } from "./product.schema";
 const router = Router();
 const controller = new ProductController();
 
-router.post("/", validateRequest.body(createProductSchema), controller.create.bind(controller));
-router.get("/", controller.findAll.bind(controller));
-router.get("/:id", controller.findById.bind(controller));
-router.put("/:id", validateRequest.body(updateProductSchema), controller.update.bind(controller));
-router.delete("/:id", controller.delete.bind(controller));
+router.post("/", validateRequest.body(createProductSchema), controller.create);
+router.get("/", controller.findAll);
+router.get("/:id", controller.findById);
+router.put("/:id", validateRequest.body(updateProductSchema), controller.update);
+router.delete("/:id", controller.softDelete);
 
 export default router;
