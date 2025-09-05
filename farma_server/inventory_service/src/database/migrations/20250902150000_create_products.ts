@@ -6,6 +6,11 @@ export async function up(knex: Knex): Promise<void> {
   await knex.raw(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`);
   await knex.raw(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
 
+  const tableExists = await knex.schema.hasTable("products");
+  if (tableExists) {
+    return;
+  }
+
   await knex.schema.createTable("products", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()")); // Primary key produk
     table.uuid("tenant_id").notNullable(); // Relasi ke tenant (multi-tenant support)

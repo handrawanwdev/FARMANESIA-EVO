@@ -1,12 +1,11 @@
 import path from 'path';
 import { Knex } from 'knex';
 import dotenv from 'dotenv';
-
 // Load environment variables
 dotenv.config();
 
 const knexConfig: Knex.Config = {
-  client: 'mysql2',
+  client: 'pg',
   connection: {
     host: process.env.HOST_DB,
     database: process.env.DBNAME_DB,

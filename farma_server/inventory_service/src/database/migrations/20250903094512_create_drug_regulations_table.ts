@@ -2,6 +2,10 @@
 import { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
+  const tableExists = await knex.schema.hasTable("drug_regulations");
+  if (tableExists) {
+    return;
+  }
   return knex.schema.createTable("drug_regulations", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table
@@ -28,8 +32,7 @@ export async function up(knex: Knex): Promise<void> {
     table.timestamp("created_at").defaultTo(knex.fn.now());
     table
       .timestamp("updated_at")
-      .defaultTo(knex.fn.now())
-      .alter(); // supaya auto update kalau record diubah
+      .defaultTo(knex.fn.now());
   });
 }
 

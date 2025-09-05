@@ -3,6 +3,10 @@
 import { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
+  const tableExists = await knex.schema.hasTable("customer_groups");
+  if (tableExists) {
+    return;
+  }
   return knex.schema.createTable("customer_groups", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table.string("name", 100).notNullable().unique(); // Reguler, Member, Grosir, Reseller, VIP

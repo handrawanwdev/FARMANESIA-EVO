@@ -2,7 +2,7 @@
 import { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
-  return knex.schema.createTableIfNotExists("suppliers", (table) => {
+  return knex.schema.createTable("suppliers", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("uuid_generate_v4()"));
 
     table

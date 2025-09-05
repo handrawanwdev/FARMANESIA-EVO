@@ -2,6 +2,10 @@
 import { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
+  const tableExists = await knex.schema.hasTable("product_prices");
+  if (tableExists) {
+    return;
+  }
   await knex.schema.createTable("product_prices", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
 
