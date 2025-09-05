@@ -41,21 +41,22 @@ export class CacheManager {
   /**
    * Set cached data with expiry
    */
-  public setCache(key: string, data: any, params?: Record<string, any>): void {
+  public set(key: string, data: any, expiryMinutes: number = 30, params?: any, criticalData: boolean = false): void {
     try {
+      // Check if we're in browser environment
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+      }
+      
+      const expiry = Date.now() + (expiryMinutes * 60 * 1000);
+      
       // Format key with params if provided
       const cacheKey = this.formatCacheKey(key, params);
       
-      // Get expiry configuration for this endpoint
-      const config = this.cacheConfig[key] || { expiryMinutes: 30, criticalData: false };
-      const expiry = Date.now() + (config.expiryMinutes * 60 * 1000);
-      
-      // Create cache item with metadata
       const cacheItem = {
         data,
         expiry,
-        timestamp: Date.now(),
-        criticalData: config.criticalData,
+        criticalData,
         params
       };
       
@@ -69,12 +70,13 @@ export class CacheManager {
   /**
    * Get cached data if still valid
    */
-  public getCache(key: string, params?: Record<string, any>, ignoreExpiry: boolean = false): {
-    data: any;
-    expired: boolean;
-    exists: boolean;
-  } {
+  public get(key: string, params?: any): { data: any; expired: boolean; exists: boolean } {
     try {
+      // Check if we're in browser environment
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return { data: null, expired: false, exists: false };
+      }
+      
       // Format key with params if provided
       const cacheKey = this.formatCacheKey(key, params);
       
@@ -91,8 +93,8 @@ export class CacheManager {
       // Check if expired
       const isExpired = expiry < Date.now();
       
-      // Return data if not expired or if ignoring expiry
-      if (!isExpired || ignoreExpiry) {
+      // Return data if not expired
+      if (!isExpired) {
         return { data, expired: isExpired, exists: true };
       }
       
@@ -118,6 +120,11 @@ export class CacheManager {
    */
   public cleanExpiredCache(): void {
     try {
+      // Check if we're in browser environment
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+      }
+      
       // Get all cache keys
       const keys = Object.keys(localStorage).filter(key => key.startsWith(this.cachePrefix));
       
@@ -147,8 +154,13 @@ export class CacheManager {
   /**
    * Clear all cache for a specific endpoint
    */
-  public clearCache(key?: string): void {
+  public clear(key?: string): void {
     try {
+      // Check if we're in browser environment
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+      }
+      
       if (key) {
         // Clear specific cache by prefix
         const targetPrefix = this.cachePrefix + key;

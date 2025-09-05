@@ -124,15 +124,21 @@ const CreatePurchaseOrderPage = () => {
         setLoading(true);
         
         // Fetch suppliers
-        const supplierResponse = await api.get('/api/suppliers');
-        if (supplierResponse && Array.isArray(supplierResponse.data)) {
-          setSuppliers(supplierResponse.data);
+        const supplierResponse = await api.get('/api/purchasing/suppliers') as any;
+        if (supplierResponse?.data?.success && Array.isArray(supplierResponse.data.data)) {
+          setSuppliers(supplierResponse.data.data);
+        } else {
+          // Fallback to mock data
+          setSuppliers(mockSuppliers);
         }
         
         // Fetch products
-        const productResponse = await api.get('/api/inventory/products?limit=100');
-        if (productResponse && Array.isArray(productResponse.data)) {
-          setProducts(productResponse.data);
+        const productResponse = await api.get('/api/inventory/products?limit=100') as any;
+        if (productResponse?.data?.success && Array.isArray(productResponse.data.data)) {
+          setProducts(productResponse.data.data);
+        } else {
+          // Fallback to mock data
+          setProducts(mockProducts);
         }
       } catch (error) {
         console.error('Failed to fetch data:', error);
@@ -187,8 +193,8 @@ const CreatePurchaseOrderPage = () => {
                 } else {
                   // If not found in our list, try to fetch it from API
                   try {
-                    const response = await api.get(`/api/inventory/products/${item.id}`);
-                    const productDetails = response.data;
+                    const response = await api.get(`/api/inventory/products/${item.id}`) as any;
+                    const productDetails = response.data?.data || response.data;
                     
                     newItems.push({
                       id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -306,7 +312,21 @@ const CreatePurchaseOrderPage = () => {
   const handleSavePurchaseOrder = async () => {
     try {
       // API call to save purchase order
-      await api.post('/api/purchasing/orders', orderForm);
+      const orderData = {
+        supplier_id: orderForm.supplierId,
+        order_date: orderForm.orderDate,
+        expected_delivery_date: orderForm.expectedDeliveryDate,
+        status: orderForm.status,
+        notes: orderForm.notes,
+        items: orderForm.items.map(item => ({
+          product_id: item.productId,
+          quantity_ordered: item.quantity,
+          unit_cost: item.price,
+          total_cost: item.subtotal
+        }))
+      };
+      
+      await api.post('/api/purchasing/purchase-orders', orderData);
       
       // Navigate to purchase orders list
       router.push('/purchasing/orders');

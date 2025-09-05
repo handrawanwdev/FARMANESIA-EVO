@@ -327,3 +327,4 @@ const useStaff = () => {
 }
 
 export { Staff, useStaff };
+export default useStaff;

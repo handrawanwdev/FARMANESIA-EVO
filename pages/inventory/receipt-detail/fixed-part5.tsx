@@ -1,101 +1,426 @@
-      {/* Attachment Preview Modal */}
-      <Transition.Root show={openAttachments} as={Fragment}>
-        <Dialog as="div" className="relative z-10" onClose={setOpenAttachments}>
-          <Transition.Child
-            as={Fragment}
-            enter="ease-out duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
-          </Transition.Child>
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { FaPlus, FaTrash, FaEdit, FaSave, FaTimes } from 'react-icons/fa';
 
-          <div className="fixed inset-0 z-10 overflow-y-auto">
-            <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-              <Transition.Child
-                as={Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                enterTo="opacity-100 translate-y-0 sm:scale-100"
-                leave="ease-in duration-200"
-                leaveFrom="opacity-100 translate-y-0 sm:scale-100"
-                leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              >
-                <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
-                  <div>
-                    <div className="absolute right-0 top-0 pr-4 pt-4">
-                      <button
-                        type="button"
-                        className="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
-                        onClick={() => setOpenAttachments(false)}
-                      >
-                        <span className="sr-only">Close</span>
-                        <XMarkIcon className="h-6 w-6" aria-hidden="true" />
-                      </button>
+interface ReceiptItemProps {
+  receiptId: string;
+  onUpdate?: (items: ReceiptItem[]) => void;
+}
+
+interface ReceiptItem {
+  id: string;
+  productId: string;
+  productName: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  unit: string;
+}
+
+const FixedPart5: React.FC<ReceiptItemProps> = ({ receiptId, onUpdate }) => {
+  const [items, setItems] = useState<ReceiptItem[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<Partial<ReceiptItem>>({});
+  const [newItem, setNewItem] = useState<Partial<ReceiptItem>>({});
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Mock data for demonstration
+  const mockItems: ReceiptItem[] = [
+    {
+      id: '1',
+      productId: 'PRD001',
+      productName: 'Paracetamol 500mg',
+      batchNumber: 'PCM001',
+      expiryDate: '2026-12-31',
+      quantity: 100,
+      unitPrice: 5000,
+      totalPrice: 500000,
+      unit: 'tablet'
+    },
+    {
+      id: '2',
+      productId: 'PRD002',
+      productName: 'Amoxicillin 250mg',
+      batchNumber: 'AMX002',
+      expiryDate: '2026-06-30',
+      quantity: 50,
+      unitPrice: 8000,
+      totalPrice: 400000,
+      unit: 'kapsul'
+    },
+    {
+      id: '3',
+      productId: 'PRD003',
+      productName: 'Vitamin C 1000mg',
+      batchNumber: 'VTC003',
+      expiryDate: '2027-03-15',
+      quantity: 200,
+      unitPrice: 3000,
+      totalPrice: 600000,
+      unit: 'tablet'
+    }
+  ];
+
+  useEffect(() => {
+    const loadItems = async () => {
+      try {
+        setLoading(true);
+        // In real implementation, this would be an API call
+        // const response = await axios.get(`/api/inventory/receipts/${receiptId}/items`);
+        // setItems(response.data);
+        
+        // Using mock data for now
+        setTimeout(() => {
+          setItems(mockItems);
+          setLoading(false);
+        }, 500);
+      } catch (error) {
+        console.error('Error loading receipt items:', error);
+        setItems(mockItems);
+        setLoading(false);
+      }
+    };
+
+    if (receiptId) {
+      loadItems();
+    }
+  }, [receiptId]);
+
+  const handleEdit = (item: ReceiptItem) => {
+    setEditingId(item.id);
+    setEditForm(item);
+  };
+
+  const handleSaveEdit = async () => {
+    try {
+      // In real implementation, this would be an API call
+      // await axios.put(`/api/inventory/receipts/${receiptId}/items/${editingId}`, editForm);
+      
+      const updatedItems = items.map(item => 
+        item.id === editingId ? { ...item, ...editForm } as ReceiptItem : item
+      );
+      
+      setItems(updatedItems);
+      setEditingId(null);
+      setEditForm({});
+      
+      if (onUpdate) {
+        onUpdate(updatedItems);
+      }
+    } catch (error) {
+      console.error('Error updating item:', error);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditForm({});
+  };
+
+  const handleDelete = async (itemId: string) => {
+    try {
+      // In real implementation, this would be an API call
+      // await axios.delete(`/api/inventory/receipts/${receiptId}/items/${itemId}`);
+      
+      const updatedItems = items.filter(item => item.id !== itemId);
+      setItems(updatedItems);
+      
+      if (onUpdate) {
+        onUpdate(updatedItems);
+      }
+    } catch (error) {
+      console.error('Error deleting item:', error);
+    }
+  };
+
+  const handleAddItem = async () => {
+    try {
+      // In real implementation, this would be an API call
+      // const response = await axios.post(`/api/inventory/receipts/${receiptId}/items`, newItem);
+      
+      const newItemWithId: ReceiptItem = {
+        ...newItem,
+        id: Date.now().toString(),
+        totalPrice: (newItem.quantity || 0) * (newItem.unitPrice || 0)
+      } as ReceiptItem;
+      
+      const updatedItems = [...items, newItemWithId];
+      setItems(updatedItems);
+      setNewItem({});
+      setShowAddForm(false);
+      
+      if (onUpdate) {
+        onUpdate(updatedItems);
+      }
+    } catch (error) {
+      console.error('Error adding item:', error);
+    }
+  };
+
+  const calculateTotal = () => {
+    return items.reduce((total, item) => total + item.totalPrice, 0);
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex justify-center items-center h-32">
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-red-600"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex justify-between items-center">
+          <CardTitle>Item Penerimaan</CardTitle>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => setShowAddForm(true)}
+            disabled={showAddForm}
+          >
+            <FaPlus className="w-4 h-4 mr-2" />
+            Tambah Item
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {/* Add New Item Form */}
+        {showAddForm && (
+          <Card className="mb-4 border-red-200">
+            <CardHeader>
+              <CardTitle className="text-sm">Tambah Item Baru</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div>
+                  <Label htmlFor="newProductName">Nama Produk</Label>
+                  <Input
+                    id="newProductName"
+                    value={newItem.productName || ''}
+                    onChange={(e) => setNewItem({ ...newItem, productName: e.target.value })}
+                    placeholder="Nama produk"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="newBatchNumber">Batch Number</Label>
+                  <Input
+                    id="newBatchNumber"
+                    value={newItem.batchNumber || ''}
+                    onChange={(e) => setNewItem({ ...newItem, batchNumber: e.target.value })}
+                    placeholder="Batch number"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="newExpiryDate">Tanggal Kadaluarsa</Label>
+                  <Input
+                    id="newExpiryDate"
+                    type="date"
+                    value={newItem.expiryDate || ''}
+                    onChange={(e) => setNewItem({ ...newItem, expiryDate: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="newQuantity">Jumlah</Label>
+                  <Input
+                    id="newQuantity"
+                    type="number"
+                    value={newItem.quantity || ''}
+                    onChange={(e) => setNewItem({ ...newItem, quantity: parseInt(e.target.value) || 0 })}
+                    placeholder="0"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="newUnitPrice">Harga Satuan</Label>
+                  <Input
+                    id="newUnitPrice"
+                    type="number"
+                    value={newItem.unitPrice || ''}
+                    onChange={(e) => setNewItem({ ...newItem, unitPrice: parseInt(e.target.value) || 0 })}
+                    placeholder="0"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="newUnit">Satuan</Label>
+                  <Input
+                    id="newUnit"
+                    value={newItem.unit || ''}
+                    onChange={(e) => setNewItem({ ...newItem, unit: e.target.value })}
+                    placeholder="tablet/kapsul/ml"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <Button size="sm" onClick={handleAddItem}>
+                    <FaSave className="w-3 h-3 mr-2" />
+                    Simpan
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => {
+                      setShowAddForm(false);
+                      setNewItem({});
+                    }}
+                  >
+                    <FaTimes className="w-3 h-3 mr-2" />
+                    Batal
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Items Table */}
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Produk</TableHead>
+                <TableHead>Batch</TableHead>
+                <TableHead>Kadaluarsa</TableHead>
+                <TableHead>Jumlah</TableHead>
+                <TableHead>Harga Satuan</TableHead>
+                <TableHead>Total</TableHead>
+                <TableHead>Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    {editingId === item.id ? (
+                      <Input
+                        value={editForm.productName || ''}
+                        onChange={(e) => setEditForm({ ...editForm, productName: e.target.value })}
+                        className="w-full"
+                      />
+                    ) : (
+                      <div className="font-medium">{item.productName}</div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {editingId === item.id ? (
+                      <Input
+                        value={editForm.batchNumber || ''}
+                        onChange={(e) => setEditForm({ ...editForm, batchNumber: e.target.value })}
+                        className="w-full"
+                      />
+                    ) : (
+                      item.batchNumber
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {editingId === item.id ? (
+                      <Input
+                        type="date"
+                        value={editForm.expiryDate || ''}
+                        onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
+                        className="w-full"
+                      />
+                    ) : (
+                      new Date(item.expiryDate).toLocaleDateString('id-ID')
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {editingId === item.id ? (
+                      <Input
+                        type="number"
+                        value={editForm.quantity || ''}
+                        onChange={(e) => setEditForm({ ...editForm, quantity: parseInt(e.target.value) || 0 })}
+                        className="w-20"
+                      />
+                    ) : (
+                      `${item.quantity} ${item.unit}`
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {editingId === item.id ? (
+                      <Input
+                        type="number"
+                        value={editForm.unitPrice || ''}
+                        onChange={(e) => setEditForm({ ...editForm, unitPrice: parseInt(e.target.value) || 0 })}
+                        className="w-24"
+                      />
+                    ) : (
+                      `Rp ${item.unitPrice.toLocaleString('id-ID')}`
+                    )}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    Rp {item.totalPrice.toLocaleString('id-ID')}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      {editingId === item.id ? (
+                        <>
+                          <Button variant="outline" size="sm" onClick={handleSaveEdit}>
+                            <FaSave className="w-3 h-3" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={handleCancelEdit}>
+                            <FaTimes className="w-3 h-3" />
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
+                            <FaEdit className="w-3 h-3" />
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={() => handleDelete(item.id)}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            <FaTrash className="w-3 h-3" />
+                          </Button>
+                        </>
+                      )}
                     </div>
-                    <div className="mt-3 text-center sm:mt-0 sm:text-left">
-                      <Dialog.Title as="h3" className="text-lg font-medium leading-6 text-gray-900 mb-4">
-                        {selectedAttachment?.name}
-                      </Dialog.Title>
-                      <div className="mt-2 max-h-[60vh] overflow-auto">
-                        {/* Render attachment based on type */}
-                        {selectedAttachment && (
-                          <>
-                            {selectedAttachment.type.startsWith('image/') ? (
-                              // Image preview
-                              <img
-                                src={selectedAttachment.url}
-                                alt={selectedAttachment.name}
-                                className="max-w-full h-auto mx-auto"
-                              />
-                            ) : selectedAttachment.type === 'application/pdf' ? (
-                              // PDF preview - using iframe
-                              <iframe
-                                src={selectedAttachment.url}
-                                className="w-full h-[60vh]"
-                                title={selectedAttachment.name}
-                              />
-                            ) : (
-                              // Unsupported file type
-                              <div className="text-center py-12 px-4">
-                                <DocumentTextIcon className="mx-auto h-12 w-12 text-gray-400" />
-                                <p className="mt-2 text-sm text-gray-500">
-                                  Format file tidak didukung untuk pratinjau
-                                </p>
-                                <button
-                                  onClick={() => handleDownloadAttachment(selectedAttachment)}
-                                  className="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600"
-                                >
-                                  <ArrowDownTrayIcon className="-ml-1 mr-2 h-5 w-5" aria-hidden="true" />
-                                  Unduh File
-                                </button>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                    <button
-                      type="button"
-                      className="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto"
-                      onClick={() => setOpenAttachments(false)}
-                    >
-                      Tutup
-                    </button>
-                  </div>
-                </Dialog.Panel>
-              </Transition.Child>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {items.length === 0 && (
+          <div className="text-center py-8 text-gray-500">
+            Belum ada item yang ditambahkan
+          </div>
+        )}
+
+        {/* Total */}
+        {items.length > 0 && (
+          <div className="mt-4 pt-4 border-t">
+            <div className="flex justify-end">
+              <div className="text-lg font-bold">
+                Total: Rp {calculateTotal().toLocaleString('id-ID')}
+              </div>
             </div>
           </div>
-        </Dialog>
-      </Transition.Root>
-    </InventoryLayout>
+        )}
+      </CardContent>
+    </Card>
   );
 };
 
-export default ReceiptDetailPage;
+export default FixedPart5;

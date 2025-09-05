@@ -686,3 +686,4 @@ const ReturnHistoryPage: React.FC<ReturnHistoryPageProps> = ({ service }) => {
 };
 
 export default ReturnHistoryPage;
+export { ReturnHistoryPage };

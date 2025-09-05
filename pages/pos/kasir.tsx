@@ -217,8 +217,8 @@ const KasirPremium = () => {
     notes: ''
   });
   
-  // Check POS access permission
-  const canAccessPOS = hasPermission('pos', 'view') || hasPermission('pos', 'edit');
+  // Check POS access permission - CASHIER role should have full POS access
+  const canAccessPOS = session?.user?.role === 'CASHIER' || session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN' || hasPermission('pos', 'view') || hasPermission('pos', 'edit');
   const [isLoading, setIsLoading] = useState(true);
   
   // State management
@@ -502,45 +502,51 @@ const KasirPremium = () => {
   };
   
   const handleUpdateQuantity = (index: number, newQuantity: number) => {
-    if (newQuantity <= 0) {
-      // Remove item if quantity is zero or negative
-      handleRemoveCartItem(index);
-      return;
-    }
-    
-    // Ensure we don't exceed available stock
-    if (newQuantity > cart[index].product.stock) {
-      alert(`Hanya tersedia ${cart[index].product.stock} stok`);
-      return;
-    }
-    
-    const updatedCart = [...cart];
-    const price = cart[index].product.discount 
-      ? cart[index].product.price - (cart[index].product.price * cart[index].product.discount / 100)
-      : cart[index].product.price;
-    
-    updatedCart[index] = {
-      ...updatedCart[index],
-      quantity: newQuantity,
-      subtotal: newQuantity * price
-    };
-    
-    setCart(updatedCart);
+    handlePOSAction(() => {
+      if (newQuantity <= 0) {
+        // Remove item if quantity is zero or negative
+        handleRemoveCartItem(index);
+        return;
+      }
+      
+      // Ensure we don't exceed available stock
+      if (newQuantity > cart[index].product.stock) {
+        alert(`Hanya tersedia ${cart[index].product.stock} stok`);
+        return;
+      }
+      
+      const updatedCart = [...cart];
+      const price = cart[index].product.discount 
+        ? cart[index].product.price - (cart[index].product.price * cart[index].product.discount / 100)
+        : cart[index].product.price;
+      
+      updatedCart[index] = {
+        ...updatedCart[index],
+        quantity: newQuantity,
+        subtotal: newQuantity * price
+      };
+      
+      setCart(updatedCart);
+    });
   };
   
   const handleRemoveCartItem = (index: number) => {
-    const updatedCart = [...cart];
-    updatedCart.splice(index, 1);
-    setCart(updatedCart);
+    handlePOSAction(() => {
+      const updatedCart = [...cart];
+      updatedCart.splice(index, 1);
+      setCart(updatedCart);
+    });
   };
   
   const handleCheckout = () => {
-    if (cart.length === 0) {
-      toast.error('Keranjang belanja kosong');
-      return;
-    }
-    
-    setIsCustomerModalOpen(true);
+    handlePOSAction(() => {
+      if (cart.length === 0) {
+        toast.error('Keranjang belanja kosong');
+        return;
+      }
+      
+      setIsCustomerModalOpen(true);
+    });
   };
   
   const handleCustomerSelected = (customer: Customer | null) => {
@@ -559,15 +565,17 @@ const KasirPremium = () => {
   };
   
   const handleBarcodeScanner = () => {
-    const barcode = prompt('Scan atau masukkan barcode produk:');
-    if (barcode) {
-      const product = mockProducts.find(p => p.barcode === barcode);
-      if (product) {
-        handleAddToCart(product);
-      } else {
-        alert('Produk dengan barcode tersebut tidak ditemukan');
+    handlePOSAction(() => {
+      const barcode = prompt('Scan atau masukkan barcode produk:');
+      if (barcode) {
+        const product = mockProducts.find(p => p.barcode === barcode);
+        if (product) {
+          handleAddToCart(product);
+        } else {
+          alert('Produk dengan barcode tersebut tidak ditemukan');
+        }
       }
-    }
+    });
   };
   
   const handleViewProductDetails = (product: Product) => {
@@ -576,21 +584,23 @@ const KasirPremium = () => {
   
   // Handle voucher application
   const handleApplyVoucher = (code: string) => {
-    // Find the voucher in our available vouchers
-    const foundVoucher = availableVouchers.find(v => v.code === code);
-    
-    if (foundVoucher) {
-      // Check if the voucher has minimum purchase requirement
-      if (foundVoucher.minPurchase && calculateCartTotal() < foundVoucher.minPurchase) {
-        toast.error(`Minimal pembelian Rp${formatNumber(foundVoucher.minPurchase)} untuk menggunakan voucher ini`);
-        return;
-      }
+    handlePOSAction(() => {
+      // Find the voucher in our available vouchers
+      const foundVoucher = availableVouchers.find(v => v.code === code);
       
-      setVoucher(foundVoucher);
-      toast.success(`Voucher ${code} berhasil diterapkan`);
-    } else {
-      toast.error('Kode voucher tidak valid');
-    }
+      if (foundVoucher) {
+        // Check if the voucher has minimum purchase requirement
+        if (foundVoucher.minPurchase && calculateCartTotal() < foundVoucher.minPurchase) {
+          toast.error(`Minimal pembelian Rp${formatNumber(foundVoucher.minPurchase)} untuk menggunakan voucher ini`);
+          return;
+        }
+        
+        setVoucher(foundVoucher);
+        toast.success(`Voucher ${code} berhasil diterapkan`);
+      } else {
+        toast.error('Kode voucher tidak valid');
+      }
+    });
   };
   
   // Calculate cart total for voucher validation
@@ -605,8 +615,10 @@ const KasirPremium = () => {
   
   // Handle removing voucher
   const handleRemoveVoucher = () => {
-    setVoucher(null);
-    toast.success('Voucher telah dihapus');
+    handlePOSAction(() => {
+      setVoucher(null);
+      toast.success('Voucher telah dihapus');
+    });
   };
   
   // If loading, show loading state
@@ -1003,15 +1015,15 @@ const KasirPremium = () => {
       <Dialog open={showShiftDialog} onOpenChange={setShowShiftDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-blue-600">
+            <DialogTitle className="flex items-center gap-2 text-red-600">
               <FaPlay className="text-xl" />
               Buka Shift
             </DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <div className="text-center mb-4">
-              <div className="bg-blue-100 rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                <FaPlay className="text-2xl text-blue-600" />
+              <div className="bg-red-100 rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                <FaPlay className="text-2xl text-red-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">
                 Mulai Shift Kerja
@@ -1051,7 +1063,7 @@ const KasirPremium = () => {
             <Button variant="outline" onClick={() => setShowShiftDialog(false)}>
               Batal
             </Button>
-            <Button onClick={handleOpenShift} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={handleOpenShift} className="bg-red-600 hover:bg-red-700">
               <FaPlay className="mr-2" />
               Buka Shift
             </Button>
@@ -1059,15 +1071,6 @@ const KasirPremium = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Shift Status Indicator */}
-      {shiftActive && (
-        <div className="fixed top-4 right-4 z-50">
-          <div className="bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg flex items-center gap-2">
-            <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-            <span className="text-sm font-medium">Shift Aktif</span>
-          </div>
-        </div>
-      )}
 
       {/* Shift Required Notice */}
       {!shiftActive && (

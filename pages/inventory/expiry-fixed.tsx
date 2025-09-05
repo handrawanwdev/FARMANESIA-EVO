@@ -344,9 +344,9 @@ const ExpiryPage: NextPage = () => {
             <SelectContent>
               <SelectItem value="all">Semua Status</SelectItem>
               <SelectItem value="expired">Kadaluarsa</SelectItem>
-              <SelectItem value="critical">Kritis (< 30 hari)</SelectItem>
-              <SelectItem value="warning">Perhatian (< 90 hari)</SelectItem>
-              <SelectItem value="good">Aman (> 90 hari)</SelectItem>
+              <SelectItem value="critical">Kritis (&lt; 30 hari)</SelectItem>
+              <SelectItem value="warning">Perhatian (&lt; 90 hari)</SelectItem>
+              <SelectItem value="good">Aman (&gt; 90 hari)</SelectItem>
             </SelectContent>
           </Select>
           
@@ -402,7 +402,7 @@ const ExpiryPage: NextPage = () => {
         
         <Card className="border-red-100 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500">Kritis (< 30 hari)</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-500">Kritis (&lt; 30 hari)</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex justify-between items-center">
@@ -416,7 +416,7 @@ const ExpiryPage: NextPage = () => {
         
         <Card className="border-red-100 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500">Perhatian (< 90 hari)</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-500">Perhatian (&lt; 90 hari)</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex justify-between items-center">

@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next';
 import InventoryAdapter from '../../../lib/adapters/inventory-adapter';
 import { sequelize } from '../../../server/sequelize/connection-simple';
 import { QueryTypes } from 'sequelize';
+import logger from '../../../server/monitoring/logger';
 
 const inventoryAdapter = new InventoryAdapter();
 
@@ -157,7 +158,11 @@ const generateMockGoodsReceipts = (): GoodsReceipt[] => {
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const operationLogger = logger.child({ method: req.method, url: req.url });
+  const operationLogger = {
+    info: (msg: string, data?: any) => logger.info(`${req.method} ${req.url} - ${msg}`, data),
+    warn: (msg: string, data?: any) => logger.warn(`${req.method} ${req.url} - ${msg}`, data),
+    error: (msg: string, data?: any) => logger.error(`${req.method} ${req.url} - ${msg}`, data)
+  };
   
   try {
     // Authentication (temporarily disabled for testing)
@@ -192,7 +197,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 }
 
 async function handleGetGoodsReceipts(req: NextApiRequest, res: NextApiResponse) {
-  const operationLogger = logger.child({ operation: 'handleGetGoodsReceipts' });
+  const operationLogger = {
+    info: (msg: string, data?: any) => logger.info(`GET goods-receipts - ${msg}`, data),
+    warn: (msg: string, data?: any) => logger.warn(`GET goods-receipts - ${msg}`, data),
+    error: (msg: string, data?: any) => logger.error(`GET goods-receipts - ${msg}`, data)
+  };
   
   try {
     const { 
@@ -409,10 +418,133 @@ async function handleGetGoodsReceipts(req: NextApiRequest, res: NextApiResponse)
 }
 
 async function handleCreateGoodsReceipt(req: NextApiRequest, res: NextApiResponse) {
-  const operationLogger = logger.child({ operation: 'handleCreateGoodsReceipt' });
+  const operationLogger = {
+    info: (msg: string, data?: any) => logger.info(`POST goods-receipts - ${msg}`, data),
+    warn: (msg: string, data?: any) => logger.warn(`POST goods-receipts - ${msg}`, data),
+    error: (msg: string, data?: any) => logger.error(`POST goods-receipts - ${msg}`, data)
+  };
   
   try {
     const receiptData = req.body;
+    
+    // Validate required fields
+    const validationErrors: string[] = [];
+    
+    if (!receiptData.receiptNumber?.trim()) {
+      validationErrors.push('Receipt number is required');
+    } else if (receiptData.receiptNumber.length < 3) {
+      validationErrors.push('Receipt number must be at least 3 characters');
+    }
+    
+    if (!receiptData.supplierId?.trim()) {
+      validationErrors.push('Supplier ID is required');
+    }
+    
+    if (!receiptData.supplierName?.trim()) {
+      validationErrors.push('Supplier name is required');
+    }
+    
+    if (!receiptData.date) {
+      validationErrors.push('Receipt date is required');
+    } else {
+      const receiptDate = new Date(receiptData.date);
+      const today = new Date();
+      const maxFutureDate = new Date();
+      maxFutureDate.setDate(today.getDate() + 7);
+      const minPastDate = new Date();
+      minPastDate.setFullYear(today.getFullYear() - 1);
+      
+      if (receiptDate > maxFutureDate) {
+        validationErrors.push('Receipt date cannot be more than 7 days in the future');
+      }
+      if (receiptDate < minPastDate) {
+        validationErrors.push('Receipt date cannot be more than 1 year in the past');
+      }
+    }
+    
+    if (!receiptData.items || !Array.isArray(receiptData.items) || receiptData.items.length === 0) {
+      validationErrors.push('At least one receipt item is required');
+    } else {
+      receiptData.items.forEach((item: any, index: number) => {
+        const itemPrefix = `Item ${index + 1}`;
+        
+        if (!item.productId?.trim()) {
+          validationErrors.push(`${itemPrefix}: Product ID is required`);
+        }
+        
+        if (!item.productName?.trim()) {
+          validationErrors.push(`${itemPrefix}: Product name is required`);
+        }
+        
+        if (!item.batchNumber?.trim()) {
+          validationErrors.push(`${itemPrefix}: Batch number is required`);
+        } else if (item.batchNumber.length < 2) {
+          validationErrors.push(`${itemPrefix}: Batch number must be at least 2 characters`);
+        }
+        
+        if (!item.expiryDate) {
+          validationErrors.push(`${itemPrefix}: Expiry date is required`);
+        } else {
+          const expiryDate = new Date(item.expiryDate);
+          const today = new Date();
+          const minExpiryDate = new Date();
+          minExpiryDate.setMonth(today.getMonth() + 1);
+          
+          if (expiryDate <= today) {
+            validationErrors.push(`${itemPrefix}: Expiry date must be in the future`);
+          } else if (expiryDate < minExpiryDate) {
+            validationErrors.push(`${itemPrefix}: Expiry date must be at least 1 month from now`);
+          }
+        }
+        
+        if (!item.quantity || item.quantity <= 0) {
+          validationErrors.push(`${itemPrefix}: Quantity must be greater than 0`);
+        } else if (item.quantity > 10000) {
+          validationErrors.push(`${itemPrefix}: Quantity cannot exceed 10,000`);
+        }
+        
+        if (!item.unitPrice || item.unitPrice <= 0) {
+          validationErrors.push(`${itemPrefix}: Unit price must be greater than 0`);
+        } else if (item.unitPrice > 10000000) {
+          validationErrors.push(`${itemPrefix}: Unit price cannot exceed Rp 10,000,000`);
+        }
+      });
+      
+      // Check for duplicate batch numbers for same product
+      const batchMap = new Map();
+      receiptData.items.forEach((item: any, index: number) => {
+        const key = `${item.productId}-${item.batchNumber}`;
+        if (batchMap.has(key)) {
+          validationErrors.push(`Item ${index + 1}: Duplicate batch number ${item.batchNumber} for the same product`);
+        } else {
+          batchMap.set(key, true);
+        }
+      });
+    }
+    
+    // Check total amount limits
+    if (receiptData.items && Array.isArray(receiptData.items)) {
+      const totalAmount = receiptData.items.reduce((sum: number, item: any) => 
+        sum + ((item.quantity || 0) * (item.unitPrice || 0)), 0
+      );
+      if (totalAmount > 1000000000) {
+        validationErrors.push('Total receipt value cannot exceed Rp 1,000,000,000');
+      }
+    }
+    
+    if (validationErrors.length > 0) {
+      operationLogger.warn('Validation failed for goods receipt creation', { 
+        errors: validationErrors,
+        receiptNumber: receiptData.receiptNumber 
+      });
+      
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: validationErrors,
+        timestamp: new Date().toISOString()
+      });
+    }
     
     operationLogger.info('Processing goods receipt creation', { receiptNumber: receiptData.receiptNumber });
 

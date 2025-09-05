@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 import db from '../../../models';
 import logger from '../../../lib/logger';
 
@@ -571,88 +571,377 @@ export async function getPurchasingAnalytics(tenantId: string, options: any = {}
   }
 }
 
-export async function getSupplierAnalytics(tenantId: string, supplierId: string, options: any = {}) {
+// This function was replaced by the comprehensive analytics functions below
+// export async function getSupplierAnalytics(tenantId: string, supplierId: string, options: any = {}) {
+//   // ... (rest of the code remains the same)
+// }
+
+// Update supplier
+export async function updateSupplier(tenantId: string, supplierId: string, updateData: any, userId: string) {
   try {
-    const {
-      startDate = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000), // 1 year ago
-      endDate = new Date()
-    } = options;
-
-    // Supplier performance metrics
-    const totalOrders = await PurchaseOrder.count({
-      where: {
-        tenant_id: tenantId,
-        supplier_id: supplierId,
-        order_date: {
-          [Op.between]: [startDate, endDate]
-        }
-      }
-    });
-
-    const totalAmount = await PurchaseOrder.sum('total_amount', {
-      where: {
-        tenant_id: tenantId,
-        supplier_id: supplierId,
-        order_date: {
-          [Op.between]: [startDate, endDate]
+    const transaction = await db.sequelize.transaction();
+    
+    try {
+      // Check if supplier exists
+      const existingSupplier = await Supplier.findOne({
+        where: { 
+          id: supplierId, 
+          tenant_id: tenantId 
         },
-        status: { [Op.ne]: 'cancelled' }
+        transaction
+      });
+
+      if (!existingSupplier) {
+        await transaction.rollback();
+        return null;
       }
-    }) || 0;
 
-    // Average delivery time
-    const deliveredOrders = await PurchaseOrder.findAll({
-      where: {
-        tenant_id: tenantId,
-        supplier_id: supplierId,
-        status: 'received',
-        actual_delivery_date: { [Op.ne]: null },
-        order_date: {
-          [Op.between]: [startDate, endDate]
-        }
-      },
-      attributes: ['order_date', 'actual_delivery_date'],
-      raw: true
-    });
+      // Update supplier
+      const [updatedCount] = await Supplier.update({
+        ...updateData,
+        updated_by: userId,
+        updated_at: new Date()
+      }, {
+        where: { 
+          id: supplierId, 
+          tenant_id: tenantId 
+        },
+        transaction
+      });
 
-    let avgDeliveryTime = 0;
-    if (deliveredOrders.length > 0) {
-      const totalDeliveryTime = deliveredOrders.reduce((sum: number, order: any) => {
-        const orderDate = new Date(order.order_date);
-        const deliveryDate = new Date(order.actual_delivery_date);
-        return sum + (deliveryDate.getTime() - orderDate.getTime());
-      }, 0);
+      if (updatedCount === 0) {
+        await transaction.rollback();
+        return null;
+      }
+
+      // Get updated supplier with associations
+      const updatedSupplier = await Supplier.findOne({
+        where: { 
+          id: supplierId, 
+          tenant_id: tenantId 
+        },
+        include: [
+          {
+            model: SupplierContact,
+            as: 'contacts',
+            required: false
+          }
+        ],
+        transaction
+      });
+
+      await transaction.commit();
+      logger.info('Supplier updated successfully', { supplierId, tenantId });
       
-      avgDeliveryTime = Math.round(totalDeliveryTime / (deliveredOrders.length * 24 * 60 * 60 * 1000));
+      return updatedSupplier;
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  } catch (error) {
+    logger.error('Error updating supplier:', error);
+    throw new Error('Failed to update supplier');
+  }
+}
+
+// Delete supplier
+export async function deleteSupplier(tenantId: string, supplierId: string, userId: string) {
+  try {
+    const transaction = await db.sequelize.transaction();
+    
+    try {
+      // Check if supplier exists
+      const existingSupplier = await Supplier.findOne({
+        where: { 
+          id: supplierId, 
+          tenant_id: tenantId 
+        },
+        transaction
+      });
+
+      if (!existingSupplier) {
+        await transaction.rollback();
+        return null;
+      }
+
+      // Check for associated purchase orders
+      const purchaseOrderCount = await PurchaseOrder.count({
+        where: { 
+          supplier_id: supplierId, 
+          tenant_id: tenantId 
+        },
+        transaction
+      });
+
+      if (purchaseOrderCount > 0) {
+        await transaction.rollback();
+        throw new Error('Cannot delete supplier: supplier has associated purchase orders');
+      }
+
+      // Delete associated contacts first
+      await SupplierContact.destroy({
+        where: { 
+          supplier_id: supplierId, 
+          tenant_id: tenantId 
+        },
+        transaction
+      });
+
+      // Delete supplier products
+      await SupplierProduct.destroy({
+        where: { 
+          supplier_id: supplierId, 
+          tenant_id: tenantId 
+        },
+        transaction
+      });
+
+      // Delete supplier
+      const deletedCount = await Supplier.destroy({
+        where: { 
+          id: supplierId, 
+          tenant_id: tenantId 
+        },
+        transaction
+      });
+
+      if (deletedCount === 0) {
+        await transaction.rollback();
+        return null;
+      }
+
+      await transaction.commit();
+      logger.info('Supplier deleted successfully', { supplierId, tenantId });
+      
+      return { id: supplierId, deleted: true };
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  } catch (error) {
+    logger.error('Error deleting supplier:', error);
+    throw error;
+  }
+}
+
+// Analytics Functions
+export async function getSupplierAnalytics(tenantId: string, supplierId?: string) {
+  try {
+    const whereClause: any = { tenant_id: tenantId };
+    if (supplierId) {
+      whereClause.supplier_id = supplierId;
     }
 
-    // Monthly order trends
-    const monthlyTrends = await PurchaseOrder.findAll({
-      where: {
-        tenant_id: tenantId,
-        supplier_id: supplierId,
-        order_date: {
-          [Op.between]: [startDate, endDate]
-        }
-      },
-      attributes: [
-        [db.sequelize.fn('DATE_TRUNC', 'month', db.sequelize.col('order_date')), 'month'],
-        [db.sequelize.fn('COUNT', db.sequelize.col('id')), 'order_count'],
-        [db.sequelize.fn('SUM', db.sequelize.col('total_amount')), 'total_amount']
-      ],
-      group: [db.sequelize.fn('DATE_TRUNC', 'month', db.sequelize.col('order_date'))],
-      order: [[db.sequelize.fn('DATE_TRUNC', 'month', db.sequelize.col('order_date')), 'ASC']],
-      raw: true
+    // Get supplier analytics with aggregated data
+    const analytics = await db.sequelize.query(`
+      SELECT 
+        s.id as supplier_id,
+        s.name as supplier_name,
+        COUNT(DISTINCT po.id) as total_orders,
+        COALESCE(SUM(po.total_amount), 0) as total_amount,
+        COUNT(CASE WHEN po.delivery_status = 'on_time' THEN 1 END) as on_time_delivery,
+        COUNT(CASE WHEN po.delivery_status = 'late' THEN 1 END) as late_delivery,
+        COUNT(CASE WHEN po.quality_status = 'issue' THEN 1 END) as quality_issues,
+        AVG(CASE WHEN po.response_time IS NOT NULL THEN po.response_time END) as average_response_time,
+        MAX(po.created_at) as last_order,
+        CASE 
+          WHEN COUNT(DISTINCT po.id) = 0 THEN 0
+          ELSE (
+            (COUNT(CASE WHEN po.delivery_status = 'on_time' THEN 1 END) * 100.0 / NULLIF(COUNT(DISTINCT po.id), 0)) * 0.4 +
+            (COUNT(CASE WHEN po.quality_status != 'issue' THEN 1 END) * 100.0 / NULLIF(COUNT(DISTINCT po.id), 0)) * 0.3 +
+            (CASE WHEN AVG(po.response_time) <= 2 THEN 100 ELSE GREATEST(0, 100 - (AVG(po.response_time) - 2) * 10) END) * 0.3
+          )
+        END as performance_score,
+        NOW() as created_at,
+        NOW() as updated_at
+      FROM suppliers s
+      LEFT JOIN purchase_orders po ON s.id = po.supplier_id AND po.tenant_id = :tenantId
+      WHERE s.tenant_id = :tenantId
+      ${supplierId ? 'AND s.id = :supplierId' : ''}
+      GROUP BY s.id, s.name
+      ORDER BY performance_score DESC, total_amount DESC
+    `, {
+      replacements: { tenantId, ...(supplierId && { supplierId }) },
+      type: QueryTypes.SELECT
     });
 
-    return {
-      totalOrders,
-      totalAmount,
-      avgDeliveryTime,
-      monthlyTrends
-    };
+    return supplierId ? analytics[0] : analytics;
   } catch (error) {
     logger.error('Error getting supplier analytics:', error);
-    throw new Error('Failed to get supplier analytics');
+    throw error;
+  }
+}
+
+export async function getProductComparison(tenantId: string, productId?: string) {
+  try {
+    const whereClause = productId ? 'AND p.id = :productId' : '';
+    
+    // Get product comparison across suppliers
+    const comparison = await db.sequelize.query(`
+      SELECT 
+        p.id as product_id,
+        p.name as product_name,
+        p.generic_name,
+        p.category,
+        JSON_AGG(
+          JSON_BUILD_OBJECT(
+            'supplier_id', s.id,
+            'supplier_name', s.name,
+            'current_price', sp.current_price,
+            'previous_price', sp.previous_price,
+            'price_change', 
+              CASE 
+                WHEN sp.previous_price > 0 THEN 
+                  ROUND(((sp.current_price - sp.previous_price) / sp.previous_price * 100)::numeric, 2)
+                ELSE 0
+              END,
+            'last_updated', sp.updated_at,
+            'minimum_order_qty', sp.minimum_order_qty,
+            'lead_time_days', sp.lead_time_days,
+            'availability_status', sp.availability_status,
+            'quality_rating', COALESCE(sp.quality_rating, 0),
+            'delivery_performance', 
+              COALESCE(
+                (SELECT 
+                  ROUND((COUNT(CASE WHEN po.delivery_status = 'on_time' THEN 1 END) * 100.0 / NULLIF(COUNT(*), 0))::numeric, 1)
+                 FROM purchase_orders po 
+                 WHERE po.supplier_id = s.id AND po.tenant_id = :tenantId
+                ), 0
+              )
+          ) ORDER BY sp.current_price ASC
+        ) as suppliers
+      FROM products p
+      INNER JOIN supplier_products sp ON p.id = sp.product_id
+      INNER JOIN suppliers s ON sp.supplier_id = s.id
+      WHERE p.tenant_id = :tenantId 
+        AND s.tenant_id = :tenantId 
+        AND sp.tenant_id = :tenantId
+        AND sp.is_active = true
+        ${whereClause}
+      GROUP BY p.id, p.name, p.generic_name, p.category
+      HAVING COUNT(sp.supplier_id) > 1
+      ORDER BY p.name ASC
+    `, {
+      replacements: { tenantId, ...(productId && { productId }) },
+      type: QueryTypes.SELECT
+    });
+
+    return productId ? comparison[0] : comparison;
+  } catch (error) {
+    logger.error('Error getting product comparison:', error);
+    throw error;
+  }
+}
+
+export async function getSupplierPerformanceMetrics(tenantId: string, supplierId: string, dateFrom?: string, dateTo?: string) {
+  try {
+    const dateFilter = dateFrom && dateTo ? 
+      'AND po.created_at BETWEEN :dateFrom AND :dateTo' : '';
+    
+    const metrics = await db.sequelize.query(`
+      SELECT 
+        s.id as supplier_id,
+        s.name as supplier_name,
+        COUNT(DISTINCT po.id) as total_orders,
+        COALESCE(SUM(po.total_amount), 0) as total_amount,
+        COALESCE(AVG(po.total_amount), 0) as average_order_value,
+        COUNT(CASE WHEN po.delivery_status = 'on_time' THEN 1 END) as on_time_deliveries,
+        COUNT(CASE WHEN po.delivery_status = 'late' THEN 1 END) as late_deliveries,
+        COUNT(CASE WHEN po.quality_status = 'issue' THEN 1 END) as quality_issues,
+        COUNT(CASE WHEN po.status = 'cancelled' THEN 1 END) as cancelled_orders,
+        COALESCE(AVG(po.response_time), 0) as avg_response_time,
+        ROUND(
+          (COUNT(CASE WHEN po.delivery_status = 'on_time' THEN 1 END) * 100.0 / 
+           NULLIF(COUNT(CASE WHEN po.delivery_status IN ('on_time', 'late') THEN 1 END), 0))::numeric, 2
+        ) as on_time_delivery_rate,
+        ROUND(
+          (COUNT(CASE WHEN po.quality_status != 'issue' THEN 1 END) * 100.0 / 
+           NULLIF(COUNT(DISTINCT po.id), 0))::numeric, 2
+        ) as quality_rate,
+        ROUND(
+          (COUNT(CASE WHEN po.status = 'completed' THEN 1 END) * 100.0 / 
+           NULLIF(COUNT(DISTINCT po.id), 0))::numeric, 2
+        ) as order_fulfillment_rate,
+        (
+          SELECT JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'month', TO_CHAR(po2.created_at, 'YYYY-MM'),
+              'order_count', COUNT(*),
+              'total_amount', SUM(po2.total_amount)
+            )
+          )
+          FROM purchase_orders po2
+          WHERE po2.supplier_id = s.id 
+            AND po2.tenant_id = :tenantId
+            ${dateFilter.replace('po.', 'po2.')}
+          GROUP BY TO_CHAR(po2.created_at, 'YYYY-MM')
+          ORDER BY TO_CHAR(po2.created_at, 'YYYY-MM')
+        ) as monthly_trends
+      FROM suppliers s
+      LEFT JOIN purchase_orders po ON s.id = po.supplier_id AND po.tenant_id = :tenantId
+      WHERE s.tenant_id = :tenantId AND s.id = :supplierId
+      ${dateFilter}
+      GROUP BY s.id, s.name
+    `, {
+      replacements: { 
+        tenantId, 
+        supplierId,
+        ...(dateFrom && dateTo && { dateFrom, dateTo })
+      },
+      type: QueryTypes.SELECT
+    });
+
+    return metrics[0];
+  } catch (error) {
+    logger.error('Error getting supplier performance metrics:', error);
+    throw error;
+  }
+}
+
+export async function getSupplierPriceHistory(tenantId: string, supplierId: string, productId?: string) {
+  try {
+    const productFilter = productId ? 'AND sp.product_id = :productId' : '';
+    
+    const priceHistory = await db.sequelize.query(`
+      SELECT 
+        p.id as product_id,
+        p.name as product_name,
+        sp.current_price,
+        sp.previous_price,
+        sp.updated_at as last_updated,
+        CASE 
+          WHEN sp.previous_price > 0 THEN 
+            ROUND(((sp.current_price - sp.previous_price) / sp.previous_price * 100)::numeric, 2)
+          ELSE 0
+        END as price_change,
+        (
+          SELECT JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'date', sph.effective_date,
+              'price', sph.price,
+              'change_reason', sph.change_reason
+            ) ORDER BY sph.effective_date DESC
+          )
+          FROM supplier_product_price_history sph
+          WHERE sph.supplier_product_id = sp.id
+            AND sph.tenant_id = :tenantId
+          LIMIT 12
+        ) as price_history
+      FROM supplier_products sp
+      INNER JOIN products p ON sp.product_id = p.id
+      WHERE sp.supplier_id = :supplierId 
+        AND sp.tenant_id = :tenantId
+        AND p.tenant_id = :tenantId
+        ${productFilter}
+      ORDER BY p.name ASC
+    `, {
+      replacements: { tenantId, supplierId, ...(productId && { productId }) },
+      type: QueryTypes.SELECT
+    });
+
+    return productId ? priceHistory[0] : priceHistory;
+  } catch (error) {
+    logger.error('Error getting supplier price history:', error);
+    throw error;
   }
 }

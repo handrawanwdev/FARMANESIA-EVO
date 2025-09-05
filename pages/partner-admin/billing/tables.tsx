@@ -290,3 +290,10 @@ export const Pagination: React.FC<{
     </div>
   );
 };
+
+// Default export to satisfy Next.js page requirements
+const BillingTablesPage = () => {
+  return null;
+};
+
+export default BillingTablesPage;

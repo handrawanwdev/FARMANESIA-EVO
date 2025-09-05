@@ -1,5 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { InventoryReturn, ReturnItem, ReturnStatus } from '../../modules/inventory/types/return-types';
+import { InventoryReturn, ReturnItem } from '../../modules/inventory/types/return-types';
+
+// Define ReturnStatus enum locally to fix import error
+enum ReturnStatus {
+  DRAFT = 'draft',
+  PENDING = 'pending', 
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
+  COMPLETE = 'complete',
+  CANCELLED = 'cancelled'
+}
 
 // Interface untuk props yang diterima
 interface CreateReturnPageProps {

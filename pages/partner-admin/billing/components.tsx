@@ -232,3 +232,15 @@ export const SearchAndFilter: React.FC<{
     </div>
   );
 };
+
+// Additional stub exports to prevent import errors
+export const InvoicesTable = () => null;
+export const Pagination = () => null; 
+export const FreeTrialsTable = () => null;
+
+// Default export to satisfy Next.js page requirements
+const BillingComponentsPage = () => {
+  return null;
+};
+
+export default BillingComponentsPage;

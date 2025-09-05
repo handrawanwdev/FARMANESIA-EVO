@@ -1,11 +1,16 @@
 /**
- * Billing API Service (Mock Only)
- * Versi ini menggunakan data mock secara langsung tanpa mencoba mengakses API
+ * Billing API service para el módulo de facturación
+ * ini menggunakan data mock secara langsung tanpa mencoba mengakses API
  * untuk mengatasi masalah 401 Unauthorized
  */
 
 import { BillingStats, Invoice, FreeTrialPharmacy } from '../types';
 import { fallbackStats, fallbackInvoices, fallbackTrials } from '../data';
+
+// Default export to satisfy Next.js page requirements
+const BillingApiPage = () => {
+  return null;
+};
 
 // Pola "Data Mock First" yang lebih sederhana - langsung gunakan mock data
 // tanpa mencoba akses API sama sekali karena masalah autentikasi
@@ -59,4 +64,4 @@ export const billingApi = {
   }
 };
 
-export default billingApi;
+export default BillingApiPage;

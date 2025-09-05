@@ -212,9 +212,9 @@ const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose, onConfirm, typ
           
           {/* Info for shift open */}
           {type === 'open' && (
-            <div className="mb-4 bg-blue-50 border border-blue-100 rounded-lg p-3 flex items-start">
-              <FaCheckCircle className="text-blue-500 mt-0.5 mr-2 flex-shrink-0" />
-              <p className="text-sm text-blue-700">
+            <div className="mb-4 bg-red-50 border border-red-100 rounded-lg p-3 flex items-start">
+              <FaCheckCircle className="text-red-500 mt-0.5 mr-2 flex-shrink-0" />
+              <p className="text-sm text-red-700">
                 Pastikan jumlah uang kas awal sesuai dengan uang yang ada di mesin kasir saat ini.
               </p>
             </div>

@@ -321,12 +321,12 @@ const PremiumHeader: React.FC<PremiumHeaderProps> = ({
             onClick={handleShiftButtonClick}
             className={`flex items-center space-x-2 ml-4 px-4 py-2 rounded-lg transition-all ${
               shiftOpen 
-                ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white hover:from-red-700 hover:to-orange-600'
+                ? 'bg-gradient-to-r from-green-600 to-green-500 text-white hover:from-green-700 hover:to-green-600'
                 : 'border border-red-600 text-red-600 hover:bg-red-50'
             }`}
           >
-            <div className={`w-4 h-4 rounded-full ${shiftOpen ? 'bg-white' : 'bg-red-600'}`}></div>
-            <span className="font-medium">{shiftOpen ? 'Tutup Shift' : 'Buka Shift'}</span>
+            <div className={`w-4 h-4 rounded-full ${shiftOpen ? 'bg-green-400 animate-pulse' : 'bg-red-600'}`}></div>
+            <span className="font-medium">{shiftOpen ? 'Aktif Shift' : 'Buka Shift'}</span>
           </button>
         </div>
       </div>

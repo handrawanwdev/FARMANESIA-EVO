@@ -399,8 +399,8 @@ const PosPage = () => {
                 >
                   {currentShift.active ? (
                     <>
-                      <FaSignOutAlt className="h-4 w-4" />
-                      Tutup Shift
+                      <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse mr-1"></div>
+                      Aktif Shift
                     </>
                   ) : (
                     <>
@@ -483,6 +483,10 @@ const PosPage = () => {
             <TabsTrigger value="overview" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
               <FaChartPie className="h-4 w-4 mr-2" />
               Ikhtisar
+            </TabsTrigger>
+            <TabsTrigger value="transaction_history" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+              <FaReceipt className="h-4 w-4 mr-2" />
+              Riwayat Transaksi
             </TabsTrigger>
             <TabsTrigger value="modules" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
               <FaBoxes className="h-4 w-4 mr-2" />
@@ -697,6 +701,121 @@ const PosPage = () => {
             </div>
           </TabsContent>
           
+          <TabsContent value="transaction_history" className="space-y-4">
+            <div className="grid grid-cols-1 gap-6">
+              {/* Transaction History Summary Card */}
+              <Card className="border-red-100 shadow-sm">
+                <div className="h-1.5 w-full bg-gradient-to-r from-red-600 to-orange-500"></div>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-xl font-bold text-gray-800">Riwayat Transaksi</CardTitle>
+                      <CardDescription>Kelola dan pantau semua transaksi penjualan</CardDescription>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Link href="/pos/penjualan">
+                        <Button className="bg-gradient-to-r from-red-600 to-orange-500 text-white hover:from-red-700 hover:to-orange-600">
+                          <FaReceipt className="h-4 w-4 mr-2" />
+                          Lihat Detail
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div className="bg-gradient-to-r from-red-50 to-orange-50 p-4 rounded-lg border border-red-100">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-600">Transaksi Hari Ini</p>
+                          <p className="text-2xl font-bold text-red-600">{todayTransactions}</p>
+                        </div>
+                        <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                          <FaReceipt className="h-5 w-5 text-red-600" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-gradient-to-r from-red-50 to-orange-50 p-4 rounded-lg border border-red-100">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-600">Penjualan Hari Ini</p>
+                          <p className="text-2xl font-bold text-red-600">Rp {(todaySales / 1000000).toFixed(1)}M</p>
+                        </div>
+                        <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+                          <FaMoneyBillWave className="h-5 w-5 text-orange-600" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-gradient-to-r from-red-50 to-orange-50 p-4 rounded-lg border border-red-100">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-600">Total Transaksi</p>
+                          <p className="text-2xl font-bold text-red-600">{totalTransactions}</p>
+                        </div>
+                        <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                          <FaChartBar className="h-5 w-5 text-red-600" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-gradient-to-r from-red-50 to-orange-50 p-4 rounded-lg border border-red-100">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-600">Rata-rata Transaksi</p>
+                          <p className="text-2xl font-bold text-red-600">Rp {(averageTransaction / 1000).toFixed(0)}K</p>
+                        </div>
+                        <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+                          <FaChartLine className="h-5 w-5 text-orange-600" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recent Transactions Preview */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold text-gray-800">Transaksi Terbaru</h3>
+                      <Link href="/pos/penjualan" legacyBehavior>
+                        <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700 hover:bg-red-50">
+                          Lihat Semua <FaChevronRight className="h-3 w-3 ml-1" />
+                        </Button>
+                      </Link>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      {[
+                        { id: 'TRX-001', customer: 'Budi Santoso', total: 450000, time: '14:30', status: 'completed' },
+                        { id: 'TRX-002', customer: 'Siti Nurhayati', total: 780000, time: '14:15', status: 'completed' },
+                        { id: 'TRX-003', customer: 'Joko Widodo', total: 320000, time: '13:45', status: 'completed' },
+                        { id: 'TRX-004', customer: 'Dewi Lestari', total: 560000, time: '13:20', status: 'completed' },
+                        { id: 'TRX-005', customer: 'Agus Setiawan', total: 890000, time: '12:55', status: 'completed' }
+                      ].map((transaction, index) => (
+                        <div key={index} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg hover:bg-red-50 transition-colors">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center">
+                              <FaReceipt className="h-4 w-4 text-red-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-gray-900">{transaction.id}</p>
+                              <p className="text-sm text-gray-500">{transaction.customer}</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-gray-900">Rp {transaction.total.toLocaleString('id-ID')}</p>
+                            <p className="text-sm text-gray-500">{transaction.time}</p>
+                          </div>
+                          <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+                            <FaCheckCircle className="h-3 w-3 mr-1" />
+                            Selesai
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+          
           <TabsContent value="modules" className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {featureCards.map((card, index) => (
@@ -818,11 +937,11 @@ const PosPage = () => {
                       <Button 
                         onClick={() => setIsShiftDialogOpen(true)}
                         className={currentShift.active ? 
-                          "bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600" : 
+                          "bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white" : 
                           "border border-red-600 text-red-600 hover:bg-red-50"}
                       >
                         {currentShift.active ? 
-                          <><FaLock className="mr-2 h-4 w-4" /> Tutup Shift</> : 
+                          <><div className="w-2 h-2 bg-green-400 rounded-full animate-pulse mr-2"></div> Aktif Shift</> : 
                           <><FaUnlock className="mr-2 h-4 w-4" /> Buka Shift</>}
                       </Button>
                       <Button 

@@ -1,19 +1,16 @@
-import { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
+import { authOptions } from '../auth/[...nextauth]';
+import createLogger from '../../../lib/logger-factory';
+import {
+  createSupplier,
+  getSuppliers,
+  getSupplierById,
+  updateSupplier,
+  deleteSupplier
+} from '../../../server/sequelize/adapters/purchasing-adapter';
 
-// Simple auth options for session handling
-const authOptions = {
-  callbacks: {
-    session: ({ session, token }: any) => ({
-      ...session,
-      user: {
-        ...session.user,
-        id: token?.sub,
-        tenantId: 'default-tenant'
-      }
-    })
-  }
-};
+const logger = createLogger('api/purchasing/suppliers');
 
 // Mock suppliers data for fallback
 const mockSuppliers = [
@@ -159,27 +156,34 @@ const mockSuppliers = [
   }
 ];
 
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const childLogger = logger.child({ method: req.method, url: req.url });
+  
   try {
-    // Get session for authentication
+    // Authentication check
     const session = await getServerSession(req, res, authOptions);
-    const tenantId = session?.user?.tenantId || 'default-tenant';
-    const userId = session?.user?.id || 'anonymous';
+    if (!session?.user) {
+      return res.status(401).json({ 
+        success: false, 
+        message: 'Authentication required' 
+      });
+    }
 
     const { method } = req;
+    const tenantId = req.headers['x-tenant-id'] as string || 'default';
+    const userId = session.user.id;
+
+    childLogger.info('Processing request', { method, tenantId, userId });
 
     switch (method) {
       case 'GET':
-        return handleGetSuppliers(req, res, tenantId);
+        return handleGetSuppliers(req, res, tenantId, childLogger);
       case 'POST':
-        return handleCreateSupplier(req, res, tenantId, userId);
+        return handleCreateSupplier(req, res, tenantId, userId as string, childLogger);
       case 'PUT':
-        return handleUpdateSupplier(req, res, tenantId, userId);
+        return handleUpdateSupplier(req, res, tenantId, userId as string, childLogger);
       case 'DELETE':
-        return handleDeleteSupplier(req, res, tenantId, userId);
+        return handleDeleteSupplier(req, res, tenantId, userId as string, childLogger);
       default:
         res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
         return res.status(405).json({ 
@@ -188,110 +192,167 @@ export default async function handler(
         });
     }
   } catch (error: any) {
-    console.error('Suppliers API Error:', error);
+    childLogger.error('Suppliers API Error:', error);
     return res.status(500).json({ 
-      success: false,
+      success: false, 
       message: 'Internal server error',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 }
 
-async function handleGetSuppliers(req: NextApiRequest, res: NextApiResponse, tenantId: string) {
+async function handleGetSuppliers(req: NextApiRequest, res: NextApiResponse, tenantId: string, logger: any) {
+  const timeoutPromise = new Promise((_, reject) => 
+    setTimeout(() => reject(new Error('Database operation timeout')), 10000)
+  );
+
   try {
     const { 
-      page = '1', 
-      limit = '20', 
-      search = '', 
-      status = '', 
-      category = '' 
+      status,
+      search,
+      page = '1',
+      limit = '20',
+      sortBy = 'name',
+      sortOrder = 'ASC'
     } = req.query;
 
-    // Use mock data with proper filtering and pagination
-    let filteredSuppliers = [...mockSuppliers];
+    const pageNum = Math.max(1, parseInt(page as string) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit as string) || 20));
 
-    if (search) {
-      const searchTerm = search.toString().toLowerCase();
-      filteredSuppliers = filteredSuppliers.filter(supplier =>
-        supplier.name.toLowerCase().includes(searchTerm) ||
-        supplier.code.toLowerCase().includes(searchTerm) ||
-        supplier.contactPerson.toLowerCase().includes(searchTerm)
-      );
-    }
+    const options = {
+      page: pageNum,
+      limit: limitNum,
+      status: status as string,
+      search: search as string,
+      sortBy: sortBy as string,
+      sortOrder: sortOrder as string
+    };
 
-    if (status) {
-      filteredSuppliers = filteredSuppliers.filter(supplier =>
-        supplier.status === status.toString()
-      );
-    }
+    logger.info('Fetching suppliers', { options });
 
-    if (category) {
-      filteredSuppliers = filteredSuppliers.filter(supplier =>
-        supplier.categories.includes(category.toString())
-      );
-    }
+    const result = await Promise.race([
+      getSuppliers(tenantId, options),
+      timeoutPromise
+    ]) as any;
 
-    const pageNum = parseInt(page as string);
-    const limitNum = parseInt(limit as string);
-    const startIndex = (pageNum - 1) * limitNum;
-    const paginatedSuppliers = filteredSuppliers.slice(startIndex, startIndex + limitNum);
+    logger.info('Suppliers fetched successfully', { 
+      count: result.suppliers?.length || 0,
+      total: result.pagination?.total || 0
+    });
 
     return res.status(200).json({
       success: true,
-      data: paginatedSuppliers,
-      pagination: {
-        currentPage: pageNum,
-        totalPages: Math.ceil(filteredSuppliers.length / limitNum),
-        totalItems: filteredSuppliers.length,
-        itemsPerPage: limitNum
+      data: result.suppliers || [],
+      pagination: result.pagination || {
+        page: pageNum,
+        limit: limitNum,
+        total: 0,
+        totalPages: 0
       },
-      message: 'Suppliers retrieved successfully'
+      message: 'Suppliers retrieved successfully',
+      isFromMock: false
     });
 
   } catch (error: any) {
-    console.error('Get suppliers error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to retrieve suppliers',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    logger.error('Get Suppliers Error:', error);
+    
+    // Fallback to mock data
+    const mockData = generateMockSuppliers();
+    
+    return res.status(200).json({
+      success: true,
+      data: mockData.suppliers,
+      pagination: mockData.pagination,
+      message: 'Suppliers retrieved successfully (mock data)',
+      isFromMock: true
     });
   }
 }
 
-async function handleCreateSupplier(req: NextApiRequest, res: NextApiResponse, tenantId: string, userId: string) {
-  try {
-    const supplierData = req.body;
+async function handleCreateSupplier(req: NextApiRequest, res: NextApiResponse, tenantId: string, userId: string, logger: any) {
+  const timeoutPromise = new Promise((_, reject) => 
+    setTimeout(() => reject(new Error('Database operation timeout')), 10000)
+  );
 
-    if (!supplierData.name || !supplierData.code) {
+  try {
+    const { 
+      name, 
+      company_name, 
+      email, 
+      phone, 
+      address, 
+      city, 
+      province, 
+      postal_code,
+      country = 'Indonesia',
+      tax_number,
+      payment_terms,
+      credit_limit,
+      contacts = [],
+      notes
+    } = req.body;
+
+    // Input validation
+    const validationErrors = [];
+    if (!name) validationErrors.push('Supplier name is required');
+    if (!email) validationErrors.push('Email is required');
+    if (!phone) validationErrors.push('Phone is required');
+    if (!address) validationErrors.push('Address is required');
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (email && !emailRegex.test(email)) {
+      validationErrors.push('Invalid email format');
+    }
+
+    // Validate credit limit
+    if (credit_limit && (isNaN(credit_limit) || credit_limit < 0)) {
+      validationErrors.push('Credit limit must be a valid positive number');
+    }
+
+    if (validationErrors.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Supplier name and code are required'
+        message: 'Validation failed',
+        errors: validationErrors
       });
     }
 
-    // Create supplier with mock data
-    const newId = `S${String(mockSuppliers.length + 1).padStart(3, '0')}`;
-    const supplier = {
-      id: newId,
-      ...supplierData,
+    const supplierData = {
+      name,
+      company_name: company_name || name,
+      email,
+      phone,
+      address,
+      city,
+      province,
+      postal_code,
+      country,
+      tax_number,
+      payment_terms,
+      credit_limit: credit_limit || 0,
       status: 'active',
-      statusColor: '#ef4444',
-      registrationDate: new Date().toISOString().split('T')[0],
-      totalOrders: 0,
-      totalSpent: 0,
-      createdBy: userId
+      contacts,
+      notes
     };
 
-    mockSuppliers.push(supplier);
+    logger.info('Creating supplier', { name, email });
+
+    const result = await Promise.race([
+      createSupplier(tenantId, supplierData, userId),
+      timeoutPromise
+    ]) as any;
+
+    logger.info('Supplier created successfully', { supplierId: result?.id });
 
     return res.status(201).json({
       success: true,
-      data: supplier,
+      data: result,
       message: 'Supplier created successfully'
     });
 
   } catch (error: any) {
-    console.error('Create supplier error:', error);
+    logger.error('Create Supplier Error:', error);
     return res.status(500).json({
       success: false,
       message: 'Failed to create supplier',
@@ -300,42 +361,105 @@ async function handleCreateSupplier(req: NextApiRequest, res: NextApiResponse, t
   }
 }
 
-async function handleUpdateSupplier(req: NextApiRequest, res: NextApiResponse, tenantId: string, userId: string) {
-  try {
-    const { id, ...updateData } = req.body;
+async function handleUpdateSupplier(req: NextApiRequest, res: NextApiResponse, tenantId: string, userId: string, logger: any) {
+  const timeoutPromise = new Promise((_, reject) => 
+    setTimeout(() => reject(new Error('Database operation timeout')), 10000)
+  );
 
-    if (!id) {
+  try {
+    const { id } = req.query;
+    const { 
+      name, 
+      company_name, 
+      email, 
+      phone, 
+      address, 
+      city, 
+      province, 
+      postal_code,
+      country,
+      tax_number,
+      payment_terms,
+      credit_limit,
+      status,
+      contacts = [],
+      notes
+    } = req.body;
+
+    // Input validation
+    const validationErrors = [];
+    if (!id) validationErrors.push('Supplier ID is required');
+    if (name && typeof name !== 'string') validationErrors.push('Supplier name must be a string');
+    if (email && typeof email !== 'string') validationErrors.push('Email must be a string');
+    if (phone && typeof phone !== 'string') validationErrors.push('Phone must be a string');
+    if (address && typeof address !== 'string') validationErrors.push('Address must be a string');
+
+    // Validate email format if provided
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (email && !emailRegex.test(email)) {
+      validationErrors.push('Invalid email format');
+    }
+
+    // Validate credit limit if provided
+    if (credit_limit !== undefined && (isNaN(credit_limit) || credit_limit < 0)) {
+      validationErrors.push('Credit limit must be a valid positive number');
+    }
+
+    // Validate status if provided
+    if (status && !['active', 'inactive', 'suspended'].includes(status)) {
+      validationErrors.push('Status must be one of: active, inactive, suspended');
+    }
+
+    if (validationErrors.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Supplier ID is required'
+        message: 'Validation failed',
+        errors: validationErrors
       });
     }
 
-    // Update mock supplier
-    const supplierIndex = mockSuppliers.findIndex(s => s.id === id);
-    if (supplierIndex === -1) {
+    const updateData = {
+      ...(name && { name }),
+      ...(company_name && { company_name }),
+      ...(email && { email }),
+      ...(phone && { phone }),
+      ...(address && { address }),
+      ...(city && { city }),
+      ...(province && { province }),
+      ...(postal_code && { postal_code }),
+      ...(country && { country }),
+      ...(tax_number && { tax_number }),
+      ...(payment_terms && { payment_terms }),
+      ...(credit_limit !== undefined && { credit_limit }),
+      ...(status && { status }),
+      ...(contacts && { contacts }),
+      ...(notes !== undefined && { notes })
+    };
+
+    logger.info('Updating supplier', { supplierId: id, updateFields: Object.keys(updateData) });
+
+    const result = await Promise.race([
+      updateSupplier(tenantId, id as string, updateData, userId),
+      timeoutPromise
+    ]) as any;
+
+    if (!result) {
       return res.status(404).json({
         success: false,
         message: 'Supplier not found'
       });
     }
 
-    const updatedSupplier = {
-      ...mockSuppliers[supplierIndex],
-      ...updateData,
-      updatedBy: userId
-    };
-
-    mockSuppliers[supplierIndex] = updatedSupplier;
+    logger.info('Supplier updated successfully', { supplierId: id });
 
     return res.status(200).json({
       success: true,
-      data: updatedSupplier,
+      data: result,
       message: 'Supplier updated successfully'
     });
 
   } catch (error: any) {
-    console.error('Update supplier error:', error);
+    logger.error('Update Supplier Error:', error);
     return res.status(500).json({
       success: false,
       message: 'Failed to update supplier',
@@ -344,10 +468,15 @@ async function handleUpdateSupplier(req: NextApiRequest, res: NextApiResponse, t
   }
 }
 
-async function handleDeleteSupplier(req: NextApiRequest, res: NextApiResponse, tenantId: string, userId: string) {
+async function handleDeleteSupplier(req: NextApiRequest, res: NextApiResponse, tenantId: string, userId: string, logger: any) {
+  const timeoutPromise = new Promise((_, reject) => 
+    setTimeout(() => reject(new Error('Database operation timeout')), 10000)
+  );
+
   try {
     const { id } = req.query;
 
+    // Input validation
     if (!id) {
       return res.status(400).json({
         success: false,
@@ -355,16 +484,21 @@ async function handleDeleteSupplier(req: NextApiRequest, res: NextApiResponse, t
       });
     }
 
-    // Delete mock supplier
-    const supplierIndex = mockSuppliers.findIndex(s => s.id === id.toString());
-    if (supplierIndex === -1) {
+    logger.info('Deleting supplier', { supplierId: id });
+
+    const result = await Promise.race([
+      deleteSupplier(tenantId, id as string, userId),
+      timeoutPromise
+    ]) as any;
+
+    if (!result) {
       return res.status(404).json({
         success: false,
         message: 'Supplier not found'
       });
     }
 
-    mockSuppliers.splice(supplierIndex, 1);
+    logger.info('Supplier deleted successfully', { supplierId: id });
 
     return res.status(200).json({
       success: true,
@@ -372,11 +506,33 @@ async function handleDeleteSupplier(req: NextApiRequest, res: NextApiResponse, t
     });
 
   } catch (error: any) {
-    console.error('Delete supplier error:', error);
+    logger.error('Delete Supplier Error:', error);
+    
+    // Check if error is due to foreign key constraints
+    if (error.message && error.message.includes('foreign key')) {
+      return res.status(409).json({
+        success: false,
+        message: 'Cannot delete supplier: supplier has associated purchase orders',
+        error: 'FOREIGN_KEY_CONSTRAINT'
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: 'Failed to delete supplier',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
+}
+
+function generateMockSuppliers() {
+  return {
+    suppliers: mockSuppliers,
+    pagination: {
+      page: 1,
+      limit: 20,
+      total: mockSuppliers.length,
+      totalPages: Math.ceil(mockSuppliers.length / 20)
+    }
+  };
 }
