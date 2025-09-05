@@ -19,6 +19,9 @@ export async function up(knex: Knex): Promise<void> {
         .references("id").inTable("suppliers").onDelete("CASCADE");
       // Supplier terkait retur
 
+      table.string("invoice_number");
+      // Nomor faktur dari supplier
+
       table.string("reference_number").notNullable().unique();
       // Nomor referensi retur (misalnya: PR-2025-001)
 
