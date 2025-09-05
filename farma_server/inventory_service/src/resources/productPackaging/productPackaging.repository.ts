@@ -5,6 +5,8 @@ import { ProductPackagingLevel } from "./productPackaging.interface";
 export class ProductPackagingRepository {
   private tableName = "product_packaging_levels";
 
+  public knex = knex;
+
   async create(data: Partial<ProductPackagingLevel>) {
     const [row] = await knex(this.tableName).insert(data).returning("*");
     return row;
@@ -21,6 +23,18 @@ export class ProductPackagingRepository {
   ) {
     const rows = await trx(this.tableName).insert(data).returning("*");
     return rows;
+  }
+
+  async updateByProductIdTransaction(
+    trx: any,
+    productId: string,
+    data: Partial<ProductPackagingLevel>
+  ) {
+    const [row] = await trx(this.tableName)
+      .where({ product_id: productId, is_primary: data.is_primary })
+      .update({ ...data, updated_at: knex.fn.now() })
+      .returning("*");
+    return row;
   }
 
   async findAll(productId?: string) {
@@ -48,5 +62,11 @@ export class ProductPackagingRepository {
     return knex(this.tableName)
       .where({ id })
       .update({ deleted_at: knex.fn.now() });
+  }
+
+  async deleteByProductIdTx(trx: any, productId: string) {
+    return trx(this.tableName)
+      .where({ product_id: productId })
+      .del();
   }
 }

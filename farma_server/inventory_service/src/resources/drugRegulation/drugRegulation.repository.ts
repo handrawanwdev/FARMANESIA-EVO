@@ -17,6 +17,14 @@ export class DrugRegulationRepository {
     return regulations;
   }
 
+  async updateByProductIdTransaction(trx: any, product_id: string, data: Partial<DrugRegulation>) {
+    const [regulation] = await trx("drug_regulations")
+      .where({ product_id })
+      .update({ ...data, updated_at: knex.fn.now() })
+      .returning("*");
+    return regulation;
+  }
+
   async findAll(
     filter: Partial<DrugRegulation> = {},
     page: number = 1,
