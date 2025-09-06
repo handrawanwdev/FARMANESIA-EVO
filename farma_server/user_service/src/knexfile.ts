@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const knexConfig: Knex.Config = {
-  client: 'mysql2',
+  client: 'pg',
   connection: {
     host: process.env.HOST_DB,
     database: process.env.DBNAME_DB,
