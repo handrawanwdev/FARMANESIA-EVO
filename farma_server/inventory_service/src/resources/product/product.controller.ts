@@ -28,6 +28,7 @@ export class ProductController {
       const products = await this.service.findAll(tenantId);
       return ResponseHandler.ok(products, res, "Daftar product berhasil diambil");
     } catch (err) {
+      console.log(err);
       return ResponseHandler.error(err, res);
     }
   }
