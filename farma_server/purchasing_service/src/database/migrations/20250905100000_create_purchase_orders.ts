@@ -9,20 +9,64 @@ export async function up(knex: Knex): Promise<void> {
   // Tabel purchase_orders
   await knex.schema.createTable("purchase_orders", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
-    table.uuid("tenant_id").notNullable().references("id").inTable("tenants").onDelete("CASCADE");
+    table
+      .uuid("tenant_id")
+      .notNullable()
+      .references("id")
+      .inTable("tenants")
+      .onDelete("CASCADE");
+    table
+      .uuid("supplier_id")
+      .notNullable()
+      .references("id")
+      .inTable("suppliers")
+      .onDelete("CASCADE");
+
     table.string("order_number").notNullable().unique();
-    table.uuid("supplier_id").notNullable().references("id").inTable("suppliers").onDelete("SET NULL");
     table.date("order_date").notNullable();
-    table.date("expected_delivery_date").nullable();
-    table.string("status").notNullable().defaultTo("draft"); // draft / submitted / received / cancelled
-    table.timestamps(true, true); // created_at & updated_at
+    table.date("expected_date");
+    table.string("invoice_number");
+    table.text("notes");
+
+    table
+      .enum("status", [
+        "pending",
+        "approved",
+        "shipped",
+        "partial",
+        "completed",
+        "returned",
+      ])
+      .defaultTo("pending");
+
+    table
+      .enum("payment_status", ["unpaid", "partial", "paid"])
+      .defaultTo("unpaid");
+    table.enum("return_status", ["none", "partial", "full"]).defaultTo("none");
+
+    table.uuid("created_by").references("id").inTable("users");
+    table.uuid("approved_by").references("id").inTable("users");
+    table.date("approval_date");
+    table.text("approval_notes");
+
+    table.timestamps(true, true);
   });
 
   // Tabel purchase_order_items
   await knex.schema.createTable("purchase_order_items", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
-    table.uuid("purchase_order_id").notNullable().references("id").inTable("purchase_orders").onDelete("CASCADE");
-    table.uuid("product_id").notNullable().references("id").inTable("products").onDelete("SET NULL");
+    table
+      .uuid("purchase_order_id")
+      .notNullable()
+      .references("id")
+      .inTable("purchase_orders")
+      .onDelete("CASCADE");
+    table
+      .uuid("product_id")
+      .notNullable()
+      .references("id")
+      .inTable("products")
+      .onDelete("SET NULL");
     table.integer("quantity").notNullable();
     table.decimal("unit_price", 15, 2).notNullable();
     table.decimal("total_price", 15, 2).notNullable();

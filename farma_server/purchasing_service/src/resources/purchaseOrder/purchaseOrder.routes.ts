@@ -12,6 +12,9 @@ const controller = new PurchaseOrderController();
 router.post("/", validateRequest.body(createPurchaseOrderSchema), controller.create.bind(controller));
 router.get("/", controller.findAll.bind(controller));
 router.get("/:id", controller.findById.bind(controller));
+router.get("/order-number/:order_number", controller.findByOrderNumber.bind(controller));
+router.get("/:id/approvals", controller.findApprovals.bind(controller));
+router.post("/:id/approve", controller.approve.bind(controller));
 router.put("/:id", validateRequest.body(updatePurchaseOrderSchema), controller.update.bind(controller));
 router.delete("/:id", controller.delete.bind(controller));
 

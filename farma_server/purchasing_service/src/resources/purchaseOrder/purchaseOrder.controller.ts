@@ -20,6 +20,26 @@ export class PurchaseOrderController {
     return ResponseHandler.ok(result, res);
   }
 
+  async findByOrderNumber(req: Request, res: Response) {
+    const po = await this.service.findByOrderNumber(req.params.order_number);
+    if (!po) return ResponseHandler.notFound(null, res, "Purchase order tidak ditemukan");
+    return ResponseHandler.ok(po, res);
+  }
+
+  async findApprovals(req: Request, res: Response) {
+    const approvals = await this.service.findApprovals(req.params.id);
+    return ResponseHandler.ok(approvals, res);
+  }
+
+  async approve(req: Request, res: Response) {
+    try {
+      const approval = await this.service.approve(req.params.id, req.body);
+      return ResponseHandler.ok(approval, res, "Purchase order berhasil disetujui");
+    } catch (err) {
+      return ResponseHandler.error(err, res);
+    }
+  }
+
   async findById(req: Request, res: Response) {
     const po = await this.service.findById(req.params.id);
     if (!po) return ResponseHandler.notFound(null, res, "Purchase order tidak ditemukan");

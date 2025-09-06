@@ -1,5 +1,5 @@
 import { PurchaseOrderRepository } from "./purchaseOrder.repository";
-import { PurchaseOrder } from "./purchaseOrder.interface";
+import { PurchaseOrder, PurchaseOrderApproval } from "./purchaseOrder.interface";
 
 export class PurchaseOrderService {
   private repo = new PurchaseOrderRepository();
@@ -10,6 +10,18 @@ export class PurchaseOrderService {
 
   async findAll(page?: number, limit?: number) {
     return this.repo.findAll(page, limit);
+  }
+
+  async findByOrderNumber(order_number: string) {
+    return this.repo.findByOrderNumber(order_number);
+  }
+
+  async approve(id: string, approval: PurchaseOrderApproval) {
+    return this.repo.approve(id, approval);
+  }
+
+  async findApprovals(purchase_order_id: string) {
+    return this.repo.findApprovals(purchase_order_id);
   }
 
   async findById(id: string) {

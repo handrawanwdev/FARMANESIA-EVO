@@ -1,5 +1,5 @@
 import knex from "../../database/knex";
-import { PurchaseOrder, PurchaseOrderItem } from "./purchaseOrder.interface";
+import { PurchaseOrder, PurchaseOrderItem, PurchaseOrderApproval } from "./purchaseOrder.interface";
 
 export class PurchaseOrderRepository {
   async create(order: PurchaseOrder) {
@@ -9,9 +9,12 @@ export class PurchaseOrderRepository {
         order_number: order.order_number,
         supplier_id: order.supplier_id,
         order_date: order.order_date,
-        expected_delivery_date: order.expected_delivery_date,
-        total_amount: order.total_amount || 0,
+        expected_date: order.expected_date,
         status: order.status || "draft",
+        payment_status: order.payment_status || "unpaid",
+        return_status: order.return_status || "none",
+        notes: order.notes,
+        created_by: order.created_by,
       }).returning("*");
       if (order.items && order.items.length > 0) {
         const items = order.items.map((item) => ({
@@ -44,7 +47,6 @@ export class PurchaseOrderRepository {
 
     query.innerJoin("suppliers", "purchase_orders.supplier_id", "suppliers.id");
     query.innerJoin("purchase_order_items as poi", "purchase_orders.id", "poi.purchase_order_id");
-    query.innerJoin("purchase_receipts as pr", "purchase_orders.id", "pr.purchase_order_id");
 
     if (search_data) {
       query.where((qb) => {
@@ -91,6 +93,16 @@ export class PurchaseOrderRepository {
         "suppliers.email as supplier_email",
         knex.raw("COUNT(poi.id) as item_count"),
         knex.raw("SUM(poi.total_price) as items_total_price"),
+        knex.raw(`(
+          JSON_AGG(JSON_BUILD_OBJECT(
+            'id', poi.id,
+            'product_id', poi.product_id,
+            'product_name', poi.product_name,
+            'quantity', poi.quantity,
+            'unit_price', poi.unit_price,
+            'total_price', poi.total_price
+          )
+        ) FILTER (WHERE poi.id IS NOT NULL) AS items`),
       ])
       .from("purchase_orders")
       .innerJoin("suppliers", "purchase_orders.supplier_id", "suppliers.id")
@@ -100,6 +112,28 @@ export class PurchaseOrderRepository {
       .first();
 
     return query; 
+  }
+
+  async approve(id: string, approval: PurchaseOrderApproval) {
+    return knex("purchase_orders")
+      .where({ id })
+      .update({
+        approved_by: approval.approved_by,
+        approval_date: approval.approval_date,
+        approval_notes: approval.notes,
+      });
+  }
+
+  async findApprovals(purchase_order_id: string) {
+    return knex("purchase_orders")
+      .select([
+        "approved_by",
+        "approval_date",
+        "approval_notes",
+        "updated_at",
+      ])
+      .where({ id: purchase_order_id })
+      .whereNotNull("approved_by");
   }
 
   async update(id: string, data: Partial<PurchaseOrder>) {
