@@ -96,6 +96,16 @@ export class ProductService {
         requires_prescription: (data.drug_regulations as any).requires_prescription || false,
         is_active: true,
       });
+      await trx("product_stocks").insert({
+        id: uuidv7(),
+        tenant_id: data.tenant_id!,
+        product_id: data.id,
+        racks_id: null,
+        quantity: 0,
+        reserved_stock: 0,
+        available_stock: 0,
+        cost_price: 0,
+      });
       await trx.commit();
       return product;
     } catch (error) {
