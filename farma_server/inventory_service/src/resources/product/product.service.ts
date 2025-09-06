@@ -105,9 +105,10 @@ export class ProductService {
     }
   }
 
-  findAll(tenantId?: string) {
-    return this.repo.findAll(tenantId);
+  findAll(tenantId?: string, page: number = 1, limit: number = 10, query?: any) {
+    return this.repo.findAll(tenantId, page, limit, query);
   }
+
 
   findById(id: string) {
     return this.repo.findById(id);

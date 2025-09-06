@@ -2,7 +2,9 @@
 import { Knex } from "knex";
 import knex from "../../database/knex";
 import { Product } from "./product.interface";
-import { query } from "express";
+import {
+  validate as uuidValidate,
+} from "uuid";
 
 export class ProductRepository {
   private table = "products";
@@ -43,7 +45,8 @@ export class ProductRepository {
   async findAll(
     tenantId?: string,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
+    query?: any
   ): Promise<{ data: Product[]; total: number; page: number; limit: number }> {
     const offset = (page - 1) * limit;
 
@@ -55,7 +58,9 @@ export class ProductRepository {
       "products.barcode",
       "products.unit",
       "products.brand",
+      "suppliers.id as supplier_id",
       "suppliers.name as supplier_name",
+      "manufacturers.id as manufacturer_id",
       "manufacturers.name as manufacturer_name",
     ]).from(this.table);
 
@@ -63,6 +68,20 @@ export class ProductRepository {
     baseQuery.innerJoin("manufacturers", "products.manufacturer_id", "manufacturers.id");
     baseQuery.whereNull("deleted_at");
     if (tenantId) baseQuery = baseQuery.andWhere("products.tenant_id", tenantId);
+    if (query?.search) {
+      baseQuery = baseQuery.andWhere(function () {
+        this.where("products.name", "ilike", `%${query.search}%`)
+          .orWhere("products.sku", "ilike", `%${query.search}%`)
+          .orWhere("products.barcode", "ilike", `%${query.search}%`)
+          .orWhere("products.brand", "ilike", `%${query.search}%`)
+          .orWhere("suppliers.name", "ilike", `%${query.search}%`)
+          .orWhere("manufacturers.name", "ilike", `%${query.search}%`);
+      });
+    }
+
+    if (query?.supplierId && uuidValidate(query.supplierId)) {
+      baseQuery = baseQuery.andWhere("products.supplier_id", query.supplierId);
+    }
 
     const queryCount = knex
       .count("* as total")

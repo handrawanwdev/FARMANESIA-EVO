@@ -26,7 +26,9 @@ export class ProductController {
   async findAll(req: Request, res: Response) {
     try {
       const tenantId = req.query.tenantId as string;
-      const products = await this.service.findAll(tenantId);
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const products = await this.service.findAll(tenantId, page, limit, req.query);
       return ResponseHandler.ok(products, res, "Daftar product berhasil diambil");
     } catch (err) {
       console.log(err);
