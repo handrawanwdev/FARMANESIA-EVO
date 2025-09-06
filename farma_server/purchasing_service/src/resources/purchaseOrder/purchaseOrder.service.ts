@@ -17,7 +17,11 @@ export class PurchaseOrderService {
   }
 
   async approve(id: string, approval: PurchaseOrderApproval) {
-    return this.repo.approve(id, approval);
+    return this.repo.approve(id, {
+      approved_by: approval.approved_by,
+      approval_date: new Date(),
+      notes: approval.notes,
+    });
   }
 
   async findApprovals(purchase_order_id: string) {

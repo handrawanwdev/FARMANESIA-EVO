@@ -5,8 +5,7 @@ export const createPurchaseOrderSchema = Joi.object({
   order_number: Joi.string().required(),
   supplier_id: Joi.string().uuid().required(),
   order_date: Joi.date().required(),
-  expected_delivery_date: Joi.date().allow(null),
-  status: Joi.string().valid("draft", "submitted", "received", "cancelled").default("draft"),
+  expected_date: Joi.date().allow(null),
   items: Joi.array().items(
     Joi.object({
       product_id: Joi.string().uuid().required(),
@@ -17,11 +16,13 @@ export const createPurchaseOrderSchema = Joi.object({
 });
 
 export const updatePurchaseOrderSchema = Joi.object({
-  order_number: Joi.string(),
   supplier_id: Joi.string().uuid(),
   order_date: Joi.date(),
-  expected_delivery_date: Joi.date().allow(null),
-  status: Joi.string().valid("draft", "submitted", "received", "cancelled"),
+  expected_date: Joi.date().allow(null),
+  status: Joi.string().valid("shipped", "partial", "completed", "returned"),
+  payment_status: Joi.string().valid("unpaid", "partial", "paid"),
+  return_status: Joi.string().valid("none", "partial", "full"),
+  notes: Joi.string().allow("", null),
   items: Joi.array().items(
     Joi.object({
       product_id: Joi.string().uuid().required(),
@@ -29,4 +30,8 @@ export const updatePurchaseOrderSchema = Joi.object({
       unit_price: Joi.number().precision(2).required(),
     })
   ),
+});
+
+export const approvePurchaseOrderSchema = Joi.object({
+  approval_notes: Joi.string().allow("", null),
 });

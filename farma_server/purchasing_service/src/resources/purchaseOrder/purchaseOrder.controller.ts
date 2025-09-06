@@ -9,8 +9,13 @@ export class PurchaseOrderController {
     try {
       const po = await this.service.create(req.body);
       return ResponseHandler.ok(po, res, "Purchase order berhasil dibuat");
-    } catch (err) {
-      return ResponseHandler.error(err, res);
+    } catch (err: any) {
+      console.log(err);
+      if(err.message === "Order number already exists"){
+        return ResponseHandler.duplicated(null, res, err.message);
+      }else{
+        return ResponseHandler.error(err, res, err.message || "Gagal membuat purchase order");
+      }
     }
   }
 

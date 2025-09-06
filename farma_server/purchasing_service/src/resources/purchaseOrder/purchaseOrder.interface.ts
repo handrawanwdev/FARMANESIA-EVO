@@ -28,11 +28,7 @@ export interface PurchaseOrder {
 }
 
 export interface PurchaseOrderApproval {
-  id?: string;
-  purchase_order_id: string;
   approved_by: string;
   approval_date: Date;
   notes?: string;
-  created_at?: Date;
-  updated_at?: Date;
 }

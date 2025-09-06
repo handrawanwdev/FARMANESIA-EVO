@@ -4,28 +4,34 @@ import { PurchaseOrder, PurchaseOrderItem, PurchaseOrderApproval } from "./purch
 export class PurchaseOrderRepository {
   async create(order: PurchaseOrder) {
     return knex.transaction(async (trx) => {
-      const [po] = await trx("purchase_orders").insert({
-        tenant_id: order.tenant_id,
-        order_number: order.order_number,
-        supplier_id: order.supplier_id,
-        order_date: order.order_date,
-        expected_date: order.expected_date,
-        status: order.status || "draft",
-        payment_status: order.payment_status || "unpaid",
-        return_status: order.return_status || "none",
-        notes: order.notes,
-        created_by: order.created_by,
-      }).returning("*");
-      if (order.items && order.items.length > 0) {
-        const items = order.items.map((item) => ({
-          ...item,
-          purchase_order_id: po.id,
-          total_price: item.quantity * item.unit_price,
-        }));
-        await trx("purchase_order_items").insert(items);
+      let existingOrder = await trx("purchase_orders")
+        .where({ order_number: order.order_number, tenant_id: order.tenant_id })
+        .first();
+      if (existingOrder) {
+        throw new Error("Order number already exists");
+      }else{
+        const [po] = await trx("purchase_orders").insert({
+          tenant_id: order.tenant_id,
+          order_number: order.order_number,
+          supplier_id: order.supplier_id,
+          order_date: order.order_date,
+          expected_date: order.expected_date,
+          status: "pending",
+          payment_status: order.payment_status || "unpaid",
+          return_status: order.return_status || "none",
+          notes: order.notes,
+          created_by: order.created_by,
+        }).returning("*");
+        if (order.items && order.items.length > 0) {
+          const items = order.items.map((item) => ({
+            ...item,
+            purchase_order_id: po.id,
+            total_price: item.quantity * item.unit_price,
+          }));
+          await trx("purchase_order_items").insert(items);
+        }
+        return po;
       }
-
-      return po;
     });
   }
 
@@ -38,15 +44,25 @@ export class PurchaseOrderRepository {
       "suppliers.id as supplier_id",
       "suppliers.name as supplier_name",
       "suppliers.email as supplier_email",
-      "purchase_receipts.id as receipt_id",
-      "purchase_receipts.invoice_number as invoice_number",
       knex.raw("COUNT(poi.id) as item_count"),
       knex.raw("SUM(poi.total_price) as items_total_price"),
+      // knex.raw(`
+      //   JSON_AGG(JSON_BUILD_OBJECT(
+      //     'id', poi.id,
+      //     'product_id', p.id,
+      //     'product_name', p.name,
+      //     'quantity', poi.quantity,
+      //     'unit_price', poi.unit_price,
+      //     'total_price', poi.total_price
+      //   )
+      // ) FILTER (WHERE poi.id IS NOT NULL) AS items
+      // `)
     ])
     .from("purchase_orders");
 
     query.innerJoin("suppliers", "purchase_orders.supplier_id", "suppliers.id");
     query.innerJoin("purchase_order_items as poi", "purchase_orders.id", "poi.purchase_order_id");
+    query.innerJoin("products as p", "poi.product_id", "p.id");
 
     if (search_data) {
       query.where((qb) => {
@@ -80,8 +96,7 @@ export class PurchaseOrderRepository {
   async findById(id: string) {
     const po = await knex("purchase_orders").where({ id }).first();
     if (!po) return null;
-    const items = await knex("purchase_order_items").where({ purchase_order_id: id });
-    return { ...po, items };
+    return po;
   }
 
   async findByOrderNumber(order_number: string) {
@@ -93,11 +108,11 @@ export class PurchaseOrderRepository {
         "suppliers.email as supplier_email",
         knex.raw("COUNT(poi.id) as item_count"),
         knex.raw("SUM(poi.total_price) as items_total_price"),
-        knex.raw(`(
+        knex.raw(`
           JSON_AGG(JSON_BUILD_OBJECT(
             'id', poi.id,
-            'product_id', poi.product_id,
-            'product_name', poi.product_name,
+            'product_id', p.id,
+            'product_name', p.name,
             'quantity', poi.quantity,
             'unit_price', poi.unit_price,
             'total_price', poi.total_price
@@ -107,6 +122,7 @@ export class PurchaseOrderRepository {
       .from("purchase_orders")
       .innerJoin("suppliers", "purchase_orders.supplier_id", "suppliers.id")
       .innerJoin("purchase_order_items as poi", "purchase_orders.id", "poi.purchase_order_id")
+      .innerJoin("products as p", "poi.product_id", "p.id")
       .where("purchase_orders.order_number", order_number)
       .groupBy("purchase_orders.id", "suppliers.id")
       .first();
@@ -115,13 +131,19 @@ export class PurchaseOrderRepository {
   }
 
   async approve(id: string, approval: PurchaseOrderApproval) {
-    return knex("purchase_orders")
-      .where({ id })
-      .update({
-        approved_by: approval.approved_by,
-        approval_date: approval.approval_date,
-        approval_notes: approval.notes,
-      });
+    return knex.transaction(async (trx) => {
+      const [po] = await trx("purchase_orders")
+        .where({ id })
+        .update({
+          status: "approved",
+          approved_by: approval.approved_by,
+          approval_date: approval.approval_date,
+          approval_notes: approval.notes,
+        })
+        .returning("*");
+
+      return po;
+    });
   }
 
   async findApprovals(purchase_order_id: string) {
@@ -141,8 +163,11 @@ export class PurchaseOrderRepository {
       const [po] = await trx("purchase_orders")
         .where({ id })
         .update({
-          ...data,
-          total_amount: data.items ? data.items.reduce((acc, i) => acc + i.quantity * i.unit_price, 0) : undefined,
+          supplier_id: data.supplier_id,
+          order_date: data.order_date,
+          expected_date: data.expected_date,
+          status: data.status,
+          notes: data.notes,
         })
         .returning("*");
 
