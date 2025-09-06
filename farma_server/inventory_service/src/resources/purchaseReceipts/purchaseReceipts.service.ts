@@ -33,6 +33,10 @@ export class PurchaseReceiptService {
     return this.repository.addItem(data);
   }
 
+  async multipleAddItems(items: PurchaseReceiptItem[]) {
+    return this.repository.multipleAddItems(items);
+  }
+
   async findItemsByReceiptId(receiptId: string) {
     return this.repository.findItemsByReceiptId(receiptId);
   }

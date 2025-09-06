@@ -17,6 +17,8 @@ export async function up(knex: Knex): Promise<void> {
 
     table.decimal("cost_price", 15, 2).defaultTo(0); // harga rata-rata per unit
     table.timestamp("last_updated").defaultTo(knex.fn.now());
+
+    table.primary(["tenant_id", "product_id"]); // primary key komposit
   });
 }
 

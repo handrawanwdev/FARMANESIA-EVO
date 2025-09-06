@@ -65,6 +65,15 @@ export class PurchaseReceiptController {
     }
   };
 
+  async multipleAddItems (req: Request, res: Response) {
+    try {
+      const items = await this.service.multipleAddItems(req.body);
+      return ResponseHandler.created(items, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
+
   async findItems (req: Request, res: Response) {
     try {
       const items = await this.service.findItemsByReceiptId(req.params.receiptId);
