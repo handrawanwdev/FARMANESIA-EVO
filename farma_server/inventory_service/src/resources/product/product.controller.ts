@@ -51,6 +51,7 @@ export class ProductController {
       const product = await this.service.update(req.params.id, req.body);
       return ResponseHandler.ok(product, res, "Product berhasil diupdate");
     } catch (err) {
+      console.log(err);
       return ResponseHandler.error(err, res);
     }
   }

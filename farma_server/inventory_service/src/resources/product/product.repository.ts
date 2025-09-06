@@ -66,6 +66,7 @@ export class ProductRepository {
 
     baseQuery.innerJoin("suppliers", "products.supplier_id", "suppliers.id");
     baseQuery.innerJoin("manufacturers", "products.manufacturer_id", "manufacturers.id");
+    baseQuery.orderBy("products.created_at", "desc");
     baseQuery.whereNull("deleted_at");
     if (tenantId) baseQuery = baseQuery.andWhere("products.tenant_id", tenantId);
     if (query?.search) {

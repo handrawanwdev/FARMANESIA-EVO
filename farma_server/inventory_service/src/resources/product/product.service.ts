@@ -117,7 +117,26 @@ export class ProductService {
   async update(id: string, data: Partial<Product>) {
     const trx = await this.repo.knex.transaction();
     try {
-      const updatedProduct = await this.repo.updateTransaction(trx, id, data);
+      const updatedProduct = await this.repo.updateTransaction(trx, id, {
+        id: data.id,
+        tenant_id: data.tenant_id!,
+        name: data.name!,
+        sku: data.sku!,
+        barcode: data.barcode,
+        brand: data.brand,
+        product_type: data.product_type,
+        description: data.description,
+        image_url: data.image_url,
+        category_id: data.category_id,
+        manufacturer_id: data.manufacturer_id,
+        supplier_id: data.supplier_id,
+        min_stock: data.min_stock || 0,
+        max_stock: data.max_stock || 0,
+        unit: data.unit!,
+        requires_batch: data.requires_batch || false,
+        requires_expiry: data.requires_expiry || false,
+        is_active: data.is_active !== undefined ? data.is_active : true,
+      });
       if (data.packaging_primary || data.packaging_secondary || data.packaging_tertiary) {
         const pl_uuid1 = uuidv7();
         const pl_uuid2 = uuidv7();
@@ -129,6 +148,7 @@ export class ProductService {
             parent_id: null,
             name: data.packaging_primary?.name, // Use provided name or default to "Box"
             quantity: data.packaging_primary?.quantity,
+            code: Math.random().toString(36).substring(2, 8).toUpperCase(),
             is_primary: true,
           },
           {
@@ -137,6 +157,7 @@ export class ProductService {
             parent_id: pl_uuid1,
             name: data.packaging_secondary?.name, // Use provided name or default to "Pack"
             quantity: data.packaging_secondary?.quantity,
+            code: Math.random().toString(36).substring(2, 8).toUpperCase(),
             is_primary: false,
           },
           {
@@ -145,6 +166,7 @@ export class ProductService {
             parent_id: pl_uuid2,
             name: data.packaging_tertiary?.name, // Use provided name or default to "PCS"
             quantity: data.packaging_tertiary?.quantity,
+            code: Math.random().toString(36).substring(2, 8).toUpperCase(),
             is_primary: false,
           },
         ];
@@ -184,6 +206,7 @@ export class ProductService {
       await trx.commit();
       return updatedProduct;
     } catch (error) {
+      console.log(error);
       await trx.rollback();
       throw new Error("Failed to update product");
     }

@@ -1,12 +1,71 @@
-
 import { Request, Response } from "express";
-import { PurchaseReceiptsService } from './purchaseReceipts.service';
+import { PurchaseReceiptService } from "./purchaseReceipts.service";
 import { responseHandler as ResponseHandler } from "../../utils/responseHandler";
 
-export class PurchaseReceiptsController {
-  private service = new PurchaseReceiptsService();
+export class PurchaseReceiptController {
+  private service = new PurchaseReceiptService();
 
-  constructor() {}
+  async create (req: Request, res: Response) {
+    try {
+      const receipt = await this.service.create(req.body);
+      return ResponseHandler.created(receipt, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
 
-  // Define controller methods here
+  async findAll (_req: Request, res: Response) {
+    try {
+      const receipts = await this.service.findAll();
+      return ResponseHandler.ok(receipts, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
+
+  async findById (req: Request, res: Response) {
+    try {
+      const receipt = await this.service.findById(req.params.id);
+      return ResponseHandler.ok(receipt, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
+
+  async update (req: Request, res: Response) {
+    try {
+      const updated = await this.service.update(req.params.id, req.body);
+      return ResponseHandler.ok(updated, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
+
+  async delete (req: Request, res: Response) {
+    try {
+      await this.service.delete(req.params.id);
+      return ResponseHandler.ok({}, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
+
+  // ===== Items =====
+  async addItem (req: Request, res: Response) {
+    try {
+      const item = await this.service.addItem(req.body);
+      return ResponseHandler.created(item, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
+
+  async findItems (req: Request, res: Response) {
+    try {
+      const items = await this.service.findItemsByReceiptId(req.params.receiptId);
+      return ResponseHandler.ok(items, res);
+    } catch (error) {
+      return ResponseHandler.error(error, res);
+    }
+  };
 }
