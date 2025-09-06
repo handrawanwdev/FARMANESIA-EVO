@@ -3,7 +3,7 @@ import Joi from "joi";
 export const createReceiptSchema = Joi.object({
   tenant_id: Joi.string().uuid().required(),
   supplier_id: Joi.string().uuid().required(),
-  purchase_order_id: Joi.string().uuid().optional(),
+  purchase_order_id: Joi.string().uuid().required(),
   reference_number: Joi.string().required(),
   delivery_order_number: Joi.string().optional(),
   invoice_number: Joi.string().optional(),

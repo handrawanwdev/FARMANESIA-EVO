@@ -1,19 +1,20 @@
 import { Router } from "express";
 import { validateRequest } from "../../middlewares/validate";
 import { createReceiptSchema, updateReceiptSchema, createReceiptItemSchema } from "./purchaseReceipts.schema";
+import { PurchaseReceiptController } from "./purchaseReceipts.controller";
 
 const router = Router();
 
 const controller = new PurchaseReceiptController();
 
-router.post("/", validateRequest.body(createReceiptSchema), controller.create);
-router.get("/", controller.findAll);
-router.get("/:id", controller.findById);
-router.put("/:id", validateRequest.body(updateReceiptSchema), controller.update);
-router.delete("/:id", controller.delete);
+router.post("/", validateRequest.body(createReceiptSchema), controller.create.bind(controller));
+router.get("/", controller.findAll.bind(controller));
+router.get("/:id", controller.findById.bind(controller));
+router.put("/:id", validateRequest.body(updateReceiptSchema), controller.update.bind(controller));
+router.delete("/:id", controller.delete.bind(controller));
 
 // Items
-router.post("/items", validateRequest.body(createReceiptItemSchema), controller.addItem);
-router.get("/:receiptId/items", controller.findItems);
+router.post("/items", validateRequest.body(createReceiptItemSchema), controller.addItem.bind(controller));
+router.get("/:receiptId/items", controller.findItems.bind(controller));
 
 export default router;

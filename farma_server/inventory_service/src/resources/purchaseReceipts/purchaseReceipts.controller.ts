@@ -9,8 +9,12 @@ export class PurchaseReceiptController {
     try {
       const receipt = await this.service.create(req.body);
       return ResponseHandler.created(receipt, res);
-    } catch (error) {
-      return ResponseHandler.error(error, res);
+    } catch (error: any) {
+      if(error.message === "Receipt with this reference number already exists") {
+        return ResponseHandler.duplicated(null, res, error.message);
+      }else{
+        return ResponseHandler.error(error, res, "Gagal membuat purchase receipt");
+      }
     }
   };
 
@@ -19,6 +23,7 @@ export class PurchaseReceiptController {
       const receipts = await this.service.findAll();
       return ResponseHandler.ok(receipts, res);
     } catch (error) {
+      console.log(error);
       return ResponseHandler.error(error, res);
     }
   };
@@ -65,6 +70,7 @@ export class PurchaseReceiptController {
       const items = await this.service.findItemsByReceiptId(req.params.receiptId);
       return ResponseHandler.ok(items, res);
     } catch (error) {
+      console.log(error);
       return ResponseHandler.error(error, res);
     }
   };

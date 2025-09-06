@@ -30,8 +30,8 @@ const knexConfig: Knex.Config = {
   seeds: {
     directory: [
       path.join(__dirname, 'database', 'seeds'),
-      path.join(ROOT, "inventory_service", "src", "database", "seeds"),
-      path.join(ROOT, "purchasing_service", "src", "database", "seeds"),
+      // path.join(ROOT, "inventory_service", "src", "database", "seeds"),
+      // path.join(ROOT, "purchasing_service", "src", "database", "seeds"),
     ],
   },
 };

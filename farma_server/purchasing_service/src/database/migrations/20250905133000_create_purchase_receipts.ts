@@ -66,14 +66,11 @@ export async function up(knex: Knex): Promise<void> {
     table.uuid("product_id").notNullable()
       .references("id").inTable("products").onDelete("CASCADE");
 
-    table.uuid("location_id").notNullable()
-      .references("id").inTable("locations");
+    table.string("batch_number"); // nomor batch dari supplier
+    table.date("expiry_date"); // tanggal kadaluarsa barang
 
-    table.string("batch_number");
-    table.date("expiry_date");
-
-    table.integer("quantity").notNullable();
-    table.decimal("unit_cost", 15, 2);
+    table.integer("quantity").notNullable(); // jumlah barang yang diterima
+    table.decimal("unit_cost", 15, 2); // biaya per unit
 
     table.text("reason");
     // kalau ada catatan misalnya "10 pcs reject, 90 pcs diterima"
