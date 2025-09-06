@@ -32,7 +32,14 @@ if (!fs.existsSync(moduleDir)) {
 const files = [
   {
     name: `${moduleName}.controller.ts`,
-    content: `export class ${CapitalizedName}Controller {
+    content: `
+import { Request, Response } from "express";
+import { ${CapitalizedName}Service } from './${moduleName}.service';
+import { responseHandler as ResponseHandler } from "../../utils/responseHandler";
+
+export class ${CapitalizedName}Controller {
+  private service = new ${CapitalizedName}Service();
+
   constructor() {}
 
   // Define controller methods here
@@ -41,7 +48,11 @@ const files = [
   },
   {
     name: `${moduleName}.repository.ts`,
-    content: `export class ${CapitalizedName}Repository {
+    content: `
+import knex from "../../database/knex";
+import { ${CapitalizedName} } from './${moduleName}.interface';
+
+export class ${CapitalizedName}Repository {
   constructor() {}
 
   // Define controller methods here
@@ -59,7 +70,13 @@ export const initSchema = Joi.object({
   },
   {
     name: `${moduleName}.service.ts`,
-    content: `export class ${CapitalizedName}Service {
+    content: `
+import { ${CapitalizedName}Repository } from './${moduleName}.repository';
+import { ${CapitalizedName} } from './${moduleName}.interface';
+
+export class ${CapitalizedName}Service {
+  private repo = new ${CapitalizedName}Repository();
+
   constructor() {}
 
   // Define service methods here
