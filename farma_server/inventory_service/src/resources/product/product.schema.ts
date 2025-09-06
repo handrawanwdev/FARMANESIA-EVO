@@ -8,8 +8,6 @@ const packagingLevelSchema = Joi.object({
 });
 
 const drugRegulationSchema = Joi.object({
-  id: Joi.string().uuid().required(),
-  product_id: Joi.string().uuid().required(),
   drug_class: Joi.string().required(),
   requirements: Joi.string().optional(),
   storage_requirements: Joi.string().optional(),
@@ -42,6 +40,16 @@ export const createProductSchema = Joi.object({
   packaging_secondary: packagingLevelSchema.optional(),
   packaging_tertiary: packagingLevelSchema.optional(),
   drug_regulations: drugRegulationSchema.optional(),
+  product_prices: Joi.array().items(Joi.object({
+    product_id: Joi.string().uuid().required(),
+    customer_group_id: Joi.string().uuid().required(),
+    base_price: Joi.number().precision(2).required(),
+    discount_percent: Joi.number().precision(2).required(),
+    final_price: Joi.number().precision(2).required(),
+    is_active: Joi.boolean().required(),
+    created_at: Joi.date().optional(),
+    updated_at: Joi.date().optional(),
+  })).optional(),
 });
 
 // Schema untuk update
@@ -67,4 +75,14 @@ export const updateProductSchema = Joi.object({
   packaging_secondary: packagingLevelSchema.optional(),
   packaging_tertiary: packagingLevelSchema.optional(),
   drug_regulations: drugRegulationSchema.optional(),
+  product_prices: Joi.array().items(Joi.object({
+    product_id: Joi.string().uuid().required(),
+    customer_group_id: Joi.string().uuid().required(),
+    base_price: Joi.number().precision(2).required(),
+    discount_percent: Joi.number().precision(2).required(),
+    final_price: Joi.number().precision(2).required(),
+    is_active: Joi.boolean().required(),
+    created_at: Joi.date().optional(),
+    updated_at: Joi.date().optional(),
+  })).optional(),
 });

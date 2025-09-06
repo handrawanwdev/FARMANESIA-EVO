@@ -18,6 +18,7 @@ export class ProductController {
         },
       });
     } catch (err) {
+      console.log(err);
       return ResponseHandler.error(err, res);
     }
   }

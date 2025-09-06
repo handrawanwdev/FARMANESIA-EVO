@@ -66,7 +66,7 @@ export async function seed(knex: Knex): Promise<void> {
   // 4. Manufacturers
   await knex("manufacturers").insert([
     {
-      id: "01991e68-bbf7-7857-9ca7-264af46a2c4c",
+      id: "01991ec4-47d8-7db2-8973-4e23df0781f3",
       name: "PT Kimia Farma",
       code: "MNF-KF",
       tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",

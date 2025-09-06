@@ -1,5 +1,17 @@
 // product.interface.ts
 
+export interface ProductPrices {
+  id: string;
+  product_id: string;
+  customer_group_id: string;
+  base_price: number;
+  discount_percent: number;
+  final_price: number;
+  is_active: boolean;
+  created_at?: Date;
+  updated_at?: Date;
+}
+
 export interface PackagingLevel {
   name?: string;
   quantity?: number;
@@ -40,6 +52,7 @@ export interface Product {
   packaging_secondary?: PackagingLevel;
   packaging_tertiary?: PackagingLevel;
   drug_regulations?: DrugRegulation;
+  product_prices?: ProductPrices[];
   created_at?: Date;
   updated_at?: Date;
   deleted_at?: Date;

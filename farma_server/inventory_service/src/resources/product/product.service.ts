@@ -16,32 +16,54 @@ export class ProductService {
     data.id = uuidv7();
     const trx = await this.repo.knex.transaction();
     try {
-      const product = await this.repo.createTransaction(trx, data);
+      const product = await this.repo.createTransaction(trx, {
+        id: data.id,
+        tenant_id: data.tenant_id!,
+        name: data.name!,
+        sku: data.sku!,
+        barcode: data.barcode,
+        brand: data.brand,
+        product_type: data.product_type,
+        description: data.description,
+        image_url: data.image_url,
+        category_id: data.category_id,
+        manufacturer_id: data.manufacturer_id,
+        supplier_id: data.supplier_id,
+        min_stock: data.min_stock || 0,
+        max_stock: data.max_stock || 0,
+        unit: data.unit!,
+        requires_batch: data.requires_batch || false,
+        requires_expiry: data.requires_expiry || false,
+        is_active: data.is_active !== undefined ? data.is_active : true,
+      });
       const pl_uuid1 = uuidv7();
       const pl_uuid2 = uuidv7();
       const pl_uuid3 = uuidv7();
       const packaging_levels = [
         {
           id: pl_uuid1,
-          product_id: product.id, // Temporary fixed UUID for root packaging level
+          product_id: data.id, // Temporary fixed UUID for root packaging level
           parent_id: null,
           name: data.packaging_primary?.name, // Use provided name or default to "Box"
+          code: Math.random().toString(36).substring(2, 8).toUpperCase(),
           quantity: data.packaging_primary?.quantity || 1,
           is_primary: true,
         },
         {
           id: pl_uuid2,
-          product_id: product.id, // Temporary fixed UUID for secondary packaging level
+          product_id: data.id, // Temporary fixed UUID for secondary packaging level
           parent_id: pl_uuid1,
           name: data.packaging_secondary?.name, // Use provided name or default to "Pack"
+          code: Math.random().toString(36).substring(2, 8).toUpperCase(),
           quantity: data.packaging_secondary?.quantity || 1,
           is_primary: false,
         },
         {
           id: pl_uuid3,
-          product_id: product.id, // Temporary fixed UUID for tertiary packaging level
+          product_id: data.id, // Temporary fixed UUID for tertiary packaging level
           parent_id: pl_uuid2,
           name: data.packaging_tertiary?.name, // Use provided name or default to "PCS"
+          code: Math.random().toString(36).substring(2, 8).toUpperCase(),
           quantity: data.packaging_tertiary?.quantity || 1,
           is_primary: false,
         },
@@ -49,16 +71,25 @@ export class ProductService {
       await this.packagingRepo.createTxMany(trx, packaging_levels);
       let priceLevels = await trx("customer_groups").select("id");
       priceLevels = priceLevels.length ? priceLevels : []; // Default customer group if none exist
-      let insertedPrices = priceLevels.map((group) => ({
-        product_id: product.id,
-        customer_group_id: group.id,
-        base_price: 0.0,
-        discount_percent: 0.0,
-        final_price: 0.0, // Will be calculated by trigger
-      }));
-      await this.priceRepo.createTxMany(trx, insertedPrices);
+      let insertedPrices = [];
+      for(let item of (data.product_prices as any) || []) {
+        const group = priceLevels.find(g => g.id === item.customer_group_id);
+        if (group) {
+          insertedPrices.push({
+            product_id: data.id,
+            customer_group_id: group.id,
+            base_price: item.base_price || 0,
+            discount_percent: item.discount_percent || 0,
+            final_price: item.final_price || 0,
+          });
+        }
+      }
+      if (insertedPrices.length > 0) {
+        await this.priceRepo.createTxMany(trx, insertedPrices);
+      }
       await this.drugRegulationRepo.createTransaction(trx, {
-        product_id: product.id,
+        id: uuidv7(),
+        product_id: data.id,
         drug_class: (data.drug_regulations as any).drug_class || "Obat Bebas",
         requirements: (data.drug_regulations as any).requirements || "Bisa dibeli bebas tanpa resep dokter",
         storage_requirements: (data.drug_regulations as any).storage_requirements || "Simpan pada suhu ruangan, hindari sinar matahari langsung",
@@ -68,6 +99,7 @@ export class ProductService {
       await trx.commit();
       return product;
     } catch (error) {
+      console.log(error);
       await trx.rollback();
       throw new Error("Failed to create product");
     }
@@ -117,6 +149,27 @@ export class ProductService {
         ];
         await this.packagingRepo.deleteByProductIdTx(trx, id);
         await this.packagingRepo.createTxMany(trx, packaging_levels);
+      }
+      if (data.product_prices) {
+        await this.priceRepo.deleteByProductIdTx(trx, id);
+        let priceLevels = await trx("customer_groups").select("id");
+        priceLevels = priceLevels.length ? priceLevels : []; // Default customer group if none exist
+        let insertedPrices = [];
+        for(let item of (data.product_prices as any) || []) {
+          const group = priceLevels.find(g => g.id === item.customer_group_id);
+          if (group) {
+            insertedPrices.push({
+              product_id: id,
+              customer_group_id: group.id,
+              base_price: item.base_price || 0,
+              discount_percent: item.discount_percent || 0,
+              final_price: item.final_price || 0,
+            });
+          }
+        }
+        if (insertedPrices.length > 0) {
+          await this.priceRepo.createTxMany(trx, insertedPrices);
+        }
       }
       if (data.drug_regulations) {
         await this.drugRegulationRepo.updateByProductIdTransaction(trx, id, {

@@ -48,4 +48,8 @@ export class ProductPriceRepository {
   async delete(id: string) {
     return knex("product_prices").where({ id }).del();
   }
+
+  async deleteByProductIdTx(trx: any, product_id: string) {
+    return trx("product_prices").where({ product_id }).del();
+  }
 }
