@@ -2,6 +2,7 @@
 import { Knex } from "knex";
 import knex from "../../database/knex";
 import { Product } from "./product.interface";
+import { query } from "express";
 
 export class ProductRepository {
   private table = "products";
@@ -46,20 +47,34 @@ export class ProductRepository {
   ): Promise<{ data: Product[]; total: number; page: number; limit: number }> {
     const offset = (page - 1) * limit;
 
-    let baseQuery = knex<Product>(this.table).whereNull("deleted_at");
-    if (tenantId) baseQuery = baseQuery.andWhere("tenant_id", tenantId);
+    let baseQuery = knex.select([
+      "products.id",
+      "products.name",
+      "products.description",
+      "products.sku",
+      "products.barcode",
+      "products.unit",
+      "products.brand",
+      "suppliers.name as supplier_name",
+      "manufacturers.name as manufacturer_name",
+    ]).from(this.table);
 
-    const totalResult = await baseQuery.clone().count<{ count: string }>("id as count").first();
-    const total = totalResult ? parseInt(totalResult.count, 10) : 0;
+    baseQuery.innerJoin("suppliers", "products.supplier_id", "suppliers.id");
+    baseQuery.innerJoin("manufacturers", "products.manufacturer_id", "manufacturers.id");
+    baseQuery.whereNull("deleted_at");
+    if (tenantId) baseQuery = baseQuery.andWhere("products.tenant_id", tenantId);
 
-    const data = await baseQuery
-      .clone()
-      .offset(offset)
-      .limit(limit)
-      .orderBy("created_at", "desc")
-      .select("*");
+    const queryCount = knex
+      .count("* as total")
+      .from(knex.raw(`(${baseQuery.toQuery()}) as x`))
+      .first();
 
-    return { data, total, page, limit };
+    const [data, count] = await Promise.all([
+      limit > 0 ? baseQuery.limit(limit).offset(offset) : baseQuery,
+      queryCount,
+    ]);
+
+    return { data, total: parseInt(count.total, 10), page, limit };
   }
 
   async findById(id: string): Promise<Product | undefined> {

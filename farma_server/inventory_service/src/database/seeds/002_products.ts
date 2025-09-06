@@ -18,8 +18,8 @@ export async function seed(knex: Knex): Promise<void> {
       description: "Obat pereda nyeri dan penurun panas",
       image_url: "https://example.com/images/paracetamol.png",
       category_id: null,
-      manufacturer_id: null,
-      supplier_id: null,
+      manufacturer_id: "01991e68-bbf7-7857-9ca7-264af46a2c4c", // PT Kimia Farma
+      supplier_id: "01991e68-bbf7-7857-9ca7-264af46a2c4c", // PT Sumber Obat Sehat
       min_stock: 10,
       max_stock: 200,
       unit: "tablet",
@@ -40,8 +40,8 @@ export async function seed(knex: Knex): Promise<void> {
       description: "Vitamin C dosis tinggi untuk daya tahan tubuh",
       image_url: "https://example.com/images/vitc.png",
       category_id: null,
-      manufacturer_id: null,
-      supplier_id: null,
+      manufacturer_id: "01991e68-bbf7-7857-9ca7-264af46a2c4c", // PT Kimia Farma
+      supplier_id: "01991e68-bbf7-7857-9ca7-264af46a2c4c", // PT Sumber Obat Sehat
       min_stock: 20,
       max_stock: 150,
       unit: "tablet",
@@ -62,8 +62,8 @@ export async function seed(knex: Knex): Promise<void> {
       description: "Hand sanitizer dengan kandungan alkohol 70%",
       image_url: "https://example.com/images/handsanitizer.png",
       category_id: null,
-      manufacturer_id: null,
-      supplier_id: null,
+      manufacturer_id: "01991e68-bbf7-7857-9ca7-264af46a2c4c", // PT Kimia Farma
+      supplier_id: "01991e68-bbf7-7857-9ca7-264af46a2c4c", // PT Sumber Obat Sehat
       min_stock: 30,
       max_stock: 500,
       unit: "bottle",
