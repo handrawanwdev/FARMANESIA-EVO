@@ -45,7 +45,7 @@ import {
   receiptTemplateService,
 } from '@/services/pos/receipt-template-service';
 import { thermalPrinterService } from '@/services/pos/thermal-printer-service';
-import AdminLayout from '@/components/admin/AdminLayout';
+import AdminLayout from '@/components/layouts/AdminLayout';
 
 const { Title, Text } = Typography;
 const { Content } = Layout;
@@ -223,7 +223,7 @@ const ReceiptTemplatesPage: React.FC = () => {
     } else if (status === 'unauthenticated') {
       router.push('/auth/signin');
     }
-  }, [status]);
+  }, [status, router]);
 
   const loadTemplates = async () => {
     try {

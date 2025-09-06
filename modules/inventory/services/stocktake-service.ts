@@ -64,7 +64,7 @@ export const getStocktakeLocations = async (): Promise<Record<string, string>> =
   try {
     return await getApiLocations();
   } catch (error) {
-    logger.error('Failed to get stocktake locations, using fallback data', error);
+    logger.error('Failed to get stocktake locations, using fallback data', { error: (error as Error).message });
     // Fallback to mock data
     return {
       'gudang-utama': 'Gudang Utama',
@@ -82,7 +82,7 @@ export const getStocktakeShelves = async (locationId: string): Promise<Array<{id
   try {
     return await getApiShelves(locationId);
   } catch (error) {
-    logger.error(`Failed to get shelves for location ${locationId}, using fallback data`, error);
+    logger.error(`Failed to get shelves for location ${locationId}, using fallback data`, { error: (error as Error).message });
     // Fallback to mock shelves data
     const mockShelves = {
       'gudang-utama': [
@@ -117,7 +117,7 @@ export const getStocktakeHistory = async (): Promise<StocktakeSession[]> => {
   try {
     return await getApiHistory();
   } catch (error) {
-    logger.error('Failed to get stocktake history, using fallback data', error);
+    logger.error('Failed to get stocktake history, using fallback data', { error: (error as Error).message });
     // Fallback to mock history data
     return [
       {
@@ -153,7 +153,7 @@ export const getStocktakeHistoryDetail = async (id: string): Promise<StocktakeSe
   try {
     return await getApiHistoryDetail(id);
   } catch (error) {
-    logger.error(`Failed to get stocktake history detail for ID ${id}`, error);
+    logger.error(`Failed to get stocktake history detail for ID ${id}`, { error: (error as Error).message });
     // In case of failure, we return undefined to let the UI handle the error
     return undefined;
   }
@@ -166,7 +166,7 @@ export const getStocktakeProducts = async (shelfId: string): Promise<StocktakeIt
   try {
     return await getApiProducts(shelfId);
   } catch (error) {
-    logger.error(`Failed to get products for shelf ${shelfId}, using fallback data`, error);
+    logger.error(`Failed to get products for shelf ${shelfId}, using fallback data`, { error: (error as Error).message });
     // Return empty array on failure
     return [];
   }
@@ -183,7 +183,7 @@ export const searchStocktakeProducts = async (query: string): Promise<Product[]>
   try {
     return await searchApiProducts(query);
   } catch (error) {
-    logger.error(`Failed to search products with query "${query}", using fallback data`, error);
+    logger.error(`Failed to search products with query "${query}", using fallback data`, { error: (error as Error).message });
     // Fallback to filtering mock products
     return [];
   }
@@ -253,7 +253,7 @@ export const addStocktakeItem = (
   locationName: string
 ): StocktakeSession => {
   // Get system stock from product (fetched from API later)
-  const systemStock = product.stockQuantity || Math.floor(Math.random() * 100) + 10;
+  const systemStock = (product as any).stockQuantity || Math.floor(Math.random() * 100) + 10;
   const variance = physicalStock - systemStock;
   const hasVariance = variance !== 0;
   
@@ -322,3 +322,27 @@ export const updateStocktakeStatus = async (
     throw new Error(`Failed to update stocktake status: ${error.message}`);
   }
 };
+
+/**
+ * Get product stock information
+ */
+export const getProductStock = async (productId: string): Promise<{systemStock: number, lastUpdated: Date}> => {
+  try {
+    // This would normally call an API to get current stock
+    // For now, return mock data
+    return {
+      systemStock: Math.floor(Math.random() * 100) + 10,
+      lastUpdated: new Date()
+    };
+  } catch (error: any) {
+    logger.error(`Failed to get product stock for ID ${productId}:`, { error: error.message });
+    return {
+      systemStock: 0,
+      lastUpdated: new Date()
+    };
+  }
+};
+
+// Additional exports needed by useStocktake hook
+export const addItemToStocktakeSession = addStocktakeItem;
+export const searchProducts = searchStocktakeProducts;

@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/ui/use-toast";
 import { mockProducts, Product } from "@/modules/inventory/types";
+import { Supplier } from "@/types/inventory";
 import { formatRupiah } from "@/lib/utils";
 import { addMonths } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -57,24 +58,7 @@ import {
 } from "react-icons/fa";
 
 // Import service integrasi - using the exported singleton instance
-// Usamos importación dinámica con manejo de errores para evitar errores de compilación
-let integratedReceiptService: any = null;
-
-// En entorno de desarrollo/producción, intentamos usar el servicio real
-try {
-  if (typeof window !== 'undefined') {
-    import("@/modules/inventory/services/integrated-receipt-service")
-      .then(module => {
-        integratedReceiptService = module.integratedReceiptService;
-        console.log('Receipt service loaded successfully');
-      })
-      .catch(error => {
-        console.error('Error loading integrated receipt service:', error);
-      });
-  }
-} catch (error) {
-  console.error('Error initializing integrated receipt service:', error);
-}
+// Service will be initialized dynamically in the component
 import { nanoid } from "nanoid";
 import { GoodsReceipt, ReceiptItem, PurchaseOrder } from "@/modules/inventory/types/receipt-types";
 import DocumentUploader, { UploadedDocument } from "@/components/inventory/document-uploader";
@@ -107,17 +91,20 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   const [receiptService, setReceiptService] = useState<any>(null);
   const { toast } = useToast();
   
-  // Inicializar el servicio cuando esté disponible
+  // Initialize service on component mount
   useEffect(() => {
-    const checkService = () => {
-      if (integratedReceiptService) {
-        setReceiptService(integratedReceiptService);
-        console.log('Receipt service initialized in component');
-      } else {
-        // Si no está disponible, implementamos un servicio mock mínimo
-        console.warn('Using mock receipt service as fallback');
+    const initializeService = async () => {
+      try {
+        if (typeof window !== 'undefined') {
+          const module = await import("@/modules/inventory/services/integrated-receipt-service");
+          setReceiptService(module.integratedReceiptService);
+          console.log('Receipt service loaded successfully');
+        }
+      } catch (error) {
+        console.error('Error loading integrated receipt service:', error);
+        // Set a fallback service with the required methods
         setReceiptService({
-          // Implementación mínima para las funciones críticas
+          getSuppliers: async () => ({ suppliers: [], pagination: {}, isFallback: true }),
           getPendingPurchaseOrders: async () => {
             return [
               {
@@ -317,24 +304,15 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
             }
             
             return errors;
-          }
+          },
+          searchProducts: async () => ({ products: [], pagination: {}, isFallback: true }),
+          getPurchaseOrderById: async () => null,
         });
       }
     };
-    
-    // Verificar inmediatamente
-    checkService();
-    
-    // Verificar periódicamente (cada 2 segundos) hasta que el servicio esté disponible
-    const interval = setInterval(() => {
-      if (integratedReceiptService && !receiptService) {
-        checkService();
-        clearInterval(interval);
-      }
-    }, 2000);
-    
-    return () => clearInterval(interval);
-  }, [toast]);
+
+    initializeService();
+  }, []);
   
 
   // State section 
@@ -360,6 +338,16 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   // State untuk dokumen yang di-upload
   const [uploadedDocuments, setUploadedDocuments] = useState<UploadedDocument[]>([]);
   
+  // State untuk tab dan form return
+  const [currentTab, setCurrentTab] = useState<"receive" | "return">("receive");
+  const [returnForm, setReturnForm] = useState({
+    id: "",
+    returnNumber: "",
+    returnDate: new Date().toISOString().split('T')[0],
+    reason: "",
+    notes: ""
+  });
+  
   // Integration status tracking
   const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatusItem[]>([
     { module: "inventory", status: "pending" as const, message: "⏳ Menunggu proses..." },
@@ -369,9 +357,12 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   
   // Formulir penerimaan
   const [receiptForm, setReceiptForm] = useState({
+    id: "",
     poNumber: "",
     invoiceNumber: "",
+    receiptNumber: "",
     receiptDate: new Date().toISOString().split('T')[0],
+    receivedDate: new Date().toISOString().split('T')[0],
     dueDate: (() => {
       const date = new Date();
       date.setDate(date.getDate() + 30);
@@ -386,6 +377,7 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
     subtotal: 0,
     taxAmount: 0,
     discountAmount: 0,
+    discountPercentage: 0,
     total: 0,
     notes: ""
   });
@@ -783,7 +775,10 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
   // Handler untuk menambah dan upload dokumen
   const handleAddDocuments = async (newDocuments: File[]) => {
     // Tampilkan loading state
-    toast.loading('Mengunggah dokumen...');
+    toast({
+      title: "Loading",
+      description: "Mengunggah dokumen..."
+    });
     
     try {
       // Tambahkan ke state sementara untuk preview dengan URL.createObjectURL
@@ -842,11 +837,16 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
       const updatedDocs = uploadedDocuments.filter(d => !processedDocs.some(pd => pd.id === d.id));
       setUploadedDocuments([...updatedDocs, ...serverDocs]);
       
-      toast.dismiss();
-      toast.success('Dokumen berhasil diunggah');
+      toast({
+        title: "Sukses",
+        description: "Dokumen berhasil diunggah"
+      });
     } catch (error) {
-      toast.dismiss();
-      toast.error(error instanceof Error ? error.message : 'Terjadi kesalahan saat mengunggah dokumen');
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : 'Terjadi kesalahan saat mengunggah dokumen',
+        variant: "destructive"
+      });
       console.error('Upload error:', error);
     }
   };
@@ -875,10 +875,17 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
           throw new Error('Gagal menghapus dokumen dari server');
         }
         
-        toast.success('Dokumen berhasil dihapus');
+        toast({
+          title: "Sukses",
+          description: "Dokumen berhasil dihapus"
+        });
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Terjadi kesalahan saat menghapus dokumen');
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : 'Terjadi kesalahan saat menghapus dokumen',
+        variant: "destructive"
+      });
       console.error('Delete error:', error);
     }
   };
@@ -896,7 +903,8 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
     }
     
     // Revalidate PO before submission
-    if (!validatePurchaseOrder(selectedOrder)) {
+    const poValidationErrors = validatePurchaseOrder(selectedOrder);
+    if (poValidationErrors.length > 0) {
       toast({
         title: "Validasi Gagal",
         description: "Pesanan pembelian tidak valid. Silakan pilih pesanan lain.",
@@ -916,7 +924,7 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
     }
     
     // Validate receipt form data
-    if (!receiptForm.invoiceNumber || !receiptForm.receiptDate) {
+    if (!receiptForm.invoiceNumber || !receiptForm.receivedDate) {
       toast({
         title: "Validasi Gagal",
         description: "Mohon lengkapi nomor faktur dan tanggal penerimaan.",
@@ -989,7 +997,7 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
           batchNumber: item.batchNumber || `B${new Date().getTime().toString().slice(-8)}`,
           expiryDate: item.expiryDate || addMonths(new Date(), 12).toISOString(),
           quantity: item.receivedQuantity,
-          unitPrice: item.price || 0,
+          unitPrice: item.unitPrice || 0,
           subtotal: item.subtotal,
           taxPercentage: receiptForm.taxRate,
           taxAmount: (item.subtotal * receiptForm.taxRate) / 100,
@@ -1081,22 +1089,28 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
         setSelectedOrder(null);
         setReceiptNote("");
         setReceiptForm({
+          id: "",
           poNumber: "",
           invoiceNumber: "",
+          receiptNumber: "",
           receiptDate: new Date().toISOString().split('T')[0],
+          receivedDate: new Date().toISOString().split('T')[0],
           dueDate: (() => {
             const date = new Date();
             date.setDate(date.getDate() + 30);
             return date.toISOString().split('T')[0];
           })(),
           supplierId: "",
-          paymentStatus: "unpaid",
-          financeStatus: "paid",
-          paymentMethod: "transfer",
+          paymentStatus: "unpaid" as const,
+          financeStatus: "paid" as const,
+          paymentMethod: "transfer" as const,
           taxIncluded: false,
           taxRate: 11,
-          discountPercentage: 0,
+          subtotal: 0,
+          taxAmount: 0,
           discountAmount: 0,
+          discountPercentage: 0,
+          total: 0,
           notes: ""
         });
         
@@ -1400,7 +1414,7 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
                               <Select 
                                 value={receiptForm.poNumber}
                                 onValueChange={(value) => {
-                                  const order = pendingOrders.find(o => o.orderNumber === value);
+                                  const order = pendingOrders.find(o => o.poNumber === value);
                                   if (order) {
                                     handleSelectOrder(order);
                                   }

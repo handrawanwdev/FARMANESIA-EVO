@@ -34,3 +34,10 @@ export interface FreeTrialPharmacy {
   daysLeft: number;
   status: 'active' | 'expiring' | 'expired' | 'converted';
 }
+
+// Default export to satisfy Next.js page requirements
+const BillingTypesPage = () => {
+  return null;
+};
+
+export default BillingTypesPage;

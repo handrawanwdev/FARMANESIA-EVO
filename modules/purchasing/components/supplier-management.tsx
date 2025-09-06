@@ -213,9 +213,12 @@ export function SupplierManagement() {
     // Then try to fetch real data from API
     const fetchSuppliers = async () => {
       try {
-        const response = await axios.get('/api/purchasing/suppliers');
+        const response = await axios.get('/api/inventory/suppliers');
         
-        if (response.data && Array.isArray(response.data)) {
+        if (response.data && response.data.success && Array.isArray(response.data.data)) {
+          setSuppliers(response.data.data);
+          setIsError(false);
+        } else if (response.data && Array.isArray(response.data)) {
           setSuppliers(response.data);
           setIsError(false);
         } else {
@@ -456,7 +459,7 @@ export function SupplierManagement() {
             Kelola data dan informasi supplier untuk memudahkan transaksi pemesanan
           </p>
         </div>
-        <Link href="/inventory/products" passHref>
+        <Link href="/inventory/master/suppliers" passHref>
           <Button className="bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600">
             <FaPlus className="mr-2 h-4 w-4" /> Tambah Supplier
           </Button>

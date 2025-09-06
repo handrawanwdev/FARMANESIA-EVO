@@ -1,6 +1,9 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../auth/[...nextauth]';
+import createLoggerFactory from '../../../../lib/logger-factory';
+
+const logger = createLoggerFactory().child({ module: 'purchasing-supplier-analytics-api' });
 
 // Type definition sesuai dengan session Next-Auth di aplikasi
 interface SessionUser {

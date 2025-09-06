@@ -10,8 +10,10 @@ export type ReturnType = 'supplier' | 'damaged' | 'expired' | 'other';
 
 // Item retur barang
 export interface ReturnItem {
+  id?: string;
   productId: string;
   productName: string;
+  productSku?: string;
   quantity: number;
   unitPrice: number;
   reason?: string;
@@ -75,7 +77,12 @@ export interface ReturnFilter {
   searchQuery?: string;
   dateFrom?: string;
   dateTo?: string;
+  fromDate?: string;
+  toDate?: string;
   returnNumber?: string;
+  sortBy?: string;
+  sortOrder?: string;
+  branchId?: string;
 }
 
 // Response Interface

@@ -46,7 +46,7 @@ import {
 } from "react-icons/fa";
 
 // Import service integrasi
-import IntegratedReceiptService from "@/modules/inventory/services/integrated-receipt-service";
+import { integratedReceiptService } from "@/modules/inventory/services/integrated-receipt-service";
 import { nanoid } from "nanoid";
 import { GoodsReceipt, ReceiptItem, PurchaseOrder } from "@/modules/inventory/types/receipt-types";
 
@@ -68,7 +68,7 @@ interface ProductWithSKU {
 
 const ReceivePage: NextPage<ReceivePageProps> = () => {
   // Service
-  const receiptService = new IntegratedReceiptService();
+  const receiptService = integratedReceiptService;
   const { toast } = useToast();
 
   // State section 
@@ -306,7 +306,7 @@ const ReceivePage: NextPage<ReceivePageProps> = () => {
       setCurrentView("integration-status");
       
       // Step 1: Save the receipt
-      const result = await receiptService.saveGoodsReceipt(receiptData);
+      const result = await receiptService.createGoodsReceipt(receiptData);
       
       if (result.success) {
         // Update integration status

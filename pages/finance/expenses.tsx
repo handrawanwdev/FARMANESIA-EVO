@@ -168,6 +168,7 @@ const FinanceExpensesPage: NextPage = () => {
     paymentMethod: string;
     date: string;
     notes: string;
+    reference: string;
     receipt: File | null;
   }>({
     description: '',
@@ -176,6 +177,7 @@ const FinanceExpensesPage: NextPage = () => {
     paymentMethod: '',
     date: new Date().toISOString().split('T')[0],
     notes: '',
+    reference: '',
     receipt: null
   });
 
@@ -209,50 +211,60 @@ const FinanceExpensesPage: NextPage = () => {
         const response = await fetch('/api/finance/expenses');
         
         if (response.ok) {
-          const data = await response.json();
+          const apiResponse = await response.json();
           
-          // Update expense transactions
-          if (data.transactions && Array.isArray(data.transactions) && data.transactions.length > 0) {
-            setExpenseTransactions(data.transactions);
-            console.log('Fetched expense transactions:', data.transactions.length);
-          }
-          
-          // Update summary data
-          if (data.summary) {
-            setSummaryData({
-              totalExpenses: data.summary.totalExpenses || 0,
-              previousPeriodExpenses: data.summary.previousPeriodExpenses || 0,
-              percentageChange: data.summary.percentageChange || 0,
-              isIncrease: data.summary.isIncrease,
-              largestCategory: data.summary.largestCategory || '-',
-              largestExpense: data.summary.largestExpense || '-'
-            });
+          // Check if we have the expected data structure
+          if (apiResponse.success && apiResponse.data) {
+            const { transactions, summary, chartData } = apiResponse.data;
             
-            setTotalExpense(data.summary.totalExpenses);
-          }
-          
-          // Update chart data
-          if (data.chartData) {
-            // Update time chart data
-            if (data.chartData.monthlyExpenses) {
-              setExpenseTimeChartData(prev => ({
-                ...prev,
-                datasets: [{
-                  ...prev.datasets[0],
-                  data: data.chartData.monthlyExpenses
-                }]
-              }));
+            // Update expense transactions
+            if (transactions && Array.isArray(transactions) && transactions.length > 0) {
+              setExpenseTransactions(transactions);
+              console.log('Fetched expense transactions:', transactions.length);
             }
             
-            // Update category chart data
-            if (data.chartData.categoryDistribution) {
-              setExpenseCategoryChartData(prev => ({
-                ...prev,
-                datasets: [{
-                  ...prev.datasets[0],
-                  data: data.chartData.categoryDistribution
-                }]
-              }));
+            // Update summary data
+            if (summary) {
+              setSummaryData({
+                totalExpenses: summary.totalExpenses || 0,
+                previousPeriodExpenses: summary.previousPeriodExpenses || 0,
+                percentageChange: summary.percentageChange || 0,
+                isIncrease: summary.isIncrease,
+                largestCategory: summary.largestCategory || '-',
+                largestExpense: summary.largestExpense || '-'
+              });
+              
+              setTotalExpense(summary.totalExpenses);
+            }
+            
+            // Update chart data
+            if (chartData) {
+              // Update time chart data
+              if (chartData.monthlyExpenses) {
+                setExpenseTimeChartData(prev => ({
+                  ...prev,
+                  datasets: [{
+                    ...prev.datasets[0],
+                    data: chartData.monthlyExpenses
+                  }]
+                }));
+              }
+              
+              // Update category chart data
+              if (chartData.categoryDistribution) {
+                setExpenseCategoryChartData(prev => ({
+                  ...prev,
+                  datasets: [{
+                    ...prev.datasets[0],
+                    data: chartData.categoryDistribution
+                  }]
+                }));
+              }
+            }
+            
+            // Log if using mock data
+            if (apiResponse.isMock) {
+              console.log('Using mock data for expenses');
             }
           }
         } else {
@@ -347,6 +359,7 @@ const FinanceExpensesPage: NextPage = () => {
       paymentMethod: expense.paymentMethod,
       date: formatDateToISO(expense.date),
       notes: expense.notes || '',
+      reference: expense.reference || '',
       receipt: null
     });
     setEditExpenseDialog(true);
@@ -439,6 +452,7 @@ const FinanceExpensesPage: NextPage = () => {
         paymentMethod: '',
         date: new Date().toISOString().split('T')[0],
         notes: '',
+        reference: '',
         receipt: null
       });
       
@@ -1350,244 +1364,255 @@ const FinanceExpensesPage: NextPage = () => {
 
       {/* Dialog untuk form tambah pengeluaran */}
       <Dialog open={addExpenseDialog} onOpenChange={setAddExpenseDialog}>
-        <DialogContent className="p-0 max-w-5xl max-h-[90vh] overflow-y-auto border-orange-200">
-          {/* Top decorative gradient */}
-          <div className="h-2 w-full bg-gradient-to-r from-orange-400 via-amber-500 to-orange-500"></div>
-          
-          {/* Decorative elements */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-orange-200 rounded-full opacity-20 transform translate-x-20 -translate-y-20 z-0"></div>
-          <div className="absolute bottom-0 left-0 w-56 h-56 bg-amber-200 rounded-full opacity-20 transform -translate-x-16 translate-y-16 z-0"></div>
-          
-          <div className="p-6 relative z-10">
-            <DialogHeader className="mb-4 flex flex-row items-center">
-              <div className="h-12 w-1.5 bg-gradient-to-b from-orange-500 to-amber-500 rounded-full mr-4"></div>
-              <div>
-                <DialogTitle className="text-2xl font-bold text-orange-800">Tambah Pengeluaran</DialogTitle>
-                <DialogDescription className="text-orange-600">
-                  Masukkan informasi detail untuk pengeluaran baru
-                </DialogDescription>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <FaPlus className="text-xl" />
+              Tambah Pengeluaran
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="text-center mb-4">
+              <div className="bg-red-100 rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                <FaMoneyBillWave className="text-2xl text-red-600" />
               </div>
-            </DialogHeader>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                Tambah Pengeluaran Baru
+              </h3>
+              <p className="text-gray-600 text-sm">
+                Masukkan informasi detail untuk pengeluaran baru
+              </p>
+            </div>
 
-            <form onSubmit={handleSubmit} className="mt-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {/* Left Column */}
-                <div className="space-y-6">
-                  <div className="bg-gradient-to-r from-orange-50 to-amber-50 p-5 rounded-lg border border-orange-100">
-                    <h3 className="text-lg font-semibold text-orange-800 mb-4 flex items-center">
-                      <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-amber-400 mr-3 shadow-sm">
-                        <FaReceipt className="h-4 w-4 text-white" />
-                      </div>
-                      Informasi Dasar
-                    </h3>
-
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Deskripsi</Label>
-                        <Input 
-                          type="text" 
-                          name="description" 
-                          placeholder="Masukkan deskripsi pengeluaran" 
-                          value={formData.description} 
-                          onChange={handleChange} 
-                          className="border-orange-200 focus-visible:ring-orange-500"
-                        />
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Tanggal</Label>
-                        <div className="relative">
-                          <FaCalendarAlt className="absolute left-3 top-1/2 transform -translate-y-1/2 text-orange-400 h-4 w-4" />
-                          <Input 
-                            type="date" 
-                            name="date" 
-                            value={formData.date} 
-                            onChange={handleChange} 
-                            className="pl-10 border-orange-200 focus-visible:ring-orange-500"
-                          />
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Jumlah</Label>
-                        <div className="relative">
-                          <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-orange-600 font-semibold">
-                            Rp
-                          </div>
-                          <Input 
-                            type="number" 
-                            name="amount" 
-                            placeholder="0" 
-                            value={formData.amount} 
-                            onChange={handleChange} 
-                            className="pl-10 border-orange-200 focus-visible:ring-orange-500"
-                          />
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Referensi</Label>
-                        <Input 
-                          type="text" 
-                          name="reference" 
-                          placeholder="Nomor referensi/faktur (opsional)" 
-                          value={formData.reference} 
-                          onChange={handleChange} 
-                          className="border-orange-200 focus-visible:ring-orange-500"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="bg-gradient-to-r from-orange-50 to-amber-50 p-5 rounded-lg border border-orange-100">
-                    <h3 className="text-lg font-semibold text-orange-800 mb-4 flex items-center">
-                      <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-amber-400 mr-3 shadow-sm">
-                        <FaMoneyBillWave className="h-4 w-4 text-white" />
-                      </div>
-                      Catatan Tambahan
-                    </h3>
-                    
-                    <div className="space-y-2">
-                      <Label className="text-gray-700 font-medium">Catatan (Opsional)</Label>
-                      <Textarea 
-                        name="notes" 
-                        placeholder="Tambahkan catatan atau keterangan lainnya..." 
-                        value={formData.notes} 
-                        onChange={handleChange}
-                        className="min-h-[120px] border-orange-200 focus-visible:ring-orange-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-                
-                {/* Right Column */}
-                <div className="space-y-6">
-                  <div className="bg-gradient-to-r from-orange-50 to-amber-50 p-5 rounded-lg border border-orange-100">
-                    <h3 className="text-lg font-semibold text-orange-800 mb-4 flex items-center">
-                      <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-amber-400 mr-3 shadow-sm">
-                        <FaWallet className="h-4 w-4 text-white" />
-                      </div>
-                      Kategori & Pembayaran
-                    </h3>
-                    
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Kategori</Label>
-                        <Select 
-                          value={formData.category} 
-                          onValueChange={(value) => handleSelectChange('category', value)}
-                        >
-                          <SelectTrigger className="border-orange-200 focus:ring-orange-500">
-                            <SelectValue placeholder="Pilih kategori pengeluaran" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {expenseCategories.map((category) => (
-                              <SelectItem key={category.id} value={category.name}>
-                                <div className="flex items-center">
-                                  <div className="mr-2">{category.icon}</div>
-                                  <span>{category.name}</span>
-                                </div>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Metode Pembayaran</Label>
-                        <Select 
-                          value={formData.paymentMethod} 
-                          onValueChange={(value) => handleSelectChange('paymentMethod', value)}
-                        >
-                          <SelectTrigger className="border-orange-200 focus:ring-orange-500">
-                            <SelectValue placeholder="Pilih metode pembayaran" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {paymentMethods.map((method) => (
-                              <SelectItem key={method.id} value={method.name}>
-                                {method.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="bg-gradient-to-r from-orange-50 to-amber-50 p-5 rounded-lg border border-orange-100">
-                    <h3 className="text-lg font-semibold text-orange-800 mb-4 flex items-center">
-                      <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-amber-400 mr-3 shadow-sm">
-                        <FaFileInvoiceDollar className="h-4 w-4 text-white" />
-                      </div>
-                      Bukti Pengeluaran
-                    </h3>
-                    
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label className="text-gray-700 font-medium">Unggah Bukti Pembayaran (Opsional)</Label>
-                        <div className="border-2 border-dashed border-orange-200 rounded-lg p-6 text-center hover:bg-orange-50 transition-colors">
-                          <input
-                            type="file"
-                            id="receipt"
-                            className="hidden"
-                            onChange={handleFileChange}
-                          />
-                          <label
-                            htmlFor="receipt"
-                            className="cursor-pointer flex flex-col items-center justify-center h-full"
-                          >
-                            {formData.receipt ? (
-                              <div className="flex items-center text-orange-700">
-                                <FaCheck className="h-5 w-5 mr-2" />
-                                <span className="font-medium">{formData.receipt.name}</span>
-                              </div>
-                            ) : (
-                              <>
-                                <FaFileInvoiceDollar className="h-12 w-12 mb-4 text-orange-300" />
-                                <p className="text-sm text-gray-500 mb-1">
-                                  Klik atau seret file ke area ini
-                                </p>
-                                <p className="text-xs text-gray-400">
-                                  Mendukung format JPG, PNG, atau PDF
-                                </p>
-                              </>
-                            )}
-                          </label>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+            
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="description">Deskripsi</Label>
+                <Input
+                  id="description"
+                  name="description"
+                  placeholder="Masukkan deskripsi pengeluaran"
+                  value={formData.description}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
               </div>
               
-              <div className="mt-8 border-t border-orange-100 pt-6 flex items-center justify-between">
-                <div className="text-sm text-gray-500">
-                  <span className="flex items-center">
-                    <FaInfoCircle className="h-4 w-4 mr-2 text-orange-400" />
-                    Semua pengeluaran akan dicatat dalam buku kas dan laporan keuangan
-                  </span>
-                </div>
-                <div className="flex gap-3">
-                  <Button 
-                    type="button"
-                    variant="outline" 
-                    onClick={() => setAddExpenseDialog(false)} 
-                    className="border-orange-200 text-orange-700 hover:bg-orange-50"
-                  >
-                    <FaTimes className="h-4 w-4 mr-2" />
-                    Batal
-                  </Button>
-                  <Button 
-                    type="submit" 
-                    className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"
-                  >
-                    <FaCheck className="h-4 w-4 mr-2" />
-                    Simpan Pengeluaran
-                  </Button>
-                </div>
+              <div>
+                <Label htmlFor="amount">Jumlah (Rp)</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  name="amount"
+                  placeholder="0"
+                  value={formData.amount}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
               </div>
-            </form>
+              
+              <div>
+                <Label htmlFor="category">Kategori</Label>
+                <Select 
+                  value={formData.category} 
+                  onValueChange={(value) => handleSelectChange('category', value)}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Pilih kategori" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {expenseCategories.map((category) => (
+                      <SelectItem key={category.id} value={category.name}>
+                        <div className="flex items-center">
+                          <div className="mr-2">{category.icon}</div>
+                          <span>{category.name}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="paymentMethod">Metode Pembayaran</Label>
+                <Select 
+                  value={formData.paymentMethod} 
+                  onValueChange={(value) => handleSelectChange('paymentMethod', value)}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Pilih metode pembayaran" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {paymentMethods.map((method) => (
+                      <SelectItem key={method.id} value={method.name}>
+                        {method.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="date">Tanggal</Label>
+                <Input
+                  id="date"
+                  type="date"
+                  name="date"
+                  value={formData.date}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="notes">Catatan (Opsional)</Label>
+                <Input
+                  id="notes"
+                  name="notes"
+                  placeholder="Catatan tambahan..."
+                  value={formData.notes}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
+              </div>
+            </div>
           </div>
+          
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setAddExpenseDialog(false)}>
+              Batal
+            </Button>
+            <Button onClick={handleSubmit} className="bg-red-600 hover:bg-red-700">
+              <FaPlus className="mr-2" />
+              Tambah Pengeluaran
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog untuk edit pengeluaran */}
+      <Dialog open={editExpenseDialog} onOpenChange={setEditExpenseDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <FaEdit className="text-xl" />
+              Edit Pengeluaran
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="text-center mb-4">
+              <div className="bg-red-100 rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                <FaEdit className="text-2xl text-red-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                Edit Pengeluaran
+              </h3>
+              <p className="text-gray-600 text-sm">
+                Ubah informasi detail untuk pengeluaran ini
+              </p>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="edit-description">Deskripsi</Label>
+                <Input
+                  id="edit-description"
+                  name="description"
+                  placeholder="Masukkan deskripsi pengeluaran"
+                  value={formData.description}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="edit-amount">Jumlah (Rp)</Label>
+                <Input
+                  id="edit-amount"
+                  type="number"
+                  name="amount"
+                  placeholder="0"
+                  value={formData.amount}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="edit-category">Kategori</Label>
+                <Select 
+                  value={formData.category} 
+                  onValueChange={(value) => handleSelectChange('category', value)}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Pilih kategori" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {expenseCategories.map((category) => (
+                      <SelectItem key={category.id} value={category.name}>
+                        <div className="flex items-center">
+                          <div className="mr-2">{category.icon}</div>
+                          <span>{category.name}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="edit-paymentMethod">Metode Pembayaran</Label>
+                <Select 
+                  value={formData.paymentMethod} 
+                  onValueChange={(value) => handleSelectChange('paymentMethod', value)}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Pilih metode pembayaran" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {paymentMethods.map((method) => (
+                      <SelectItem key={method.id} value={method.name}>
+                        {method.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="edit-date">Tanggal</Label>
+                <Input
+                  id="edit-date"
+                  type="date"
+                  name="date"
+                  value={formData.date}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="edit-notes">Catatan (Opsional)</Label>
+                <Input
+                  id="edit-notes"
+                  name="notes"
+                  placeholder="Catatan tambahan..."
+                  value={formData.notes}
+                  onChange={handleChange}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditExpenseDialog(false)}>
+              Batal
+            </Button>
+            <Button onClick={handleSubmit} className="bg-red-600 hover:bg-red-700">
+              <FaEdit className="mr-2" />
+              Update Pengeluaran
+            </Button>
         </DialogContent>
       </Dialog>
 

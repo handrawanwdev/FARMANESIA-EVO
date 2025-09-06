@@ -68,6 +68,7 @@ const ModuleStaff = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   
   const { staff, mutate } = useStaff();
   // Ensure staff is treated as an array of Staff

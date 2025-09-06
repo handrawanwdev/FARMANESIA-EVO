@@ -193,10 +193,11 @@ const ShiftStatus: React.FC<ShiftStatusProps> = ({ onOpenShiftClose, isOverride 
         
           <Button
             onClick={onOpenShiftClose}
-            className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white"
+            className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white"
             size="sm"
           >
-            Tutup Shift
+            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse mr-2"></div>
+            Aktif Shift
           </Button>
         </div>
       </div>

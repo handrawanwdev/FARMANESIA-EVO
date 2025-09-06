@@ -24,6 +24,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency } from '@/utils/format';
+
+// Helper functions for status colors
+const getStatusColor = (status: string): string => {
+  switch (status?.toLowerCase()) {
+    case 'draft': return '#6b7280'; // Gray
+    case 'pending': return '#f97316'; // Orange
+    case 'approved': return '#3b82f6'; // Blue
+    case 'ordered': return '#8b5cf6'; // Purple
+    case 'received': return '#10b981'; // Green
+    case 'cancelled': return '#ef4444'; // Red
+    default: return '#6b7280'; // Gray
+  }
+};
+
+const getPaymentStatusColor = (paymentStatus: string): string => {
+  switch (paymentStatus?.toLowerCase()) {
+    case 'paid': return '#10b981'; // Green
+    case 'partial': return '#f97316'; // Orange
+    case 'unpaid': return '#ef4444'; // Red
+    default: return '#ef4444'; // Red
+  }
+};
 import { 
   FaPlus, 
   FaFilter, 
@@ -171,28 +193,51 @@ const PurchaseOrdersPage: React.FC = () => {
       if (filters.search) queryParams.append('search', filters.search);
       
       // API call
-      const response = await api.get(`/api/purchasing/orders?${queryParams.toString()}`);
+      const response = await api.get(`/api/purchasing/purchase-orders?${queryParams.toString()}`) as any;
       
-      if (response.data) {
-        setOrders(response.data.orders || []);
+      if (response.data && response.data.success) {
+        // Transform API data to match frontend interface
+        const transformedOrders = (response.data.data || []).map((order: any) => ({
+          id: order.id,
+          supplierName: order.supplier_name || order.Supplier?.name || 'Unknown Supplier',
+          supplierId: order.supplier_id,
+          orderDate: order.order_date,
+          expectedDeliveryDate: order.expected_delivery_date,
+          totalAmount: parseFloat(order.total_amount) || 0,
+          status: order.status,
+          statusColor: getStatusColor(order.status),
+          paymentStatus: order.payment_status || 'unpaid',
+          paymentStatusColor: getPaymentStatusColor(order.payment_status || 'unpaid'),
+          createdBy: order.created_by_name || order.User?.name || 'Unknown',
+          notes: order.notes,
+          items: order.items || []
+        }));
+        
+        setOrders(transformedOrders);
         setPagination({
-          page: response.data.pagination.page || 1,
-          limit: response.data.pagination.limit || 10,
-          total: response.data.pagination.total || 0,
-          totalPages: response.data.pagination.totalPages || 1
+          page: response.data.pagination?.page || 1,
+          limit: response.data.pagination?.limit || 10,
+          total: response.data.pagination?.total || 0,
+          totalPages: response.data.pagination?.totalPages || 1
         });
       }
     } catch (err) {
       console.error('Error fetching purchase orders:', err);
       setError('Gagal memuat data pesanan pembelian. Menggunakan data contoh.');
       
-      // Use mock data as fallback
-      setOrders(mockPurchaseOrders);
+      // Use mock data as fallback with proper transformation
+      const transformedMockOrders = mockPurchaseOrders.map(order => ({
+        ...order,
+        statusColor: getStatusColor(order.status),
+        paymentStatusColor: getPaymentStatusColor(order.paymentStatus)
+      }));
+      
+      setOrders(transformedMockOrders);
       setPagination({
         page: 1,
         limit: 10,
-        total: mockPurchaseOrders.length,
-        totalPages: Math.ceil(mockPurchaseOrders.length / 10)
+        total: transformedMockOrders.length,
+        totalPages: Math.ceil(transformedMockOrders.length / 10)
       });
     } finally {
       setLoading(false);

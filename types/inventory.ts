@@ -166,3 +166,23 @@ export interface ProductSearchResult {
   pagination: PaginatedResponse;
   isFallback?: boolean;
 }
+
+// Supplier Types
+export interface Supplier {
+  id: string;
+  code: string;
+  name: string;
+  type: 'PBF' | 'PRINCIPAL' | 'DISTRIBUTOR';
+  address?: string;
+  phone?: string;
+  email?: string;
+  contactPerson?: string;
+  taxId?: string;
+  rating?: number;
+  status: 'active' | 'inactive';
+  paymentTerms?: string;
+  bankAccount?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}

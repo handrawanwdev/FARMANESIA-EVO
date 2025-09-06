@@ -2,6 +2,13 @@
 
 export type TabType = 'paid' | 'trial';
 
+// Default export to satisfy Next.js page requirements
+const BillingDataPage = () => {
+  return null;
+};
+
+export default BillingDataPage;
+
 export interface BillingStats {
   totalPaid: number;
   countPaid: number;

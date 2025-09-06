@@ -1,6 +1,6 @@
 import React from 'react';
 import { useScheduleData } from '../../hooks/use-schedule-data';
-import { CalendarIcon, UserIcon, ClockIcon, ChartBarIcon, RefreshIcon } from '@heroicons/react/outline';
+import { CalendarIcon, UserIcon, ClockIcon, ChartBarIcon, ArrowPathIcon as RefreshIcon } from '@heroicons/react/24/outline';
 
 interface StatCardProps {
   title: string;

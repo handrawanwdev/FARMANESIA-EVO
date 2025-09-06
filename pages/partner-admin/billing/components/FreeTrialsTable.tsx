@@ -22,7 +22,7 @@ interface FreeTrialsTableProps {
 }
 
 const FreeTrialsTable: React.FC<FreeTrialsTableProps> = ({
-  freeTrials,
+  freeTrials = [],
   loading,
   onConvertTrial,
   onExtendTrial,
@@ -36,7 +36,7 @@ const FreeTrialsTable: React.FC<FreeTrialsTableProps> = ({
     );
   }
 
-  if (freeTrials.length === 0) {
+  if (!freeTrials || freeTrials.length === 0) {
     return (
       <div className="text-center py-10 bg-white">
         <FaStore className="mx-auto h-10 w-10 text-gray-300 mb-2" />

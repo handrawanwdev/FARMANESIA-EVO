@@ -524,13 +524,13 @@ const ShiftDetailModal = ({
 };
 
 // Calendar component
-const Calendar = ({ 
+const Calendar = React.memo(({ 
   date, 
   onDateChange,
   scheduleData, 
   onDayClick,
   selectedEmployeeId
-}: { 
+}: {
   date: Date; 
   onDateChange: (date: Date) => void;
   scheduleData: ScheduleEntry[]; 
@@ -567,7 +567,7 @@ const Calendar = ({
   };
   
   // Create calendar grid
-  const calendarDays = [];
+  const calendarDays: (number | null)[] = [];
   
   // Add empty cells for days before the first day of the month
   for (let i = 0; i < firstDayOfMonth; i++) {
@@ -578,39 +578,6 @@ const Calendar = ({
   for (let day = 1; day <= daysInMonth; day++) {
     calendarDays.push(day);
   }
-  
-  // Get date string for a specific day
-  const getDateString = (day: number) => {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  };
-  
-  // Get shifts for a specific day
-  const getShiftsForDay = (day: number) => {
-    const dateString = getDateString(day);
-    return scheduleData.filter(entry => entry.date === dateString);
-  };
-  
-  // Get shifts for a specific day and employee
-  const getEmployeeShiftsForDay = (day: number, employeeId: string) => {
-    const dateString = getDateString(day);
-    return scheduleData.filter(entry => 
-      entry.date === dateString && 
-      entry.employeeId === employeeId
-    );
-  };
-  
-  // Get shift types for a day
-  const getShiftTypesForDay = (day: number) => {
-    const shifts = getShiftsForDay(day);
-    const types = new Set(shifts.map(shift => shift.shift));
-    return Array.from(types);
-  };
-  
-  // Check if a day has shifts for the selected employee
-  const hasEmployeeShift = (day: number) => {
-    if (!selectedEmployeeId) return false;
-    return getEmployeeShiftsForDay(day, selectedEmployeeId).length > 0;
-  };
   
   return (
     <div className="bg-white rounded-xl overflow-hidden">
@@ -671,11 +638,13 @@ const Calendar = ({
               return <div key={`empty-${index}`} className="h-24 bg-gray-50 rounded-lg opacity-50"></div>;
             }
             
-            const dateString = getDateString(day);
+            const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const isToday = dateString === currentDateString;
-            const dayShifts = getShiftsForDay(day);
+            const dayShifts = scheduleData.filter(entry => entry.date === dateString);
             const hasShifts = dayShifts.length > 0;
-            const hasEmployeeShifts = hasEmployeeShift(day);
+            const hasEmployeeShifts = selectedEmployeeId ? scheduleData.filter(entry => 
+              entry.date === dateString && entry.employeeId === selectedEmployeeId
+            ).length > 0 : false;
             
             return (
               <div 

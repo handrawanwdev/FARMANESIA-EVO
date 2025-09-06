@@ -37,6 +37,7 @@ interface Module {
 
 const CreatePackagePage: React.FC = () => {
   const router = useRouter();
+  const { id } = router.query;
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
@@ -59,12 +60,12 @@ const CreatePackagePage: React.FC = () => {
 
   useEffect(() => {
     setIsLoading(false);
+    fetchModules();
   }, []);
 
   useEffect(() => {
     if (id) {
       fetchPackageData();
-      fetchModules();
     }
   }, [id]);
 
@@ -573,4 +574,4 @@ const CreatePackagePage: React.FC = () => {
   );
 };
 
-export default EditPackagePage;
+export default CreatePackagePage;

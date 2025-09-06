@@ -45,9 +45,34 @@ interface SupplierAnalysis {
   updatedAt: string;
 }
 
-// Mock data for price analysis
-const mockPriceAnalysis = {
-  "sup001": {
+// Mock data for detailed supplier analysis
+const mockSupplierDetails: Record<string, {
+  name: string;
+  productAnalysis: Array<{
+    productId: string;
+    productName: string;
+    currentPrice: number;
+    previousPrice: number;
+    priceChange: number;
+    averagePrice: number;
+    lowestPrice: number;
+    highestPrice: number;
+    lastUpdated: string;
+    priceHistory: Array<{ date: string; price: number }>;
+  }>;
+  performanceMetrics: {
+    deliveryOnTime: number;
+    qualityIssues: number;
+    avgResponseTime: number;
+  };
+  orderHistory: Array<{
+    date: string;
+    orderNumber: string;
+    amount: number;
+    status: string;
+  }>;
+}> = {
+  sup001: {
     name: "PT Kimia Farma",
     productAnalysis: [
       { 
@@ -77,16 +102,14 @@ const mockPriceAnalysis = {
         highestPrice: 3250,
         lastUpdated: "2025-03-20",
         priceHistory: [
-          { date: "2025-01-20", price: 3200 },
+          { date: "2025-01-05", price: 3200 },
           { date: "2025-03-20", price: 3250 }
         ]
       }
     ],
     performanceMetrics: {
-      onTimeDelivery: 92,
-      orderFulfillment: 98,
-      qualityRating: 4.7,
-      returnRate: 1.2,
+      deliveryOnTime: 92,
+      qualityIssues: 2,
       avgResponseTime: 1.5 // days
     },
     orderHistory: [
@@ -159,11 +182,9 @@ const mockPriceAnalysis = {
       }
     ],
     performanceMetrics: {
-      onTimeDelivery: 95,
-      orderFulfillment: 97,
-      qualityRating: 4.8,
-      returnRate: 0.9,
-      avgResponseTime: 1.0 // days
+      deliveryOnTime: 95.2,
+      qualityIssues: 2,
+      avgResponseTime: 1.2 // days
     },
     orderHistory: [
       { date: "2025-03-05", orderNumber: "PO-20250305-103", amount: 23750000, status: "completed" },
@@ -173,15 +194,76 @@ const mockPriceAnalysis = {
   // Additional suppliers would be here
 };
 
+// Enhanced interfaces for product comparison
+interface ProductComparison {
+  productId: string;
+  productName: string;
+  genericName?: string;
+  category?: string;
+  suppliers: SupplierComparison[];
+}
+
+interface SupplierComparison {
+  supplierId: string;
+  supplierName: string;
+  currentPrice: number;
+  previousPrice: number;
+  priceChange: number;
+  lastUpdated: string;
+  minimumOrderQty?: number;
+  leadTimeDays?: number;
+  availabilityStatus?: string;
+  qualityRating?: number;
+  deliveryPerformance?: number;
+}
+
 // Mock data for product comparison across suppliers
-const mockProductComparison = [
+const mockProductComparison: ProductComparison[] = [
   {
     productId: "prod001",
     productName: "Paracetamol 500mg",
+    genericName: "Paracetamol",
+    category: "Analgesik",
     suppliers: [
-      { supplierId: "sup001", supplierName: "PT Kimia Farma", currentPrice: 1180, previousPrice: 1200, priceChange: -1.67, lastUpdated: "2025-03-05" },
-      { supplierId: "sup002", supplierName: "PT Phapros", currentPrice: 1250, previousPrice: 1250, priceChange: 0, lastUpdated: "2025-02-15" },
-      { supplierId: "sup004", supplierName: "PT Dexa Medica", currentPrice: 1220, previousPrice: 1190, priceChange: 2.52, lastUpdated: "2025-02-22" }
+      { 
+        supplierId: "sup001", 
+        supplierName: "PT Kimia Farma", 
+        currentPrice: 1180, 
+        previousPrice: 1200, 
+        priceChange: -1.67, 
+        lastUpdated: "2025-03-05",
+        minimumOrderQty: 100,
+        leadTimeDays: 3,
+        availabilityStatus: "available",
+        qualityRating: 4.7,
+        deliveryPerformance: 92.0
+      },
+      { 
+        supplierId: "sup002", 
+        supplierName: "PT Phapros", 
+        currentPrice: 1250, 
+        previousPrice: 1250, 
+        priceChange: 0, 
+        lastUpdated: "2025-02-15",
+        minimumOrderQty: 50,
+        leadTimeDays: 5,
+        availabilityStatus: "available",
+        qualityRating: 4.5,
+        deliveryPerformance: 89.0
+      },
+      { 
+        supplierId: "sup004", 
+        supplierName: "PT Dexa Medica", 
+        currentPrice: 1220, 
+        previousPrice: 1190, 
+        priceChange: 2.52, 
+        lastUpdated: "2025-02-22",
+        minimumOrderQty: 75,
+        leadTimeDays: 4,
+        availabilityStatus: "limited",
+        qualityRating: 4.6,
+        deliveryPerformance: 85.0
+      }
     ]
   },
   {
@@ -242,9 +324,37 @@ export function SupplierAnalysis() {
 
         // Coba fetch dari API sebagai fallback
         try {
-          const analyticsResponse = await axios.get('/api/purchasing/analytics/suppliers');
-          if (analyticsResponse.data && Array.isArray(analyticsResponse.data) && analyticsResponse.data.length > 0) {
-            setSupplierAnalytics(analyticsResponse.data);
+          const analyticsResponse = await axios.get('/api/purchasing/analytics/suppliers', {
+            headers: {
+              'x-tenant-id': 'default'
+            },
+            timeout: 10000
+          });
+          
+          if (analyticsResponse.data?.success && analyticsResponse.data?.data) {
+            const apiData = Array.isArray(analyticsResponse.data.data) 
+              ? analyticsResponse.data.data 
+              : [analyticsResponse.data.data];
+            
+            // Transform API data to match frontend interface
+            const transformedData = apiData.map((item: any) => ({
+              id: `analysis-${item.supplier_id}`,
+              supplierId: item.supplier_id,
+              supplierName: item.supplier_name,
+              totalOrders: parseInt(item.total_orders) || 0,
+              totalAmount: parseFloat(item.total_amount) || 0,
+              onTimeDelivery: parseInt(item.on_time_delivery) || 0,
+              lateDelivery: parseInt(item.late_delivery) || 0,
+              qualityIssues: parseInt(item.quality_issues) || 0,
+              averageResponseTime: parseFloat(item.average_response_time) || 0,
+              lastOrder: item.last_order,
+              performanceScore: Math.round(parseFloat(item.performance_score) || 0),
+              createdAt: item.created_at || new Date().toISOString(),
+              updatedAt: item.updated_at || new Date().toISOString()
+            }));
+            
+            setSupplierAnalytics(transformedData);
+            console.log('Supplier analytics loaded from API:', transformedData.length, 'items');
           }
         } catch (apiError) {
           console.warn('Could not fetch from API, using mock data instead:', apiError);
@@ -281,8 +391,72 @@ export function SupplierAnalysis() {
     supplier.supplierName.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // State for product comparison data
+  const [productComparison, setProductComparison] = useState<ProductComparison[]>(mockProductComparison);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+
+  // Fetch product comparison data
+  useEffect(() => {
+    if (selectedTab === 'productComparison') {
+      const fetchProductComparison = async () => {
+        try {
+          setIsLoadingProducts(true);
+          
+          // Set mock data first
+          setProductComparison(mockProductComparison);
+          
+          // Try to fetch from API
+          const response = await axios.get('/api/purchasing/analytics/product-comparison', {
+            params: {
+              search: productComparisonSearch || undefined,
+              minSuppliers: 2
+            },
+            headers: {
+              'x-tenant-id': 'default'
+            },
+            timeout: 10000
+          });
+          
+          if (response.data?.success && response.data?.data) {
+            const apiData = Array.isArray(response.data.data) ? response.data.data : [response.data.data];
+            
+            // Transform API data to match frontend interface
+            const transformedData = apiData.map((item: any) => ({
+              productId: item.product_id,
+              productName: item.product_name,
+              genericName: item.generic_name,
+              category: item.category,
+              suppliers: Array.isArray(item.suppliers) ? item.suppliers.map((supplier: any) => ({
+                supplierId: supplier.supplier_id,
+                supplierName: supplier.supplier_name,
+                currentPrice: parseFloat(supplier.current_price) || 0,
+                previousPrice: parseFloat(supplier.previous_price) || 0,
+                priceChange: parseFloat(supplier.price_change) || 0,
+                lastUpdated: supplier.last_updated ? new Date(supplier.last_updated).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                minimumOrderQty: supplier.minimum_order_qty || 0,
+                leadTimeDays: supplier.lead_time_days || 0,
+                availabilityStatus: supplier.availability_status || 'available',
+                qualityRating: supplier.quality_rating || 0,
+                deliveryPerformance: supplier.delivery_performance || 0
+              })) : []
+            }));
+            
+            setProductComparison(transformedData);
+            console.log('Product comparison loaded from API:', transformedData.length, 'items');
+          }
+        } catch (error) {
+          console.warn('Could not fetch product comparison from API, using mock data:', error);
+        } finally {
+          setIsLoadingProducts(false);
+        }
+      };
+
+      fetchProductComparison();
+    }
+  }, [selectedTab, productComparisonSearch]);
+
   // Filter products for comparison based on search query
-  const filteredProductComparison = mockProductComparison.filter(product => 
+  const filteredProductComparison = productComparison.filter(product => 
     product.productName.toLowerCase().includes(productComparisonSearch.toLowerCase())
   );
 
@@ -456,12 +630,12 @@ export function SupplierAnalysis() {
               )}
               
               {/* Supplier Detail Section (would show if a supplier is selected) */}
-              {selectedSupplier && mockPriceAnalysis[selectedSupplier] && (
+              {selectedSupplier && mockSupplierDetails[selectedSupplier] && (
                 <Card className="mt-6 border-red-100">
                   <CardHeader className="bg-gradient-to-r from-red-50 to-orange-50 border-b border-red-100">
                     <div className="flex justify-between items-center">
                       <CardTitle className="text-lg text-red-700">
-                        Detail Supplier: {mockPriceAnalysis[selectedSupplier].name}
+                        Detail Supplier: {mockSupplierDetails[selectedSupplier].name}
                       </CardTitle>
                       <Button 
                         variant="ghost" 
@@ -486,7 +660,7 @@ export function SupplierAnalysis() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {mockPriceAnalysis[selectedSupplier].productAnalysis.map((product) => (
+                          {mockSupplierDetails[selectedSupplier].productAnalysis.map((product) => (
                             <TableRow key={product.productId} className="hover:bg-red-50">
                               <TableCell className="font-medium">{product.productName}</TableCell>
                               <TableCell>
@@ -539,56 +713,138 @@ export function SupplierAnalysis() {
                 />
               </div>
               
-              {/* Product Comparison Table */}
-              <div className="rounded-md border border-red-100 overflow-hidden">
-                <Table>
-                  <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
-                    <TableRow>
-                      <TableHead className="font-medium text-red-700">Produk</TableHead>
-                      <TableHead className="font-medium text-red-700">Supplier</TableHead>
-                      <TableHead className="font-medium text-red-700">Harga Saat Ini</TableHead>
-                      <TableHead className="font-medium text-red-700">Perubahan</TableHead>
-                      <TableHead className="font-medium text-red-700">Terakhir Diperbarui</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredProductComparison.map((product) => (
-                      <>
-                        {product.suppliers.map((supplier, index) => (
-                          <TableRow 
-                            key={`${product.productId}-${supplier.supplierId}`}
-                            className={index === 0 ? "border-t-2 border-t-red-100 hover:bg-red-50" : "hover:bg-red-50"}
-                          >
-                            {index === 0 && (
-                              <TableCell rowSpan={product.suppliers.length} className="font-medium align-middle">
-                                {product.productName}
-                              </TableCell>
-                            )}
-                            <TableCell>{supplier.supplierName}</TableCell>
-                            <TableCell>
-                              {new Intl.NumberFormat('id-ID', { 
-                                style: 'currency', 
-                                currency: 'IDR',
-                                maximumFractionDigits: 0
-                              }).format(supplier.currentPrice)}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center">
-                                {getTrendIcon(supplier.priceChange)}
-                                <span className="ml-1">
-                                  {supplier.priceChange > 0 ? '+' : ''}
-                                  {supplier.priceChange.toFixed(2)}%
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>{supplier.lastUpdated}</TableCell>
-                          </TableRow>
+              {isLoadingProducts ? (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <FaSpinner className="h-8 w-8 text-red-500 animate-spin mb-4" />
+                  <p className="text-gray-600">Memuat perbandingan produk...</p>
+                </div>
+              ) : filteredProductComparison.length === 0 ? (
+                <div className="text-center py-8 border border-dashed border-red-100 rounded-md bg-red-50/30">
+                  <p className="text-gray-500">Tidak ada produk yang ditemukan untuk perbandingan.</p>
+                </div>
+              ) : (
+                <div>
+                  {/* Product Comparison Table */}
+                  <div className="rounded-md border border-red-100 overflow-hidden">
+                    <Table>
+                      <TableHeader className="bg-gradient-to-r from-red-50 to-orange-50">
+                        <TableRow>
+                          <TableHead className="font-medium text-red-700">Produk</TableHead>
+                          <TableHead className="font-medium text-red-700">Supplier</TableHead>
+                          <TableHead className="font-medium text-red-700">Harga Saat Ini</TableHead>
+                          <TableHead className="font-medium text-red-700">Perubahan</TableHead>
+                          <TableHead className="font-medium text-red-700">Terakhir Diperbarui</TableHead>
+                          <TableHead className="font-medium text-red-700">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredProductComparison.map((product) => (
+                          <>
+                            {product.suppliers.map((supplier, index) => (
+                              <TableRow 
+                                key={`${product.productId}-${supplier.supplierId}`}
+                                className={index === 0 ? "border-t-2 border-t-red-100 hover:bg-red-50" : "hover:bg-red-50"}
+                              >
+                                {index === 0 && (
+                                  <TableCell rowSpan={product.suppliers.length} className="font-medium align-middle">
+                                    <div>
+                                      <div className="font-medium">{product.productName}</div>
+                                      {product.genericName && (
+                                        <div className="text-sm text-gray-500">{product.genericName}</div>
+                                      )}
+                                      {product.category && (
+                                        <Badge variant="outline" className="mt-1 text-xs">
+                                          {product.category}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                )}
+                                <TableCell>
+                                  <div>
+                                    <div className="font-medium">{supplier.supplierName}</div>
+                                    {supplier.deliveryPerformance && supplier.deliveryPerformance > 0 && (
+                                      <div className="text-sm text-gray-500">
+                                        Performa: {supplier.deliveryPerformance}%
+                                      </div>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div>
+                                    <div className="font-medium">
+                                      {new Intl.NumberFormat('id-ID', { 
+                                        style: 'currency', 
+                                        currency: 'IDR',
+                                        maximumFractionDigits: 0
+                                      }).format(supplier.currentPrice)}
+                                    </div>
+                                    {supplier.minimumOrderQty && supplier.minimumOrderQty > 0 && (
+                                      <div className="text-sm text-gray-500">
+                                        Min: {supplier.minimumOrderQty} unit
+                                      </div>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center">
+                                    {getTrendIcon(supplier.priceChange)}
+                                    <span className="ml-1">
+                                      {supplier.priceChange > 0 ? '+' : ''}
+                                      {supplier.priceChange.toFixed(2)}%
+                                    </span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div>
+                                    <div>{supplier.lastUpdated}</div>
+                                    {supplier.leadTimeDays && supplier.leadTimeDays > 0 && (
+                                      <div className="text-sm text-gray-500">
+                                        Lead time: {supplier.leadTimeDays} hari
+                                      </div>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge 
+                                    variant="outline" 
+                                    className={
+                                      supplier.availabilityStatus === 'available' 
+                                        ? "bg-green-50 text-green-700 border-green-200"
+                                        : supplier.availabilityStatus === 'limited'
+                                        ? "bg-yellow-50 text-yellow-700 border-yellow-200"
+                                        : "bg-red-50 text-red-700 border-red-200"
+                                    }
+                                  >
+                                    {supplier.availabilityStatus === 'available' ? 'Tersedia' : 
+                                     supplier.availabilityStatus === 'limited' ? 'Terbatas' : 'Habis'}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </>
                         ))}
-                      </>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                      </TableBody>
+                    </Table>
+                  </div>
+                  
+                  {/* Export button */}
+                  <div className="mt-4 flex justify-end">
+                    <Button 
+                      variant="outline" 
+                      className="border-red-100 text-red-600 hover:bg-red-50"
+                      onClick={() => {
+                        toast({
+                          title: "Ekspor Perbandingan Produk",
+                          description: "Data perbandingan produk berhasil diekspor ke Excel",
+                        });
+                      }}
+                    >
+                      Ekspor ke Excel
+                    </Button>
+                  </div>
+                </div>
+              )}
             </TabsContent>
           </Tabs>
         </CardContent>

@@ -47,11 +47,16 @@ export class ApiService {
     this.retryCount = 0;
     this.maxRetries = 3;
     this.cacheManager = CacheManager.getInstance();
-    this.isOnline = navigator.onLine;
-    this.offlineMode = !navigator.onLine;
+    this.isOnline = typeof window !== 'undefined' ? navigator.onLine : true;
+    this.offlineMode = typeof window !== 'undefined' ? !navigator.onLine : false;
     
     // Load any pending offline operations from localStorage
     try {
+      // Check if we're in browser environment
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+      }
+      
       const pendingOps = localStorage.getItem('farmanesia_offline_operations');
       if (pendingOps) {
         const parsedOps = JSON.parse(pendingOps);
@@ -149,11 +154,7 @@ export class ApiService {
     return circuitBreaker.execute(async () => {
       try {
         // Check cache first
-        const { data, expired, exists } = this.cacheManager.getCache(endpoint, params) as {
-          data: T;
-          expired: boolean;
-          exists: boolean;
-        };
+        const { data, expired, exists } = this.cacheManager.get(endpoint, params);
         
         // If we have valid cached data and we're not forcing a refresh, return it
         if (exists && !expired && !config?.headers?.['X-Farmanesia-Force-Refresh']) {
@@ -179,19 +180,16 @@ export class ApiService {
         });
         
         // Update cache with fresh data
-        this.cacheManager.setCache(endpoint, response.data, params);
+        this.cacheManager.set(endpoint, response.data, 30, params);
         
         return response.data;
       } catch (error) {
         // If network error and we have cached data (even if expired), use it
         if (axios.isAxiosError(error) && !error.response) {
-          const { data, exists } = this.cacheManager.getCache(endpoint, params, true) as {
-            data: T;
-            exists: boolean;
-          };
-          if (exists) {
+          const cachedData = this.cacheManager.get(endpoint);
+          if (cachedData.exists) {
             console.warn(`Using cached data for ${endpoint} due to network error`);
-            return data;
+            return cachedData.data;
           }
         }
         
@@ -208,7 +206,7 @@ export class ApiService {
       const response = await axios.post<T>(`${this.baseUrl}${endpoint}`, data, config);
       
       // Invalidate cache for this endpoint as the data has changed
-      this.cacheManager.clearCache(endpoint);
+      this.cacheManager.clear(endpoint);
       
       return response.data;
     } catch (error) {
@@ -433,10 +431,12 @@ export class ApiService {
       this.pendingOperations.push(operation);
       
       // Store in localStorage for persistence
-      localStorage.setItem(
-        'farmanesia_offline_operations',
-        JSON.stringify(this.pendingOperations)
-      );
+      if (typeof window !== 'undefined' && window.localStorage) {
+        localStorage.setItem(
+          'farmanesia_offline_operations',
+          JSON.stringify(this.pendingOperations)
+        );
+      }
       
       // Register for background sync if available
       if ('serviceWorker' in navigator && 'SyncManager' in window) {
@@ -465,7 +465,9 @@ export class ApiService {
     this.pendingOperations = [];
     
     // Clear storage first to avoid duplicates if we fail
-    localStorage.removeItem('farmanesia_offline_operations');
+    if (typeof window !== 'undefined' && window.localStorage) {
+      localStorage.removeItem('farmanesia_offline_operations');
+    }
     
     for (const operation of operations) {
       try {
@@ -604,6 +606,10 @@ export class ApiService {
    */
   public cacheData(endpoint: string, data: any, expiryMinutes: number = 30): void {
     try {
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+      }
+      
       const key = `farmanesia_cache_${endpoint}`;
       const expiry = Date.now() + (expiryMinutes * 60 * 1000);
       
@@ -618,6 +624,10 @@ export class ApiService {
    */
   private getCachedData(endpoint: string): any {
     try {
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return null;
+      }
+      
       const key = `farmanesia_cache_${endpoint}`;
       const cachedItem = localStorage.getItem(key);
       
@@ -627,7 +637,9 @@ export class ApiService {
       
       // Check if expired
       if (expiry && expiry < Date.now()) {
-        localStorage.removeItem(key);
+        if (typeof window !== 'undefined' && window.localStorage) {
+          localStorage.removeItem(key);
+        }
         return null;
       }
       
@@ -810,6 +822,10 @@ export class ApiService {
    */
   public clearCache(): void {
     try {
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+      }
+      
       Object.keys(localStorage).forEach(key => {
         if (key.startsWith('farmanesia_cache_')) {
           localStorage.removeItem(key);

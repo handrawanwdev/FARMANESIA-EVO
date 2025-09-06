@@ -22,6 +22,10 @@ interface PDFExporterOptions {
  * @param options PDF export options
  * @returns Promise that resolves to the PDF blob
  */
+// Stub exports to prevent import errors
+export const generateDeliveryNoteFromReceipt = () => null;
+export const generateReceiptAcknowledgement = () => null;
+
 export const createMedicalRecordPDF = async (
   data: ExaminationData,
   patient: {

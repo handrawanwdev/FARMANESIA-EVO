@@ -19,7 +19,7 @@ import {
   FaSortDown, FaSortUp, FaArrowUp, FaArrowDown, FaReceipt, 
   FaChartLine, FaChartBar, FaChartPie, FaMoneyBillWave, FaShoppingBag,
   FaExclamationTriangle, FaCheckCircle, FaTable, FaCashRegister, FaBoxes,
-  FaUserFriends, FaClock, FaMoneyBill, FaCalendarWeek
+  FaUserFriends, FaClock, FaMoneyBill, FaCalendarWeek, FaChevronLeft, FaChevronRight
 } from 'react-icons/fa';
 import ClientOnly from '@/components/common/client-only';
 import { formatRupiah } from '@/lib/formatter';
@@ -664,6 +664,249 @@ const PenjualanPage: React.FC = () => {
                 </ResponsiveContainer>
               </ClientOnlyRecharts>
             )}
+          </CardContent>
+        </Card>
+
+        {/* Transaction History Table */}
+        <Card className="shadow-md border-red-100 overflow-hidden relative">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-400"></div>
+          <CardHeader className="pb-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-xl font-bold">Riwayat Transaksi</CardTitle>
+                <CardDescription className="text-gray-500 mt-1">
+                  Daftar lengkap transaksi penjualan dengan filter dan pencarian
+                </CardDescription>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative">
+                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                  <Input
+                    placeholder="Cari transaksi, customer, atau metode pembayaran..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 w-full sm:w-80 border-red-200 focus:ring-red-500 focus:border-red-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {/* Transaction Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-200">
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      <button
+                        onClick={() => handleSort('id')}
+                        className="flex items-center hover:text-red-600 transition-colors"
+                      >
+                        ID Transaksi
+                        {getSortIcon('id')}
+                      </button>
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      <button
+                        onClick={() => handleSort('date')}
+                        className="flex items-center hover:text-red-600 transition-colors"
+                      >
+                        Tanggal
+                        {getSortIcon('date')}
+                      </button>
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      <button
+                        onClick={() => handleSort('customer')}
+                        className="flex items-center hover:text-red-600 transition-colors"
+                      >
+                        Customer
+                        {getSortIcon('customer')}
+                      </button>
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      <button
+                        onClick={() => handleSort('items')}
+                        className="flex items-center hover:text-red-600 transition-colors"
+                      >
+                        Items
+                        {getSortIcon('items')}
+                      </button>
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      <button
+                        onClick={() => handleSort('total')}
+                        className="flex items-center hover:text-red-600 transition-colors"
+                      >
+                        Total
+                        {getSortIcon('total')}
+                      </button>
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      Metode Pembayaran
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      Status
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                      Aksi
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {currentItems.map((transaction, index) => (
+                    <tr 
+                      key={transaction.id}
+                      className={`border-b border-gray-100 hover:bg-red-50 transition-colors ${
+                        index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                      }`}
+                    >
+                      <td className="py-3 px-4">
+                        <span className="font-mono text-sm text-gray-900">{transaction.id}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-gray-900">{format(new Date(transaction.date), 'dd/MM/yyyy')}</span>
+                        <div className="text-xs text-gray-500">{format(new Date(transaction.date), 'HH:mm')}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-gray-900">{transaction.customer}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                          {transaction.items} item{transaction.items > 1 ? 's' : ''}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="font-semibold text-gray-900">{formatRupiah(transaction.total)}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                          transaction.paymentMethod === 'Cash' ? 'bg-green-100 text-green-800' :
+                          transaction.paymentMethod === 'Credit Card' ? 'bg-purple-100 text-purple-800' :
+                          transaction.paymentMethod === 'Debit Card' ? 'bg-blue-100 text-blue-800' :
+                          transaction.paymentMethod === 'QRIS' ? 'bg-orange-100 text-orange-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {transaction.paymentMethod}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                          transaction.status === 'completed' ? 'bg-green-100 text-green-800' :
+                          transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                          transaction.status === 'cancelled' ? 'bg-red-100 text-red-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          <FaCheckCircle className="mr-1 h-3 w-3" />
+                          {transaction.status === 'completed' ? 'Selesai' :
+                           transaction.status === 'pending' ? 'Pending' :
+                           transaction.status === 'cancelled' ? 'Dibatalkan' : transaction.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-gray-500 hover:text-red-600 hover:bg-red-50"
+                            onClick={() => {
+                              toast({
+                                title: "Detail Transaksi",
+                                description: `Menampilkan detail untuk ${transaction.id}`,
+                              });
+                            }}
+                          >
+                            <FaReceipt className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-gray-500 hover:text-red-600 hover:bg-red-50"
+                            onClick={() => {
+                              toast({
+                                title: "Print Receipt",
+                                description: `Mencetak struk untuk ${transaction.id}`,
+                              });
+                            }}
+                          >
+                            <FaPrint className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 pt-4 border-t border-gray-200">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-500">Tampilkan</span>
+                <Select value={itemsPerPage.toString()} onValueChange={(value) => setItemsPerPage(parseInt(value))}>
+                  <SelectTrigger className="w-20 h-8 border-red-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="5">5</SelectItem>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="text-sm text-gray-500">
+                  dari {filteredTransactions.length} transaksi
+                </span>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                  disabled={currentPage === 1}
+                  className="border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <FaChevronLeft className="h-4 w-4" />
+                </Button>
+                
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    const pageNumber = Math.max(1, Math.min(totalPages - 4, currentPage - 2)) + i;
+                    if (pageNumber > totalPages) return null;
+                    
+                    return (
+                      <Button
+                        key={pageNumber}
+                        variant={currentPage === pageNumber ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setCurrentPage(pageNumber)}
+                        className={currentPage === pageNumber 
+                          ? "bg-gradient-to-r from-red-500 to-orange-400 text-white border-0" 
+                          : "border-red-200 text-red-700 hover:bg-red-50"
+                        }
+                      >
+                        {pageNumber}
+                      </Button>
+                    );
+                  })}
+                </div>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                  disabled={currentPage === totalPages}
+                  className="border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <FaChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+              
+              <div className="text-sm text-gray-500">
+                Halaman {currentPage} dari {totalPages}
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>

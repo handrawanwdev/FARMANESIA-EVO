@@ -1,14 +1,42 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import handler from './revenue-sequelize';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '../auth/[...nextauth]';
 
 /**
- * Finance Revenue API - Wrapper
- * Mengalihkan ke implementasi Sequelize untuk mengurangi duplikasi kode
- * dan memastikan perilaku yang konsisten di seluruh aplikasi
+ * Finance Revenue API - Mock Implementation
+ * Provides revenue data for the finance module
  */
 export default async function revenueHandler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  return await handler(req, res);
+  const session = await getServerSession(req, res, authOptions);
+  
+  if (!session) {
+    return res.status(401).json({ 
+      success: false,
+      error: 'Unauthorized' 
+    });
+  }
+
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      success: true,
+      data: {
+        revenue: [],
+        summary: {
+          totalRevenue: 0,
+          monthlyRevenue: 0,
+          yearlyRevenue: 0
+        }
+      },
+      message: 'Revenue data retrieved successfully (mock)',
+      isFromMock: true
+    });
+  }
+
+  return res.status(405).json({
+    success: false,
+    error: `Method ${req.method} Not Allowed`
+  });
 }

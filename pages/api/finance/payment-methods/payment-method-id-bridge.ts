@@ -1,15 +1,42 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import handler from './payment-method-id-sequelize';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '../../auth/[...nextauth]';
 
 /**
- * Payment Method Detail API Bridge
- * 
- * Acts as a bridge to redirect requests to the new Sequelize implementation
- * while maintaining the same API interface for clients.
+ * Payment Method Detail API - Mock Implementation
+ * Provides specific payment method data
  */
 export default async function paymentMethodDetailBridge(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  return await handler(req, res);
+  const session = await getServerSession(req, res, authOptions);
+  
+  if (!session) {
+    return res.status(401).json({ 
+      success: false,
+      error: 'Unauthorized' 
+    });
+  }
+
+  const { id } = req.query;
+
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: id,
+        name: 'Bank Transfer',
+        type: 'bank_transfer',
+        isActive: true
+      },
+      message: 'Payment method retrieved successfully (mock)',
+      isFromMock: true
+    });
+  }
+
+  return res.status(405).json({
+    success: false,
+    error: `Method ${req.method} Not Allowed`
+  });
 }

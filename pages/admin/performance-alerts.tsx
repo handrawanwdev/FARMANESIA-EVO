@@ -8,10 +8,10 @@ import {
   CheckCircleIcon, 
   ClockIcon, 
   ExclamationCircleIcon, 
-  RefreshIcon, 
-  SearchIcon,
-  XIcon
-} from '@heroicons/react/outline';
+  ArrowPathIcon as RefreshIcon, 
+  MagnifyingGlassIcon as SearchIcon,
+  XMarkIcon as XIcon
+} from '@heroicons/react/24/outline';
 import { useRouter } from 'next/router';
 
 // Type definitions for performance alerts

@@ -325,8 +325,8 @@ const PremiumHeader: React.FC<PremiumHeaderProps> = ({
                 : 'border border-red-600 text-red-600 hover:bg-red-50'
             }`}
           >
-            <div className={`w-4 h-4 rounded-full ${shiftOpen ? 'bg-white' : 'bg-red-600'}`}></div>
-            <span className="font-medium">{shiftOpen ? 'Tutup Shift' : 'Buka Shift'}</span>
+            <div className={`w-4 h-4 rounded-full ${shiftOpen ? 'bg-white animate-pulse' : 'bg-red-600'}`}></div>
+            <span className="font-medium">{shiftOpen ? 'Aktif Shift' : 'Buka Shift'}</span>
           </button>
         </div>
       </div>

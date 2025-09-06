@@ -11,8 +11,8 @@ import { ArrowLeftCircleIcon, Users, Building2 } from 'lucide-react';
 
 export default function Login() {
   const [loginType, setLoginType] = useState<'staff' | 'partner'>('staff');
-  const [email, setEmail] = useState('admin@farmanesia.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('manager@farmanesia.com');
+  const [password, setPassword] = useState('manager123');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -22,8 +22,8 @@ export default function Login() {
   // Update form values when login type changes
   React.useEffect(() => {
     if (loginType === 'staff') {
-      setEmail('admin@farmanesia.com');
-      setPassword('admin123');
+      setEmail('manager@farmanesia.com');
+      setPassword('manager123');
     } else {
       setEmail('owner@apotek-sehat.com');
       setPassword('owner123');
@@ -37,7 +37,7 @@ export default function Login() {
     if (session.user?.role === 'ADMIN') {
       router.push('/admin/dashboard');
     } else if (session.user?.role === 'MANAGER') {
-      router.push('/finance');
+      router.push('/dashboard');
     } else if (session.user?.role === 'PHARMACIST') {
       router.push('/inventory/master');
     } else if (session.user?.role === 'CASHIER') {
@@ -141,6 +141,10 @@ export default function Login() {
                         <div className="flex justify-between">
                           <span>Kasir:</span>
                           <span>kasir@farmanesia.com / kasir123</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Manager:</span>
+                          <span>manager@farmanesia.com / manager123</span>
                         </div>
                       </div>
                     </div>
@@ -311,12 +315,12 @@ export default function Login() {
                     {loginType === 'staff' ? (
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <p><strong>Email:</strong> admin@farmanesia.com</p>
-                          <p><strong>Password:</strong> admin123</p>
+                          <p><strong>Email:</strong> manager@farmanesia.com</p>
+                          <p><strong>Password:</strong> manager123</p>
                         </div>
                         <div>
-                          <p><strong>Email:</strong> dokter@farmanesia.com</p>
-                          <p><strong>Password:</strong> dokter123</p>
+                          <p><strong>Email:</strong> admin@farmanesia.com</p>
+                          <p><strong>Password:</strong> admin123</p>
                         </div>
                       </div>
                     ) : (

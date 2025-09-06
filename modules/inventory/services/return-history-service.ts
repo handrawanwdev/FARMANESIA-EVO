@@ -559,3 +559,4 @@ export class ReturnHistoryService {
 
 // Singleton instance
 export const returnHistoryService = new ReturnHistoryService();
+export default returnHistoryService;

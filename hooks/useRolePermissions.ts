@@ -16,14 +16,7 @@ const ROLE_PERMISSIONS = {
     'approvals.manage'
   ],
   MANAGER: [
-    'dashboard.view',
-    'inventory.view',
-    'pos.view',
-    'finance.view',
-    'reports.view',
-    'employees.view',
-    'approvals.view',
-    'approvals.approve'
+    'all' // Manager has access to all modules and functions
   ],
   PHARMACIST: [
     'dashboard.view',
@@ -38,7 +31,11 @@ const ROLE_PERMISSIONS = {
     'dashboard.view',
     'pos.view',
     'pos.edit',
-    'customers.view'
+    'customers.view',
+    'inventory.view',
+    'inventory.edit',
+    'purchasing.view',
+    'purchasing.edit'
   ],
   KARYAWAN: [
     'dashboard.view',

@@ -71,7 +71,7 @@ export function getRedirectPathByRole(role: UserRole): string {
     case 'ADMIN':
       return '/admins/dashboard';
     case 'MANAGER':
-      return '/partner-admin/dashboard';
+      return '/dashboard'; // Manager can access main dashboard with all modules
     case 'PHARMACIST':
       return '/inventory';
     case 'CASHIER':
