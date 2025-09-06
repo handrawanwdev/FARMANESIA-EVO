@@ -5,6 +5,8 @@ import dotenv from 'dotenv';
 // Load environment variables
 dotenv.config();
 
+const ROOT = path.resolve(__dirname, '..', '..');
+
 const knexConfig: Knex.Config = {
   client: 'pg',
   connection: {
@@ -19,10 +21,18 @@ const knexConfig: Knex.Config = {
     max: 100,
   },
   migrations: {
-    directory: path.join(__dirname, 'database', 'migrations'),
+    directory: [
+      path.join(__dirname, 'database', 'migrations'),
+      path.join(ROOT, "inventory_service", "src", "database", "migrations"),
+      path.join(ROOT, "purchasing_service", "src", "database", "migrations"),
+    ],
   },
   seeds: {
-    directory: path.join(__dirname, 'database', 'seeds'),
+    directory: [
+      path.join(__dirname, 'database', 'seeds'),
+      path.join(ROOT, "inventory_service", "src", "database", "seeds"),
+      path.join(ROOT, "purchasing_service", "src", "database", "seeds"),
+    ],
   },
 };
 

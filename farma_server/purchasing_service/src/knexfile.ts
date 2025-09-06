@@ -5,8 +5,10 @@ import dotenv from 'dotenv';
 // Load environment variables
 dotenv.config();
 
+const ROOT = path.resolve(__dirname, '..', '..');
+
 const knexConfig: Knex.Config = {
-  client: 'mysql2',
+  client: 'pg',
   connection: {
     host: process.env.HOST_DB,
     database: process.env.DBNAME_DB,
@@ -19,10 +21,20 @@ const knexConfig: Knex.Config = {
     max: 100,
   },
   migrations: {
-    directory: path.join(__dirname, 'database', 'migrations'),
+    directory: [
+      path.resolve(ROOT, 'user_service', 'src', 'database', 'migrations'),
+      path.resolve(ROOT, 'inventory_service', 'src', 'database', 'migrations'),
+      path.resolve(__dirname, 'database', 'migrations'),
+      // add other service migration directories here
+    ],
   },
   seeds: {
-    directory: path.join(__dirname, 'database', 'seeds'),
+    directory: [
+      path.resolve(ROOT, 'user_service', 'src', 'database', 'seeds'),
+      path.resolve(ROOT, 'inventory_service', 'src', 'database', 'seeds'),
+      path.resolve(__dirname, 'database', 'seeds'),
+      // add other service seed directories here
+    ],
   },
 };
 

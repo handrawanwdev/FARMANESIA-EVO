@@ -7,6 +7,10 @@ export async function up(knex: Knex): Promise<void> {
   await knex.raw(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
 
   // Tabel purchase_orders
+  const purchaseOrdersExist = await knex.schema.hasTable("purchase_orders");
+  if (purchaseOrdersExist) {
+    return;
+  }
   await knex.schema.createTable("purchase_orders", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table
@@ -53,6 +57,10 @@ export async function up(knex: Knex): Promise<void> {
   });
 
   // Tabel purchase_order_items
+  const purchaseOrderItemsExist = await knex.schema.hasTable("purchase_order_items");
+  if (purchaseOrderItemsExist) {
+    return;
+  }
   await knex.schema.createTable("purchase_order_items", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table
