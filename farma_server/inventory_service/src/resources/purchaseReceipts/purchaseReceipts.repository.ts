@@ -1,5 +1,4 @@
 import knex from "../../database/knex";
-import { Warehouse } from "../warehouse/warehouse.interface";
 import { PurchaseReceipt, PurchaseReceiptItem } from "./purchaseReceipts.interface";
 
 export class PurchaseReceiptRepository {
@@ -194,6 +193,15 @@ export class PurchaseReceiptRepository {
           quantity: item.quantity,
           unit_cost: item.unit_cost || 0,
         });
+        let stock = await trx("product_stocks").where({ tenant_id: receipt.tenant_id, product_id: item.product_id }).first();
+        if (!stock) {
+          // If stock record doesn't exist, create it
+          await trx("product_stocks").insert({
+            tenant_id: receipt.tenant_id,
+            product_id: item.product_id,
+            quantity: 0,
+          });
+        }
         await trx("product_stocks").increment("quantity", item.quantity).where({ tenant_id: receipt.tenant_id, product_id: item.product_id });
         await trx("stock_movements").insert({
           tenant_id: receipt.tenant_id,
