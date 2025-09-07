@@ -5,8 +5,8 @@ export class WarehouseService {
   private warehouseRepo = new WarehouseRepository();
   constructor() {}
 
-  async getAll(): Promise<Warehouse[]> {
-    return this.warehouseRepo.findAll();
+  async getAll(page: number, limit: number): Promise<{ data: Warehouse[]; total: number; page: number; limit: number }> {
+    return this.warehouseRepo.findAll(page, limit);
   }
 
   async getById(id: string): Promise<Warehouse | undefined> {

@@ -7,7 +7,8 @@ export class WarehouseController {
   constructor() {}
 
   getAll = async (req: Request, res: Response) => {
-    const data = await this.warehouseService.getAll();
+    const { page, limit } = req.query;
+    const data = await this.warehouseService.getAll(Number(page), Number(limit));
     res.json(data);
   };
 
