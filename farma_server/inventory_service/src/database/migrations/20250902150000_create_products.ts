@@ -24,7 +24,7 @@ export async function up(knex: Knex): Promise<void> {
     table.string("image_url", 500).nullable(); // URL atau path gambar produk
 
     table.uuid("category_id").nullable(); // Relasi ke kategori produk
-    table.uuid("manufacturer_id").nullable(); // Relasi ke pabrikan
+    table.uuid("manufacture_id").nullable(); // Relasi ke pabrikan
     table.uuid("supplier_id").nullable(); // Relasi ke supplier produk
 
     table.integer("min_stock").defaultTo(0); // Minimal stok (untuk re-order alert)
@@ -44,7 +44,7 @@ export async function up(knex: Knex): Promise<void> {
     // Foreign keys
     table.foreign("tenant_id").references("id").inTable("tenants").onDelete("CASCADE"); 
     table.foreign("category_id").references("id").inTable("product_categories").onDelete("SET NULL"); 
-    table.foreign("manufacturer_id").references("id").inTable("manufacturers").onDelete("SET NULL");
+    table.foreign("manufacture_id").references("id").inTable("manufactures").onDelete("SET NULL");
     table.foreign("supplier_id").references("id").inTable("suppliers").onDelete("SET NULL"); 
 
     // Unique & Index

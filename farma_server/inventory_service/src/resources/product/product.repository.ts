@@ -77,12 +77,12 @@ export class ProductRepository {
       "product_stocks.available_stock",
       "suppliers.id as supplier_id",
       "suppliers.name as supplier_name",
-      "manufacturers.id as manufacturer_id",
-      "manufacturers.name as manufacturer_name",
+      "manufacture.id as manufacturer_id",
+      "manufacture.name as manufacturer_name",
     ]).from(this.table);
 
     baseQuery.innerJoin("suppliers", "products.supplier_id", "suppliers.id");
-    baseQuery.innerJoin("manufacturers", "products.manufacturer_id", "manufacturers.id");
+    baseQuery.innerJoin("manufacture", "products.manufacture_id", "manufacture.id");
     baseQuery.innerJoin("product_categories", "products.category_id", "product_categories.id");
     baseQuery.innerJoin("product_stocks", "products.id", "product_stocks.product_id");
 
@@ -100,7 +100,7 @@ export class ProductRepository {
           .orWhere("products.barcode", "ilike", `%${query.search}%`)
           .orWhere("products.brand", "ilike", `%${query.search}%`)
           .orWhere("suppliers.name", "ilike", `%${query.search}%`)
-          .orWhere("manufacturers.name", "ilike", `%${query.search}%`);
+          .orWhere("manufacture.name", "ilike", `%${query.search}%`);
       });
     }
 
