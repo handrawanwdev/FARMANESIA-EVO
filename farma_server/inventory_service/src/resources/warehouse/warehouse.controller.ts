@@ -1,46 +1,60 @@
 import { Request, Response } from "express";
 import { WarehouseService } from "./warehouse.service";
-import { createWarehouseSchema, updateWarehouseSchema } from "./warehouse.schema";
+import {
+  createWarehouseSchema,
+  updateWarehouseSchema,
+} from "./warehouse.schema";
+import { responseHandler as ResponseHandler } from "../../utils/responseHandler";
+import {
+  validate as uuidValidate
+} from "uuid";
 
 export class WarehouseController {
   private warehouseService = new WarehouseService();
   constructor() {}
 
-  getAll = async (req: Request, res: Response) => {
+  async getAll(req: Request, res: Response) {
     const { page, limit } = req.query;
-    const data = await this.warehouseService.getAll(Number(page), Number(limit));
-    res.json(data);
-  };
+    const data = await this.warehouseService.getAll(
+      Number(page),
+      Number(limit)
+    );
+    ResponseHandler.ok(data, res, "Warehouses retrieved successfully");
+  }
 
-  getById = async (req: Request, res: Response) => {
+  async getById(req: Request, res: Response) {
     const { id } = req.params;
+    if (!uuidValidate(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
     const data = await this.warehouseService.getById(id);
-    if (!data) return res.status(404).json({ message: "Warehouse not found" });
-    res.json(data);
-  };
+    if (!data) return ResponseHandler.notFound(null, res, "Warehouse not found");
+    ResponseHandler.ok(data, res, "Warehouses retrieved successfully");
+  }
 
-  create = async (req: Request, res: Response) => {
+  async create(req: Request, res: Response) {
     const { error, value } = createWarehouseSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
     const created = await this.warehouseService.create(value);
-    res.status(201).json(created);
-  };
+    ResponseHandler.created(created, res, "Warehouse created successfully");
+  }
 
-  update = async (req: Request, res: Response) => {
+  async update(req: Request, res: Response) {
     const { id } = req.params;
+    if (!uuidValidate(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
     const { error, value } = updateWarehouseSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
     const updated = await this.warehouseService.update(id, value);
-    if (!updated) return res.status(404).json({ message: "Warehouse not found" });
-    res.json(updated);
-  };
+    if (!updated)
+      return ResponseHandler.notFound(null, res, );
+    ResponseHandler.ok(updated, res, "Warehouse updated successfully");
+  }
 
-  delete = async (req: Request, res: Response) => {
+  async delete(req: Request, res: Response) {
     const { id } = req.params;
+    if (!uuidValidate(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
     const deleted = await this.warehouseService.delete(id);
-    if (!deleted) return res.status(404).json({ message: "Warehouse not found" });
-    res.json({ message: "Warehouse deleted successfully" });
-  };
+    if (!deleted) return ResponseHandler.notFound(null, res, "Warehouse not found");
+    ResponseHandler.ok(deleted, res, "Warehouse deleted successfully");
+  }
 }

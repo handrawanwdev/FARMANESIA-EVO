@@ -10,7 +10,8 @@ export async function up(knex: Knex): Promise<void> {
       table.uuid("tenant_id").notNullable()
         .references("id").inTable("tenants").onDelete("CASCADE");
       table.string("color", 50).nullable();
-       table.boolean("is_active").defaultTo(true);
+      table.text("description").nullable();
+      table.boolean("is_active").defaultTo(true);
       table.timestamp("created_at").defaultTo(knex.fn.now());
       table.timestamp("updated_at").defaultTo(knex.fn.now());
     });

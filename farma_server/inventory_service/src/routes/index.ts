@@ -7,6 +7,8 @@ import productPricesRouter from '../resources/productPrices/productPrices.routes
 import productPackingRouter from '../resources/productPackaging/productPackaging.routes';
 import productCategory from '../resources/productCategory/productCategory.routes';
 import purchaseReceiptsRouter from '../resources/purchaseReceipts/purchaseReceipts.routes';
+import warehouseRouter from '../resources/warehouse/warehouse.routes';
+import racksRouter from '../resources/rack/rack.routes';
 
 const router = Router();
 
@@ -16,6 +18,8 @@ router.use('/product-categories', productCategory);
 router.use('/product-prices', productPricesRouter);
 router.use('/product-packaging', productPackingRouter);
 router.use('/purchase-receipts', purchaseReceiptsRouter);
+router.use('/warehouses', warehouseRouter);
+router.use('/racks', racksRouter);
 // Add more routes here as needed
 
 export default router;
