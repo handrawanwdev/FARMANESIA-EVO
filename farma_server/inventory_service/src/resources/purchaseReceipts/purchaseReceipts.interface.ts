@@ -19,7 +19,6 @@ export interface PurchaseReceiptItem {
   id?: string;
   purchase_receipt_id: string;
   product_id: string;
-  racks_id: string;
   batch_number?: string | null;
   expiry_date?: Date | null;
   quantity: number;

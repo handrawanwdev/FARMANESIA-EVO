@@ -144,7 +144,6 @@ export class PurchaseReceiptRepository {
       await trx("product_batches").insert({
         tenant_id: receipt.tenant_id,
         product_id: data.product_id,
-        racks_id: data.racks_id,
         batch_number: data.batch_number || null,
         expiry_date: data.expiry_date || null,
         quantity: data.quantity,
@@ -154,7 +153,6 @@ export class PurchaseReceiptRepository {
       await trx("stock_movements").insert({
         tenant_id: receipt.tenant_id,
         product_id: data.product_id,
-        racks_id: data.racks_id,
         movement_type: "IN",
         quantity: data.quantity,
         unit_cost: data.unit_cost || 0,
@@ -187,7 +185,6 @@ export class PurchaseReceiptRepository {
         await trx("product_batches").insert({
           tenant_id: receipt.tenant_id,
           product_id: item.product_id,
-          racks_id: item.racks_id,
           batch_number: item.batch_number || null,
           expiry_date: item.expiry_date || null,
           quantity: item.quantity,
@@ -206,7 +203,6 @@ export class PurchaseReceiptRepository {
         await trx("stock_movements").insert({
           tenant_id: receipt.tenant_id,
           product_id: item.product_id,
-          racks_id: item.racks_id,
           movement_type: "IN",
           quantity: item.quantity,
           unit_cost: item.unit_cost || 0,
