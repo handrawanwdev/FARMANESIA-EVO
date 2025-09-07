@@ -261,6 +261,7 @@ export class PurchaseReturnsRepository {
       }
       await trx("product_stocks")
         .decrement("quantity", data.quantity)
+        .increment("reserved_stock", data.quantity) // Increase reserved stock
         .where({ tenant_id: returns.tenant_id, product_id: data.product_id });
       // Instead of adding stock movement with IN type, we add with OUT type for return
       await trx("stock_movements").insert({
@@ -269,7 +270,7 @@ export class PurchaseReturnsRepository {
         movement_type: "RETURN_SUPPLIER",
         quantity: data.quantity,
         unit_cost: data.unit_cost || 0,
-        reference_type: "PR",
+        reference_type: "purchase_returns",
         reference_id: returns.id,
         batch_number: data.batch_number || null,
         notes: `Removed via purchase return ${returns.reference_number}`,

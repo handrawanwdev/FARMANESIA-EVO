@@ -14,6 +14,7 @@ export async function up(knex: Knex): Promise<void> {
     table.integer("quantity").notNullable().defaultTo(0); // stok tersedia
     table.integer("reserved_stock").notNullable().defaultTo(0); // stok yang sudah di-reserve (misal untuk order)
     table.integer("available_stock").notNullable().defaultTo(0); // stok yang bisa digunakan / dijual
+    table.integer("total_stock").notNullable().defaultTo(0); // total stok (quantity + reserved_stock)
 
     table.timestamp("last_updated").defaultTo(knex.fn.now());
 
