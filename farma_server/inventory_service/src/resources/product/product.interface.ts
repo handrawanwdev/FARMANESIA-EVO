@@ -44,6 +44,7 @@ export interface Product {
   supplier_id?: string;
   min_stock?: number;
   max_stock?: number;
+  buffer_stock?: number;
   unit: string;
   requires_batch?: boolean;
   requires_expiry?: boolean;

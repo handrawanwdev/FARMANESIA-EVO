@@ -29,6 +29,7 @@ export async function up(knex: Knex): Promise<void> {
 
     table.integer("min_stock").defaultTo(0); // Minimal stok (untuk re-order alert)
     table.integer("max_stock").defaultTo(0); // Maksimal stok (jika ada pembatasan gudang)
+    table.integer("buffer_stock").defaultTo(0); // Buffer stock untuk keamanan stok
     table.string("unit", 50).notNullable(); // Satuan (pcs, box, kg, dll.)
 
     table.boolean("requires_batch").defaultTo(false); // Apakah produk butuh batch number

@@ -44,5 +44,21 @@ export async function seed(knex: Knex): Promise<void> {
       created_at: knex.fn.now(),
       updated_at: knex.fn.now(),
     },
+    {
+      id: "51991e68-bbf7-7857-9ca7-264af46a2c4c",
+      name: "Produk Bayi",
+      code: "CAT-PBY",
+      tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+      created_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    },
+    {
+      id: "61991e68-bbf7-7857-9ca7-264af46a2c4c",
+      name: "Obat Tradisional",
+      code: "CAT-OTT",
+      tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+      created_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    },
   ]);
 }
