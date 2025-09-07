@@ -8,7 +8,6 @@ export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable("stocktakes", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table.uuid("tenant_id").notNullable();
-    table.uuid("location_id").notNullable();
     table.string("name").notNullable();
     table.string("status").defaultTo("scheduled");
     table.date("scheduled_date");

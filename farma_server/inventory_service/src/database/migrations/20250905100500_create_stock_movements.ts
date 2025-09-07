@@ -9,7 +9,6 @@ export async function up(knex: Knex): Promise<void> {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table.uuid("tenant_id").notNullable();
     table.uuid("product_id").notNullable();
-    table.uuid("racks_id").nullable();
     table.string("movement_type").notNullable(); // IN, OUT, TRANSFER, ADJUSTMENT
     table.integer("quantity").notNullable();
     table.decimal("unit_cost", 15, 2).defaultTo(0);

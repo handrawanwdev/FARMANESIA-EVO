@@ -8,7 +8,10 @@ export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable("stocktake_items", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
     table.uuid("stocktake_id").notNullable();
-    table.uuid("product_id").notNullable();
+    table.uuid("product_id").notNullable()
+         .references("id").inTable("products").onDelete("CASCADE");
+    table.uuid("racks_id").notNullable()
+         .references("id").inTable("racks").onDelete("SET NULL");
     table.integer("system_stock").defaultTo(0); // Stok di sistem
     table.integer("counted_stock").defaultTo(0); // Stok fisik
     table.integer("variance").defaultTo(0); // Selisih

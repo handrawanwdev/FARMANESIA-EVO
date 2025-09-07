@@ -6,8 +6,6 @@ export async function up(knex: Knex): Promise<void> {
     table.uuid("tenant_id").notNullable(); // multi-tenant
     table.uuid("product_id").notNullable()
          .references("id").inTable("products").onDelete("CASCADE");
-    table.uuid("racks_id").nullable()
-         .references("id").inTable("racks").onDelete("SET NULL");
 
     table.string("batch_number").notNullable(); // nomor batch dari supplier
     table.date("expiry_date"); // tanggal kadaluarsa
