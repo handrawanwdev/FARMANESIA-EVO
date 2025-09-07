@@ -1,0 +1,11 @@
+export interface Warehouse {
+  id: string;
+  warehouse_code: string;
+  warehouse_name: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  capacity: number;
+  created_at?: Date;
+  updated_at?: Date;
+}
