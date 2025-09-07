@@ -34,3 +34,14 @@ export const createReceiptItemSchema = Joi.object({
   unit_cost: Joi.number().precision(2).optional(),
   reason: Joi.string().optional(),
 });
+
+export const searchReceiptSchema = Joi.object({
+  tenant_id: Joi.string().uuid().optional(),
+  supplier_id: Joi.string().uuid().optional(),
+  purchase_order_id: Joi.string().uuid().optional(),
+  reference_number: Joi.string().optional(),
+  status: Joi.string().valid("DRAFT", "RECEIVED", "COMPLETED", "CANCELLED").optional(),
+  date_from: Joi.date().optional(),
+  date_to: Joi.date().optional(),
+  date_type: Joi.string().valid("CURRENT_MONTH", "LAST_MONTH", "CURRENT_YEAR", "LAST_YEAR", "TODAY", "YESTERDAY", "LAST_7_DAYS").optional(),
+});

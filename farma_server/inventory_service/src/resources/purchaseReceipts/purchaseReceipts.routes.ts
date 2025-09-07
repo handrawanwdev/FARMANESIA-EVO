@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { validateRequest } from "../../middlewares/validate";
-import { createReceiptSchema, updateReceiptSchema, createReceiptItemSchema } from "./purchaseReceipts.schema";
+import { createReceiptSchema, updateReceiptSchema, createReceiptItemSchema, searchReceiptSchema } from "./purchaseReceipts.schema";
 import { PurchaseReceiptController } from "./purchaseReceipts.controller";
 
 const router = Router();
@@ -8,7 +8,7 @@ const router = Router();
 const controller = new PurchaseReceiptController();
 
 router.post("/", validateRequest.body(createReceiptSchema), controller.create.bind(controller));
-router.get("/", controller.findAll.bind(controller));
+router.get("/", validateRequest.query(searchReceiptSchema), controller.findAll.bind(controller));
 router.get("/:id", controller.findById.bind(controller));
 router.put("/:id", validateRequest.body(updateReceiptSchema), controller.update.bind(controller));
 router.delete("/:id", controller.delete.bind(controller));

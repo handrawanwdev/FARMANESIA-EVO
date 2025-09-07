@@ -18,9 +18,10 @@ export class PurchaseReceiptController {
     }
   };
 
-  async findAll (_req: Request, res: Response) {
+  async findAll (req: Request, res: Response) {
     try {
-      const receipts = await this.service.findAll();
+      const { page, limit, ...search } = req.query;
+      const receipts = await this.service.findAll(Number(page), Number(limit), search);
       return ResponseHandler.ok(receipts, res);
     } catch (error) {
       console.log(error);

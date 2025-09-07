@@ -67,6 +67,14 @@ export class ProductRepository {
       "products.barcode",
       "products.unit",
       "products.brand",
+      "products.buffer_stock",
+      "products.min_stock",
+      "products.max_stock",
+      "product_categories.id as category_id",
+      "product_categories.name as category_name",
+      "product_stocks.quantity",
+      "product_stocks.reserved_stock",
+      "product_stocks.available_stock",
       "suppliers.id as supplier_id",
       "suppliers.name as supplier_name",
       "manufacturers.id as manufacturer_id",
@@ -75,9 +83,16 @@ export class ProductRepository {
 
     baseQuery.innerJoin("suppliers", "products.supplier_id", "suppliers.id");
     baseQuery.innerJoin("manufacturers", "products.manufacturer_id", "manufacturers.id");
+    baseQuery.innerJoin("product_categories", "products.category_id", "product_categories.id");
+    baseQuery.innerJoin("product_stocks", "products.id", "product_stocks.product_id");
+
     baseQuery.orderBy("products.created_at", "desc");
     baseQuery.whereNull("deleted_at");
+    
     if (tenantId) baseQuery = baseQuery.andWhere("products.tenant_id", tenantId);
+    if (query?.categoryId && uuidValidate(query.categoryId)) {
+      baseQuery = baseQuery.andWhere("products.category_id", query.categoryId);
+    }
     if (query?.search) {
       baseQuery = baseQuery.andWhere(function () {
         this.where("products.name", "ilike", `%${query.search}%`)

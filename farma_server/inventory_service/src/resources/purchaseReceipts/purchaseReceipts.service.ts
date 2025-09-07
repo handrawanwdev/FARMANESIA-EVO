@@ -12,8 +12,8 @@ export class PurchaseReceiptService {
     return this.repository.create(data);
   }
 
-  async findAll() {
-    return this.repository.findAll();
+  async findAll(page: number = 1, limit: number = 10, search?: any) {
+    return this.repository.findAll(page, limit, search);
   }
 
   async findById(id: string) {

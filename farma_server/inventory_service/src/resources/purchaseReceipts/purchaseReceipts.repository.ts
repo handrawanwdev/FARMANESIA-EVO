@@ -1,4 +1,5 @@
 import knex from "../../database/knex";
+import { Warehouse } from "../warehouse/warehouse.interface";
 import { PurchaseReceipt, PurchaseReceiptItem } from "./purchaseReceipts.interface";
 
 export class PurchaseReceiptRepository {
@@ -19,8 +20,101 @@ export class PurchaseReceiptRepository {
     }
   }
 
-  async findAll(): Promise<PurchaseReceipt[]> {
-    return knex.from("purchase_receipts").select("*");
+  async findAll(page: number = 1, limit: number = 10, search?: any): Promise<{ data: PurchaseReceipt[]; total: number; page: number; limit: number }> {
+    const offset = (page - 1) * limit;
+    const query = knex.select([
+      "purchase_receipts.*",
+      "suppliers.id as supplier_id",
+      "suppliers.name as supplier_name",
+      knex.raw("COUNT(purchase_receipt_items.id) as item_count"),
+      knex.raw("COALESCE(SUM(purchase_receipt_items.quantity), 0) as total_items"),
+      knex.raw("COALESCE(SUM(purchase_receipt_items.quantity * purchase_receipt_items.unit_cost), 0) as total_cost"),
+      "tenants.id as tenant_id",
+      "tenants.name as tenant_name"
+    ]).from("purchase_receipts");
+    query.innerJoin("suppliers", "purchase_receipts.supplier_id", "suppliers.id");
+    query.innerJoin("tenants", "purchase_receipts.tenant_id", "tenants.id");
+    query.leftJoin("purchase_receipt_items", "purchase_receipts.id", "purchase_receipt_items.purchase_receipt_id");
+    query.orderBy("purchase_receipts.created_at", "desc");
+
+    query.groupBy("purchase_receipts.id", "suppliers.id", "tenants.id");
+
+    if (search) {
+      if (search.reference_number) {
+        query.where("purchase_receipts.reference_number", "like", `%${search.reference_number}%`);
+      }
+      if (search.supplier_id) {
+        query.where("purchase_receipts.supplier_id", search.supplier_id);
+      }
+      if(search.date_type == "CURRENT_MONTH") {
+        const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        const endOfMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfMonth, endOfMonth]);
+      } else if(search.date_type == "LAST_MONTH") {
+        const startOfLastMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+        const endOfLastMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 0);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfLastMonth, endOfLastMonth]);
+      } else if(search.date_type == "CURRENT_YEAR") {
+        const startOfYear = new Date(new Date().getFullYear(), 0, 1);
+        const endOfYear = new Date(new Date().getFullYear(), 11, 31);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfYear, endOfYear]);
+      } else if(search.date_type == "LAST_YEAR") {
+        const startOfLastYear = new Date(new Date().getFullYear() - 1, 0, 1);
+        const endOfLastYear = new Date(new Date().getFullYear() - 1, 11, 31);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfLastYear, endOfLastYear]);
+      } else if(search.date_type == "TODAY") {
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const endOfToday = new Date();
+        endOfToday.setHours(23, 59, 59, 999);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfToday, endOfToday]);
+      } else if(search.date_type == "YESTERDAY") {
+        const startOfYesterday = new Date();
+        startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+        startOfYesterday.setHours(0, 0, 0, 0);
+        const endOfYesterday = new Date();
+        endOfYesterday.setDate(endOfYesterday.getDate() - 1);
+        endOfYesterday.setHours(23, 59, 59, 999);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfYesterday, endOfYesterday]);
+      } else if(search.date_type == "LAST_7_DAYS") {
+        const startOfLast7Days = new Date();
+        startOfLast7Days.setDate(startOfLast7Days.getDate() - 7);
+        startOfLast7Days.setHours(0, 0, 0, 0);
+        const endOfToday = new Date();
+        endOfToday.setHours(23, 59, 59, 999);
+        query.whereBetween("purchase_receipts.receipt_date", [startOfLast7Days, endOfToday]);
+      } else {
+        // Custom date range
+        if (search.start_date && search.end_date) {
+          query.whereBetween("purchase_receipts.receipt_date", [search.start_date, search.end_date]);
+        } else if (search.start_date) {
+          query.where("purchase_receipts.receipt_date", ">=", search.start_date);
+        } else if (search.end_date) {
+          query.where("purchase_receipts.receipt_date", "<=", search.end_date);
+        }
+      }
+      if (search.created_by) {
+        query.where("purchase_receipts.created_by", search.created_by);
+      }
+      if (search.tenant_id) {
+        query.where("purchase_receipts.tenant_id", search.tenant_id);
+      }
+      if(search.status) {
+        query.where("purchase_receipts.status", search.status);
+      }
+    }
+
+    const queryCount = knex
+      .count("* as total")
+      .from(knex.raw(`(${query.toQuery()}) as x`))
+      .first();
+
+    const [data, count] = await Promise.all([
+      limit > 0 ? query.limit(limit).offset(offset) : query,
+      queryCount,
+    ]);
+
+    return { data, total: parseInt(count.total, 10), page, limit };
   }
 
   async findById(id: string): Promise<PurchaseReceipt | undefined> {

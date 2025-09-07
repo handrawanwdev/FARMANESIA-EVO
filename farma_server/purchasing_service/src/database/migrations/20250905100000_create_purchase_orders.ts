@@ -75,6 +75,7 @@ export async function up(knex: Knex): Promise<void> {
       .references("id")
       .inTable("products")
       .onDelete("SET NULL");
+    table.string("batch_number", 255).nullable();
     table.integer("quantity").notNullable();
     table.decimal("unit_price", 15, 2).notNullable();
     table.decimal("total_price", 15, 2).notNullable();

@@ -1,5 +1,5 @@
 import knex from "../../database/knex";
-import { PurchaseOrder, PurchaseOrderItem, PurchaseOrderApproval } from "./purchaseOrder.interface";
+import { PurchaseOrder, PurchaseOrderApproval } from "./purchaseOrder.interface";
 
 export class PurchaseOrderRepository {
   async create(order: PurchaseOrder) {
