@@ -100,7 +100,7 @@ export class ProductService {
         id: uuidv7(),
         tenant_id: data.tenant_id!,
         product_id: data.id,
-        racks_id: null,
+        racks_id: data.rack_id,
         quantity: 0,
         reserved_stock: 0,
         available_stock: 0,

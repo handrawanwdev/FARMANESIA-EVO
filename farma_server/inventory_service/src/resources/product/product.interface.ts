@@ -45,6 +45,7 @@ export interface Product {
   min_stock?: number;
   max_stock?: number;
   buffer_stock?: number;
+  rack_id: string;
   unit: string;
   requires_batch?: boolean;
   requires_expiry?: boolean;
