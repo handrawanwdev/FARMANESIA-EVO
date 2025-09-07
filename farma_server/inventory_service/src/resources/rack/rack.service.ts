@@ -4,8 +4,8 @@ import { Rack } from "./rack.interface";
 export class RackService {
   private rackRepo = new RackRepository();
 
-  async getAll(): Promise<Rack[]> {
-    return this.rackRepo.findAll();
+  async getAll(page: number, limit: number): Promise<{ data: Rack[]; total: number; page: number; limit: number }> {
+    return this.rackRepo.findAll(page, limit);
   }
 
   async getById(id: string): Promise<Rack | undefined> {

@@ -8,7 +8,8 @@ export class RackController {
   private rackService = new RackService();
 
   async getAll(req: Request, res: Response) {
-    const data = await this.rackService.getAll();
+    const { page, limit } = req.query;
+    const data = await this.rackService.getAll(Number(page), Number(limit));
     ResponseHandler.ok(data, res);
   }
 
