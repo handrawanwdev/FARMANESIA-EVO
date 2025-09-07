@@ -4,7 +4,26 @@ import { Rack } from "./rack.interface";
 export class RackRepository {
   async findAll(page: number = 1, limit: number = 10): Promise<{ data: Rack[]; total: number; page: number; limit: number }> {
     const offset = (page - 1) * limit;
-    const query = knex<Rack>("racks");
+    const query = knex.select([
+      "racks.*",
+      "warehouses.id as warehouse_id",
+      "warehouses.warehouse_name as warehouse_name",
+      knex.raw("COALESCE(SUM(product_stocks.quantity), 0) as total_stock"),
+      knex.raw("ROUND(COALESCE(SUM(product_stocks.quantity), 0)::numeric(15,2) / NULLIF(racks.capacity, 0) * 100, 2) as used_capacity"),
+      knex.raw("100 - ROUND(COALESCE(SUM(product_stocks.quantity), 0)::numeric(15,2) / NULLIF(racks.capacity, 0) * 100, 2) as free_capacity"),
+    ]).from<Rack>("racks");
+
+    query.innerJoin("warehouses", "racks.warehouse_id", "warehouses.id");
+    query.innerJoin("product_stocks", function() {
+      this.on("racks.id", "product_stocks.racks_id");
+      this.andOn("warehouses.tenant_id", "product_stocks.tenant_id");
+    });
+    query.innerJoin("product_batches", function() {
+      this.on("product_stocks.product_id", "product_batches.product_id");
+      this.andOn("product_stocks.tenant_id", "product_batches.tenant_id");
+    });
+
+    query.groupBy("racks.id", "warehouses.id");
 
     const queryCount = knex
       .count("* as total")
