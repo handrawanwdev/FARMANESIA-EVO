@@ -15,7 +15,6 @@ export async function up(knex: Knex): Promise<void> {
     table.integer("reserved_stock").notNullable().defaultTo(0); // stok yang sudah di-reserve (misal untuk order)
     table.integer("available_stock").notNullable().defaultTo(0); // stok yang bisa digunakan / dijual
 
-    table.decimal("cost_price", 15, 2).defaultTo(0); // harga rata-rata per unit
     table.timestamp("last_updated").defaultTo(knex.fn.now());
 
     table.primary(["tenant_id", "product_id"]); // primary key komposit
