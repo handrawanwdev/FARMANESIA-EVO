@@ -4,6 +4,10 @@ import {
   responseHandler as ResponseHandler,
 } from "../../utils/responseHandler";
 
+import {
+  validate as validateUUID,
+} from "uuid";
+
 export class RackController {
   private rackService = new RackService();
 
@@ -15,8 +19,9 @@ export class RackController {
 
   async getById(req: Request, res: Response) {
     const { id } = req.params;
+    if (!validateUUID(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
     const data = await this.rackService.getById(id);
-    if (!data) return ResponseHandler.notFound("Rack not found", res);
+    if (!data) return ResponseHandler.notFound(null, res, "Rack not found");
     ResponseHandler.ok(data, res);
   }
 
@@ -27,15 +32,17 @@ export class RackController {
 
   async update(req: Request, res: Response) {
     const { id } = req.params;
+    if (!validateUUID(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
     const updated = await this.rackService.update(id, req.body);
-    if (!updated) return ResponseHandler.notFound("Rack not found", res);
+    if (!updated) return ResponseHandler.notFound(null, res, "Rack not found");
     ResponseHandler.ok(updated, res);
   }
 
   async delete(req: Request, res: Response) {
     const { id } = req.params;
+    if (!validateUUID(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
     const deleted = await this.rackService.delete(id);
-    if (!deleted) return ResponseHandler.notFound("Rack not found", res);
-    ResponseHandler.ok(deleted, res);
+    if (!deleted) return ResponseHandler.notFound(null, res, "Rack not found");
+    ResponseHandler.ok({}, res, "Rack deleted successfully");
   }
 }
