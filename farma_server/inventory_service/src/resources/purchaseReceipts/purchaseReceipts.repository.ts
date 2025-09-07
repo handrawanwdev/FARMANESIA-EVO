@@ -149,7 +149,16 @@ export class PurchaseReceiptRepository {
         quantity: data.quantity,
         unit_cost: data.unit_cost || 0,
       });
-      await trx("product_stocks").increment("quantity", data.quantity).where({ tenant_id: receipt.tenant_id, product_id: data.product_id });
+      let stock = await trx("product_stocks").where({ tenant_id: receipt.tenant_id, product_id: data.product_id }).first();
+      if (!stock) {
+        // If stock record doesn't exist, create it
+        await trx("product_stocks").insert({
+          tenant_id: receipt.tenant_id,
+          product_id: data.product_id,
+          quantity: 0,
+        });
+      }
+      await trx("product_stocks").increment("quantity", +data.quantity).where({ tenant_id: receipt.tenant_id, product_id: data.product_id });
       await trx("stock_movements").insert({
         tenant_id: receipt.tenant_id,
         product_id: data.product_id,

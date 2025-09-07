@@ -28,6 +28,9 @@ export async function up(knex: Knex): Promise<void> {
       table.date("return_date").notNullable();
       // Tanggal retur dilakukan
 
+      table.string("type_return", 100).nullable();
+      // Jenis retur, misalnya: "Rusak", "Expired", "Salah Kirim", dll.
+
       table.enu("status", ["DRAFT", "SENT", "COMPLETED", "CANCELLED"], {
         useNative: true,
         enumName: "purchase_return_status",
@@ -72,10 +75,10 @@ export async function up(knex: Knex): Promise<void> {
       table.integer("quantity").notNullable();
       // Jumlah produk yang diretur
 
-      // table.decimal("unit_cost", 15, 2);
+      table.decimal("unit_cost", 15, 2);
       // // Harga per unit produk yang diretur
 
-      table.string("reason");
+      table.text("reason").nullable();
       // Alasan retur (misal: rusak, expired, salah kirim, dll.)
 
     });

@@ -61,8 +61,8 @@ export class PurchaseReceiptController {
     try {
       const item = await this.service.addItem(req.body);
       return ResponseHandler.created(item, res);
-    } catch (error) {
-      return ResponseHandler.error(error, res);
+    } catch (error: any) {
+      return ResponseHandler.error(error, res, error.message);
     }
   };
 
@@ -70,8 +70,8 @@ export class PurchaseReceiptController {
     try {
       const items = await this.service.multipleAddItems(req.body);
       return ResponseHandler.created(items, res);
-    } catch (error) {
-      return ResponseHandler.error(error, res);
+    } catch (error: any) {
+      return ResponseHandler.error(error, res, error.message);
     }
   };
 
