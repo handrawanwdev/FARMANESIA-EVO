@@ -7,6 +7,7 @@ export interface Warehouse {
   phone?: string;
   email?: string;
   capacity: number;
+  capacity_unit: string;
   created_at?: Date;
   updated_at?: Date;
 }

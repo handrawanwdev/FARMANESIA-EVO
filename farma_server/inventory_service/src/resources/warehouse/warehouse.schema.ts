@@ -8,6 +8,7 @@ export const createWarehouseSchema = Joi.object({
   phone: Joi.string().max(50).optional(),
   email: Joi.string().email().max(100).optional(),
   capacity: Joi.number().integer().min(0).required(),
+  capacity_unit: Joi.string().max(20).required(),
 });
 
 export const updateWarehouseSchema = Joi.object({
@@ -17,4 +18,5 @@ export const updateWarehouseSchema = Joi.object({
   phone: Joi.string().max(50).optional(),
   email: Joi.string().email().max(100).optional(),
   capacity: Joi.number().integer().min(0).optional(),
+  capacity_unit: Joi.string().max(20).optional(),
 });

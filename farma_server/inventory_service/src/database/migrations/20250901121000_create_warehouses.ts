@@ -13,6 +13,7 @@ export async function up(knex: Knex): Promise<void> {
     table.string("phone", 50).nullable();                       // Telepon
     table.string("email", 100).nullable();                      // Email
     table.integer("capacity").notNullable().defaultTo(0);       // Kapasitas gudang
+    table.string("capacity_unit", 20).notNullable().defaultTo('units'); // Satuan kapasitas, misal 'units', 'kg', dll.
     table.timestamp("created_at").defaultTo(knex.fn.now());
     table.timestamp("updated_at").defaultTo(knex.fn.now());
   });
