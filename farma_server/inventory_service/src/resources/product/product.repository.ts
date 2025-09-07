@@ -29,6 +29,15 @@ export class ProductRepository {
     const [product] = await trx<Product>(this.table)
       .insert(data)
       .returning("*");
+    await trx("product_stocks").insert({
+      product_id: product.id,
+      tenant_id: product.tenant_id,
+      quantity: 0,
+      reserved_quantity: 0,
+      available_quantity: 0,
+      created_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    });
     return product;
   }
 
