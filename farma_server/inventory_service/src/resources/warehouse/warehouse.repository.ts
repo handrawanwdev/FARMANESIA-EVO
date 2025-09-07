@@ -4,7 +4,7 @@ import { Warehouse } from "./warehouse.interface";
 export class WarehouseRepository {
   constructor() {}
 
-   async findAll(page: number = 1, limit: number = 10): Promise<{ data: Warehouse[]; total: number; page: number; limit: number }> {
+  async findAll(page: number = 1, limit: number = 10): Promise<{ data: Warehouse[]; total: number; page: number; limit: number }> {
     const offset = (page - 1) * limit;
     const query = knex.from<Warehouse>("warehouses");
 
