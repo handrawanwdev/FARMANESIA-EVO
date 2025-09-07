@@ -3,6 +3,7 @@ import Joi from "joi";
 export const createWarehouseSchema = Joi.object({
   warehouse_code: Joi.string().max(50).required(),
   warehouse_name: Joi.string().max(100).required(),
+  tenant_id: Joi.string().uuid().required(),
   address: Joi.string().max(255).optional(),
   phone: Joi.string().max(50).optional(),
   email: Joi.string().email().max(100).optional(),
@@ -11,6 +12,7 @@ export const createWarehouseSchema = Joi.object({
 
 export const updateWarehouseSchema = Joi.object({
   warehouse_name: Joi.string().max(100).optional(),
+  tenant_id: Joi.string().uuid().optional(),
   address: Joi.string().max(255).optional(),
   phone: Joi.string().max(50).optional(),
   email: Joi.string().email().max(100).optional(),
