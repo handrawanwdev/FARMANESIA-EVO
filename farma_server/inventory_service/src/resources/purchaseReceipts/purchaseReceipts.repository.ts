@@ -119,6 +119,7 @@ export class PurchaseReceiptRepository {
       await trx.commit();
       return createdItems;
     } catch (error) {
+      console.log(error);
       await trx.rollback();
       throw error;
     }

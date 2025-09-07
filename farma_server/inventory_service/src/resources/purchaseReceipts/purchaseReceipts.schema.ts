@@ -28,7 +28,6 @@ export const updateReceiptSchema = Joi.object({
 export const createReceiptItemSchema = Joi.object({
   purchase_receipt_id: Joi.string().uuid().required(),
   product_id: Joi.string().uuid().required(),
-  location_id: Joi.string().uuid().required(),
   batch_number: Joi.string().optional(),
   expiry_date: Joi.date().optional(),
   quantity: Joi.number().integer().positive().required(),

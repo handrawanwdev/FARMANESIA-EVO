@@ -74,4 +74,32 @@ export async function seed(knex: Knex): Promise<void> {
       updated_at: knex.fn.now(),
     },
   ]);
+
+  await knex("product_stocks").del();
+  await knex("product_stocks").insert([
+    {
+      id: "01991e77-d925-79c2-b342-1cf8c493fc01",
+      tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+      product_id: "01991e77-d925-79c2-b342-1cf8c493fb55", // Paracetamol 500mg
+      quantity: 100,
+      created_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    },
+    {
+      id: "01991e77-d925-79c2-b342-1cf8c493fc02",
+      tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+      product_id: "01991e77-d925-79c2-b342-1cf8c493fb56", // Vitamin C 1000mg
+      quantity: 200,
+      created_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    },
+    {
+      id: "01991e77-d925-79c2-b342-1cf8c493fc03",
+      tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+      product_id: "01991e77-d925-79c2-b342-1cf8c493fb57", // Hand Sanitizer 250ml
+      quantity: 300,
+      created_at: knex.fn.now(),
+      updated_at: knex.fn.now(),
+    },
+  ]);
 }
