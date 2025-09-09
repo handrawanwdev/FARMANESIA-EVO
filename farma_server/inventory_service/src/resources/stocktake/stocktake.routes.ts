@@ -5,6 +5,7 @@ import {
     createStocktakeSchema,
     updateStocktakeSchema,
     createStocktakeItemSchema,
+    multipleCreateStocktakeItemSchema,
     updateStocktakeItemSchema,
 } from "./stocktake.schema";
 
@@ -24,7 +25,9 @@ router.delete("/:id", controller.deleteStocktake.bind(controller));
 
 // --- ITEMS ---
 router.post("/items", ValidateRequest.body(createStocktakeItemSchema), controller.createItem.bind(controller));
+router.post("/items/bulk", ValidateRequest.body(multipleCreateStocktakeItemSchema), controller.multipleCreateItems.bind(controller));
 router.get("/:stocktakeId/items", controller.getItems.bind(controller));
+router.get("/items/:stocktakeId/stocktake", controller.findByStocktakeItems.bind(controller));
 router.get("/items/:id", controller.getItem.bind(controller));
 router.put("/items/:id", ValidateRequest.body(updateStocktakeItemSchema), controller.updateItem.bind(controller));
 router.delete("/items/:id", controller.deleteItem.bind(controller));

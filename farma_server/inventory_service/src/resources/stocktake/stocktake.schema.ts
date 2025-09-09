@@ -33,6 +33,9 @@ export const createStocktakeItemSchema = Joi.object({
   notes: Joi.string().optional(),
   counted_by: Joi.string().uuid().optional(),
 });
+export const multipleCreateStocktakeItemSchema = Joi.object({
+  items: Joi.array().items(createStocktakeItemSchema).required()
+});
 
 export const updateStocktakeItemSchema = Joi.object({
   racks_id: Joi.string().uuid().optional(),
