@@ -38,6 +38,33 @@ export class RackRepository {
     return { data, total: parseInt(count.total, 10), page, limit };
   }
 
+   async getProductsInRacks(racksId: string): Promise<any[]> {
+    let query = knex.select([
+      "racks.id as rack_id",
+      "racks.rack_name",
+      knex.raw("COUNT(products.id)::INTEGER as product_count"),
+      knex.raw(`
+        JSON_AGG(JSON_BUILD_OBJECT(
+          'product_id', products.id,
+          'product_name', products.name,
+          'quantity', product_stocks.quantity,
+          'buffer_stock', products.buffer_stock,
+          'max_stock', products.max_stock,
+          'min_stock', products.min_stock
+        )) as products  
+      `)
+    ]).from("racks");
+
+    query.innerJoin("product_stocks", "racks.id", "product_stocks.racks_id");
+    query.innerJoin("products", "product_stocks.product_id", "products.id");
+
+    query.where("racks.id", racksId);
+
+    query.groupBy("racks.id");
+
+    return query;
+  }
+
   async findById(id: string): Promise<Rack | undefined> {
     return knex<Rack>("racks").where({ id }).first();
   }
