@@ -12,6 +12,7 @@ import racksRouter from '../resources/rack/rack.routes';
 import manufactureRouter from "../resources/manufacture/manufacture.routes";
 import puchaseReturns from '../resources/purchaseReturns/purchaseReturns.routes';
 import stocktake from '../resources/stocktake/stocktake.routes';
+import expiryTrackingRouter from '../resources/expiryTracking/expiryTracking.routes';
 
 const router = Router();
 
@@ -26,6 +27,7 @@ router.use('/racks', racksRouter);
 router.use('/manufacture', manufactureRouter);
 router.use('/purchase-returns', puchaseReturns);
 router.use('/stocktake', stocktake);
+router.use('/expiry', expiryTrackingRouter);
 // Add more routes here as needed
 
 export default router;
