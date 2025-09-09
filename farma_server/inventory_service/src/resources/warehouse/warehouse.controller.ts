@@ -22,6 +22,16 @@ export class WarehouseController {
     ResponseHandler.ok(data, res, "Warehouses retrieved successfully");
   }
 
+  async getProductsInWarehouse(req: Request, res: Response) {
+    try {
+      const { warehouseId } = req.params;
+      const data = await this.warehouseService.getProductsInWarehouse(warehouseId);
+      ResponseHandler.ok(data, res, "Products retrieved successfully");
+    } catch (error: any) {
+      ResponseHandler.error({}, res, error.message || "Internal Server Error");
+    }
+  }
+
   async getById(req: Request, res: Response) {
     const { id } = req.params;
     if (!uuidValidate(id)) return ResponseHandler.bad(null, res, "Invalid UUID format");

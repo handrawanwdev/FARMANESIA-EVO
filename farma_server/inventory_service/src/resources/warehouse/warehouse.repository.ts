@@ -20,6 +20,33 @@ export class WarehouseRepository {
 
     return { data, total: parseInt(count.total, 10), page, limit };
   }
+
+  async getProductsInWarehouse(warehouseId: string): Promise<any[]> {
+    let query = knex.select([
+      "warehouses.id as warehouse_id",
+      "warehouses.warehouse_name",
+      knex.raw("COUNT(products.id)::INTEGER as product_count"),
+      knex.raw(`
+        JSON_AGG(JSON_BUILD_OBJECT(
+          'product_id', products.id,
+          'product_name', products.name,
+          'quantity', product_stocks.quantity,
+          'buffer_stock', products.buffer_stock,
+          'max_stock', products.max_stock,
+          'min_stock', products.min_stock
+        )) as products  
+      `)
+    ]).from("warehouses");
+    query.innerJoin("racks", "warehouses.id", "racks.warehouse_id");
+    query.innerJoin("product_stocks", "racks.id", "product_stocks.racks_id");
+    query.innerJoin("products", "product_stocks.product_id", "products.id");
+
+    query.where("warehouses.id", warehouseId);
+
+    query.groupBy("warehouses.id");
+
+    return query;
+  }
   
   async findById(id: string): Promise<Warehouse | undefined> {
     return knex<Warehouse>("warehouses").where({ id }).first();

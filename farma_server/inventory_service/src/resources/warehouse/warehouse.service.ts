@@ -1,6 +1,10 @@
 import { WarehouseRepository } from "./warehouse.repository";
 import { Warehouse } from "./warehouse.interface";
 
+import {
+  validate as isValidUUID
+} from "uuid";
+
 export class WarehouseService {
   private warehouseRepo = new WarehouseRepository();
   constructor() {}
@@ -9,7 +13,13 @@ export class WarehouseService {
     return this.warehouseRepo.findAll(page, limit);
   }
 
+  async getProductsInWarehouse(warehouseId: string): Promise<any[]> {
+    if (!isValidUUID(warehouseId)) throw new Error("Invalid UUID format");
+    return this.warehouseRepo.getProductsInWarehouse(warehouseId);
+  }
+
   async getById(id: string): Promise<Warehouse | undefined> {
+    if (!isValidUUID(id)) throw new Error("Invalid UUID format");
     return this.warehouseRepo.findById(id);
   }
 
@@ -18,10 +28,12 @@ export class WarehouseService {
   }
 
   async update(id: string, data: Partial<Warehouse>): Promise<Warehouse | undefined> {
+    if (!isValidUUID(id)) throw new Error("Invalid UUID format");
     return this.warehouseRepo.update(id, data);
   }
 
   async delete(id: string): Promise<number> {
+    if (!isValidUUID(id)) throw new Error("Invalid UUID format");
     return this.warehouseRepo.delete(id);
   }
 }
