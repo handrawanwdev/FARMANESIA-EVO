@@ -23,8 +23,9 @@ export class ExpiryTrackingController {
 
   async getAllExpiryTrackings(req: Request, res: Response) {
     try {
-      const queryParams = req.query;
-      const data = await this.service.getAllExpiryTrackings(queryParams);
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const data = await this.service.getAllExpiryTrackings(page, limit, req.query.queryParams);
       return ResponseHandler.ok(data, res, "Fetched all expiry trackings successfully");
     } catch (error: any) {
       console.log(error);

@@ -1,6 +1,5 @@
-
-import { ExpiryTrackingRepository } from './expiryTracking.repository';
-import { ExpiryTracking } from './expiryTracking.interface';
+import { ExpiryTrackingRepository } from "./expiryTracking.repository";
+import { ExpiryTracking } from "./expiryTracking.interface";
 
 export class ExpiryTrackingService {
   private repo = new ExpiryTrackingRepository();
@@ -13,7 +12,11 @@ export class ExpiryTrackingService {
     return this.repo.getSummaryExpiryTracking(tenantId);
   }
 
-  async getAllExpiryTrackings(queryParams: any): Promise<ExpiryTracking[]> {
-    return this.repo.getAllExpiryTrackings(queryParams);
+  async getAllExpiryTrackings(
+    page: number,
+    limit: number,
+    queryParams: any
+  ): Promise<{ data: any[]; total: number; page: number; limit: number }> {
+    return this.repo.getAllExpiryTrackings(page, limit, queryParams);
   }
 }
