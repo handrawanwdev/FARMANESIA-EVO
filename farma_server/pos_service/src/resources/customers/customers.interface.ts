@@ -1,3 +1,10 @@
 export interface Customers {
   // Define interface properties here
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  created_at: Date;
+  updated_at: Date;
 }

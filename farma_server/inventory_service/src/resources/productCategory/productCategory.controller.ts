@@ -2,6 +2,10 @@ import { Request, Response } from "express";
 import { ProductCategoryService } from "./productCategory.service";
 import { responseHandler as ResponseHandler } from "../../utils/responseHandler";
 
+import {
+  validate as uuidValidate,
+} from "uuid";
+
 export class ProductCategoryController {
   private service = new ProductCategoryService();
 
@@ -21,6 +25,7 @@ export class ProductCategoryController {
   }
 
   async findById(req: Request, res: Response) {
+    if (!uuidValidate(req.params.id)) return ResponseHandler.bad(null, res, "ID tidak valid");
     const category = await this.service.findById(req.params.id);
     if (!category) return ResponseHandler.notFound(null, res, "Kategori tidak ditemukan");
     return ResponseHandler.ok(category, res);

@@ -17,7 +17,8 @@ export class ProductCategoryRepository {
     const offset = (page - 1) * limit;
     const query = knex<ProductCategory>("product_categories").where(filter);
 
-    const totalResult = await query.clone().count<{ count: string }>("id as count");
+    const totalResult = await query.clone().count<{ count: string }>("id as count").first();
+    
     const total = totalResult ? parseInt(totalResult.count, 10) : 0;
 
     const data = await query.offset(offset).limit(limit).select("*");

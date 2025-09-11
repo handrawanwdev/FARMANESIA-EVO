@@ -193,7 +193,7 @@ export class StockAdjustmentsRepository {
           quantity: adjustment.adjustment_quantity,
           unit_cost: checkBatches.unit_cost || 0,
           reference_type: "stock_adjustments",
-          reference_id: ids.toString(),
+          reference_id: ids[0].id.toString(),
           notes: adjustment.reason || null,
           created_by: adjustment.created_by || null,
         });
