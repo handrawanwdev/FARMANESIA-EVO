@@ -165,7 +165,7 @@ export class PurchaseReceiptRepository {
         movement_type: "IN",
         quantity: data.quantity,
         unit_cost: data.unit_cost || 0,
-        reference_type: "PO",
+        reference_type: "purchase_receipts",
         reference_id: receipt.id,
         batch_number: data.batch_number || null,
         expiry_date: data.expiry_date || null,

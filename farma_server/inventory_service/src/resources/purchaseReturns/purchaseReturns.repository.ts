@@ -267,7 +267,7 @@ export class PurchaseReturnsRepository {
       await trx("stock_movements").insert({
         tenant_id: returns.tenant_id,
         product_id: data.product_id,
-        movement_type: "RETURN_SUPPLIER",
+        movement_type: "OUT",
         quantity: data.quantity,
         unit_cost: data.unit_cost || 0,
         reference_type: "purchase_returns",
@@ -346,10 +346,10 @@ export class PurchaseReturnsRepository {
         await trx("stock_movements").insert({
           tenant_id: returns.tenant_id,
           product_id: item.product_id,
-          movement_type: "RETURN_SUPPLIER",
+          movement_type: "OUT",
           quantity: item.quantity,
           unit_cost: item.unit_cost || 0,
-          reference_type: "PR",
+          reference_type: "purchase_return",
           reference_id: returns.id,
           batch_number: item.batch_number || null,
           notes: `Removed via purchase return ${returns.reference_number}`,
