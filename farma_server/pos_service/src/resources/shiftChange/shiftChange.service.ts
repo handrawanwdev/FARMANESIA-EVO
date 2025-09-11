@@ -8,4 +8,19 @@ export class ShiftChangeService {
   constructor() {}
 
   // Define service methods here
+  async createShiftChange(data: Partial<ShiftChange>): Promise<ShiftChange> {
+    return this.repo.create(data);
+  }
+
+  async getShiftChangeById(id: string): Promise<ShiftChange | null> {
+    return this.repo.findById(id);
+  }
+
+  async updateShiftChange(id: string, data: Partial<ShiftChange>): Promise<ShiftChange | null> {
+    return this.repo.update(id, data);
+  }
+
+  async deleteShiftChange(id: string): Promise<void> {
+    return this.repo.delete(id);
+  }
 }
