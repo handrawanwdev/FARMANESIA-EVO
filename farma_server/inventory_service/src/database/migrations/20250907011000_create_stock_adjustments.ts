@@ -7,15 +7,12 @@ export async function up(knex: Knex): Promise<void> {
 
     table.uuid("tenant_id").notNullable();
 
-    table.uuid("stocktake_id").notNullable()
-      .references("id")
-      .inTable("stocktakes")
-      .onDelete("CASCADE");
-
     table.uuid("product_id").notNullable()
       .references("id")
       .inTable("products")
       .onDelete("CASCADE");
+
+    table.text("adjustment_number").notNullable(); // nomor adjustment, referensi ke tabel adjustment
 
     table.string("batch_number").notNullable();
 
@@ -30,7 +27,7 @@ export async function up(knex: Knex): Promise<void> {
     table.timestamp("created_at").defaultTo(knex.fn.now());
     table.timestamp("updated_at").defaultTo(knex.fn.now());
 
-    table.unique(["tenant_id", "stocktake_id", "product_id", "batch_number"]);
+    table.unique(["tenant_id", "product_id", "batch_number"]);
   });
 }
 
