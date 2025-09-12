@@ -23,4 +23,12 @@ export class ShiftChangeService {
   async deleteShiftChange(id: string): Promise<void> {
     return this.repo.delete(id);
   }
+
+  async listShiftChanges(): Promise<ShiftChange[]> {
+    return this.repo.findAll();
+  }
+
+  async getActiveShift(tenantId: string): Promise<ShiftChange | null> {
+    return this.repo.findActiveShift(tenantId);
+  }
 }

@@ -32,6 +32,44 @@ export class ShiftChangeController {
     }
   }
 
+  async listShiftChanges(req: Request, res: Response) {
+    try {
+      const result = await this.service.listShiftChanges();
+      ResponseHandler.ok(result, res, "Shift changes retrieved successfully");
+    } catch (error: any) {
+      console.log(error);
+      ResponseHandler.error(
+        error,
+        res,
+        error.message || "Failed to retrieve shift changes"
+      );
+    }
+  }
+
+  async getActiveShift(req: Request, res: Response) {
+    try {
+      // const tenantId = req.headers["x-tenant-id"] as string;
+      // if (!tenantId) {
+      //   ResponseHandler.error(null, res, "Missing X-Tenant-ID header");
+      //   return;
+      // }
+      const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46"; // For testing purposes
+      const result = await this.service.getActiveShift(tenantId);
+      if (!result) {
+        ResponseHandler.error(null, res, "No active shift found");
+        return;
+      }
+      ResponseHandler.ok(result, res, "Active shift retrieved successfully");
+    } catch (error: any) {
+      console.log(error);
+      ResponseHandler.error(
+        error,
+        res,
+        error.message || "Failed to retrieve active shift"
+      );
+    }
+  }
+
   async getShiftChangeById(req: Request, res: Response) {
     try {
       const { id } = req.params;
