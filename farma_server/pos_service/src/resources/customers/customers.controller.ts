@@ -46,7 +46,13 @@ export class CustomersController {
       const customerData = req.body;
       // const tenantId = req.headers["x-tenant-id"] as string;
 
-      const newCustomer = await this.service.create(customerData, /* tenantId */);
+      const newCustomer = await this.service.create({
+        full_name: customerData.full_name,
+        email: customerData.email,
+        phone: customerData.phone,
+        address: customerData.address,
+        customer_groups_id: customerData.customer_groups_id,
+      }, /* tenantId */);
       ResponseHandler.created(newCustomer, res, "Customer created successfully");
     } catch (error: any) {
       console.log(error);
