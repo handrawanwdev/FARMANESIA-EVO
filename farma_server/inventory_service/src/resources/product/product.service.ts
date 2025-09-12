@@ -74,13 +74,13 @@ export class ProductService {
       let insertedPrices = [];
       for(let item of (data.product_prices as any) || []) {
         const group = priceLevels.find(g => g.id === item.customer_group_id);
+        // Usage discount_percent formula: ROUND(((base_price - final_price) / base_price) * 100, 2) AS discount_percent
         if (group) {
           insertedPrices.push({
             product_id: data.id,
             customer_group_id: group.id,
             base_price: item.base_price || 0,
-            discount_percent: item.discount_percent || 0,
-            final_price: item.final_price || 0,
+            discount_percent: item.base_price && item.final_price ? Math.round(((item.base_price - item.final_price) / item.base_price) * 10000) / 100 : 0,
           });
         }
       }
