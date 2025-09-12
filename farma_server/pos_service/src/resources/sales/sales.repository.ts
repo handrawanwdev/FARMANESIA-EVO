@@ -14,6 +14,7 @@ export class SalesRepository {
       "p.name as product_name",
       "si.batch_number",
       "si.expiry_date",
+      "pb.unit_cost",
       "ps.available_stock" ,
       "ps.reserved_stock",
       "ps.total_stock",
@@ -34,6 +35,11 @@ export class SalesRepository {
     .innerJoin("product_stocks as ps", function() {
       this.on("ps.product_id", "p.id");
       this.on("ps.tenant_id", "st.tenant_id");
+    })
+    .innerJoin("product_batches as pb", function() {
+      this.on("pb.product_id", "p.id");
+      this.on("pb.batch_number", "si.batch_number");
+      this.on("pb.tenant_id", "st.tenant_id");
     })
     .where("st.status", "approved");
     
