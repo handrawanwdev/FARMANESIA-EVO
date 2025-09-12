@@ -40,7 +40,7 @@ export interface Product {
   description?: string;
   image_url?: string;
   category_id?: string;
-  manufacturer_id?: string;
+  manufacture_id?: string;
   supplier_id?: string;
   min_stock?: number;
   max_stock?: number;

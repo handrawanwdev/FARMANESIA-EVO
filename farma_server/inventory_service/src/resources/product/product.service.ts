@@ -27,7 +27,7 @@ export class ProductService {
         description: data.description,
         image_url: data.image_url,
         category_id: data.category_id,
-        manufacturer_id: data.manufacturer_id,
+        manufacture_id: data.manufacture_id,
         supplier_id: data.supplier_id,
         min_stock: data.min_stock || 0,
         max_stock: data.max_stock || 0,
@@ -103,8 +103,7 @@ export class ProductService {
         racks_id: data.rack_id,
         quantity: 0,
         reserved_stock: 0,
-        available_stock: 0,
-        cost_price: 0,
+        available_stock: 0
       });
       await trx.commit();
       return product;
@@ -138,7 +137,7 @@ export class ProductService {
         description: data.description,
         image_url: data.image_url,
         category_id: data.category_id,
-        manufacturer_id: data.manufacturer_id,
+        manufacture_id: data.manufacture_id,
         supplier_id: data.supplier_id,
         min_stock: data.min_stock || 0,
         max_stock: data.max_stock || 0,
