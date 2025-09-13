@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '../../components/ui/button';
+import { useTranslation } from '@/lib/i18n';
 import {
   Card,
   CardContent,
@@ -202,39 +203,39 @@ const mockProducts = [
   }
 ];
 
-const menuCards = [
+const getMenuCards = (t: any) => [
   {
     id: '1',
-    title: 'Produk',
-    description: 'Kelola produk dan stok',
+    title: t('inventory.products'),
+    description: t('inventory.manageProductsAndStock'),
     link: '/inventory/products',
     icon: FaBoxOpen
   },
   {
     id: '2',
-    title: 'Kategori',
-    description: 'Kelola kategori produk',
+    title: t('inventory.categories'),
+    description: t('inventory.manageProductCategories'),
     link: '/inventory/categories',
     icon: FaLayerGroup
   },
   {
     id: '3',
-    title: 'Stok Rendah',
-    description: 'Lihat produk dengan stok rendah',
+    title: t('inventory.lowStock'),
+    description: t('inventory.viewLowStockProducts'),
     link: '/inventory/low-stock',
     icon: FaExclamationTriangle
   },
   {
     id: '4',
-    title: 'Laporan',
-    description: 'Lihat laporan inventori',
+    title: t('common.reports'),
+    description: t('inventory.viewInventoryReports'),
     link: '/inventory/reports',
     icon: FaChartBar
   },
   {
     id: '5',
-    title: 'Penerimaan Barang',
-    description: 'Kelola penerimaan barang',
+    title: t('inventory.goodsReceipt'),
+    description: t('inventory.manageGoodsReceipt'),
     link: '/inventory/receive',
     icon: FaTruck
   }
@@ -244,6 +245,9 @@ const menuCards = [
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 const InventoryPage = () => {
+  const { t } = useTranslation();
+  const menuCards = getMenuCards(t);
+  
   // State for product detail modal
   const [selectedProduct, setSelectedProduct] = useState<ProductDetail | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -470,29 +474,29 @@ const InventoryPage = () => {
         <div className="space-y-8 pb-12">
           {/* Dashboard Header */}
           <InventoryPageHeader 
-            title="Dashboard Inventori" 
-            subtitle="Lihat overview stok, pesanan, dan aktivitas inventori"
+            title={t('inventory.inventoryDashboard')} 
+            subtitle={t('inventory.viewStockOverview')}
             gradient={true}
           />
           
           {/* Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
             <InventoryStatCard
-              title="Total Produk"
+              title={t('inventory.totalProducts')}
               value={mockProducts.length}
               icon={<FaBoxOpen className="h-5 w-5" />}
               gradient={true}
             />
             
             <InventoryStatCard
-              title="Kategori"
+              title={t('inventory.categories')}
               value={mockCategories.length}
               icon={<FaLayerGroup className="h-5 w-5" />}
               gradient={true}
             />
             
             <InventoryStatCard
-              title="Stok Rendah"
+              title={t('inventory.lowStock')}
               value={mockProducts.filter(p => (p.stock || 0) < (p.minStock || 10)).length}
               icon={<FaExclamationTriangle className="h-5 w-5" />}
               color="red"

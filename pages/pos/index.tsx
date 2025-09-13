@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import PosLayout from "@/components/layouts/pos-layout";
 import Link from 'next/link';
+import { useTranslation } from '@/lib/i18n';
 import { useToast } from "@/components/ui/use-toast";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import {
 } from 'react-icons/fa';
 
 const PosPage = () => {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
@@ -66,10 +68,10 @@ const PosPage = () => {
   };
   
   // Feature cards data
-  const featureCards = [
+  const getFeatureCards = (t: any) => [
     { 
-      title: 'POS Kasir',
-      description: 'Sistem kasir untuk transaksi penjualan obat dan produk kesehatan',
+      title: t('pos.cashier'),
+      description: t('pos.cashierSystemDescription'),
       icon: <FaCashRegister className="w-5 h-5 text-white" />,
       path: '/pos/kasir',
       color: 'from-red-600 to-orange-500',
@@ -78,8 +80,8 @@ const PosPage = () => {
       borderColor: 'border-red-200'
     },
     { 
-      title: 'Penjualan',
-      description: 'Kelola riwayat transaksi dan laporan penjualan',
+      title: t('pos.sales'),
+      description: t('pos.manageSalesHistory'),
       icon: <FaReceipt className="w-5 h-5 text-white" />,
       path: '/pos/penjualan',
       color: 'from-red-600 to-orange-500',
@@ -88,8 +90,8 @@ const PosPage = () => {
       borderColor: 'border-orange-200'
     },
     { 
-      title: 'Pelanggan',
-      description: 'Kelola data pelanggan dan histori transaksi',
+      title: t('pos.customers'),
+      description: t('pos.manageCustomerData'),
       icon: <FaUserFriends className="w-5 h-5 text-white" />,
       path: '/pos/customer',
       color: 'from-red-600 to-orange-500',
@@ -98,8 +100,8 @@ const PosPage = () => {
       borderColor: 'border-red-200'
     },
     { 
-      title: 'Promo & Diskon',
-      description: 'Kelola promo, voucher dan diskon produk',
+      title: t('pos.promosDiscounts'),
+      description: t('pos.managePromosVouchers'),
       icon: <FaTag className="w-5 h-5 text-white" />,
       path: '/pos/promo',
       color: 'from-red-600 to-orange-500',
@@ -108,8 +110,8 @@ const PosPage = () => {
       borderColor: 'border-orange-200'
     },
     { 
-      title: 'Analisis Penjualan',
-      description: 'Laporan dan analisis untuk performa penjualan',
+      title: t('pos.salesAnalysis'),
+      description: t('pos.salesReportsAnalysis'),
       icon: <FaChartBar className="w-5 h-5 text-white" />,
       path: '/pos/transaksi',
       color: 'from-red-600 to-orange-500',
@@ -118,8 +120,8 @@ const PosPage = () => {
       borderColor: 'border-red-200'
     },
     { 
-      title: 'Pengaturan',
-      description: 'Konfigurasi sistem POS dan integrasi',
+      title: t('common.settings'),
+      description: t('pos.posSystemConfiguration'),
       icon: <FaCog className="w-5 h-5 text-white" />,
       path: '/pos/settings',
       color: 'from-red-600 to-orange-500',
@@ -128,6 +130,8 @@ const PosPage = () => {
       borderColor: 'border-orange-200'
     },
   ];
+  
+  const featureCards = getFeatureCards(t);
   
   // Recent transactions mock data
   const recentTransactions = [
@@ -371,10 +375,10 @@ const PosPage = () => {
               <div>
                 <h2 className="text-2xl md:text-3xl font-bold text-white mb-1 font-sans flex items-center">
                   <FaCashRegister className="h-7 w-7 mr-2 text-white" />
-                  Point of Sales
+                  {t('pos.pointOfSales')}
                 </h2>
                 <p className="text-red-50 text-base max-w-lg font-sans leading-relaxed">
-                  Kelola transaksi penjualan, pelanggan, dan laporan keuangan apotek Anda
+                  {t('pos.manageSalesTransactions')}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

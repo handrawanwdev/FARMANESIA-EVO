@@ -13,7 +13,10 @@ import {
   FaTruck,
   FaBell,
   FaBars,
-  FaCalendarAlt
+  FaCalendarAlt,
+  FaUserTie,
+  FaHospital,
+  FaAmbulance
 } from 'react-icons/fa';
 
 const VerticalSidebar: React.FC = () => {
@@ -30,6 +33,9 @@ const VerticalSidebar: React.FC = () => {
     { icon: FaBoxes, label: 'Inventory', path: '/inventory' },
     { icon: FaTruck, label: 'Purchasing', path: '/purchasing' },
     { icon: FaMoneyBillWave, label: 'Finance', path: '/finance' },
+    { icon: FaHospital, label: 'Clinic', path: '/klinik' },
+    { icon: FaAmbulance, label: 'UGD', path: '/klinik/ugd' },
+    { icon: FaUserTie, label: 'HR', path: '/hr' },
     { icon: FaUsers, label: 'Customers', path: '/customers' },
     { icon: FaChartLine, label: 'Reports', path: '/reports' },
     { icon: FaCalendarAlt, label: 'Schedule', path: '/schedule' },

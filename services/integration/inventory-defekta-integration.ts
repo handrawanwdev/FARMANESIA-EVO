@@ -29,7 +29,7 @@ export class InventoryDefektaIntegrationService {
         priority: this.calculatePriority(product)
       };
 
-      const response = await api.post('/api/inventory/products/add-to-defekta', defektaPayload);
+      const response = await api.post('/api/inventory/products/add-to-defekta', defektaPayload) as any;
 
       if (response.data.success) {
         return {
@@ -126,7 +126,7 @@ export class InventoryDefektaIntegrationService {
    */
   static async getProductDetails(productId: string): Promise<ProductDetail | null> {
     try {
-      const response = await api.get(`/api/inventory/products/${productId}`);
+      const response = await api.get(`/api/inventory/products/${productId}`) as any;
       return response.data;
     } catch (error) {
       console.error('Error fetching product details:', error);
@@ -139,7 +139,7 @@ export class InventoryDefektaIntegrationService {
    */
   static async checkProductInDefekta(productId: string): Promise<boolean> {
     try {
-      const response = await api.get(`/api/purchasing/defecta?search=${productId}`);
+      const response = await api.get(`/api/purchasing/defecta/?search=${productId}`) as any;
       const defektaItems = response.data.items || [];
       return defektaItems.some((item: any) => item.productId === productId);
     } catch (error) {

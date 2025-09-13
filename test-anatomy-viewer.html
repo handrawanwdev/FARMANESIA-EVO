@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Anatomy Viewer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .anatomy-container {
+            position: relative;
+            display: inline-block;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .anatomy-svg {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+        .clickable-region {
+            position: absolute;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border: 2px solid transparent;
+        }
+        .clickable-region:hover {
+            background-color: rgba(255, 0, 0, 0.2);
+            border-color: #ff4444;
+        }
+        .clickable-region.selected {
+            background-color: rgba(255, 165, 0, 0.3);
+            border-color: #ff8800;
+        }
+        .clickable-region.has-findings {
+            background-color: rgba(0, 255, 0, 0.2);
+            border-color: #00aa00;
+        }
+        .status-panel {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        .findings-list {
+            margin-top: 10px;
+        }
+        .finding-item {
+            background: white;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+        .system-name {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .test-controls {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #e9ecef;
+            border-radius: 6px;
+        }
+        .btn {
+            padding: 8px 16px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        .btn-warning {
+            background: #ffc107;
+            color: black;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Interactive Anatomy Viewer Test</h1>
+        
+        <div class="test-controls">
+            <h3>Test Controls</h3>
+            <button class="btn btn-primary" onclick="testClickableRegions()">Test Clickable Regions</button>
+            <button class="btn btn-success" onclick="addTestFindings()">Add Test Findings</button>
+            <button class="btn btn-warning" onclick="clearFindings()">Clear Findings</button>
+        </div>
+
+        <div class="anatomy-container" id="anatomyContainer">
+            <img src="/assets/images/anatomy/body-organ-systems.svg" alt="Body Organ Systems" class="anatomy-svg" id="anatomySvg">
+        </div>
+
+        <div class="status-panel">
+            <h3>Status Lokalis</h3>
+            <div id="selectedSystem">Click on an organ system to select it</div>
+            <div class="findings-list" id="findingsList"></div>
+        </div>
+    </div>
+
+    <script>
+        // Organ system coordinates (normalized 0-1)
+        const ORGAN_SYSTEMS = {
+            male: [
+                { id: 'integumentary', name: 'Integumentary', nameId: 'Sistem Integumen', x: 0.045, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'muscular', name: 'Muscular system', nameId: 'Sistem Otot', x: 0.136, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'skeletal', name: 'Skeletal system', nameId: 'Sistem Rangka', x: 0.227, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'lymphatic', name: 'Lymphatic system', nameId: 'Sistem Limfatik', x: 0.318, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'nervous', name: 'Nervous system', nameId: 'Sistem Saraf', x: 0.409, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'circulatory', name: 'Circulatory system', nameId: 'Sistem Sirkulasi', x: 0.5, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'reproductive', name: 'Reproductive system', nameId: 'Sistem Reproduksi', x: 0.591, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'respiratory', name: 'Respiratory system', nameId: 'Sistem Pernapasan', x: 0.682, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'endocrine', name: 'Endocrine system', nameId: 'Sistem Endokrin', x: 0.773, y: 0.07, width: 0.073, height: 0.4 },
+                { id: 'digestive', name: 'Digestive system', nameId: 'Sistem Pencernaan', x: 0.864, y: 0.07, width: 0.073, height: 0.4 }
+            ],
+            female: [
+                { id: 'integumentary', name: 'Integumentary', nameId: 'Sistem Integumen', x: 0.045, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'muscular', name: 'Muscular system', nameId: 'Sistem Otot', x: 0.136, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'skeletal', name: 'Skeletal system', nameId: 'Sistem Rangka', x: 0.227, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'lymphatic', name: 'Lymphatic system', nameId: 'Sistem Limfatik', x: 0.318, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'nervous', name: 'Nervous system', nameId: 'Sistem Saraf', x: 0.409, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'circulatory', name: 'Circulatory system', nameId: 'Sistem Sirkulasi', x: 0.5, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'reproductive', name: 'Reproductive system', nameId: 'Sistem Reproduksi', x: 0.591, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'respiratory', name: 'Respiratory system', nameId: 'Sistem Pernapasan', x: 0.682, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'endocrine', name: 'Endocrine system', nameId: 'Sistem Endokrin', x: 0.773, y: 0.57, width: 0.073, height: 0.4 },
+                { id: 'digestive', name: 'Digestive system', nameId: 'Sistem Pencernaan', x: 0.864, y: 0.57, width: 0.073, height: 0.4 }
+            ]
+        };
+
+        let selectedSystem = null;
+        let statusLokalis = [];
+
+        function initializeAnatomyViewer() {
+            const container = document.getElementById('anatomyContainer');
+            const img = document.getElementById('anatomySvg');
+            
+            img.onload = function() {
+                createClickableRegions();
+            };
+            
+            // If image is already loaded
+            if (img.complete) {
+                createClickableRegions();
+            }
+        }
+
+        function createClickableRegions() {
+            const container = document.getElementById('anatomyContainer');
+            const img = document.getElementById('anatomySvg');
+            
+            // Clear existing regions
+            const existingRegions = container.querySelectorAll('.clickable-region');
+            existingRegions.forEach(region => region.remove());
+            
+            const imgRect = img.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            
+            // Create regions for both male and female systems
+            [...ORGAN_SYSTEMS.male, ...ORGAN_SYSTEMS.female].forEach(system => {
+                const region = document.createElement('div');
+                region.className = 'clickable-region';
+                region.dataset.systemId = system.id;
+                region.dataset.gender = ORGAN_SYSTEMS.male.includes(system) ? 'male' : 'female';
+                
+                // Calculate position relative to container
+                const left = system.x * img.offsetWidth;
+                const top = system.y * img.offsetHeight;
+                const width = system.width * img.offsetWidth;
+                const height = system.height * img.offsetHeight;
+                
+                region.style.left = left + 'px';
+                region.style.top = top + 'px';
+                region.style.width = width + 'px';
+                region.style.height = height + 'px';
+                
+                region.addEventListener('click', () => selectSystem(system));
+                
+                container.appendChild(region);
+            });
+            
+            updateRegionStyles();
+        }
+
+        function selectSystem(system) {
+            selectedSystem = system;
+            
+            // Update selected system display
+            document.getElementById('selectedSystem').innerHTML = `
+                <strong>Selected:</strong> ${system.nameId} (${system.name})
+            `;
+            
+            // Update region styles
+            updateRegionStyles();
+            
+            // Show findings for this system
+            displayFindings();
+        }
+
+        function updateRegionStyles() {
+            const regions = document.querySelectorAll('.clickable-region');
+            regions.forEach(region => {
+                const systemId = region.dataset.systemId;
+                const hasFindings = statusLokalis.some(finding => finding.organSystem === systemId);
+                const isSelected = selectedSystem && selectedSystem.id === systemId;
+                
+                region.classList.remove('selected', 'has-findings');
+                
+                if (isSelected) {
+                    region.classList.add('selected');
+                } else if (hasFindings) {
+                    region.classList.add('has-findings');
+                }
+            });
+        }
+
+        function displayFindings() {
+            const findingsList = document.getElementById('findingsList');
+            const systemFindings = statusLokalis.filter(finding => 
+                !selectedSystem || finding.organSystem === selectedSystem.id
+            );
+            
+            if (systemFindings.length === 0) {
+                findingsList.innerHTML = '<p>No findings recorded for this system.</p>';
+                return;
+            }
+            
+            findingsList.innerHTML = systemFindings.map(finding => `
+                <div class="finding-item">
+                    <div class="system-name">${finding.organSystemName}</div>
+                    <div>${finding.findings}</div>
+                    <small>Date: ${new Date(finding.date).toLocaleDateString()} | Doctor: ${finding.doctor}</small>
+                </div>
+            `).join('');
+        }
+
+        function testClickableRegions() {
+            alert('Click on any colored region in the anatomy diagram to test interactivity!');
+        }
+
+        function addTestFindings() {
+            const testFindings = [
+                {
+                    id: 'test_1',
+                    organSystem: 'respiratory',
+                    organSystemName: 'Sistem Pernapasan',
+                    findings: 'Suara nafas vesikuler, tidak ada wheezing maupun ronkhi. Tenggorokan tampak hiperemis.',
+                    date: new Date().toISOString(),
+                    doctor: 'dr. Test Doctor'
+                },
+                {
+                    id: 'test_2',
+                    organSystem: 'digestive',
+                    organSystemName: 'Sistem Pencernaan',
+                    findings: 'Abdomen supel, tidak ada nyeri tekan. Bising usus normal.',
+                    date: new Date().toISOString(),
+                    doctor: 'dr. Test Doctor'
+                }
+            ];
+            
+            statusLokalis = [...statusLokalis, ...testFindings];
+            updateRegionStyles();
+            displayFindings();
+            alert('Test findings added! Green regions indicate systems with findings.');
+        }
+
+        function clearFindings() {
+            statusLokalis = [];
+            updateRegionStyles();
+            displayFindings();
+            alert('All findings cleared!');
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', initializeAnatomyViewer);
+        window.addEventListener('resize', createClickableRegions);
+    </script>
+</body>
+</html>

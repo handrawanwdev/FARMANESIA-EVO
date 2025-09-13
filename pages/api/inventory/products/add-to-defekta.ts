@@ -116,7 +116,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // For now, we'll call the purchasing defekta API to add the item
     try {
-      const defektaResponse = await fetch(`${req.headers.origin || 'http://localhost:7072'}/api/purchasing/defecta`, {
+      const defektaResponse = await fetch(`${req.headers.origin || 'http://localhost:7072'}/api/purchasing/defecta/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -5,7 +5,7 @@ import {
   FaStethoscope, FaTooth, FaUserMd, FaBaby, 
   FaHeartbeat, FaBrain, FaEye, FaBone, 
   FaNotesMedical, FaCalendarAlt, FaSearch, 
-  FaChartLine, FaFileMedical
+  FaChartLine, FaFileMedical, FaBed
 } from 'react-icons/fa';
 
 const KlinikSubMenu: React.FC = () => {
@@ -37,6 +37,11 @@ const KlinikSubMenu: React.FC = () => {
       icon: FaHeartbeat, 
       label: 'Poli Jantung', 
       path: '/klinik/poli-jantung' 
+    },
+    { 
+      icon: FaBed, 
+      label: 'Rawat Inap', 
+      path: '/rawat-inap' 
     },
     { 
       icon: FaFileMedical, 

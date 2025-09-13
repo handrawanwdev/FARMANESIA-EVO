@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { FaLock, FaExclamationTriangle } from 'react-icons/fa';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 
 const MainHeader = () => {
   const router = useRouter();
@@ -102,6 +103,11 @@ const MainHeader = () => {
             <div className="rounded-md border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent text-primary-foreground shadow hover:bg-primary/80 absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0 bg-orange-500">5</div>
             <span className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-gray-800 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">Persetujuan</span>
           </button>
+          
+          {/* Language Switcher */}
+          <div className="flex items-center space-x-1 px-2 py-1 rounded-md bg-gray-50 border border-gray-200">
+            <LanguageSwitcher variant="buttons" />
+          </div>
           
           {/* Notifications */}
           <button className="relative p-2 rounded-md hover:bg-orange-50 text-gray-600 hover:text-orange-600">

@@ -536,7 +536,7 @@ const Calendar = React.memo(({
   scheduleData: ScheduleEntry[]; 
   onDayClick: (date: string, employeeId?: string) => void;
   selectedEmployeeId?: string;
-}) => {
+}): JSX.Element => {
   const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   const firstDayOfMonth = new Date(date.getFullYear(), date.getMonth(), 1).getDay();
   const monthName = date.toLocaleString('id-ID', { month: 'long' });
@@ -773,7 +773,7 @@ const Calendar = React.memo(({
       </div>
     </div>
   );
-};
+});
 
 // Main module component
 const ModuleJadwal = () => {

@@ -3,12 +3,12 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FaArrowLeft, FaPrint, FaFilePdf, FaHistory, FaPen, FaSpinner, FaExclamationCircle, FaInfoCircle } from 'react-icons/fa';
-import { toast } from '@/components/ui/use-toast';
+import { FaUser, FaCalendarAlt, FaClipboardList, FaEye, FaEdit, FaTrash, FaPlus, FaSave, FaTimes, FaHospital, FaArrowLeft, FaPen, FaPrint, FaFilePdf, FaSpinner } from 'react-icons/fa';
+import { useToast } from '@/components/ui/use-toast';
 
 // Import scheduler component
 import PatientAppointmentScheduler from '@/components/clinic/schedule/PatientAppointmentScheduler';
@@ -17,6 +17,11 @@ import PatientAppointmentScheduler from '@/components/clinic/schedule/PatientApp
 import RMEBasicInfo from '@/components/clinic/rme/RMEBasicInfo';
 import RMEMedicalDetails from '@/components/clinic/rme/RMEMedicalDetails';
 import AnatomyViewer from '@/components/clinic/anatomy/AnatomyViewer';
+import InteractiveAnatomyViewer from '@/components/clinic/anatomy/InteractiveAnatomyViewer';
+import DynamicAnatomyViewer from '@/components/clinic/anatomy/DynamicAnatomyViewer';
+import StatusLokalisManager from '@/components/clinic/rme/StatusLokalisManager';
+import MedicalActionHistory from '@/components/clinic/rme/MedicalActionHistory';
+import OutpatientReferralForm from '@/components/referral/OutpatientReferralForm';
 import PatientHistoryTimeline, { PatientVisitHistory } from '@/components/clinic/rme/PatientHistoryTimeline';
 import { patientService } from '@/services/clinic/patientService';
 import { 
@@ -52,7 +57,7 @@ const mockRMEData = {
     date: '2025-02-15',
     time: '09:30',
     doctor: 'dr. Anisa Wijaya, Sp.PD',
-    status: 'final',
+    status: 'final' as 'final' | 'draft' | 'amended',
   },
   anamnesis: {
     chiefComplaint: 'Demam, batuk berdahak sejak 3 hari yang lalu',
@@ -77,14 +82,14 @@ const mockRMEData = {
       id: 'd1',
       code: 'J02.9',
       description: 'Faringitis akut, unspecified',
-      type: 'primary',
+      type: 'primary' as 'primary' | 'secondary',
       notes: 'Diagnosa ditegakkan berdasarkan gejala klinis dan pemeriksaan fisik'
     },
     {
       id: 'd2',
       code: 'J06.9',
       description: 'Acute upper respiratory infection, unspecified',
-      type: 'secondary',
+      type: 'secondary' as 'primary' | 'secondary',
     }
   ],
   procedures: {
@@ -122,7 +127,7 @@ const mockRMEData = {
     }
   ],
   followUp: {
-    type: 'discharge',
+    type: 'discharge' as 'discharge' | 'referral' | 'followup',
     dischargeInstructions: 'Istirahat yang cukup di rumah. Minum obat sesuai petunjuk. Minum air putih yang banyak. Hindari makanan pedas dan minuman dingin. Jika demam tidak membaik dalam 3 hari atau gejala memburuk, segera kontrol kembali.',
     finalNotes: 'Pasien diperbolehkan pulang dalam kondisi umum baik. Gejala demam diperkirakan akan membaik dalam 2-3 hari dengan pengobatan yang diberikan.'
   }
@@ -133,6 +138,7 @@ const mockRMEData = {
 const RMEViewer = () => {
   const router = useRouter();
   const { id } = router.query;
+  const { toast } = useToast();
   
   const [rmeData, setRMEData] = useState(mockRMEData);
   const [currentTab, setCurrentTab] = useState('details');
@@ -145,6 +151,28 @@ const RMEViewer = () => {
   const [dominantView, setDominantView] = useState<'front' | 'back'>('front');
   const [isAnnotationsLoading, setIsAnnotationsLoading] = useState<boolean>(false);
   const [isFromMockData, setIsFromMockData] = useState<boolean>(false);
+
+  // State untuk status lokalis
+  const [statusLokalis, setStatusLokalis] = useState<any[]>([
+    {
+      id: 'sl_1',
+      organSystem: 'respiratory',
+      findings: 'Suara nafas vesikuler, tidak ada wheezing maupun ronkhi. Tenggorokan tampak hiperemis.',
+      date: '2025-02-15T09:30:00.000Z',
+      doctor: 'dr. Anisa Wijaya, Sp.PD'
+    },
+    {
+      id: 'sl_2',
+      organSystem: 'digestive',
+      findings: 'Abdomen supel, tidak ada nyeri tekan. Bising usus normal.',
+      date: '2025-02-15T09:30:00.000Z',
+      doctor: 'dr. Anisa Wijaya, Sp.PD'
+    }
+  ]);
+
+  // State untuk riwayat tindakan medis
+  const [medicalActions, setMedicalActions] = useState<any[]>([]);
+  const [showReferralForm, setShowReferralForm] = useState(false);
 
   // Fungsi untuk mengambil riwayat kunjungan pasien dan mengkonversinya ke anotasi anatomi
   const fetchPatientHistoryAndCreateAnnotations = async (patientId: string) => {
@@ -168,10 +196,10 @@ const RMEViewer = () => {
         // Konversi diagnosis dari semua kunjungan ke anotasi anatomi
         const allDiagnoses: DiagnosisData[] = [];
         
-        visits.forEach(visit => {
+        visits.forEach((visit: any) => {
           if (visit.diagnoses && Array.isArray(visit.diagnoses)) {
             // Map diagnoses dari riwayat kunjungan ke format DiagnosisData
-            const visitDiagnoses = visit.diagnoses.map(diag => ({
+            const visitDiagnoses = visit.diagnoses.map((diag: any) => ({
               id: diag.id || `diag-${Math.random().toString(36).substring(2, 9)}`,
               code: diag.code || 'default',
               description: diag.description || 'Diagnosis tidak spesifik',
@@ -310,11 +338,23 @@ const RMEViewer = () => {
         
         {/* Main Content */}
         <Tabs value={currentTab} onValueChange={setCurrentTab} className="space-y-6">
-          <TabsList className="grid grid-cols-2 md:w-[400px]">
-            <TabsTrigger value="details" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+          <TabsList className="grid grid-cols-6 md:w-[1000px]">
+            <TabsTrigger value="details" className="data-active:bg-gradient-to-r data-active:from-red-600 data-active:to-orange-500 data-active:text-white">
               Detail Medis
             </TabsTrigger>
-            <TabsTrigger value="anatomy" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-red-600 data-[state=active]:to-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="status-lokalis" className="data-active:bg-gradient-to-r data-active:from-red-600 data-active:to-orange-500 data-active:text-white">
+              Status Lokalis
+            </TabsTrigger>
+            <TabsTrigger value="riwayat-tindakan" className="data-active:bg-gradient-to-r data-active:from-red-600 data-active:to-orange-500 data-active:text-white">
+              Riwayat Tindakan
+            </TabsTrigger>
+            <TabsTrigger value="rujukan" className="data-active:bg-gradient-to-r data-active:from-red-600 data-active:to-orange-500 data-active:text-white">
+              Rujukan Rawat Inap
+            </TabsTrigger>
+            <TabsTrigger value="riwayat-kunjungan" className="data-active:bg-gradient-to-r data-active:from-red-600 data-active:to-orange-500 data-active:text-white">
+              Riwayat Kunjungan
+            </TabsTrigger>
+            <TabsTrigger value="anatomy" className="data-active:bg-gradient-to-r data-active:from-red-600 data-active:to-orange-500 data-active:text-white">
               Anatomi
             </TabsTrigger>
           </TabsList>
@@ -331,145 +371,147 @@ const RMEViewer = () => {
             />
           </TabsContent>
           
+          {/* Status Lokalis Tab */}
+          <TabsContent value="status-lokalis" className="mt-0">
+            <StatusLokalisManager
+              patientId={rmeData.patient.id}
+              patientGender={rmeData.patient.gender === 'Wanita' ? 'female' : 'male'}
+              statusLokalis={statusLokalis}
+              readOnly={false}
+              onStatusLokalisChange={setStatusLokalis}
+            />
+          </TabsContent>
+          
+          {/* Medical Actions Tab */}
+          <TabsContent value="riwayat-tindakan" className="space-y-6">
+            <MedicalActionHistory 
+              medicalActions={medicalActions}
+              onMedicalActionsChange={setMedicalActions}
+            />
+          </TabsContent>
+
+          <TabsContent value="rujukan" className="space-y-6">
+            {showReferralForm ? (
+              <OutpatientReferralForm
+                patient={{
+                  id: 'patient-1',
+                  mrNumber: 'MR001234',
+                  name: 'Siti Aminah',
+                  age: 38,
+                  gender: 'female',
+                  dateOfBirth: '1985-05-15',
+                  phone: '081234567890',
+                  address: 'Jl. Merdeka No. 123, Jakarta',
+                  emergencyContact: {
+                    name: 'Ahmad Aminah',
+                    relationship: 'Suami',
+                    phone: '081234567891'
+                  },
+                  insurance: {
+                    type: 'bpjs',
+                    number: 'BPJS123456789'
+                  }
+                }}
+                visitId={id as string}
+                doctorId="doc-1"
+                doctorName="dr. Ahmad Wijaya, Sp.PD"
+                onSubmit={(referralData) => {
+                  console.log('Referral submitted:', referralData);
+                  setShowReferralForm(false);
+                  // Here you would typically send to API
+                }}
+                onCancel={() => setShowReferralForm(false)}
+              />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FaHospital className="text-red-600" />
+                    Rujukan Rawat Inap
+                  </CardTitle>
+                  <CardDescription>
+                    Buat rujukan untuk rawat inap jika pasien memerlukan perawatan lebih lanjut
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-center py-8">
+                    <FaHospital className="mx-auto text-4xl text-gray-400 mb-4" />
+                    <p className="text-gray-600 mb-4">
+                      Pasien belum memiliki rujukan rawat inap aktif
+                    </p>
+                    <Button 
+                      className="bg-gradient-to-r from-red-600 to-orange-500"
+                      onClick={() => setShowReferralForm(true)}
+                    >
+                      <FaPlus className="mr-2" />
+                      Buat Rujukan Rawat Inap
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Patient Visit History Tab */}
+          <TabsContent value="riwayat-kunjungan" className="space-y-6">
+            {isHistoryLoading ? (
+              <Card className="border-red-100">
+                <CardContent className="p-6 flex justify-center items-center min-h-[200px]">
+                  <div className="flex flex-col items-center">
+                    <FaSpinner className="text-red-500 animate-spin text-2xl" />
+                    <p className="mt-4 text-gray-600">Memuat riwayat pasien...</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : historyError ? (
+              <Card className="border-red-100">
+                <CardContent className="p-6 text-center">
+                  <p className="text-red-500">{historyError}</p>
+                  <Button 
+                    onClick={() => fetchPatientHistoryAndCreateAnnotations(rmeData.patient.id)}
+                    variant="outline"
+                    className="mt-4 border-red-100 hover:bg-red-50 text-red-600"
+                  >
+                    Coba Lagi
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <PatientHistoryTimeline 
+                history={patientHistory} 
+                patientId={rmeData.patient.id} 
+              />
+            )}
+          </TabsContent>
+
           {/* Anatomy Tab */}
           <TabsContent value="anatomy" className="mt-0">
-            <Card className="border-red-100">
-              <CardHeader className="pb-0">
-                <div className="flex justify-between items-center">
-                  <CardTitle className="text-xl font-semibold">Viewer Anatomi Pasien</CardTitle>
-                  {isFromMockData && (
-                    <Badge variant="outline" className="text-xs text-amber-600 bg-amber-50 border-amber-200">
-                      <FaInfoCircle className="mr-1" size={10} /> 
-                      Data contoh
-                    </Badge>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="p-6">
-                {isAnnotationsLoading ? (
-                  <div className="flex justify-center items-center min-h-[400px]">
-                    <div className="flex flex-col items-center">
-                      <FaSpinner className="text-red-500 animate-spin text-2xl" />
-                      <p className="mt-4 text-gray-600">Memuat anotasi anatomi...</p>
-                    </div>
-                  </div>
-                ) : anatomyAnnotations.length > 0 ? (
-                  <>
-                    <div className="mb-4 p-3 bg-blue-50 rounded-md">
-                      <div className="flex items-start">
-                        <FaInfoCircle className="text-blue-500 mt-1 mr-2" />
-                        <div>
-                          <h4 className="font-medium text-blue-700">Informasi Anotasi Anatomi</h4>
-                          <p className="text-sm text-blue-600">Diagram anatomi menunjukkan titik-titik yang sesuai dengan diagnosis pasien. Titik-titik ini ditempatkan secara otomatis berdasarkan kode ICD-10 dari diagnosis.</p>
-                        </div>
-                      </div>
-                    </div>
-                    <AnatomyViewer 
-                      patientId={rmeData.patient.id} 
-                      readOnly={true} 
-                      annotations={anatomyAnnotations}
-                      initialView={dominantView}
-                    />
-                  </>
-                ) : (
-                  <div className="p-4 border border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center min-h-[400px]">
-                    <FaExclamationCircle className="text-gray-400 text-4xl mb-4" />
-                    <p className="text-gray-500 text-center mb-2">Tidak ada anotasi anatomi yang tersedia</p>
-                    <p className="text-gray-400 text-sm text-center">Anotasi akan dibuat otomatis berdasarkan diagnosis pasien</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-        
-        {/* Patient Visit History Section */}
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-gray-800">Riwayat Kunjungan Pasien</h2>
-          {!isHistoryLoading && !historyError && (
-            <PatientAppointmentScheduler 
-              patient={{
-                id: rmeData.patient.id,
-                name: rmeData.patient.name,
-                gender: rmeData.patient.gender,
-                age: rmeData.patient.age,
-                mrNumber: rmeData.patient.mrNumber,
-                phone: rmeData.patient.phone,
-                insurance: rmeData.patient.insurance
+            <DynamicAnatomyViewer
+              patientId={rmeData.patient.id}
+              gender={rmeData.patient.gender === 'Wanita' ? 'female' : 'male'}
+              statusLokalis={statusLokalis}
+              readOnly={false}
+              diagnosisType={rmeData.diagnoses && rmeData.diagnoses.length > 0 ? rmeData.diagnoses[0].description : ''}
+              onStatusLokalisAdd={(data: any) => {
+                const newStatusLokalis = {
+                  ...data,
+                  id: 'sl_' + Date.now().toString()
+                };
+                setStatusLokalis([...statusLokalis, newStatusLokalis]);
               }}
-              onAppointmentCreated={(data) => {
-                toast({
-                  title: "Janji Temu Berhasil Dibuat",
-                  description: `Pasien ${data.patientName} dijadwalkan pada ${data.date}, pukul ${data.time}`,
-                  variant: "default",
-                });
+              onStatusLokalisUpdate={(id: any, data: any) => {
+                setStatusLokalis(statusLokalis.map(item => 
+                  item.id === id ? { ...item, ...data } : item
+                ));
+              }}
+              onStatusLokalisDelete={(id: any) => {
+                setStatusLokalis(statusLokalis.filter(item => item.id !== id));
               }}
             />
-          )}
-        </div>
-        
-        {isHistoryLoading ? (
-          <Card className="border-red-100">
-            <CardContent className="p-6 flex justify-center items-center min-h-[200px]">
-              <div className="flex flex-col items-center">
-                <FaSpinner className="text-red-500 animate-spin text-2xl" />
-                <p className="mt-4 text-gray-600">Memuat riwayat pasien...</p>
-              </div>
-            </CardContent>
-          </Card>
-        ) : historyError ? (
-          <Card className="border-red-100">
-            <CardContent className="p-6 text-center">
-              <p className="text-red-500">{historyError}</p>
-              <Button 
-                onClick={() => {
-                  setIsHistoryLoading(true);
-                  fetch(`/api/klinik/patient/${mockRMEData.patient.id}/history`)
-                    .then(res => res.json())
-                    .then(data => {
-                      if (data && data.success) {
-                        setPatientHistory(data.data);
-                        setHistoryError(null);
-                      }
-                    })
-                    .catch(err => console.error(err))
-                    .finally(() => setIsHistoryLoading(false));
-                }}
-                variant="outline"
-                className="mt-4 border-red-100 hover:bg-red-50 text-red-600"
-              >
-                Coba Lagi
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <PatientHistoryTimeline 
-            history={patientHistory} 
-            patientId={rmeData.patient.id} 
-          />
-        )}
+          </TabsContent>
+        </Tabs>
       </div>
       
-      {/* Print Styles - Only applied when printing */}
-      <style jsx global>{`
-        @media print {
-          nav, button, a, header, footer, [role="navigation"], .no-print {
-            display: none !important;
-          }
-          body, .container, main {
-            width: 100% !important;
-            max-width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          * {
-            box-shadow: none !important;
-            background: white !important;
-            color: black !important;
-            border-color: #ccc !important;
-          }
-        }
-      `}</style>
     </FarmanesiaDashboardLayout>
   );
 };

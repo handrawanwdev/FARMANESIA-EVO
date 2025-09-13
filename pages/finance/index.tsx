@@ -7,6 +7,7 @@ import {
   FaArrowRight
 } from 'react-icons/fa';
 import Link from 'next/link';
+import { useTranslation } from '@/lib/i18n';
 // Perbaikan import - pastikan nama file sesuai dengan yang ada di direktori
 import FinanceLayout from '@/components/layouts/finance-layout';
 import { formatRupiah, exportToExcel, exportToCSV, exportToPDF } from '@/utils/exportUtils';
@@ -182,6 +183,7 @@ const Button: React.FC<{
 };
 
 const Finance = () => {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState('month');
@@ -662,7 +664,7 @@ const Finance = () => {
                   <div className="bg-red-100 p-3 rounded-full">
                     <FaArrowUp className="text-red-500 text-xl" />
                   </div>
-                  <span className="text-gray-500 font-medium">Total Pendapatan</span>
+                  <span className="text-gray-500 font-medium">{t('finance.totalIncome')}</span>
                 </div>
                 <div className="text-2xl font-bold text-gray-900 mb-1">
                   {formatRupiah(financialData.totalIncome)}
@@ -680,7 +682,7 @@ const Finance = () => {
                   <div className="bg-orange-100 p-3 rounded-full">
                     <FaArrowDown className="text-orange-500 text-xl" />
                   </div>
-                  <span className="text-gray-500 font-medium">Total Pengeluaran</span>
+                  <span className="text-gray-500 font-medium">{t('finance.totalExpenses')}</span>
                 </div>
                 <div className="text-2xl font-bold text-gray-900 mb-1">
                   {formatRupiah(financialData.totalExpenses)}
@@ -697,7 +699,7 @@ const Finance = () => {
                   <div className="bg-green-100 p-3 rounded-full">
                     <FaWallet className="text-green-500 text-xl" />
                   </div>
-                  <span className="text-gray-500 font-medium">Laba Bersih</span>
+                  <span className="text-gray-500 font-medium">{t('finance.netProfit')}</span>
                 </div>
                 <div className="text-2xl font-bold text-gray-900 mb-1">
                   {formatRupiah(financialData.netProfit)}
@@ -712,7 +714,7 @@ const Finance = () => {
             {/* Invoice Debt Status */}
             <div className="bg-white rounded-lg shadow-md p-5 mb-6">
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold text-gray-800">Status Faktur</h2>
+                <h2 className="text-lg font-semibold text-gray-800">{t('finance.invoiceStatus')}</h2>
                 <Link href="/finance/invoices" className="text-red-500 hover:text-red-700 font-medium flex items-center">
                   <span>Lihat Semua Faktur</span>
                   <FaArrowRight className="ml-1" />
