@@ -14,11 +14,11 @@ export class RackRepository {
     ]).from<Rack>("racks");
 
     query.innerJoin("warehouses", "racks.warehouse_id", "warehouses.id");
-    query.innerJoin("product_stocks", function() {
+    query.leftJoin("product_stocks", function() {
       this.on("racks.id", "product_stocks.racks_id");
       this.andOn("warehouses.tenant_id", "product_stocks.tenant_id");
     });
-    query.innerJoin("product_batches", function() {
+    query.leftJoin("product_batches", function() {
       this.on("product_stocks.product_id", "product_batches.product_id");
       this.andOn("product_stocks.tenant_id", "product_batches.tenant_id");
     });
