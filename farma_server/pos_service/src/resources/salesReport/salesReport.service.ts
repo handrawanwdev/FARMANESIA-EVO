@@ -8,4 +8,15 @@ export class SalesReportService {
   constructor() {}
 
   // Define service methods here
+  async getSalesLatest() {
+    return this.repo.getSalesLatest();
+  }
+
+  async getSummarySalesReport() {
+    return this.repo.getSummarySalesLatest();
+  }
+
+  async getSummarySales() {
+    return this.repo.getSummarySales();
+  }
 }
