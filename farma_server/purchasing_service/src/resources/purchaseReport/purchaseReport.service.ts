@@ -12,4 +12,14 @@ export class PurchaseReportService {
     const result = await this.repo.purchaseShippingReport(filter);
     return result;
   }
+
+  async purchasePeriodReport(filter?: any){
+    const result = await this.repo.purchasePeriodReport(filter);
+    return result;
+  }
+
+  async getLowStockSummary(filter?: any) {
+    const result = await this.repo.getLowStockSummary(filter);
+    return result;
+  }
 }

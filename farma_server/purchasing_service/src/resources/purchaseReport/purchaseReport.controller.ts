@@ -20,5 +20,26 @@ export class PurchaseReportController {
     }
   }
 
+  async purchasePeriodReport(req: Request, res: Response) {
+    try {
+      const filter = req.query;
+      const result = await this.service.purchasePeriodReport(filter);
+      return ResponseHandler.ok(result, res, "Successfully fetched purchase period report");
+    } catch (error: any) {
+      console.log("Error in purchasePeriodReport controller:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to fetch purchase period report");
+    }
+  }
+
+  async getLowStockSummary(req: Request, res: Response) { 
+    try {
+      const filter = req.query;
+      const result = await this.service.getLowStockSummary(filter);
+      return ResponseHandler.ok(result, res, "Successfully fetched low stock summary");
+    } catch (error: any) {
+      console.log("Error in getLowStockSummary controller:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to fetch low stock summary");
+    }
+  }
 
 }
