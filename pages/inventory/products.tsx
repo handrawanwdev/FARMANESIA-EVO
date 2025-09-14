@@ -59,6 +59,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import baseAxiosInventory from "@/utils/api-base";
 
 const ProductsPage: NextPage = () => {
   const router = useRouter();
@@ -104,7 +105,7 @@ const ProductsPage: NextPage = () => {
   const fetchProducts = async () => {
     try {
       setProductsLoading(true);
-      const response = await axios.get('/api/inventory/products');
+      const response = await baseAxiosInventory.get('/api/products');
       if (response.data && response.data.data) {
         setProducts(response.data.data);
       }
@@ -202,25 +203,25 @@ const ProductsPage: NextPage = () => {
       setTolingIsFromMock(true);
       
       // Fallback to mock data
-      setTolingProducts([
-        // Sample mock data
-        {
-          id: 'mock-1',
-          name: 'Contoh Produk Toling 1',
-          sku: 'TOL-001',
-          stock: 10,
-          price: 50000,
-          isToling: true
-        },
-        {
-          id: 'mock-2',
-          name: 'Contoh Produk Toling 2',
-          sku: 'TOL-002',
-          stock: 5,
-          price: 75000,
-          isToling: true
-        }
-      ]);
+      // setTolingProducts([
+      //   // Sample mock data
+      //   {
+      //     id: 'mock-1',
+      //     name: 'Contoh Produk Toling 1',
+      //     sku: 'TOL-001',
+      //     stock: 10,
+      //     price: 50000,
+      //     isToling: true
+      //   },
+      //   {
+      //     id: 'mock-2',
+      //     name: 'Contoh Produk Toling 2',
+      //     sku: 'TOL-002',
+      //     stock: 5,
+      //     price: 75000,
+      //     isToling: true
+      //   }
+      // ]);
       
       // Show error toast to user
       toast({
