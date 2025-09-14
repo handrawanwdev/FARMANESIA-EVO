@@ -13,8 +13,8 @@ export class SupplierService {
     return this.supplierRepo.createSupplier(data);
   }
 
-  async getSuppliers(filter: Partial<Supplier> = {}) {
-    return this.supplierRepo.getSuppliers(filter);
+  async getSuppliers(page: number, limit: number, filter: Partial<Supplier> = {}) {
+    return this.supplierRepo.getSuppliers(page, limit, filter);
   }
 
   async getSupplierById(id: string) {

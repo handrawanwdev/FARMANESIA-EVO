@@ -8,12 +8,39 @@ export class SupplierRepository {
     return supplier;
   }
 
-  async getSuppliers(filter: Partial<Supplier> = {}) {
-    return knex<Supplier>("suppliers").where(filter).select("*");
+  async getSuppliers(
+    page: number = 1,
+    limit: number = 10,
+    filter: Partial<Supplier> = {}
+  ) {
+    const offset = (page - 1) * limit;
+    let query = knex.select(["*"]).from("suppliers");
+
+    if (filter.name) {
+      query = query.where("name", "like", `%${filter.name}%`);
+    }
+    if (filter.email) {
+      query = query.where("email", "like", `%${filter.email}%`);
+    }
+    if (filter.phone) {
+      query = query.where("phone", "like", `%${filter.phone}%`);
+    }
+
+    const queryCount = knex
+      .count("* as total")
+      .from(knex.raw(`(${query.toQuery()}) as x`))
+      .first();
+
+    const [data, count] = await Promise.all([
+      limit > 0 ? query.limit(limit).offset(offset) : query,
+      queryCount,
+    ]);
+
+    return { data, total: parseInt(count.total, 10), page, limit };
   }
 
   async getSupplierById(id: string) {
-    return knex<Supplier>("suppliers").where({ id }).first();
+    return knex("suppliers").where({ id }).first();
   }
 
   async updateSupplier(id: string, data: Partial<Supplier>) {
