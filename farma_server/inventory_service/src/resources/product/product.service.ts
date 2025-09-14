@@ -16,6 +16,12 @@ export class ProductService {
     data.id = uuidv7();
     const trx = await this.repo.knex.transaction();
     try {
+      let existTenantSKU = await trx("products")
+        .where({ tenant_id: data.tenant_id, sku: data.sku })
+        .first();
+      if (existTenantSKU) {
+        throw new Error("SKU already exists for this tenant");
+      }
       const product = await this.repo.createTransaction(trx, {
         id: data.id,
         tenant_id: data.tenant_id!,
@@ -110,7 +116,7 @@ export class ProductService {
     } catch (error) {
       console.log(error);
       await trx.rollback();
-      throw new Error("Failed to create product");
+      throw error;
     }
   }
 
@@ -126,6 +132,12 @@ export class ProductService {
   async update(id: string, data: Partial<Product>) {
     const trx = await this.repo.knex.transaction();
     try {
+      let existTenantSKU = await trx("products")
+        .where({ tenant_id: data.tenant_id, sku: data.sku })
+        .first();
+      if (existTenantSKU) {
+        throw new Error("SKU already exists for this tenant");
+      }
       const updatedProduct = await this.repo.updateTransaction(trx, id, {
         id: data.id,
         tenant_id: data.tenant_id!,
