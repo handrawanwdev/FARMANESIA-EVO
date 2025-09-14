@@ -17,7 +17,8 @@ export class SupplierController {
     try {
       const supplier = await this.supplierService.createSupplier(req.body);
       return ResponseHandler.ok(supplier, res, "Supplier berhasil dibuat");
-    } catch (err) {
+    } catch (err: any) {
+      console.log("Error in create supplier controller: ", err);
       return ResponseHandler.error(err, res);
     }
   }
