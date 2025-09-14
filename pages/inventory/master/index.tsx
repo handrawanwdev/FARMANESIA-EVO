@@ -1,41 +1,41 @@
-import { 
-  useState, 
-  useEffect, 
+import {
+  useState,
+  useEffect,
   // useMemo, 
   // useCallback 
 } from 'react';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
 import {
-  Tabs, 
+  Tabs,
   // TabsContent, 
-  TabsList, 
+  TabsList,
   TabsTrigger
 } from '@/components/ui/tabs';
 import {
-  Card, 
-  CardContent, 
-  CardDescription, 
+  Card,
+  CardContent,
+  CardDescription,
   // CardFooter, 
-  CardHeader, 
+  CardHeader,
   CardTitle
 } from '@/components/ui/card';
 import {
-  Table, 
-  TableBody, 
+  Table,
+  TableBody,
   // TableCaption, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
+  TableCell,
+  TableHead,
+  TableHeader,
   TableRow
 } from '@/components/ui/table';
 import {
-  Dialog, 
-  DialogContent, 
-  DialogDescription, 
-  DialogFooter, 
-  DialogHeader, 
-  DialogTitle, 
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   // DialogTrigger
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -43,16 +43,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 // import { Badge } from '@/components/ui/badge';
 // import InventoryLayout from '@/components/layouts/inventory-layout';
-import { 
-  FaPlus, 
+import {
+  FaPlus,
   // FaPencilAlt, 
-  FaTrash, 
+  FaTrash,
   // FaTag, FaBox, FaRuler, FaWarehouse, 
-  FaSave, 
+  FaSave,
   // FaBuilding, FaTruck, 
-  FaMoneyBillWave, 
+  FaMoneyBillWave,
   // FaPills, 
-  FaUsers, FaIndustry, FaSearch, FaEdit 
+  FaUsers, FaIndustry, FaSearch, FaEdit
 } from 'react-icons/fa';
 // import {
 //   mockCategories, mockPackagings, mockUnitSizes, mockLocations,
@@ -78,6 +78,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import axios from 'axios';
 import baseAxiosInventory from '@/utils/api-base';
+import { Toaster } from '@/components/ui/toaster';
 
 // Types
 type BaseEntity = {
@@ -108,10 +109,12 @@ interface Warehouse {
   capacity_unit: string
 }
 
-interface Rack extends BaseEntity {
-  code: string;
-  warehouseId: string;
-  floor: number;
+interface Rack {
+  id: string;
+  rack_code: string;
+  rack_name: string;
+  warehouse_id: string;
+  floor_number: number;
   capacity: number;
   warehouse?: Warehouse;
 }
@@ -133,60 +136,6 @@ const mockCategories: Category[] = [
   { id: '3', name: 'Antasida', description: 'Obat untuk sakit maag', color: 'green', productCount: 8, isActive: true },
   { id: '4', name: 'Vitamin', description: 'Suplemen vitamin', color: 'orange', productCount: 32, isActive: true },
   { id: '5', name: 'Antihistamin', description: 'Obat alergi', color: 'purple', productCount: 12, isActive: true },
-];
-
-const mockWarehouses: Warehouse[] = [
-  {
-    id: "8f9874cb-74ee-4786-9e19-3df3910fe2b1",
-    warehouse_code: "WH-001",
-    warehouse_name: "Gudang Utama",
-    address: "Jl. Contoh No. 123, Jakartax",
-    phone: "021-1234567",
-    email: "gudang@example.com",
-    capacity: 20000,
-    created_at: "2025-09-07T07:21:57.993Z",
-    updated_at: "2025-09-07T23:47:27.811Z",
-    tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
-    capacity_unit: "kg",
-  },
-  {
-    id: "c2ce5432-ee9c-4965-bbd2-ab17a1dd3a2f",
-    warehouse_code: "WH-002",
-    warehouse_name: "Gudang Utama",
-    address: "Jl. Contoh No. 123, Jakartax",
-    phone: "021-1234567",
-    email: "gudang@example.com",
-    capacity: 20000,
-    created_at: "2025-09-07T07:21:57.993Z",
-    updated_at: "2025-09-07T23:47:27.811Z",
-    tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
-    capacity_unit: "kg"
-  },
-];
-
-const mockRacks: Rack[] = [
-  {
-    id: '1',
-    code: 'R-001',
-    name: 'Rak A1',
-    warehouseId: '1',
-    floor: 1,
-    capacity: 100,
-    productCount: 15,
-    isActive: true,
-    warehouse: mockWarehouses[0]
-  },
-  {
-    id: '2',
-    code: 'R-002',
-    name: 'Rak B1',
-    warehouseId: '1',
-    floor: 1,
-    capacity: 80,
-    productCount: 10,
-    isActive: true,
-    warehouse: mockWarehouses[0]
-  },
 ];
 
 const mockShelfPositions: ShelfPosition[] = [
@@ -222,29 +171,31 @@ const MasterInventoryPage: NextPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Warehouse State
-  const [warehouses, setWarehouses] = useState<Warehouse[]>(mockWarehouses);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null);
   const [isWarehouseDialogOpen, setIsWarehouseDialogOpen] = useState(false);
   const [isDeleteWarehouseDialogOpen, setIsDeleteWarehouseDialogOpen] = useState(false);
   const [newWarehouseData, setNewWarehouseData] = useState({
-    code: '',
-    name: '',
+    tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+    warehouse_code: '',
+    warehouse_name: '',
     address: '',
     phone: '',
     email: '',
-    capacity: 0
+    capacity: 0,
+    capacity_unit: '',
   });
 
   // Rack State
-  const [racks, setRacks] = useState<Rack[]>(mockRacks);
+  const [racks, setRacks] = useState<Rack[]>([]);
   const [selectedRack, setSelectedRack] = useState<Rack | null>(null);
   const [isRackDialogOpen, setIsRackDialogOpen] = useState(false);
   const [isDeleteRackDialogOpen, setIsDeleteRackDialogOpen] = useState(false);
   const [newRackData, setNewRackData] = useState({
-    code: '',
-    name: '',
-    warehouseId: '',
-    floor: 1,
+    rack_code: '',
+    rack_name: '',
+    warehouse_id: '',
+    floor_number: 1,
     capacity: 100
   });
 
@@ -316,91 +267,6 @@ const MasterInventoryPage: NextPage = () => {
   const handleDeleteShelfPosition = (position: ShelfPosition) => {
     setSelectedShelfPosition(position);
     setIsDeleteShelfDialogOpen(true);
-  };
-
-  // Warehouse handlers
-  const handleAddWarehouse = () => {
-    setNewWarehouseData({
-      code: '',
-      name: '',
-      address: '',
-      phone: '',
-      email: '',
-      capacity: 0
-    });
-    setIsWarehouseDialogOpen(true);
-  };
-
-  const handleEditWarehouse = (warehouse: any) => {
-    setSelectedWarehouse(warehouse);
-    setNewWarehouseData({
-      code: warehouse.code,
-      name: warehouse.name,
-      address: warehouse.address || '',
-      phone: warehouse.phone || '',
-      email: warehouse.email || '',
-      capacity: warehouse.capacity || 0
-    });
-    setIsWarehouseDialogOpen(true);
-  };
-
-  const handleDeleteWarehouse = (warehouse: any) => {
-    setSelectedWarehouse(warehouse);
-    setIsDeleteWarehouseDialogOpen(true);
-  };
-
-  // Rack handlers
-  const handleAddRack = () => {
-    setNewRackData({
-      code: '',
-      name: '',
-      warehouseId: '',
-      floor: 1,
-      capacity: 0
-    });
-    setIsRackDialogOpen(true);
-  };
-
-  const handleEditRack = (rack: any) => {
-    setSelectedRack(rack);
-    setNewRackData({
-      code: rack.code,
-      name: rack.name,
-      warehouseId: rack.warehouseId || '',
-      floor: rack.floor || 1,
-      capacity: rack.capacity || 0
-    });
-    setIsRackDialogOpen(true);
-  };
-
-  const handleDeleteRack = (rack: any) => {
-    setSelectedRack(rack);
-    setIsDeleteRackDialogOpen(true);
-  };
-
-  // Category handlers
-  const handleAddCategory = () => {
-    setNewCategoryData({
-      name: '',
-      description: '',
-      color: 'gray'
-    });
-    setIsCategoryDialogOpen(true);
-  };
-
-  const handleEditCategory = (category: any) => {
-    setSelectedCategory(category);
-    setNewCategoryData({
-      name: category.name,
-      description: category.description || '',
-      color: category.color || 'gray'
-    });
-    setIsCategoryDialogOpen(true);
-  };
-
-  const handleDeleteCategory = (category: any) => {
-    setSelectedCategory(category);
-    setIsDeleteCategoryDialogOpen(true);
   };
 
   const submitAddShelfPosition = async () => {
@@ -515,21 +381,24 @@ const MasterInventoryPage: NextPage = () => {
   const submitAddWarehouse = async () => {
     setIsSubmitting(true);
     try {
-      const response = await axios.post('/api/inventory/warehouses', newWarehouseData);
+      const response = await baseAxiosInventory.post('/api/warehouses', newWarehouseData);
+
       if (response.data) {
         toast({
           title: 'Berhasil',
           description: 'Gudang berhasil ditambahkan'
         });
-        setWarehouses([...warehouses, response.data]);
+        setWarehouses([...warehouses, response.data.result]);
         setIsWarehouseDialogOpen(false);
         setNewWarehouseData({
-          code: '',
-          name: '',
+          tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+          warehouse_code: '',
+          warehouse_name: '',
           address: '',
           phone: '',
           email: '',
-          capacity: 0
+          capacity: 0,
+          capacity_unit: ''
         });
       }
     } catch (error: any) {
@@ -549,9 +418,11 @@ const MasterInventoryPage: NextPage = () => {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.put(
-        `/api/inventory/warehouses/${selectedWarehouse.id}`,
-        newWarehouseData
+      const { warehouse_code, ...payload } = newWarehouseData;
+
+      const response = await baseAxiosInventory.put(
+        `/api/warehouses/${selectedWarehouse.id}`,
+        payload
       );
       if (response.data) {
         toast({
@@ -560,18 +431,20 @@ const MasterInventoryPage: NextPage = () => {
         });
         setWarehouses(
           warehouses.map((item) =>
-            item.id === selectedWarehouse.id ? response.data : item
+            item.id === selectedWarehouse.id ? response.data.result : item
           )
         );
         setIsWarehouseDialogOpen(false);
         setSelectedWarehouse(null);
         setNewWarehouseData({
-          code: '',
-          name: '',
+          tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+          warehouse_code: '',
+          warehouse_name: '',
           address: '',
           phone: '',
           email: '',
-          capacity: 0
+          capacity: 0,
+          capacity_unit: ''
         });
       }
     } catch (error: any) {
@@ -591,8 +464,8 @@ const MasterInventoryPage: NextPage = () => {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.delete(
-        `/api/inventory/warehouses/${selectedWarehouse.id}`
+      const response = await baseAxiosInventory.delete(
+        `/api/warehouses/${selectedWarehouse.id}`
       );
       if (response.data) {
         toast({
@@ -620,19 +493,19 @@ const MasterInventoryPage: NextPage = () => {
   const submitAddRack = async () => {
     setIsSubmitting(true);
     try {
-      const response = await axios.post('/api/inventory/racks', newRackData);
-      if (response.data) {
+      const response = await baseAxiosInventory.post('/api/racks', newRackData);
+      if (response.data.code === 201) {
         toast({
           title: 'Berhasil',
           description: 'Rak berhasil ditambahkan'
         });
-        setRacks([...racks, response.data]);
+        setRacks([...racks, response.data.result]);
         setIsRackDialogOpen(false);
         setNewRackData({
-          code: '',
-          name: '',
-          warehouseId: '',
-          floor: 1,
+          rack_code: '',
+          rack_name: '',
+          warehouse_id: '',
+          floor_number: 1,
           capacity: 0
         });
       }
@@ -653,27 +526,29 @@ const MasterInventoryPage: NextPage = () => {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.put(
-        `/api/inventory/racks/${selectedRack.id}`,
-        newRackData
+      const { rack_code, warehouse_id, ...payload } = newRackData;
+
+      const response = await baseAxiosInventory.put(
+        `/api/racks/${selectedRack.id}`,
+        payload
       );
-      if (response.data) {
+      if (response.data.code === 200) {
         toast({
           title: 'Berhasil',
           description: 'Rak berhasil diperbarui'
         });
         setRacks(
           racks.map((item) =>
-            item.id === selectedRack.id ? response.data : item
+            item.id === selectedRack.id ? response.data.result : item
           )
         );
         setIsRackDialogOpen(false);
         setSelectedRack(null);
         setNewRackData({
-          code: '',
-          name: '',
-          warehouseId: '',
-          floor: 1,
+          rack_code: '',
+          rack_name: '',
+          warehouse_id: '',
+          floor_number: 1,
           capacity: 0
         });
       }
@@ -694,8 +569,8 @@ const MasterInventoryPage: NextPage = () => {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.delete(
-        `/api/inventory/racks/${selectedRack.id}`
+      const response = await baseAxiosInventory.delete(
+        `/api/racks/${selectedRack.id}`
       );
       if (response.data) {
         toast({
@@ -861,10 +736,8 @@ const MasterInventoryPage: NextPage = () => {
         }
       });
 
-      console.log(response);
-
-      if (response.data.status === 200) {
-        setWarehouses(response.data.result);
+      if (response.data.code === 200) {
+        setWarehouses(response.data.result.data);
       } else {
         console.error('API returned error:', response.data.message);
         // setWarehouses(mockWarehouses);
@@ -877,28 +750,28 @@ const MasterInventoryPage: NextPage = () => {
 
   const loadRacks = async () => {
     try {
-      const response = await axios.get('/api/inventory/racks', {
+      const response = await baseAxiosInventory.get('/api/racks', {
         params: {
           page: 1,
-          limit: 50,
-          search: searchQuery || undefined,
-          isActive: true
+          limit: 10,
         }
       });
 
-      if (response.data.success) {
-        setRacks(response.data.data);
+      console.log(response.data);
+
+      if (response.data.code === 200) {
+        setRacks(response.data.result.data);
 
         if (response.data.meta?.isMock) {
           console.info('Using mock rack data due to API fallback');
         }
       } else {
         console.error('API returned error:', response.data.message);
-        setRacks(mockRacks);
+        // setRacks(mockRacks);
       }
     } catch (error) {
       console.error('Failed to fetch racks:', error);
-      setRacks(mockRacks);
+      // setRacks(mockRacks);
     }
   };
 
@@ -1002,6 +875,7 @@ const MasterInventoryPage: NextPage = () => {
 
           {/* Tab Content */}
           <div className="mt-6">
+            <Toaster />
             {/* Warehouses Content */}
             {activeTab === 'warehouses' && (
               <div>
@@ -1012,12 +886,14 @@ const MasterInventoryPage: NextPage = () => {
                       <Button
                         onClick={() => {
                           setNewWarehouseData({
-                            code: '',
-                            name: '',
+                            tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+                            warehouse_code: '',
+                            warehouse_name: '',
                             address: '',
                             phone: '',
                             email: '',
-                            capacity: 0
+                            capacity: 0,
+                            capacity_unit: ''
                           });
                           setIsWarehouseDialogOpen(true);
                         }}
@@ -1052,6 +928,7 @@ const MasterInventoryPage: NextPage = () => {
                             <TableHead>Nama Gudang</TableHead>
                             <TableHead>Alamat</TableHead>
                             <TableHead>Kapasitas</TableHead>
+                            <TableHead>Satuan</TableHead>
                             {/* <TableHead>Jumlah Produk</TableHead> */}
                             <TableHead>Aksi</TableHead>
                           </TableRow>
@@ -1064,6 +941,7 @@ const MasterInventoryPage: NextPage = () => {
                                 <TableCell>{warehouse.warehouse_name}</TableCell>
                                 <TableCell>{warehouse.address}</TableCell>
                                 <TableCell>{warehouse.capacity}</TableCell>
+                                <TableCell>{warehouse.capacity_unit}</TableCell>
                                 {/* <TableCell>{warehouse.productCount}</TableCell> */}
                                 <TableCell>
                                   <div className="flex space-x-2">
@@ -1074,12 +952,14 @@ const MasterInventoryPage: NextPage = () => {
                                       onClick={() => {
                                         setSelectedWarehouse(warehouse);
                                         setNewWarehouseData({
-                                          code: warehouse.warehouse_code,
-                                          name: warehouse.warehouse_name,
+                                          tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
+                                          warehouse_code: warehouse.warehouse_code,
+                                          warehouse_name: warehouse.warehouse_name,
                                           address: warehouse.address,
                                           phone: warehouse.phone || '',
                                           email: warehouse.email || '',
-                                          capacity: warehouse.capacity
+                                          capacity: warehouse.capacity,
+                                          capacity_unit: warehouse.capacity_unit || ''
                                         });
                                         setIsWarehouseDialogOpen(true);
                                       }}
@@ -1127,10 +1007,10 @@ const MasterInventoryPage: NextPage = () => {
                         onClick={() => {
                           setSelectedRack(null);
                           setNewRackData({
-                            code: '',
-                            name: '',
-                            warehouseId: '',
-                            floor: 1,
+                            rack_code: '',
+                            rack_name: '',
+                            warehouse_id: '',
+                            floor_number: 1,
                             capacity: 100
                           });
                           setIsRackDialogOpen(true);
@@ -1174,10 +1054,10 @@ const MasterInventoryPage: NextPage = () => {
                           {racks.length > 0 ? (
                             racks.map((rack) => (
                               <TableRow key={rack.id}>
-                                <TableCell className="font-medium">{rack.code}</TableCell>
-                                <TableCell>{rack.name}</TableCell>
-                                <TableCell>{warehouses.find(w => w.id === rack.warehouseId)?.warehouse_name || '-'}</TableCell>
-                                <TableCell>{rack.floor}</TableCell>
+                                <TableCell className="font-medium">{rack.rack_code}</TableCell>
+                                <TableCell>{rack.rack_name}</TableCell>
+                                <TableCell>{warehouses.find(w => w.id === rack.warehouse_id)?.warehouse_name || '-'}</TableCell>
+                                <TableCell>{rack.floor_number}</TableCell>
                                 <TableCell>{rack.capacity}</TableCell>
                                 <TableCell>
                                   <div className="flex space-x-2">
@@ -1188,10 +1068,10 @@ const MasterInventoryPage: NextPage = () => {
                                       onClick={() => {
                                         setSelectedRack(rack);
                                         setNewRackData({
-                                          code: rack.code,
-                                          name: rack.name,
-                                          warehouseId: rack.warehouseId,
-                                          floor: rack.floor,
+                                          rack_code: rack.rack_code,
+                                          rack_name: rack.rack_name,
+                                          warehouse_id: rack.warehouse_id,
+                                          floor_number: rack.floor_number,
                                           capacity: rack.capacity
                                         });
                                         setIsRackDialogOpen(true);
@@ -1485,7 +1365,7 @@ const MasterInventoryPage: NextPage = () => {
                 <option value="">-- Pilih Rak --</option>
                 {racks.map((rack) => (
                   <option key={rack.id} value={rack.id}>
-                    {rack.code} - {rack.name}
+                    {rack.rack_code} - {rack.rack_name}
                   </option>
                 ))}
               </select>
@@ -1721,8 +1601,9 @@ const MasterInventoryPage: NextPage = () => {
               <div className='col-span-3'>
                 <Input
                   id="warehouse-code"
-                  value={newWarehouseData.code}
-                  onChange={(e) => setNewWarehouseData({ ...newWarehouseData, code: e.target.value })}
+                  value={newWarehouseData.warehouse_code}
+                  onChange={(e) => setNewWarehouseData({ ...newWarehouseData, warehouse_code: e.target.value })}
+                  disabled={selectedWarehouse ? true : false}
                   className="border-red-100"
                   placeholder="WH-001"
                 />
@@ -1735,8 +1616,8 @@ const MasterInventoryPage: NextPage = () => {
               <div className='col-span-3'>
                 <Input
                   id="warehouse-name"
-                  value={newWarehouseData.name}
-                  onChange={(e) => setNewWarehouseData({ ...newWarehouseData, name: e.target.value })}
+                  value={newWarehouseData.warehouse_name}
+                  onChange={(e) => setNewWarehouseData({ ...newWarehouseData, warehouse_name: e.target.value })}
                   className="border-red-100"
                   placeholder="Gudang Utama"
                 />
@@ -1796,6 +1677,20 @@ const MasterInventoryPage: NextPage = () => {
                   value={newWarehouseData.capacity}
                   onChange={(e) => setNewWarehouseData({ ...newWarehouseData, capacity: parseInt(e.target.value) || 0 })}
                   className="border-red-100"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="warehouse-name" className="text-right">
+                Satuan
+              </Label>
+              <div className='col-span-3'>
+                <Input
+                  id="warehouse-name"
+                  value={newWarehouseData.capacity_unit}
+                  onChange={(e) => setNewWarehouseData({ ...newWarehouseData, capacity_unit: e.target.value })}
+                  className="border-red-100"
+                  placeholder="unit / ton / kg / lainnya"
                 />
               </div>
             </div>
@@ -1874,8 +1769,8 @@ const MasterInventoryPage: NextPage = () => {
               </Label>
               <Input
                 id="rack-code"
-                value={newRackData.code}
-                onChange={(e) => setNewRackData({ ...newRackData, code: e.target.value })}
+                value={newRackData.rack_code}
+                onChange={(e) => setNewRackData({ ...newRackData, rack_code: e.target.value })}
                 className="col-span-3 border-red-100"
                 placeholder="R-001"
               />
@@ -1886,8 +1781,8 @@ const MasterInventoryPage: NextPage = () => {
               </Label>
               <Input
                 id="rack-name"
-                value={newRackData.name}
-                onChange={(e) => setNewRackData({ ...newRackData, name: e.target.value })}
+                value={newRackData.rack_name}
+                onChange={(e) => setNewRackData({ ...newRackData, rack_name: e.target.value })}
                 className="col-span-3 border-red-100"
                 placeholder="Rak A1"
               />
@@ -1898,8 +1793,8 @@ const MasterInventoryPage: NextPage = () => {
               </Label>
               <select
                 id="rack-warehouse"
-                value={newRackData.warehouseId}
-                onChange={(e) => setNewRackData({ ...newRackData, warehouseId: e.target.value })}
+                value={newRackData.warehouse_id}
+                onChange={(e) => setNewRackData({ ...newRackData, warehouse_id: e.target.value })}
                 className="col-span-3 h-10 rounded-md border border-red-100 px-3 py-2"
               >
                 <option value="">-- Pilih Gudang --</option>
@@ -1917,8 +1812,8 @@ const MasterInventoryPage: NextPage = () => {
               <Input
                 id="rack-floor"
                 type="number"
-                value={newRackData.floor}
-                onChange={(e) => setNewRackData({ ...newRackData, floor: parseInt(e.target.value) || 1 })}
+                value={newRackData.floor_number}
+                onChange={(e) => setNewRackData({ ...newRackData, floor_number: parseInt(e.target.value) || 1 })}
                 className="col-span-3 border-red-100"
               />
             </div>
@@ -1965,7 +1860,7 @@ const MasterInventoryPage: NextPage = () => {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-red-700">Konfirmasi Hapus</AlertDialogTitle>
             <AlertDialogDescription>
-              Apakah Anda yakin ingin menghapus rak {selectedRack?.code} - {selectedRack?.name}?
+              Apakah Anda yakin ingin menghapus rak {selectedRack?.rack_code} - {selectedRack?.rack_name}?
               Tindakan ini tidak dapat dibatalkan dan dapat mempengaruhi posisi rak yang terkait.
             </AlertDialogDescription>
           </AlertDialogHeader>
