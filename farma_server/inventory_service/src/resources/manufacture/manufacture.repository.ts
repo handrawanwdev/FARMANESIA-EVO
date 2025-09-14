@@ -26,7 +26,7 @@ export class ManufactureRepository {
   }
 
   async create(data: Omit<Manufacture, "id" | "created_at" | "updated_at">): Promise<Manufacture> {
-    const [created] = await knex<Manufacture>("")
+    const [created] = await knex<Manufacture>("manufacture")
       .insert(data)
       .returning("*");
     return created;
