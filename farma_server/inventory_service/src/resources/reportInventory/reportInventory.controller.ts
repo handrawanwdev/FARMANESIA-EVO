@@ -40,4 +40,28 @@ export class ReportInventoryController {
       return ResponseHandler.error(error, res, error.message || "Failed to retrieve category summary");
     }
   }
+
+  async getStockMovements(req: Request, res: Response) {
+    try {
+      // const tenantId = req.query.tenantId as string;
+      const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46";
+      const result = await this.service.getStockMovements(tenantId);
+      return ResponseHandler.ok(result, res, "Successfully retrieved stock movements");
+    } catch (error: any) {
+      console.log("Error in getStockMovements:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve stock movements");
+    }
+  }
+
+  async getStockDeficit(req: Request, res: Response) {
+    try {
+      // const tenantId = req.query.tenantId as string;
+      const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46";
+      const result = await this.service.getStockDeficit(tenantId);
+      return ResponseHandler.ok(result, res, "Successfully retrieved stock deficit");
+    } catch (error: any) {
+      console.log("Error in getStockDeficit:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve stock deficit");
+    }
+  }
 }

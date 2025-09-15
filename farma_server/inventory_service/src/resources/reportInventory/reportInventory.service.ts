@@ -34,4 +34,23 @@ export class ReportInventoryService {
       throw error;
     }
   }
+
+  async getStockMovements(tenantId?: string) {
+    try {
+      const result = await this.repo.getStockMovements(tenantId);
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getStockDeficit(tenantId?: string) {
+    try {
+      const result = await this.repo.getStockDeficit(tenantId);
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
 }

@@ -155,4 +155,61 @@ export class ReportInventoryRepository {
       throw error;
     }
   }
+
+  async getStockMovements(tenantId?: string) {
+    const query = knex("stock_movements as sm")
+      .join("products as p", "sm.product_id", "p.id")
+      .select(
+        knex.raw("sm.created_at::date as date"),
+        "sm.reference_id as reference",
+        "p.name as product",
+        "sm.movement_type as type",
+        "sm.quantity as quantity",
+        "sm.notes as notes",
+        knex.raw(`
+          CASE 
+            WHEN sm.movement_type = 'IN' THEN sm.notes
+            WHEN sm.movement_type = 'OUT' THEN sm.notes
+            ELSE sm.notes
+          END as source_destination
+        `)
+      )
+      .orderBy("sm.created_at", "asc");
+
+    if (tenantId) {
+      query.where("sm.tenant_id", tenantId);
+    }
+
+    return query;
+  }
+
+  async getStockDeficit(tenantId?: string) {
+    const query = knex("products as p")
+      .leftJoin("product_batches as pb", "pb.product_id", "p.id")
+      .select(
+        "p.name as produk",
+        "p.sku",
+        knex.raw("COALESCE(SUM(pb.quantity), 0) as stok_saat_ini"),
+        "p.min_stock",
+        knex.raw("GREATEST(p.min_stock - COALESCE(SUM(pb.quantity), 0), 0) as defisit"),
+        knex.raw(`
+          CASE
+            WHEN COALESCE(SUM(pb.quantity), 0) >= p.min_stock THEN '0% di bawah minimal'
+            ELSE CONCAT(
+              ROUND(((p.min_stock - COALESCE(SUM(pb.quantity), 0))::numeric / p.min_stock) * 100, 0),
+              '% di bawah minimal'
+            )
+          END as status
+        `)
+      )
+      .groupBy("p.id", "p.name", "p.sku", "p.min_stock")
+      .having("p.min_stock", ">", 0)
+      .orderByRaw("(p.min_stock - COALESCE(SUM(pb.quantity), 0)) desc");
+
+    if (tenantId) {
+      query.where("p.tenant_id", tenantId);
+    }
+
+    return query;
+  }
 }
