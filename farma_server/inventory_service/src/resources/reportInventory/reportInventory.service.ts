@@ -16,4 +16,22 @@ export class ReportInventoryService {
       throw error;
     }
   }
+
+  async getHighValueProducts(page: number = 1, limit: number = 10) {
+    try {
+      const result = await this.repo.getHighValueProducts(page, limit);
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getCategorySummary() {
+    try {
+      const result = await this.repo.getCategorySummary();
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
 }
