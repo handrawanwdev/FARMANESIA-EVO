@@ -77,8 +77,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import axios from 'axios';
-import baseAxiosInventory from '@/utils/api-base';
+import { baseAxiosInventory } from '@/utils/api-base';
 import { Toaster } from '@/components/ui/toaster';
+import { Switch } from '@/components/ui/switch';
 
 // Types
 type BaseEntity = {
@@ -200,14 +201,13 @@ const MasterInventoryPage: NextPage = () => {
   });
 
   // Category State
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const [categories, setCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
   const [isDeleteCategoryDialogOpen, setIsDeleteCategoryDialogOpen] = useState(false);
   const [newCategoryData, setNewCategoryData] = useState({
     name: '',
-    description: '',
-    color: 'gray'
+    is_active: true,
   });
 
   // Shelf Position State
@@ -598,18 +598,17 @@ const MasterInventoryPage: NextPage = () => {
   const submitAddCategory = async () => {
     setIsSubmitting(true);
     try {
-      const response = await axios.post('/api/inventory/categories', newCategoryData);
+      const response = await baseAxiosInventory.post('/api/product-categories/', newCategoryData);
       if (response.data) {
         toast({
           title: 'Berhasil',
           description: 'Kategori berhasil ditambahkan'
         });
-        setCategories([...categories, response.data]);
+        setCategories([...categories, response.data.result]);
         setIsCategoryDialogOpen(false);
         setNewCategoryData({
           name: '',
-          description: '',
-          color: 'gray'
+          is_active: true,
         });
       }
     } catch (error: any) {
@@ -647,8 +646,7 @@ const MasterInventoryPage: NextPage = () => {
         setSelectedCategory(null);
         setNewCategoryData({
           name: '',
-          description: '',
-          color: 'gray'
+          is_active: true,
         });
       }
     } catch (error: any) {
@@ -707,8 +705,8 @@ const MasterInventoryPage: NextPage = () => {
           await loadRacks();
         } else if (activeTab === 'categories') {
           await loadCategories();
-        } else if (activeTab === 'shelf_positions') {
-          await loadShelfPositions();
+          // } else if (activeTab === 'shelf_positions') {
+          //   await loadShelfPositions();
         }
 
         setIsLoading(false);
@@ -757,8 +755,6 @@ const MasterInventoryPage: NextPage = () => {
         }
       });
 
-      console.log(response.data);
-
       if (response.data.code === 200) {
         setRacks(response.data.result.data);
 
@@ -777,62 +773,54 @@ const MasterInventoryPage: NextPage = () => {
 
   const loadCategories = async () => {
     try {
-      const response = await axios.get('/api/inventory/categories', {
+      const response = await baseAxiosInventory.get('/api/product-categories', {
         params: {
           page: 1,
-          limit: 50,
-          search: searchQuery || undefined,
-          isActive: true
+          limit: 10,
         }
       });
 
-      if (response.data.success) {
-        setCategories(response.data.data);
-
-        if (response.data.meta?.isMock) {
-          console.info('Using mock category data due to API fallback');
-        }
+      if (response.data.code === 200) {
+        setCategories(response.data.result.data);
       } else {
         console.error('API returned error:', response.data.message);
-        setCategories(mockCategories);
       }
     } catch (error) {
       console.error('Error fetching categories:', error);
-      setCategories(mockCategories);
     }
   }
 
-  const loadShelfPositions = async () => {
-    try {
-      const response = await axios.get('/api/inventory/shelf-positions', {
-        params: {
-          page: 1,
-          limit: 50,
-          search: searchQuery || undefined,
-          isActive: true
-        }
-      });
+  // const loadShelfPositions = async () => {
+  //   try {
+  //     const response = await axios.get('/api/inventory/shelf-positions', {
+  //       params: {
+  //         page: 1,
+  //         limit: 50,
+  //         search: searchQuery || undefined,
+  //         isActive: true
+  //       }
+  //     });
 
-      if (response.data.success) {
-        setShelfPositions(response.data.data);
+  //     if (response.data.success) {
+  //       setShelfPositions(response.data.data);
 
-        if (response.data.meta?.isMock) {
-          console.info('Using mock shelf position data due to API fallback');
-        }
-      } else {
-        console.error('API returned error:', response.data.message);
-        toast({
-          title: 'Error',
-          description: response.data.message,
-          variant: 'destructive'
-        });
-        setShelfPositions(mockShelfPositions);
-      }
-    } catch (error) {
-      console.error('Failed to fetch shelf positions:', error);
-      setShelfPositions(mockShelfPositions);
-    }
-  }
+  //       if (response.data.meta?.isMock) {
+  //         console.info('Using mock shelf position data due to API fallback');
+  //       }
+  //     } else {
+  //       console.error('API returned error:', response.data.message);
+  //       toast({
+  //         title: 'Error',
+  //         description: response.data.message,
+  //         variant: 'destructive'
+  //       });
+  //       setShelfPositions(mockShelfPositions);
+  //     }
+  //   } catch (error) {
+  //     console.error('Failed to fetch shelf positions:', error);
+  //     setShelfPositions(mockShelfPositions);
+  //   }
+  // }
 
   return (
     <DashboardLayout>
@@ -865,12 +853,12 @@ const MasterInventoryPage: NextPage = () => {
             >
               Kategori
             </TabsTrigger>
-            <TabsTrigger
+            {/* <TabsTrigger
               value="shelf_positions"
               className={`${activeTab === 'shelf_positions' ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white' : 'hover:bg-red-50 hover:text-red-600'}`}
             >
               Posisi Rak
-            </TabsTrigger>
+            </TabsTrigger> */}
           </TabsList>
 
           {/* Tab Content */}
@@ -1120,8 +1108,7 @@ const MasterInventoryPage: NextPage = () => {
                         onClick={() => {
                           setNewCategoryData({
                             name: '',
-                            description: '',
-                            color: 'gray'
+                            is_active: true,
                           });
                           setIsCategoryDialogOpen(true);
                         }}
@@ -1155,7 +1142,7 @@ const MasterInventoryPage: NextPage = () => {
                             <TableHead>Nama</TableHead>
                             <TableHead>Deskripsi</TableHead>
                             <TableHead>Warna</TableHead>
-                            <TableHead>Jumlah Produk</TableHead>
+                            {/* <TableHead>Jumlah Produk</TableHead> */}
                             <TableHead>Aksi</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -1174,7 +1161,7 @@ const MasterInventoryPage: NextPage = () => {
                                     {category.color}
                                   </div>
                                 </TableCell>
-                                <TableCell>{category.productCount}</TableCell>
+                                {/* <TableCell>{category.productCount}</TableCell> */}
                                 <TableCell>
                                   <div className="flex space-x-2">
                                     <Button
@@ -1185,8 +1172,7 @@ const MasterInventoryPage: NextPage = () => {
                                         setSelectedCategory(category);
                                         setNewCategoryData({
                                           name: category.name,
-                                          description: category.description || '',
-                                          color: category.color || 'gray'
+                                          is_active: true
                                         });
                                         setIsCategoryDialogOpen(true);
                                       }}
@@ -1224,7 +1210,7 @@ const MasterInventoryPage: NextPage = () => {
             )}
 
             {/* Shelf Positions Content */}
-            {activeTab === 'shelf_positions' && (
+            {/* {activeTab === 'shelf_positions' && (
               <div>
                 <Card className="border-red-100 shadow-sm">
                   <CardHeader className="bg-red-50">
@@ -1313,7 +1299,7 @@ const MasterInventoryPage: NextPage = () => {
                   </CardContent>
                 </Card>
               </div>
-            )}
+            )} */}
           </div>
         </Tabs>
       </div>
@@ -1902,15 +1888,30 @@ const MasterInventoryPage: NextPage = () => {
               <Label htmlFor="category-name" className="text-right">
                 Nama
               </Label>
-              <Input
-                id="category-name"
-                value={newCategoryData.name}
-                onChange={(e) => setNewCategoryData({ ...newCategoryData, name: e.target.value })}
-                className="col-span-3 border-red-100"
-                placeholder="Vitamin"
-              />
+              <div className='col-span-3'>
+                <Input
+                  id="category-name"
+                  value={newCategoryData.name}
+                  onChange={(e) => setNewCategoryData({ ...newCategoryData, name: e.target.value })}
+                  className="border-red-100"
+                  placeholder="Vitamin"
+                />
+              </div>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="category-name" className="text-right">
+                Status
+              </Label>
+              <div className='col-span-3'>
+                <Switch
+                  id="is_active"
+                  checked={newCategoryData.is_active}
+                  onCheckedChange={(checked) => setNewCategoryData({ ...newCategoryData, is_active: checked })}
+                  className="data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-red-600 data-[state=checked]:to-orange-500"
+                />
+              </div>
+            </div>
+            {/* <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="category-description" className="text-right">
                 Deskripsi
               </Label>
@@ -1921,8 +1922,8 @@ const MasterInventoryPage: NextPage = () => {
                 className="col-span-3 border-red-100"
                 placeholder="Deskripsi kategori"
               />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
+            </div> */}
+            {/* <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="category-color" className="text-right">
                 Warna
               </Label>
@@ -1947,7 +1948,7 @@ const MasterInventoryPage: NextPage = () => {
                   style={{ backgroundColor: newCategoryData.color }}
                 />
               </div>
-            </div>
+            </div> */}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCategoryDialogOpen(false)}>

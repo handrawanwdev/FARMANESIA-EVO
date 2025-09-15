@@ -4,14 +4,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  Product, 
-  mockCategories, 
-  mockPriceGroups, 
-  mockManufacturers, 
-  mockSuppliers 
+import {
+  Product,
+  mockCategories,
+  mockPriceGroups,
+  mockManufacturers,
+  mockSuppliers
 } from "../types";
-import { 
+import {
   FaBarcode,
   FaUpload,
   FaSave,
@@ -53,93 +53,99 @@ const mockProductUnits = [
 ];
 
 interface ProductFormProps {
-  product?: Product;
+  product?: any;
+  categories: any;
+  manufactures: any;
+  suppliers: any;
   onSubmit: (product: Product) => void;
   onCancel: () => void;
 }
 
-const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }) => {
-  const initialFormState: Product = {
+const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufactures, suppliers, onSubmit, onCancel }) => {
+  const initialFormState = {
+    tenant_id: product?.tenant_id || "",
     id: product?.id || "",
     name: product?.name || "",
     sku: product?.sku || "",
     barcode: product?.barcode || "",
-    categoryId: product?.categoryId || "",
-    unit: product?.unit || "",
     brand: product?.brand || "",
-    purchasePrice: product?.purchasePrice || 0,
-    sellingPrice: product?.sellingPrice || 0,
-    minStock: product?.minStock || 0,
+    product_type: product?.product_type || "",
+    rack_id: product?.rack_id || "",
     description: product?.description || "",
-    imageUrl: product?.imageUrl || "",
-    dateAdded: product?.dateAdded || new Date(),
-    dateUpdated: new Date(),
-    productType: product?.productType || "generic",
-    packageInfo: product?.packageInfo || {
-      primaryUnit: "Box",
-      secondaryUnit: "",
-      tertiaryUnit: "",
-      secondaryQty: 10,
-      tertiaryQty: 10
-    },
-    prices: product?.prices || {},
-    manufacturerId: product?.manufacturerId || "",
-    supplierId: product?.supplierId || "",
-    drugClassification: product?.drugClassification || "",
-    requiresPrescription: product?.requiresPrescription || false,
-    storageRequirements: product?.storageRequirements || ""
+    image_url: product?.image_url || File,
+    category_id: product?.category_id || "",
+    manufacture_id: product?.manufacture_id || "",
+    supplier_id: product?.supplier_id || "",
+    min_stock: product?.min_stock || 0,
+    buffer_stock: product?.buffer_stock || 0,
+    max_stock: product?.max_stock || 0,
+    unit: product?.unit || "",
+    requires_batch: product?.requires_batch || false,
+    requires_expiry: product?.requires_expiry || false,
+    is_active: product?.is_active || false,
+    packaging_primary: product?.packaging_primary || "",
+    packaging_secondary: product?.packaging_secondary || "",
+    packaging_tertiary: product?.packaging_tertiary || "",
+    drug_regulations: product?.drug_regulations || "",
+    product_prices: product?.product_prices || "",
   };
 
-  const [formData, setFormData] = useState<Product>(initialFormState);
+  const [formData, setFormData] = useState<any>(initialFormState);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [imagePreview, setImagePreview] = useState<string | null>(product?.imageUrl || null);
   const [activeTab, setActiveTab] = useState<string>("general");
   const [calculatePrices, setCalculatePrices] = useState<boolean>(true);
-  
+
+  const isFormValid = Object.entries(formData).every(([key, value]) => {
+    if (typeof value === "boolean") return true; // boolean nggak perlu dicek
+    if (typeof value === "number") return value > 0; // angka minimal harus > 0
+    return value !== "" && value !== null && value !== undefined;
+  });
+
   // Computed property untuk menghitung harga per unit
   const unitPrices = useMemo(() => {
     if (!formData.packageInfo || !calculatePrices) return null;
-    
+
     const { primaryUnit, secondaryUnit, tertiaryUnit, secondaryQty, tertiaryQty } = formData.packageInfo;
     const primaryPrice = Number(formData.purchasePrice) || 0;
     const sellingPrice = Number(formData.sellingPrice) || 0;
-    
+
     let secondaryPrice = 0;
     let tertiaryPrice = 0;
-    
+
     if (secondaryQty && secondaryQty > 0) {
       secondaryPrice = primaryPrice / secondaryQty;
-      
+
       if (tertiaryQty && tertiaryQty > 0) {
         tertiaryPrice = secondaryPrice / tertiaryQty;
       }
     }
-    
+
     // Harga jual
     let secondarySellingPrice = 0;
     let tertiarySellingPrice = 0;
-    
+
     if (secondaryQty && secondaryQty > 0) {
       secondarySellingPrice = sellingPrice / secondaryQty;
-      
+
       if (tertiaryQty && tertiaryQty > 0) {
         tertiarySellingPrice = secondarySellingPrice / tertiaryQty;
       }
     }
-    
+
     return {
-      primary: { 
-        unit: primaryUnit, 
+      primary: {
+        unit: primaryUnit,
         purchasePrice: primaryPrice,
         sellingPrice: sellingPrice
       },
-      secondary: { 
-        unit: secondaryUnit, 
+      secondary: {
+        unit: secondaryUnit,
         purchasePrice: secondaryPrice,
         sellingPrice: secondarySellingPrice
       },
-      tertiary: { 
-        unit: tertiaryUnit, 
+      tertiary: {
+        unit: tertiaryUnit,
         purchasePrice: tertiaryPrice,
         sellingPrice: tertiarySellingPrice
       }
@@ -167,10 +173,10 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
   // Handler untuk perubahan pada package info
   const handlePackageInfoChange = (field: string, value: string | number) => {
     // Jika value adalah "__none", ubah menjadi empty string untuk packageInfo
-    const actualValue = field === "secondaryUnit" || field === "tertiaryUnit" 
-      ? (value === "__none" ? "" : value) 
+    const actualValue = field === "secondaryUnit" || field === "tertiaryUnit"
+      ? (value === "__none" ? "" : value)
       : value;
-    
+
     setFormData({
       ...formData,
       packageInfo: {
@@ -179,7 +185,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
       }
     });
   };
-  
+
   // Handler untuk perubahan harga grup
   const handlePriceGroupChange = (groupId: string, price: number) => {
     setFormData({
@@ -199,7 +205,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
         setImagePreview(reader.result as string);
         setFormData({
           ...formData,
-          imageUrl: reader.result as string,
+          imageUrl: file,
         });
       };
       reader.readAsDataURL(file);
@@ -236,17 +242,17 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
     if (Number(formData.sellingPrice) < Number(formData.purchasePrice)) {
       newErrors.sellingPrice = "Harga jual harus lebih besar dari harga beli";
     }
-    
+
     // Validasi package info jika diaktifkan
     if (formData.packageInfo) {
       if (!formData.packageInfo.primaryUnit.trim()) {
         newErrors.primaryUnit = "Satuan kemasan utama wajib diisi";
       }
-      
+
       if (formData.packageInfo.secondaryUnit && !formData.packageInfo.secondaryQty) {
         newErrors.secondaryQty = "Jumlah unit per kemasan sekunder wajib diisi";
       }
-      
+
       if (formData.packageInfo.tertiaryUnit && !formData.packageInfo.tertiaryQty) {
         newErrors.tertiaryQty = "Jumlah unit per kemasan tersier wajib diisi";
       }
@@ -258,16 +264,16 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (validateForm()) {
       onSubmit(formData);
     }
   };
-  
+
   const formatNumber = (value: number): string => {
     return new Intl.NumberFormat('id-ID').format(value);
   };
-  
+
   // Format harga dalam Rupiah
   const formatCurrency = (value: number): string => {
     return new Intl.NumberFormat('id-ID', {
@@ -288,7 +294,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
           <TabsTrigger value="regulation" className="text-xs">Regulasi</TabsTrigger>
           <TabsTrigger value="details" className="text-xs">Detail Tambahan</TabsTrigger>
         </TabsList>
-        
+
         {/* Tab Content: Informasi Umum */}
         <TabsContent value="general" className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -344,15 +350,15 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="categoryId">Kategori</Label>
-              <Select 
-                value={formData.categoryId} 
-                onValueChange={(value) => handleSelectChange("categoryId", value)}
+              <Select
+                value={formData.category_id}
+                onValueChange={(value) => handleSelectChange("category_id", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih kategori" />
                 </SelectTrigger>
                 <SelectContent>
-                  {mockCategories.map((category) => (
+                  {categories.map((category: any) => (
                     <SelectItem key={category.id} value={category.id}>
                       {category.name}
                     </SelectItem>
@@ -362,9 +368,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
             </div>
             <div className="space-y-2">
               <Label htmlFor="productType">Jenis Produk</Label>
-              <Select 
-                value={formData.productType} 
-                onValueChange={(value) => handleSelectChange("productType", value)}
+              <Select
+                value={formData.product_type}
+                onValueChange={(value) => handleSelectChange("product_type", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih jenis produk" />
@@ -396,8 +402,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
             <Label htmlFor="imageUrl">Gambar Produk</Label>
             <div className="flex items-center gap-4">
               <div className="h-20 w-20 rounded-md border bg-gray-100 flex items-center justify-center overflow-hidden">
-                {formData.imageUrl ? (
-                  <img src={formData.imageUrl} alt={formData.name} className="h-full w-full object-cover" />
+                {formData.image_url ? (
+                  <img src={formData.image_url} alt={formData.name} className="h-full w-full object-cover" />
                 ) : (
                   <FaCapsules className="h-8 w-8 text-amber-300" />
                 )}
@@ -410,9 +416,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   onChange={handleImageChange}
                   className="hidden"
                 />
-                <Button 
-                  type="button" 
-                  variant="outline" 
+                <Button
+                  type="button"
+                  variant="outline"
                   className="w-full bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border-amber-200"
                   onClick={() => document.getElementById('imageUpload')?.click()}
                 >
@@ -426,17 +432,17 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="manufacturerId">Manufacturer</Label>
-              <Select 
-                value={formData.manufacturerId} 
-                onValueChange={(value) => handleSelectChange("manufacturerId", value)}
+              <Select
+                value={formData.manufacture_id}
+                onValueChange={(value) => handleSelectChange("manufacture_id", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih pabrikan" />
                 </SelectTrigger>
                 <SelectContent>
-                  {mockManufacturers.map((manufacturer) => (
+                  {manufactures.map((manufacturer: any) => (
                     <SelectItem key={manufacturer.id} value={manufacturer.id}>
-                      {manufacturer.name} ({manufacturer.code})
+                      {manufacturer.name} ({manufacturer.code ?? "-"})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -444,17 +450,17 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
             </div>
             <div className="space-y-2">
               <Label htmlFor="supplierId">Supplier</Label>
-              <Select 
-                value={formData.supplierId} 
-                onValueChange={(value) => handleSelectChange("supplierId", value)}
+              <Select
+                value={formData.supplier_id}
+                onValueChange={(value) => handleSelectChange("supplier_id", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih supplier" />
                 </SelectTrigger>
                 <SelectContent>
-                  {mockSuppliers.map((supplier) => (
+                  {suppliers.map((supplier: any) => (
                     <SelectItem key={supplier.id} value={supplier.id}>
-                      {supplier.name} ({supplier.code})
+                      {supplier.name} ({supplier.supplier_code})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -463,23 +469,23 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="minStock">Stok Minimum</Label>
+            <Label htmlFor="min_stock">Stok Minimum</Label>
             <Input
-              id="minStock"
-              name="minStock"
+              id="min_stock"
+              name="min_stock"
               type="number"
-              value={formData.minStock}
-              onChange={(e) => handleChange({ 
-                target: { 
-                  name: 'minStock', 
-                  value: parseFloat(e.target.value) || 0 
-                } 
+              value={formData.min_stock}
+              onChange={(e) => handleChange({
+                target: {
+                  name: 'min_stock',
+                  value: parseFloat(e.target.value) || 0
+                }
               })}
               placeholder="Masukkan jumlah stok minimum"
             />
           </div>
         </TabsContent>
-        
+
         {/* Tab Content: Kemasan & Satuan */}
         <TabsContent value="packaging" className="space-y-4">
           <div className="bg-blue-50 rounded-lg p-4 mb-4 text-sm text-blue-700 space-y-2">
@@ -491,9 +497,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
               </div>
             </div>
             <div className="flex items-center">
-              <Switch 
-                id="calculate-prices" 
-                checked={calculatePrices} 
+              <Switch
+                id="calculate-prices"
+                checked={calculatePrices}
                 onCheckedChange={setCalculatePrices}
                 className="mr-2"
               />
@@ -502,7 +508,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
               </Label>
             </div>
           </div>
-          
+
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">Tingkat Kemasan</CardTitle>
@@ -518,8 +524,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                       <Label htmlFor="primaryUnit" className="font-medium">Kemasan Utama</Label>
                     </div>
                     <Select
-                      value={formData.packageInfo?.primaryUnit}
-                      onValueChange={(value) => handlePackageInfoChange("primaryUnit", value)}
+                      value={formData.unit}
+                      onValueChange={(value) => handlePackageInfoChange("unit", value)}
                     >
                       <SelectTrigger className={errors.primaryUnit ? "border-red-500" : ""}>
                         <SelectValue placeholder="Pilih kemasan utama" />
@@ -536,7 +542,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                     {errors.primaryUnit && <p className="text-red-500 text-sm">{errors.primaryUnit}</p>}
                   </div>
                 </div>
-                
+
                 <div className="md:col-span-2 flex items-center">
                   {unitPrices && (
                     <div className="px-3 py-2 bg-orange-50 rounded-md w-full text-center">
@@ -548,7 +554,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   )}
                 </div>
               </div>
-              
+
               {/* Kemasan Sekunder (Strip/Blister) */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pb-4 border-b border-gray-100">
                 <div className="md:col-span-2 space-y-4">
@@ -574,7 +580,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   {formData.packageInfo?.secondaryUnit && (
                     <div className="space-y-2">
                       <Label htmlFor="secondaryQty">
@@ -594,7 +600,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                     </div>
                   )}
                 </div>
-                
+
                 <div className="md:col-span-2 flex items-center">
                   {unitPrices && formData.packageInfo?.secondaryUnit && (
                     <div className="px-3 py-2 bg-orange-50 rounded-md w-full text-center">
@@ -611,7 +617,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   )}
                 </div>
               </div>
-              
+
               {/* Kemasan Tersier (Tablet/Kaplet) */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2 space-y-4">
@@ -638,7 +644,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   {formData.packageInfo?.secondaryUnit && formData.packageInfo?.tertiaryUnit && (
                     <div className="space-y-2">
                       <Label htmlFor="tertiaryQty">
@@ -658,7 +664,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                     </div>
                   )}
                 </div>
-                
+
                 <div className="md:col-span-2 flex items-center">
                   {unitPrices && formData.packageInfo?.tertiaryUnit && (
                     <div className="px-3 py-2 bg-orange-50 rounded-md w-full text-center">
@@ -683,7 +689,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
             </CardContent>
           </Card>
         </TabsContent>
-        
+
         {/* Tab Content: Harga */}
         <TabsContent value="pricing" className="space-y-4">
           <div className="grid grid-cols-2 gap-4 mb-6">
@@ -694,11 +700,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                 name="purchasePrice"
                 type="number"
                 value={formData.purchasePrice}
-                onChange={(e) => handleChange({ 
-                  target: { 
-                    name: 'purchasePrice', 
+                onChange={(e) => handleChange({
+                  target: {
+                    name: 'purchasePrice',
                     value: e.target.value ? parseFloat(e.target.value) : 0
-                  } 
+                  }
                 })}
                 placeholder="Masukkan harga beli"
               />
@@ -710,17 +716,17 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                 name="sellingPrice"
                 type="number"
                 value={formData.sellingPrice}
-                onChange={(e) => handleChange({ 
-                  target: { 
-                    name: 'sellingPrice', 
+                onChange={(e) => handleChange({
+                  target: {
+                    name: 'sellingPrice',
                     value: e.target.value ? parseFloat(e.target.value) : 0
-                  } 
+                  }
                 })}
                 placeholder="Masukkan harga jual"
               />
             </div>
           </div>
-          
+
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
             <h3 className="text-amber-800 font-medium mb-2 flex items-center">
               <FaCalculator className="mr-2" /> Margin & Profit
@@ -729,8 +735,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
               <div className="bg-white rounded p-3 shadow-sm">
                 <div className="text-sm text-gray-500">Margin (%)</div>
                 <div className="text-xl font-semibold text-amber-600">
-                  {formData.purchasePrice && formData.purchasePrice > 0 
-                    ? (((formData.sellingPrice || 0) - formData.purchasePrice) / formData.purchasePrice * 100).toFixed(2) 
+                  {formData.purchasePrice && formData.purchasePrice > 0
+                    ? (((formData.sellingPrice || 0) - formData.purchasePrice) / formData.purchasePrice * 100).toFixed(2)
                     : 0}%
                 </div>
               </div>
@@ -742,7 +748,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
               </div>
             </div>
           </div>
-          
+
           <div>
             <h3 className="font-medium mb-3">Harga Berdasarkan Grup</h3>
             <div className="space-y-4">
@@ -776,7 +782,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
             </div>
           </div>
         </TabsContent>
-        
+
         {/* Tab Content: Regulasi */}
         <TabsContent value="regulation" className="mt-6">
           <Card>
@@ -797,10 +803,10 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   <Label htmlFor="drugClassification" className="text-base font-medium mr-2">
                     Golongan Obat
                   </Label>
-                  <FaInfoCircle className="text-gray-400 hover:text-gray-600 cursor-help h-4 w-4" 
+                  <FaInfoCircle className="text-gray-400 hover:text-gray-600 cursor-help h-4 w-4"
                     title="Pilih golongan obat sesuai regulasi BPOM Indonesia" />
                 </div>
-                
+
                 <Select
                   value={formData.drugClassification || "NONE"}
                   onValueChange={(value) => handleSelectChange("drugClassification", value === "NONE" ? "" : value)}
@@ -827,7 +833,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                
+
                 {formData.drugClassification && formData.drugClassification !== "" && (
                   <div className="mt-2 p-3 bg-orange-50 rounded-md border border-orange-200">
                     <p className="text-sm text-orange-700">
@@ -837,7 +843,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   </div>
                 )}
               </div>
-              
+
               {/* Resep Wajib */}
               <div className="flex items-start space-x-3 p-4 border rounded-md">
                 <div className="flex-1">
@@ -859,7 +865,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
                   }}
                 />
               </div>
-              
+
               {/* Persyaratan Penyimpanan */}
               <div className="space-y-1.5">
                 <Label htmlFor="storageRequirements" className="text-base font-medium">
@@ -877,7 +883,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
             </CardContent>
           </Card>
         </TabsContent>
-        
+
         {/* Tab Content: Detail Tambahan */}
         <TabsContent value="details" className="space-y-4">
           <Card>
@@ -906,7 +912,12 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onSubmit, onCancel }
         <Button type="button" variant="outline" onClick={onCancel}>
           <FaTimes className="mr-2 h-4 w-4" /> Batal
         </Button>
-        <Button type="submit" className="bg-blue-600 hover:bg-blue-700">
+        <Button
+          type="submit"
+          disabled={!isFormValid}
+          className={`bg-blue-600 hover:bg-blue-700 ${!isFormValid ? "opacity-50 cursor-not-allowed" : ""
+            }`}
+        >
           <FaSave className="mr-2 h-4 w-4" /> Simpan
         </Button>
       </div>
