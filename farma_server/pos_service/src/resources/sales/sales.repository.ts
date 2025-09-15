@@ -84,7 +84,7 @@ export class SalesRepository {
       .where({ tenant_id: tenantId, close_time: null })
       .first();
     if (!getShiftActive) throw new Error("No active shift found");
-    await trx("shift_sales").insert({
+    await trx("shifts").insert({
       id: uuidv7(),
       shift_id: getShiftActive.id,
       sale_id: id,
