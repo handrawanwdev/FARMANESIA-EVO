@@ -70,7 +70,12 @@ export class ProductController {
 
   async findById(req: Request, res: Response) {
     try {
-      if (!uuidValidate(req.params.id)) return ResponseHandler.bad( null, res, "ID product tidak valid (harus UUID)" );
+      if (!uuidValidate(req.params.id))
+        return ResponseHandler.bad(
+          null,
+          res,
+          "ID product tidak valid (harus UUID)"
+        );
       const product = await this.service.findById(req.params.id);
       if (!product)
         return ResponseHandler.notFound(null, res, "Product tidak ditemukan");
@@ -86,7 +91,12 @@ export class ProductController {
       // if (!tenant_id) {
       //   return ResponseHandler.bad(null, res, "Header x-tenant-id wajib diisi");
       // }
-      if (!uuidValidate(req.params.id)) return ResponseHandler.bad( null, res, "ID product tidak valid (harus UUID)" );
+      if (!uuidValidate(req.params.id))
+        return ResponseHandler.bad(
+          null,
+          res,
+          "ID product tidak valid (harus UUID)"
+        );
       const { body } = req;
 
       if (req.file) {
@@ -118,7 +128,12 @@ export class ProductController {
 
   async softDelete(req: Request, res: Response) {
     try {
-      if (!uuidValidate(req.params.id)) return ResponseHandler.bad( null, res, "ID product tidak valid (harus UUID)" );
+      if (!uuidValidate(req.params.id))
+        return ResponseHandler.bad(
+          null,
+          res,
+          "ID product tidak valid (harus UUID)"
+        );
       await this.service.softDelete(req.params.id);
       return ResponseHandler.ok({}, res, "Product berhasil dihapus");
     } catch (err) {
@@ -151,6 +166,22 @@ export class ProductController {
         null,
         res,
         error.message || "Gagal mengambil produk dengan stok rendah"
+      );
+    }
+  }
+
+  async getDefectaProducts(req: Request, res: Response) {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await this.service.getDefectaProducts(page, limit);
+      return ResponseHandler.ok(result, res, "Produk cacat berhasil diambil");
+    } catch (error: any) {
+      console.log("Error in getDefectaProducts category controller:", error);
+      return ResponseHandler.error(
+        error,
+        res,
+        error.message || "Terjadi kesalahan saat mengambil produk cacat"
       );
     }
   }

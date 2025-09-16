@@ -26,6 +26,7 @@ router.post(
 );
 router.get("/", controller.findAll.bind(controller));
 router.get("/low-stock", controller.getLowStockProducts.bind(controller));
+router.get("/defecta", controller.getDefectaProducts.bind(controller));
 router.get("/:id", controller.findById.bind(controller));
 router.put(
   "/:id",

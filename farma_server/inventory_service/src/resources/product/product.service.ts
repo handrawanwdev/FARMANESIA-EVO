@@ -240,4 +240,8 @@ export class ProductService {
   async getLowStockProducts(page: number = 1, limit: number = 10, tenantId?: string) {
     return this.repo.getLowStockProducts(page, limit, tenantId);
   }
+  
+  async getDefectaProducts(page: number = 1, limit: number = 10) {
+    return this.repo.getDefectaProducts(page, limit);
+  }
 }
