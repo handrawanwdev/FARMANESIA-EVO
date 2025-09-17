@@ -25,16 +25,16 @@ const query = knex.from('stocktake_items as si')
     'ps.available_stock',
     'ps.reserved_stock',
     'ps.total_stock',
-    knex.raw('(si.expiry_date - CURRENT_DATE) as age_days'),
+    knex.raw('(pb.expiry_date - CURRENT_DATE) as age_days'),
     knex.raw(`
       CASE 
-        WHEN (si.expiry_date - CURRENT_DATE) <= 0 THEN 'expiry'
-        WHEN (si.expiry_date - CURRENT_DATE) <= 30 THEN 'danger'
-        WHEN (si.expiry_date - CURRENT_DATE) <= 90 THEN 'warning'
+        WHEN (pb.expiry_date - CURRENT_DATE) <= 0 THEN 'expiry'
+        WHEN (pb.expiry_date - CURRENT_DATE) <= 30 THEN 'danger'
+        WHEN (pb.expiry_date - CURRENT_DATE) <= 90 THEN 'warning'
         ELSE 'safe'
       END as status_expiry
     `),
-    knex.raw('AGE(si.expiry_date, CURRENT_DATE) as age_interval'),
+    knex.raw('AGE(pb.expiry_date, CURRENT_DATE) as age_interval'),
     knex.raw('ps.available_stock * COALESCE(pp.final_price, pb.unit_cost) as nilai')
   ])
   .innerJoin('stocktakes as st', 'si.stocktake_id', 'st.id')
