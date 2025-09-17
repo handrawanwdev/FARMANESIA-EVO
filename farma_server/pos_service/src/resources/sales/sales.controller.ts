@@ -23,7 +23,7 @@ export class SalesController {
     const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46"; // For testing purposes, replace with actual tenant ID retrieval logic
     const { search, status_expiry } = req.query;
     try {
-      const result = await this.service.getSalesInventory(tenantId, search, status_expiry as string);
+      const result = await this.service.getSalesInventory(tenantId, search, status_expiry as string, req.query.customerId as string);
       ResponseHandler.ok(result, res, "Sales inventory retrieved successfully");
     } catch (error: any) {
       console.log(error);
