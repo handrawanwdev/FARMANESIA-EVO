@@ -9,8 +9,8 @@ export class SalesService {
   constructor() {}
 
   // Define service methods here
-  async getSalesInventory(tenantId: string, search?: any, status_expiry?: string): Promise<Sales[]> {
-    return this.repo.getSalesInventory(tenantId, search, status_expiry);
+  async getSalesInventory(tenantId: string, search?: any, status_expiry?: string, customerId?: string): Promise<Sales[]> {
+    return this.repo.getSalesInventory(tenantId, search, status_expiry, customerId);
   }
 
   async createSale(trx: Knex.Transaction, tenantId: string, saleData: Partial<Sales>): Promise<Sales> {

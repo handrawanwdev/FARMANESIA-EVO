@@ -233,7 +233,15 @@ export class ProductService {
     }
   }
 
-  softDelete(id: string) {
+  async softDelete(id: string) {
     return this.repo.softDelete(id);
+  }
+
+  async getLowStockProducts(page: number = 1, limit: number = 10, tenantId?: string) {
+    return this.repo.getLowStockProducts(page, limit, tenantId);
+  }
+  
+  async getDefectaProducts(page: number = 1, limit: number = 10) {
+    return this.repo.getDefectaProducts(page, limit);
   }
 }
