@@ -64,4 +64,60 @@ export class ReportInventoryController {
       return ResponseHandler.error(error, res, error.message || "Failed to retrieve stock deficit");
     }
   }
+
+  async getStocktakeSummary(req: Request, res: Response) {
+    try {
+      // const tenantId = req.query.tenantId as string;
+      const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46";
+      const result = await this.service.getStocktakeSummary(tenantId);
+      return ResponseHandler.ok(result, res, "Successfully retrieved stocktake summary");
+    } catch (error: any) {
+      console.log("Error in getStocktakeSummary:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve stocktake summary");
+    }
+  }
+
+  async getTotalInventoryValue(req: Request, res: Response) {
+    try {
+      const result = await this.service.getTotalInventoryValue();
+      return ResponseHandler.ok(result, res, "Successfully retrieved total inventory value");
+    } catch (error: any) {
+      console.log("Error in getTotalInventoryValue:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve total inventory value");
+    }
+  }
+
+  async getCategoryTrend(req: Request, res: Response) {
+    try {
+      const result = await this.service.getCategoryTrend();
+      return ResponseHandler.ok(result, res, "Successfully retrieved category trend");
+    } catch (error: any) {
+      console.log("Error in getCategoryTrend:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve category trend");
+    }
+  }
+
+  async getAnalysisProduct(req: Request, res: Response) {
+    try {
+      // const tenantId = req.query.tenantId as string;
+      const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46";
+      const result = await this.service.getAnalysisProduct(tenantId);
+      return ResponseHandler.ok(result, res, "Successfully retrieved analysis product");
+    } catch (error: any) {
+      console.log("Error in getAnalysisProduct:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve analysis product");
+    }
+  }
+
+  async warehouseProductCount(req: Request, res: Response) {
+    try {
+      const warehouseId = req.query.warehouseId as string | undefined;
+      const result = await this.service.warehouseProductCount(warehouseId);
+      return ResponseHandler.ok(result, res, "Successfully retrieved warehouse product count");
+    } catch (error: any) {
+      console.log("Error in warehouseProductCount:", error);
+      return ResponseHandler.error(error, res, error.message || "Failed to retrieve warehouse product count");
+    }
+  }
+  
 }

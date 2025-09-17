@@ -1,6 +1,5 @@
-
-import { ReportInventoryRepository } from './reportInventory.repository';
-import { ReportInventory } from './reportInventory.interface';
+import { ReportInventoryRepository } from "./reportInventory.repository";
+import { ReportInventory } from "./reportInventory.interface";
 
 export class ReportInventoryService {
   private repo = new ReportInventoryRepository();
@@ -47,6 +46,51 @@ export class ReportInventoryService {
   async getStockDeficit(tenantId?: string) {
     try {
       const result = await this.repo.getStockDeficit(tenantId);
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getStocktakeSummary(tenantId?: string) {
+    try {
+      const result = await this.repo.getStocktakeSummary(tenantId);
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getTotalInventoryValue() {
+    try {
+      const result = await this.repo.getTotalInventoryValue();
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getCategoryTrend() {
+    try {
+      const result = await this.repo.getCategoryTrend();
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getAnalysisProduct(tenantId?: string) {
+    try {
+      const result = await this.repo.getAnalysisProduct(tenantId);
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async warehouseProductCount(warehouseId?: string) {
+    try {
+      const result = await this.repo.warehouseProductCount(warehouseId);
       return result;
     } catch (error) {
       throw error;
