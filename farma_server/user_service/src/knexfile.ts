@@ -34,6 +34,7 @@ const knexConfig: Knex.Config = {
       // path.join(ROOT, "purchasing_service", "src", "database", "seeds"),
     ],
   },
+  searchPath: ['public'],
 };
 
 export default knexConfig;

@@ -40,6 +40,8 @@ export class ProductService {
         unit: data.unit!,
         requires_batch: data.requires_batch || false,
         requires_expiry: data.requires_expiry || false,
+        buy_price: data.buy_price || 0,
+        sell_price: data.sell_price || 0,
         is_active: data.is_active !== undefined ? data.is_active : true,
       });
       const pl_uuid1 = uuidv7();

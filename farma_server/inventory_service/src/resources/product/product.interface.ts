@@ -49,6 +49,8 @@ export interface Product {
   unit: string;
   requires_batch?: boolean;
   requires_expiry?: boolean;
+  buy_price?: number;
+  sell_price?: number;
   is_active?: boolean;
   packaging_primary?: PackagingLevel;
   packaging_secondary?: PackagingLevel;

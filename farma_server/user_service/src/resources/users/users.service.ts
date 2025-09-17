@@ -19,4 +19,25 @@ export class UsersService {
       throw new Error('An error occurred while retrieving users');
     }
   }
+
+  async findById(id: number) {
+    try {
+      let user = await this.userRepository.findById(id);
+      return user ?? null; // Mengembalikan null jika tidak ada data
+      
+    } catch (error) {
+      // Tangani error di sini
+      console.error(`Error retrieving user with id ${id}:`, error);
+      throw new Error('An error occurred while retrieving the user');
+    }
+  }
+
+  async findByUsers(username: string, limit?: number) {
+    try {
+      return this.userRepository.findByUsers(username, limit);
+    } catch (error) {
+      // Tangani error di sini
+      throw error;
+    }
+  }
 }
