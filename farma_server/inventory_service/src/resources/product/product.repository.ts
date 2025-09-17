@@ -246,6 +246,7 @@ export class ProductRepository {
       "p.name",
       "p.sku",
       "ps.total_stock",
+      "pc.name as category_name",
       knex.raw("pb.expiry_date"),
       knex.raw("pb.expiry_date - CURRENT_DATE as age"),
       knex.raw(`
@@ -256,6 +257,7 @@ export class ProductRepository {
         END as defecta_reason
       `)
     )
+    .join("product_categories as pc", "pc.id", "p.category_id")
     .join("product_stocks as ps", "ps.product_id", "p.id")
     .leftJoin(
       knex.raw(`
