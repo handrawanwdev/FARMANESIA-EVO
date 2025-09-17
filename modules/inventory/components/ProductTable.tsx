@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+// import { Input } from "@/components/ui/input";
 import { 
   FaEdit, 
   FaTrash, 
@@ -19,14 +19,14 @@ import {
   FaSortUp,
   FaSortDown,
   FaSearch,
-  FaFilter,
+  // FaFilter,
   FaShoppingCart,
   FaExclamationTriangle,
   FaBell,
   FaCheckCircle,
   // FaBoxOpen,
   // FaArrowRight,
-  FaCapsules,
+  // FaCapsules,
   FaTags,
   // FaChevronDown, 
   // FaChevronUp, 
@@ -37,8 +37,8 @@ import {
   // FaPumpSoap
 } from "react-icons/fa";
 import { Product, mockCategories, mockStocks, mockProductConsumptionStats } from "../types";
-import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
-import { formatRupiah } from "@/lib/utils";
+// import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
+// import { formatRupiah } from "@/lib/utils";
 import { calculateAllStockMetrics } from "../utils/stockCalculations";
 import {
   Tooltip,
@@ -83,11 +83,11 @@ const ProductTable: React.FC<ProductTableProps> = ({
   };
   
   // Fungsi getDrugClassificationName juga dipindahkan ke sini
-  const getDrugClassificationName = (classId?: string) => {
-    if (!classId) return "Tidak Diklasifikasikan";
-    const classInfo = getDrugClassInfo(classId as DrugClassification);
-    return classInfo ? classInfo.name : "Tidak Diklasifikasikan";
-  };
+  // const getDrugClassificationName = (classId?: string) => {
+  //   if (!classId) return "Tidak Diklasifikasikan";
+  //   const classInfo = getDrugClassInfo(classId as DrugClassification);
+  //   return classInfo ? classInfo.name : "Tidak Diklasifikasikan";
+  // };
 
   // Filtered products based on search query
   const filteredProducts = products.filter(product => {
@@ -171,22 +171,22 @@ const ProductTable: React.FC<ProductTableProps> = ({
     }
   };
 
-  const getDrugClassBadgeStyle = (classId?: string) => {
-    if (!classId || classId === "") {
-      return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
-    }
+  // const getDrugClassBadgeStyle = (classId?: string) => {
+  //   if (!classId || classId === "") {
+  //     return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+  //   }
     
-    const classInfo = getDrugClassInfo(classId);
-    if (!classInfo) {
-      return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
-    }
+  //   const classInfo = getDrugClassInfo(classId);
+  //   if (!classInfo) {
+  //     return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+  //   }
     
-    return { 
-      color: `text-${classInfo.color}`,
-      bg: `bg-${classInfo.bgColor}`,
-      border: `border-${classInfo.borderColor}`
-    };
-  };
+  //   return { 
+  //     color: `text-${classInfo.color}`,
+  //     bg: `bg-${classInfo.bgColor}`,
+  //     border: `border-${classInfo.borderColor}`
+  //   };
+  // };
 
   const getSortIcon = (field: keyof Product) => {
     if (sortField !== field) return <FaSort size={12} className="ml-1 text-gray-400" />;
@@ -233,7 +233,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
   return (
     <div className="space-y-4">
       {/* Search and Filter Bar */}
-      <div className="flex items-center space-x-2">
+      {/* <div className="flex items-center space-x-2">
         <div className="relative flex-grow">
           <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           <Input
@@ -250,7 +250,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
           <FaFilter size={14} />
           Filter
         </Button>
-      </div>
+      </div> */}
       
       {/* Table */}
       <div className="border rounded-lg overflow-hidden">

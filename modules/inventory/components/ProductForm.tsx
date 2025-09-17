@@ -6,31 +6,31 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Product,
-  mockCategories,
-  mockPriceGroups,
-  mockManufacturers,
-  mockSuppliers
+  // mockCategories,
+  // mockPriceGroups,
+  // mockManufacturers,
+  // mockSuppliers
 } from "../types";
 import {
   FaBarcode,
   FaUpload,
   FaSave,
   FaTimes,
-  FaPlus,
-  FaMinus,
+  // FaPlus,
+  // FaMinus,
   FaCalculator,
   FaCapsules,
-  FaPills,
+  // FaPills,
   FaBoxes,
   FaLayerGroup,
-  FaCubes,
+  // FaCubes,
   FaInfoCircle
 } from "react-icons/fa";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+// import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+// import { Badge } from "@/components/ui/badge";
 import { DrugClassification, getDrugClassInfo } from "../utils/drug-classifications";
 
 // Mock data untuk unit produk
@@ -55,16 +55,23 @@ const mockProductUnits = [
 interface ProductFormProps {
   product?: any;
   categories: any;
+  racks: any;
   manufactures: any;
   suppliers: any;
   onSubmit: (product: Product) => void;
   onCancel: () => void;
 }
 
-const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufactures, suppliers, onSubmit, onCancel }) => {
+const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, manufactures, suppliers, onSubmit, onCancel }) => {
+  const emptyDrugClass = {
+    drug_class: "",
+    requirements: "",
+    storage_requirements: "",
+    requires_prescription: false,
+    is_active: true
+  }
   const initialFormState = {
-    tenant_id: product?.tenant_id || "",
-    id: product?.id || "",
+    tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
     name: product?.name || "",
     sku: product?.sku || "",
     barcode: product?.barcode || "",
@@ -72,7 +79,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
     product_type: product?.product_type || "",
     rack_id: product?.rack_id || "",
     description: product?.description || "",
-    image_url: product?.image_url || File,
+    image_url: product?.image_url || "",
     category_id: product?.category_id || "",
     manufacture_id: product?.manufacture_id || "",
     supplier_id: product?.supplier_id || "",
@@ -80,82 +87,155 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
     buffer_stock: product?.buffer_stock || 0,
     max_stock: product?.max_stock || 0,
     unit: product?.unit || "",
-    requires_batch: product?.requires_batch || false,
-    requires_expiry: product?.requires_expiry || false,
-    is_active: product?.is_active || false,
-    packaging_primary: product?.packaging_primary || "",
-    packaging_secondary: product?.packaging_secondary || "",
-    packaging_tertiary: product?.packaging_tertiary || "",
-    drug_regulations: product?.drug_regulations || "",
-    product_prices: product?.product_prices || "",
+    requires_batch: product?.requires_batch || true,
+    requires_expiry: product?.requires_expiry || true,
+    is_active: product?.is_active || true,
+    packaging_primary: product?.packaging_primary || {
+      name: "",
+      quantity: 0,
+    },
+    packaging_secondary: product?.packaging_secondary || {
+      name: "",
+      quantity: 0,
+    },
+    packaging_tertiary: product?.packaging_tertiary || {
+      name: "",
+      quantity: 0,
+    },
+    drug_regulations: product?.drug_regulations || {
+      drug_class: "",
+      requirements: "",
+      storage_requirements: "",
+      requires_prescription: false,
+      is_active: true
+    },
+    product_prices: product?.product_prices || [
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-7bdc-a30d-4489b3357164",
+        base_price: 0,
+        discount_percent: 0,
+        final_price: 0,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-7262-be3a-c43273a10734",
+        base_price: 0,
+        discount_percent: 10.0,
+        final_price: 0,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-70e3-b751-427a79646548",
+        base_price: 0,
+        discount_percent: 20.0,
+        final_price: 0,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-7bea-9719-8142041b16ba",
+        base_price: 0,
+        discount_percent: 25.0,
+        final_price: 0,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-740b-b0a6-798772f30454",
+        base_price: 0,
+        discount_percent: 30.0,
+        final_price: 0,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      }
+    ],
   };
 
   const [formData, setFormData] = useState<any>(initialFormState);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [imagePreview, setImagePreview] = useState<string | null>(product?.imageUrl || null);
+  const [imagePreview, setImagePreview] = useState<string | null>(product?.image_url || null);
   const [activeTab, setActiveTab] = useState<string>("general");
-  const [calculatePrices, setCalculatePrices] = useState<boolean>(true);
+  // const [calculatePrices, setCalculatePrices] = useState<boolean>(true);
 
-  const isFormValid = Object.entries(formData).every(([key, value]) => {
-    if (typeof value === "boolean") return true; // boolean nggak perlu dicek
-    if (typeof value === "number") return value > 0; // angka minimal harus > 0
-    return value !== "" && value !== null && value !== undefined;
-  });
+  const isValidValue = (value: any): boolean => {
+    if (typeof value === "boolean") return true; // abaikan boolean
+    if (typeof value === "number") return true;  // angka apapun (termasuk 0) valid
+    if (typeof value === "string") return value.trim() !== ""; // string wajib terisi
+    if (Array.isArray(value)) return value.every(isValidValue); // cek semua item dalam array
+    if (typeof value === "object" && value !== null) {
+      return Object.values(value).every(isValidValue); // recursive untuk nested object
+    }
+    return false;
+  };
+
+  const isFormValid = isValidValue(formData);
 
   // Computed property untuk menghitung harga per unit
-  const unitPrices = useMemo(() => {
-    if (!formData.packageInfo || !calculatePrices) return null;
+  // const unitPrices = useMemo(() => {
+  //   if (!formData.packaging_primary || !calculatePrices) return null;
 
-    const { primaryUnit, secondaryUnit, tertiaryUnit, secondaryQty, tertiaryQty } = formData.packageInfo;
-    const primaryPrice = Number(formData.purchasePrice) || 0;
-    const sellingPrice = Number(formData.sellingPrice) || 0;
+  //   const { primaryUnit, secondaryUnit, tertiaryUnit, secondaryQty, tertiaryQty } = formData.packageInfo;
+  //   const primaryPrice = Number(formData.purchasePrice) || 0;
+  //   const sellingPrice = Number(formData.sellingPrice) || 0;
 
-    let secondaryPrice = 0;
-    let tertiaryPrice = 0;
+  //   let secondaryPrice = 0;
+  //   let tertiaryPrice = 0;
 
-    if (secondaryQty && secondaryQty > 0) {
-      secondaryPrice = primaryPrice / secondaryQty;
+  //   if (secondaryQty && secondaryQty > 0) {
+  //     secondaryPrice = primaryPrice / secondaryQty;
 
-      if (tertiaryQty && tertiaryQty > 0) {
-        tertiaryPrice = secondaryPrice / tertiaryQty;
-      }
-    }
+  //     if (tertiaryQty && tertiaryQty > 0) {
+  //       tertiaryPrice = secondaryPrice / tertiaryQty;
+  //     }
+  //   }
 
-    // Harga jual
-    let secondarySellingPrice = 0;
-    let tertiarySellingPrice = 0;
+  //   // Harga jual
+  //   let secondarySellingPrice = 0;
+  //   let tertiarySellingPrice = 0;
 
-    if (secondaryQty && secondaryQty > 0) {
-      secondarySellingPrice = sellingPrice / secondaryQty;
+  //   if (secondaryQty && secondaryQty > 0) {
+  //     secondarySellingPrice = sellingPrice / secondaryQty;
 
-      if (tertiaryQty && tertiaryQty > 0) {
-        tertiarySellingPrice = secondarySellingPrice / tertiaryQty;
-      }
-    }
+  //     if (tertiaryQty && tertiaryQty > 0) {
+  //       tertiarySellingPrice = secondarySellingPrice / tertiaryQty;
+  //     }
+  //   }
 
-    return {
-      primary: {
-        unit: primaryUnit,
-        purchasePrice: primaryPrice,
-        sellingPrice: sellingPrice
-      },
-      secondary: {
-        unit: secondaryUnit,
-        purchasePrice: secondaryPrice,
-        sellingPrice: secondarySellingPrice
-      },
-      tertiary: {
-        unit: tertiaryUnit,
-        purchasePrice: tertiaryPrice,
-        sellingPrice: tertiarySellingPrice
-      }
-    };
-  }, [formData.packageInfo, formData.purchasePrice, formData.sellingPrice, calculatePrices]);
+  //   return {
+  //     primary: {
+  //       unit: primaryUnit,
+  //       purchasePrice: primaryPrice,
+  //       sellingPrice: sellingPrice
+  //     },
+  //     secondary: {
+  //       unit: secondaryUnit,
+  //       purchasePrice: secondaryPrice,
+  //       sellingPrice: secondarySellingPrice
+  //     },
+  //     tertiary: {
+  //       unit: tertiaryUnit,
+  //       purchasePrice: tertiaryPrice,
+  //       sellingPrice: tertiarySellingPrice
+  //     }
+  //   };
+  // }, [formData.packageInfo, formData.purchasePrice, formData.sellingPrice, calculatePrices]);
 
   useEffect(() => {
     if (product) {
       setFormData(product);
-      setImagePreview(product.imageUrl || null);
+      setImagePreview(product.image_url || null);
     }
   }, [product]);
 
@@ -165,114 +245,144 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
     setFormData({ ...formData, [name]: value });
   };
 
+  const handleChangeByParent = (parent: string, field: string, value: string | number) => {
+    setFormData((prev: any) => ({
+      ...prev,
+      [parent]: {
+        ...prev[parent],   // 🔹 merge isi sebelumnya
+        [field]: value,    // 🔹 overwrite hanya field yang berubah
+      },
+    }));
+  };
+
   // Handler untuk select
   const handleSelectChange = (fieldName: string, value: string) => {
     setFormData({ ...formData, [fieldName]: value });
   };
 
-  // Handler untuk perubahan pada package info
-  const handlePackageInfoChange = (field: string, value: string | number) => {
-    // Jika value adalah "__none", ubah menjadi empty string untuk packageInfo
-    const actualValue = field === "secondaryUnit" || field === "tertiaryUnit"
-      ? (value === "__none" ? "" : value)
-      : value;
+  const handleSelectDrugRegulations = (fieldName: string, value: string) => {
+    if (value === "NONE") {
+      setFormData({ ...formData, [fieldName]: emptyDrugClass });
+    }
+    else {
+      setFormData({ ...formData, [fieldName]: getDrugClassInfo(value) });
+    }
+    // if(value === "Obat Bebas"){
+    //   console.log(getDrugClassInfo(DrugClassification.FREE), "VAL DRUG");
+    // } else if(value === "Obat Bebas Terbatas"){
+    //   console.log(DrugClassification.LIMITED_FREE, "VAL DRUG");
+    // } else if(value === "Obat Keras"){
+    //   console.log(DrugClassification.PRESCRIPTION, "VAL DRUG");
+    // } else if(value === "Obat Psikotropika"){
+    //   console.log(DrugClassification.PSYCHOTROPIC, "VAL DRUG");
+    // } else if(value === "Obat Narkotika"){
+    //   console.log(DrugClassification.NARCOTICS, "VAL DRUG");
+    // }
+  }
 
-    setFormData({
-      ...formData,
-      packageInfo: {
-        ...formData.packageInfo!,
-        [field]: actualValue
-      }
-    });
+  // Handler untuk perubahan pada package info
+  const handlePackageInfoChange = (parent: string, field: string, value: string | number) => {
+    setFormData((prev: any) => ({
+      ...prev,
+      [parent]: {
+        ...prev[parent],   // 🔹 merge isi sebelumnya
+        [field]: value,    // 🔹 overwrite hanya field yang berubah
+      },
+    }));
   };
 
   // Handler untuk perubahan harga grup
-  const handlePriceGroupChange = (groupId: string, price: number) => {
-    setFormData({
-      ...formData,
-      prices: {
-        ...formData.prices,
-        [groupId]: price
-      }
-    });
+  const handlePriceGroupChange = (customer_group_id: string, newBasePrice: number) => {
+    setFormData((prev: any) => ({
+      ...prev,
+      product_prices: prev.product_prices.map((price: any) =>
+        price.customer_group_id === customer_group_id
+          ? {
+            ...price,
+            base_price: newBasePrice,
+            final_price: newBasePrice - (newBasePrice * price.discount_percent) / 100, // auto hitung final price
+            updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(), // update tanggal
+          }
+          : price
+      ),
+    }));
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-        setFormData({
-          ...formData,
-          imageUrl: file,
-        });
-      };
-      reader.readAsDataURL(file);
+      setImagePreview(URL.createObjectURL(file));
+      setFormData({
+        ...formData,
+        image_url: file,
+      });
     }
   };
 
-  const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = {};
+  // const validateForm = (): boolean => {
+  //   const newErrors: Record<string, string> = {};
 
-    if (!formData.name.trim()) {
-      newErrors.name = "Nama produk wajib diisi";
-    }
+  //   if (!formData.name.trim()) {
+  //     newErrors.name = "Nama produk wajib diisi";
+  //   }
 
-    if (!formData.sku?.trim()) {
-      newErrors.sku = "SKU produk wajib diisi";
-    }
+  //   if (!formData.sku?.trim()) {
+  //     newErrors.sku = "SKU produk wajib diisi";
+  //   }
 
-    if (!formData.categoryId) {
-      newErrors.categoryId = "Kategori wajib dipilih";
-    }
+  //   if (!formData.categoryId) {
+  //     newErrors.categoryId = "Kategori wajib dipilih";
+  //   }
 
-    if (!formData.unit.trim()) {
-      newErrors.unit = "Unit produk wajib diisi";
-    }
+  //   if (!formData.unit.trim()) {
+  //     newErrors.unit = "Unit produk wajib diisi";
+  //   }
 
-    if (Number(formData.purchasePrice) <= 0) {
-      newErrors.purchasePrice = "Harga beli harus lebih dari 0";
-    }
+  //   if (Number(formData.purchasePrice) <= 0) {
+  //     newErrors.purchasePrice = "Harga beli harus lebih dari 0";
+  //   }
 
-    if (Number(formData.sellingPrice) <= 0) {
-      newErrors.sellingPrice = "Harga jual harus lebih dari 0";
-    }
+  //   if (Number(formData.sellingPrice) <= 0) {
+  //     newErrors.sellingPrice = "Harga jual harus lebih dari 0";
+  //   }
 
-    if (Number(formData.sellingPrice) < Number(formData.purchasePrice)) {
-      newErrors.sellingPrice = "Harga jual harus lebih besar dari harga beli";
-    }
+  //   if (Number(formData.sellingPrice) < Number(formData.purchasePrice)) {
+  //     newErrors.sellingPrice = "Harga jual harus lebih besar dari harga beli";
+  //   }
 
-    // Validasi package info jika diaktifkan
-    if (formData.packageInfo) {
-      if (!formData.packageInfo.primaryUnit.trim()) {
-        newErrors.primaryUnit = "Satuan kemasan utama wajib diisi";
-      }
+  //   // Validasi package info jika diaktifkan
+  //   if (formData.packageInfo) {
+  //     if (!formData.packageInfo.primaryUnit.trim()) {
+  //       newErrors.primaryUnit = "Satuan kemasan utama wajib diisi";
+  //     }
 
-      if (formData.packageInfo.secondaryUnit && !formData.packageInfo.secondaryQty) {
-        newErrors.secondaryQty = "Jumlah unit per kemasan sekunder wajib diisi";
-      }
+  //     if (formData.packageInfo.secondaryUnit && !formData.packageInfo.secondaryQty) {
+  //       newErrors.secondaryQty = "Jumlah unit per kemasan sekunder wajib diisi";
+  //     }
 
-      if (formData.packageInfo.tertiaryUnit && !formData.packageInfo.tertiaryQty) {
-        newErrors.tertiaryQty = "Jumlah unit per kemasan tersier wajib diisi";
-      }
-    }
+  //     if (formData.packageInfo.tertiaryUnit && !formData.packageInfo.tertiaryQty) {
+  //       newErrors.tertiaryQty = "Jumlah unit per kemasan tersier wajib diisi";
+  //     }
+  //   }
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
+  //   setErrors(newErrors);
+  //   return Object.keys(newErrors).length === 0;
+  // };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (validateForm()) {
+    if (isFormValid) {
       onSubmit(formData);
+    }
+    else {
+      alert("Ada data yang belum terisi, mohon periksa form sebelum submit");
     }
   };
 
-  const formatNumber = (value: number): string => {
-    return new Intl.NumberFormat('id-ID').format(value);
-  };
+  // const formatNumber = (value: number): string => {
+  //   return new Intl.NumberFormat('id-ID').format(value);
+  // };
 
   // Format harga dalam Rupiah
   const formatCurrency = (value: number): string => {
@@ -284,15 +394,61 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
     }).format(value);
   };
 
+  const handlePriceName = (groupID: any) => {
+    if (groupID === "0199151a-6bdc-7bdc-a30d-4489b3357164") {
+      return "Reguler";
+    } else if (groupID === "0199151a-6bdc-7262-be3a-c43273a10734") {
+      return "Member";
+    } else if (groupID === "0199151a-6bdc-70e3-b751-427a79646548") {
+      return "Grosir";
+    } else if (groupID === "0199151a-6bdc-7bea-9719-8142041b16ba") {
+      return "Reseller";
+    } else if (groupID === "0199151a-6bdc-740b-b0a6-798772f30454") {
+      return "VIP";
+    } else {
+      return "-";
+    }
+  }
+
+  const handlePriceDescription = (groupID: any) => {
+    if (groupID === "0199151a-6bdc-7bdc-a30d-4489b3357164") {
+      return "Harga normal tanpa diskon";
+    } else if (groupID === "0199151a-6bdc-7262-be3a-c43273a10734") {
+      return "Diskon khusus untuk anggota";
+    } else if (groupID === "0199151a-6bdc-70e3-b751-427a79646548") {
+      return "Diskon untuk pembelian grosir";
+    } else if (groupID === "0199151a-6bdc-7bea-9719-8142041b16ba") {
+      return "Diskon khusus untuk reseller";
+    } else if (groupID === "0199151a-6bdc-740b-b0a6-798772f30454") {
+      return "Diskon untuk pelanggan VIP";
+    } else {
+      return "-";
+    }
+  }
+
+  const isDrugRegulationEmpty = (reg: any) => {
+    if (!reg) return true;
+    return (
+      !reg.drug_class &&
+      !reg.requirements &&
+      !reg.storage_requirements &&
+      reg.requires_prescription === false
+    );
+  };
+
+  useEffect(() => {
+    console.log(formData);
+  }, [formData])
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <Tabs defaultValue="general" value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="w-full justify-start mb-4 grid grid-cols-4 sm:flex">
           <TabsTrigger value="general" className="text-xs">Informasi Umum</TabsTrigger>
-          <TabsTrigger value="packaging" className="text-xs">Kemasan & Satuan</TabsTrigger>
           <TabsTrigger value="pricing" className="text-xs">Harga</TabsTrigger>
+          <TabsTrigger value="packaging" className="text-xs">Kemasan & Satuan</TabsTrigger>
           <TabsTrigger value="regulation" className="text-xs">Regulasi</TabsTrigger>
-          <TabsTrigger value="details" className="text-xs">Detail Tambahan</TabsTrigger>
+          <TabsTrigger value="details" className="text-xs">Deskripsi Produk</TabsTrigger>
         </TabsList>
 
         {/* Tab Content: Informasi Umum */}
@@ -385,8 +541,44 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
               </Select>
             </div>
           </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="racksID">Rak</Label>
+              <Select
+                value={formData.rack_id}
+                onValueChange={(value) => handleSelectChange("rack_id", value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih rak" />
+                </SelectTrigger>
+                <SelectContent>
+                  {racks.map((rack: any) => (
+                    <SelectItem key={rack.id} value={rack.id}>
+                      {rack.rack_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="unit">Unit</Label>
+              <Input
+                id="unit"
+                name="unit"
+                type="text"
+                value={formData.unit}
+                onChange={(e) => handleChange({
+                  target: {
+                    name: 'unit',
+                    value: e.target.value || ''
+                  }
+                })}
+                placeholder="Masukkan unit contoh: tablet"
+              />
+            </div>
+          </div>
 
-          <div className="space-y-2">
+          {/* <div className="space-y-2">
             <Label htmlFor="description">Deskripsi Produk</Label>
             <Textarea
               id="description"
@@ -396,17 +588,21 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
               placeholder="Masukkan detail dan deskripsi produk"
               className="min-h-[100px]"
             />
-          </div>
+          </div> */}
 
           <div className="space-y-2">
             <Label htmlFor="imageUrl">Gambar Produk</Label>
             <div className="flex items-center gap-4">
               <div className="h-20 w-20 rounded-md border bg-gray-100 flex items-center justify-center overflow-hidden">
-                {formData.image_url ? (
-                  <img src={formData.image_url} alt={formData.name} className="h-full w-full object-cover" />
-                ) : (
-                  <FaCapsules className="h-8 w-8 text-amber-300" />
-                )}
+                {
+                  imagePreview ?
+                    <img src={imagePreview} alt={formData.name ?? 'Preview Image'} className="h-full w-full object-cover" />
+                    :
+                    formData.image_url ?
+                      <img src={formData.image_url} alt={formData.name} className="h-full w-full object-cover" />
+                      :
+                      <FaCapsules className="h-8 w-8 text-amber-300" />
+                }
               </div>
               <div className="flex-1">
                 <Input
@@ -468,27 +664,61 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="min_stock">Stok Minimum</Label>
-            <Input
-              id="min_stock"
-              name="min_stock"
-              type="number"
-              value={formData.min_stock}
-              onChange={(e) => handleChange({
-                target: {
-                  name: 'min_stock',
-                  value: parseFloat(e.target.value) || 0
-                }
-              })}
-              placeholder="Masukkan jumlah stok minimum"
-            />
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="min_stock">Stok Minimum</Label>
+              <Input
+                id="min_stock"
+                name="min_stock"
+                type="number"
+                value={formData.min_stock}
+                onChange={(e) => handleChange({
+                  target: {
+                    name: 'min_stock',
+                    value: parseFloat(e.target.value) || 0
+                  }
+                })}
+                placeholder="Masukkan jumlah stok minimum"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="max_stock">Stok Maximum</Label>
+              <Input
+                id="max_stock"
+                name="max_stock"
+                type="number"
+                value={formData.max_stock}
+                onChange={(e) => handleChange({
+                  target: {
+                    name: 'max_stock',
+                    value: parseFloat(e.target.value) || 0
+                  }
+                })}
+                placeholder="Masukkan jumlah stok maximum"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="buffer_stock">Buffer Stok</Label>
+              <Input
+                id="buffer_stock"
+                name="buffer_stock"
+                type="number"
+                value={formData.buffer_stock}
+                onChange={(e) => handleChange({
+                  target: {
+                    name: 'buffer_stock',
+                    value: parseFloat(e.target.value) || 0
+                  }
+                })}
+                placeholder="Masukkan jumlah buffer stok"
+              />
+            </div>
           </div>
         </TabsContent>
 
         {/* Tab Content: Kemasan & Satuan */}
         <TabsContent value="packaging" className="space-y-4">
-          <div className="bg-blue-50 rounded-lg p-4 mb-4 text-sm text-blue-700 space-y-2">
+          {/* <div className="bg-blue-50 rounded-lg p-4 mb-4 text-sm text-blue-700 space-y-2">
             <div className="flex items-start">
               <FaInfoCircle className="h-5 w-5 mr-2 text-blue-500 mt-0.5" />
               <div>
@@ -507,7 +737,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                 Aktifkan konversi harga otomatis antar kemasan
               </Label>
             </div>
-          </div>
+          </div> */}
 
           <Card>
             <CardHeader className="pb-3">
@@ -524,8 +754,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       <Label htmlFor="primaryUnit" className="font-medium">Kemasan Utama</Label>
                     </div>
                     <Select
-                      value={formData.unit}
-                      onValueChange={(value) => handlePackageInfoChange("unit", value)}
+                      value={formData.packaging_primary.name}
+                      onValueChange={(value) => handlePackageInfoChange("packaging_primary", "name", value)}
                     >
                       <SelectTrigger className={errors.primaryUnit ? "border-red-500" : ""}>
                         <SelectValue placeholder="Pilih kemasan utama" />
@@ -541,17 +771,38 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                     </Select>
                     {errors.primaryUnit && <p className="text-red-500 text-sm">{errors.primaryUnit}</p>}
                   </div>
+
                 </div>
 
                 <div className="md:col-span-2 flex items-center">
-                  {unitPrices && (
+                  {formData.packaging_primary.name && (
+                    <div className="space-y-2">
+                      <div className="flex items-center">
+                        <Label htmlFor="primaryQty">
+                          Jumlah
+                        </Label>
+                      </div>
+                      <Input
+                        id="primaryQty"
+                        name="primaryQty"
+                        type="number"
+                        value={formData.packaging_primary.quantity}
+                        onChange={(e) => handlePackageInfoChange("packaging_primary", "quantity", Number(e.target.value))}
+                        placeholder="Contoh: 10"
+                        min="1"
+                        className={errors.primaryQty ? "border-red-500" : ""}
+                      />
+                      {errors.primaryQty && <p className="text-red-500 text-sm">{errors.primaryQty}</p>}
+                    </div>
+                  )}
+                  {/* {unitPrices && (
                     <div className="px-3 py-2 bg-orange-50 rounded-md w-full text-center">
                       <div className="text-xs text-gray-500">Harga per {unitPrices.primary.unit}</div>
                       <div className="font-medium text-orange-700">
                         {formatCurrency(unitPrices.primary.purchasePrice)} / {formatCurrency(unitPrices.primary.sellingPrice)}
                       </div>
                     </div>
-                  )}
+                  )} */}
                 </div>
               </div>
 
@@ -564,8 +815,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       <Label htmlFor="secondaryUnit" className="font-medium">Kemasan Sekunder</Label>
                     </div>
                     <Select
-                      value={formData.packageInfo?.secondaryUnit || ""}
-                      onValueChange={(value) => handlePackageInfoChange("secondaryUnit", value)}
+                      value={formData.packaging_secondary.name}
+                      onValueChange={(value) => handlePackageInfoChange("packaging_secondary", "name", value)}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Pilih kemasan sekunder (opsional)" />
@@ -580,18 +831,22 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
 
-                  {formData.packageInfo?.secondaryUnit && (
+                <div className="md:col-span-2 flex items-center">
+                  {formData.packaging_secondary.name && (
                     <div className="space-y-2">
-                      <Label htmlFor="secondaryQty">
-                        Jumlah {formData.packageInfo?.secondaryUnit} per {formData.packageInfo?.primaryUnit}
-                      </Label>
+                      <div className="flex items-center">
+                        <Label htmlFor="secondaryQty">
+                          Jumlah
+                        </Label>
+                      </div>
                       <Input
                         id="secondaryQty"
                         name="secondaryQty"
                         type="number"
-                        value={formData.packageInfo?.secondaryQty || ""}
-                        onChange={(e) => handlePackageInfoChange("secondaryQty", Number(e.target.value))}
+                        value={formData.packaging_secondary.quantity || ""}
+                        onChange={(e) => handlePackageInfoChange("packaging_secondary", "quantity", Number(e.target.value))}
                         placeholder="Contoh: 10"
                         min="1"
                         className={errors.secondaryQty ? "border-red-500" : ""}
@@ -599,10 +854,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       {errors.secondaryQty && <p className="text-red-500 text-sm">{errors.secondaryQty}</p>}
                     </div>
                   )}
-                </div>
-
-                <div className="md:col-span-2 flex items-center">
-                  {unitPrices && formData.packageInfo?.secondaryUnit && (
+                  {/* {unitPrices && formData.packageInfo?.secondaryUnit && (
                     <div className="px-3 py-2 bg-orange-50 rounded-md w-full text-center">
                       <div className="text-xs text-gray-500">
                         Harga per {unitPrices.secondary.unit}
@@ -614,7 +866,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                         1 {formData.packageInfo?.primaryUnit} = {formData.packageInfo?.secondaryQty} {formData.packageInfo?.secondaryUnit}
                       </div>
                     </div>
-                  )}
+                  )} */}
                 </div>
               </div>
 
@@ -627,12 +879,12 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       <Label htmlFor="tertiaryUnit" className="font-medium">Kemasan Tersier (Satuan Terkecil)</Label>
                     </div>
                     <Select
-                      value={formData.packageInfo?.tertiaryUnit || ""}
-                      onValueChange={(value) => handlePackageInfoChange("tertiaryUnit", value)}
-                      disabled={!formData.packageInfo?.secondaryUnit}
+                      value={formData.packaging_tertiary.name}
+                      onValueChange={(value) => handlePackageInfoChange("packaging_tertiary", "name", value)}
+                      disabled={!formData.packaging_secondary.name}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder={formData.packageInfo?.secondaryUnit ? "Pilih kemasan tersier (opsional)" : "Pilih kemasan sekunder terlebih dahulu"} />
+                        <SelectValue placeholder={formData.packaging_secondary.name ? "Pilih kemasan tersier (opsional)" : "Pilih kemasan sekunder terlebih dahulu"} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none">-- Tidak Ada --</SelectItem>
@@ -644,18 +896,22 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
 
-                  {formData.packageInfo?.secondaryUnit && formData.packageInfo?.tertiaryUnit && (
+                <div className="md:col-span-2 flex items-center">
+                  {formData.packaging_secondary.name && formData.packaging_tertiary.name && (
                     <div className="space-y-2">
-                      <Label htmlFor="tertiaryQty">
-                        Jumlah {formData.packageInfo?.tertiaryUnit} per {formData.packageInfo?.secondaryUnit}
-                      </Label>
+                      <div className="flex items-center">
+                        <Label htmlFor="tertiaryQty">
+                          Jumlah
+                        </Label>
+                      </div>
                       <Input
                         id="tertiaryQty"
                         name="tertiaryQty"
                         type="number"
-                        value={formData.packageInfo?.tertiaryQty || ""}
-                        onChange={(e) => handlePackageInfoChange("tertiaryQty", Number(e.target.value))}
+                        value={formData.packaging_tertiary.quantity}
+                        onChange={(e) => handlePackageInfoChange("packaging_tertiary", "quantity", Number(e.target.value))}
                         placeholder="Contoh: 10"
                         min="1"
                         className={errors.tertiaryQty ? "border-red-500" : ""}
@@ -663,10 +919,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                       {errors.tertiaryQty && <p className="text-red-500 text-sm">{errors.tertiaryQty}</p>}
                     </div>
                   )}
-                </div>
-
-                <div className="md:col-span-2 flex items-center">
-                  {unitPrices && formData.packageInfo?.tertiaryUnit && (
+                  {/* {unitPrices && formData.packaging_tertiary?.quantity && (
                     <div className="px-3 py-2 bg-orange-50 rounded-md w-full text-center">
                       <div className="text-xs text-gray-500">
                         Harga per {unitPrices.tertiary.unit}
@@ -683,7 +936,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                         } {formData.packageInfo?.tertiaryUnit}
                       </div>
                     </div>
-                  )}
+                  )} */}
                 </div>
               </div>
             </CardContent>
@@ -752,29 +1005,27 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
           <div>
             <h3 className="font-medium mb-3">Harga Berdasarkan Grup</h3>
             <div className="space-y-4">
-              {mockPriceGroups.map((group) => (
-                <div key={group.id} className="flex items-center space-x-4 p-3 bg-gray-50 rounded-lg">
+              {formData.product_prices.map((group: any, index: number) => (
+                <div key={index} className="flex items-center space-x-4 p-3 bg-gray-50 rounded-lg">
                   <div className="w-1/3">
-                    <div className="font-medium text-gray-700">{group.name}</div>
-                    <div className="text-sm text-gray-500">{group.description}</div>
+                    <div className="font-medium text-gray-700">{handlePriceName(group.customer_group_id)}</div>
+                    <div className="text-sm text-gray-500">{handlePriceDescription(group.customer_group_id)}</div>
                   </div>
                   <div className="w-1/3">
                     <Input
                       type="number"
-                      placeholder={`Harga untuk ${group.name}`}
-                      value={formData.prices?.[group.id] || ''}
+                      placeholder={`Harga untuk ${handlePriceName(group.customer_group_id)}`}
+                      value={group.base_price || ''}
                       onChange={(e) => {
-                        const value = e.target.value ? parseFloat(e.target.value) : 0;
-                        handlePriceGroupChange(group.id, value);
+                        const value = e.target.value ? Number(e.target.value) : 0;
+                        handlePriceGroupChange(group.customer_group_id, value);
                       }}
                     />
                   </div>
                   <div className="w-1/3 text-right">
                     <div className="text-sm text-gray-500">Diskon dari harga reguler</div>
                     <div className="font-medium text-amber-600">
-                      {formData.prices?.[group.id] && formData.sellingPrice
-                        ? `-${((1 - (formData.prices[group.id] / (formData.sellingPrice || 1))) * 100).toFixed(2)}%`
-                        : '0%'}
+                      {group.discount_percent ? `${Number(group.discount_percent)}%` : "0%"}
                     </div>
                   </div>
                 </div>
@@ -808,8 +1059,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                 </div>
 
                 <Select
-                  value={formData.drugClassification || "NONE"}
-                  onValueChange={(value) => handleSelectChange("drugClassification", value === "NONE" ? "" : value)}
+                  value={formData.drug_regulations.drug_class || ""}
+                  onValueChange={(value) => handleSelectDrugRegulations("drug_regulations", value)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih Golongan Obat" />
@@ -834,11 +1085,19 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                   </SelectContent>
                 </Select>
 
-                {formData.drugClassification && formData.drugClassification !== "" && (
+                {/* {formData.drug_regulations && formData.drug_regulations !== "" && (
                   <div className="mt-2 p-3 bg-orange-50 rounded-md border border-orange-200">
                     <p className="text-sm text-orange-700">
                       <span className="font-medium mr-2">Persyaratan:</span>
-                      {getDrugClassInfo(formData.drugClassification)?.saleRequirements || "Tidak ada persyaratan khusus"}
+                      {getDrugClassInfo(formData.drug_regulations)?.requirements || "Tidak ada persyaratan khusus"}
+                    </p>
+                  </div>
+                )} */}
+                {!isDrugRegulationEmpty(formData.drug_regulations) && (
+                  <div className="mt-2 p-3 bg-orange-50 rounded-md border border-orange-200">
+                    <p className="text-sm text-orange-700">
+                      <span className="font-medium mr-2">Persyaratan:</span>
+                      {formData.drug_regulations.requirements || "Tidak ada persyaratan khusus"}
                     </p>
                   </div>
                 )}
@@ -856,12 +1115,15 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
                 </div>
                 <Switch
                   id="requiresPrescription"
-                  checked={formData.requiresPrescription || false}
+                  checked={formData.drug_regulations.requires_prescription || false}
                   onCheckedChange={(checked) => {
-                    setFormData({
-                      ...formData,
-                      requiresPrescription: checked
-                    });
+                    setFormData((prev: any) => ({
+                      ...prev,
+                      drug_regulations: {
+                        ...prev.drug_regulations,
+                        requires_prescription: checked,
+                      },
+                    }));
                   }}
                 />
               </div>
@@ -869,13 +1131,13 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
               {/* Persyaratan Penyimpanan */}
               <div className="space-y-1.5">
                 <Label htmlFor="storageRequirements" className="text-base font-medium">
-                  Persyaratan Penyimpanan
+                  Persyaratan Penyimpanan (Ubah Deskripsi Jika Diperlukan)
                 </Label>
                 <Textarea
                   id="storageRequirements"
                   name="storageRequirements"
-                  value={formData.storageRequirements || ""}
-                  onChange={handleChange}
+                  value={formData.drug_regulations.storage_requirements || ""}
+                  onChange={(e) => handleChangeByParent("drug_regulations", "storage_requirements", e.target.value)}
                   placeholder="Contoh: Simpan pada suhu ruangan, hindari sinar matahari langsung"
                   className="h-24"
                 />
@@ -887,13 +1149,13 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, manufact
         {/* Tab Content: Detail Tambahan */}
         <TabsContent value="details" className="space-y-4">
           <Card>
-            <CardHeader className="pb-3">
+            {/* <CardHeader className="pb-3">
               <CardTitle className="text-lg">Detail Tambahan</CardTitle>
               <CardDescription>Informasi lainnya tentang produk</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+            </CardHeader> */}
+            <CardContent className="space-y-4 pt-4">
               <div className="space-y-2">
-                <Label htmlFor="description">Deskripsi Lengkap</Label>
+                <Label htmlFor="description">Deskripsi Lengkap Produk</Label>
                 <Textarea
                   id="description"
                   name="description"

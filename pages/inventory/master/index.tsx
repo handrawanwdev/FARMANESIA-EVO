@@ -206,6 +206,7 @@ const MasterInventoryPage: NextPage = () => {
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
   const [isDeleteCategoryDialogOpen, setIsDeleteCategoryDialogOpen] = useState(false);
   const [newCategoryData, setNewCategoryData] = useState({
+    tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
     name: '',
     is_active: true,
   });
@@ -599,6 +600,8 @@ const MasterInventoryPage: NextPage = () => {
     setIsSubmitting(true);
     try {
       const response = await baseAxiosInventory.post('/api/product-categories/', newCategoryData);
+      // console.log(newCategoryData);
+
       if (response.data) {
         toast({
           title: 'Berhasil',
@@ -607,6 +610,7 @@ const MasterInventoryPage: NextPage = () => {
         setCategories([...categories, response.data.result]);
         setIsCategoryDialogOpen(false);
         setNewCategoryData({
+          tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
           name: '',
           is_active: true,
         });
@@ -628,8 +632,8 @@ const MasterInventoryPage: NextPage = () => {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.put(
-        `/api/inventory/categories/${selectedCategory.id}`,
+      const response = await baseAxiosInventory.put(
+        `/api/product-categories/${selectedCategory.id}`,
         newCategoryData
       );
       if (response.data) {
@@ -639,12 +643,13 @@ const MasterInventoryPage: NextPage = () => {
         });
         setCategories(
           categories.map((item) =>
-            item.id === selectedCategory.id ? response.data : item
+            item.id === selectedCategory.id ? response.data.result : item
           )
         );
         setIsCategoryDialogOpen(false);
         setSelectedCategory(null);
         setNewCategoryData({
+          tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
           name: '',
           is_active: true,
         });
@@ -666,8 +671,8 @@ const MasterInventoryPage: NextPage = () => {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.delete(
-        `/api/inventory/categories/${selectedCategory.id}`
+      const response = await baseAxiosInventory.delete(
+        `/api/product-categories/${selectedCategory.id}`
       );
       if (response.data) {
         toast({
@@ -1107,6 +1112,7 @@ const MasterInventoryPage: NextPage = () => {
                       <Button
                         onClick={() => {
                           setNewCategoryData({
+                            tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
                             name: '',
                             is_active: true,
                           });
@@ -1140,8 +1146,8 @@ const MasterInventoryPage: NextPage = () => {
                         <TableHeader>
                           <TableRow>
                             <TableHead>Nama</TableHead>
-                            <TableHead>Deskripsi</TableHead>
-                            <TableHead>Warna</TableHead>
+                            <TableHead>Status</TableHead>
+                            {/* <TableHead>Warna</TableHead> */}
                             {/* <TableHead>Jumlah Produk</TableHead> */}
                             <TableHead>Aksi</TableHead>
                           </TableRow>
@@ -1151,8 +1157,8 @@ const MasterInventoryPage: NextPage = () => {
                             categories.map((category) => (
                               <TableRow key={category.id}>
                                 <TableCell className="font-medium">{category.name}</TableCell>
-                                <TableCell>{category.description || '-'}</TableCell>
-                                <TableCell>
+                                <TableCell>{category.is_active ? 'Aktif' : 'Tidak Aktif'}</TableCell>
+                                {/* <TableCell>
                                   <div className="flex items-center">
                                     <div
                                       className="w-4 h-4 rounded-full mr-2"
@@ -1160,7 +1166,7 @@ const MasterInventoryPage: NextPage = () => {
                                     />
                                     {category.color}
                                   </div>
-                                </TableCell>
+                                </TableCell> */}
                                 {/* <TableCell>{category.productCount}</TableCell> */}
                                 <TableCell>
                                   <div className="flex space-x-2">
@@ -1171,6 +1177,7 @@ const MasterInventoryPage: NextPage = () => {
                                       onClick={() => {
                                         setSelectedCategory(category);
                                         setNewCategoryData({
+                                          tenant_id: "01991e68-bbf7-735f-8b32-c4d37d879e46",
                                           name: category.name,
                                           is_active: true
                                         });
@@ -1305,7 +1312,7 @@ const MasterInventoryPage: NextPage = () => {
       </div>
 
       {/* Dialogs */}
-      <Dialog open={isShelfDialogOpen} onOpenChange={setIsShelfDialogOpen}>
+      {/* <Dialog open={isShelfDialogOpen} onOpenChange={setIsShelfDialogOpen}>
         <DialogContent className="max-w-md border-red-100">
           <DialogHeader>
             <DialogTitle className="text-red-700">Tambah Posisi Rak</DialogTitle>
@@ -1428,9 +1435,9 @@ const MasterInventoryPage: NextPage = () => {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog> */}
 
-      <Dialog open={isEditShelfDialogOpen} onOpenChange={setIsEditShelfDialogOpen}>
+      {/* <Dialog open={isEditShelfDialogOpen} onOpenChange={setIsEditShelfDialogOpen}>
         <DialogContent className="max-w-md border-red-100">
           <DialogHeader>
             <DialogTitle className="text-red-700">Edit Posisi Rak</DialogTitle>
@@ -1535,9 +1542,9 @@ const MasterInventoryPage: NextPage = () => {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog> */}
 
-      <AlertDialog open={isDeleteShelfDialogOpen} onOpenChange={setIsDeleteShelfDialogOpen}>
+      {/* <AlertDialog open={isDeleteShelfDialogOpen} onOpenChange={setIsDeleteShelfDialogOpen}>
         <AlertDialogContent className="border-red-100">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-red-700">Konfirmasi Hapus</AlertDialogTitle>
@@ -1566,7 +1573,7 @@ const MasterInventoryPage: NextPage = () => {
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog> */}
 
       {/* Warehouse Dialog Components */}
       <Dialog open={isWarehouseDialogOpen} onOpenChange={setIsWarehouseDialogOpen}>

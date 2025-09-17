@@ -5,11 +5,11 @@ import axios from 'axios';
 import InventoryPageLayout from "@/modules/inventory/components/InventoryPageLayout";
 import InventoryPageHeader from "@/modules/inventory/components/InventoryPageHeader";
 import InventoryStatCard from "@/modules/inventory/components/InventoryStatCard";
-import { 
-  Card, 
-  CardContent, 
+import {
+  Card,
+  CardContent,
   // CardDescription, 
-  CardHeader, 
+  CardHeader,
   // CardTitle, 
   // CardFooter 
 } from "@/components/ui/card";
@@ -22,14 +22,14 @@ import { useToast } from "@/components/ui/use-toast";
 import ProductTable from "@/modules/inventory/components/ProductTable";
 // import TolingProductTable from "@/modules/inventory/components/TolingProductTable";
 // import LowStockTable from "@/modules/inventory/components/LowStockTable";
-import { 
-  Product, 
+import {
+  Product,
   // mockProducts, 
-  mockCategories, 
-  mockStocks, 
+  mockCategories,
+  // mockStocks, 
   // mockProductConsumptionStats, 
-  mockSuppliers, 
-  mockManufacturers 
+  mockSuppliers,
+  mockManufacturers
 } from "@/modules/inventory/types";
 import {
   FaPlus,
@@ -75,6 +75,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { baseAxiosInventory, baseAxiosPurchasing } from "@/utils/api-base";
+import { Toaster } from "@/components/ui/toaster";
 
 const ProductsPage: NextPage = () => {
   const router = useRouter();
@@ -87,6 +88,7 @@ const ProductsPage: NextPage = () => {
   const [categories, setCategories] = useState<any[]>([]);
   const [manufactures, setManufactures] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [racks, setRacks] = useState<any[]>([]);
   const [productsLoading, setProductsLoading] = useState(false);
   // const [tolingProducts, setTolingProducts] = useState<Product[]>([]);
   // const [tolingLoading, setTolingLoading] = useState(false);
@@ -117,6 +119,7 @@ const ProductsPage: NextPage = () => {
   useEffect(() => {
     fetchProducts();
     fetchCategories();
+    fetchRacks();
     fetchManufactures();
     fetchSuppliers();
     // fetchTolingProducts();
@@ -155,10 +158,27 @@ const ProductsPage: NextPage = () => {
         setCategories(response.data.result.data);
       }
     } catch (error) {
-      console.error('Error fetching products:', error);
+      console.error('Error fetching categories:', error);
       toast({
         title: "Gagal memuat kategori",
         description: "Terjadi kesalahan saat memuat data kategori.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const fetchRacks = async () => {
+    try {
+      const response = await baseAxiosInventory.get('/api/racks');
+
+      if (response.data && response.data.result.data) {
+        setRacks(response.data.result.data);
+      }
+    } catch (error) {
+      console.error('Error fetching racks:', error);
+      toast({
+        title: "Gagal memuat rak",
+        description: "Terjadi kesalahan saat memuat data rak.",
         variant: "destructive"
       });
     }
@@ -376,11 +396,11 @@ const ProductsPage: NextPage = () => {
   //   setTolingProducts(mockTolingProducts.length > 0 ? mockTolingProducts : staticTolingProducts);
   // };
 
-  const handleAddProduct = async (product: Product) => {
+  const handleAddProduct = async (product: any) => {
     try {
-      const response = await axios.post('/api/inventory/products', product);
-      if (response.data && response.data.data) {
-        setProducts([...products, response.data.data]);
+      const response = await baseAxiosInventory.post('/api/products', product);
+      if (response.data && response.data.result) {
+        setProducts([...products, response.data.result]);
         setIsAddModalOpen(false);
         toast({
           title: "Produk berhasil ditambahkan",
@@ -395,16 +415,16 @@ const ProductsPage: NextPage = () => {
         variant: "destructive"
       });
       // Fallback to client-side update if API fails
-      setProducts([...products, { ...product, id: `temp-${Date.now()}` }]);
-      setIsAddModalOpen(false);
+      // setProducts([...products,` { ...product, id: `temp-${Date.now()}` }]);
+      // setIsAddModalOpen(false);
     }
   };
 
-  const handleEditProduct = async (product: Product) => {
+  const handleEditProduct = async (product: any) => {
     try {
-      const response = await axios.put(`/api/inventory/products?id=${product.id}`, product);
-      if (response.data && response.data.data) {
-        setProducts(products.map(p => p.id === product.id ? response.data.data : p));
+      const response = await baseAxiosInventory.put(`/api/products?id=${product.id}`, product);
+      if (response.data && response.data.result) {
+        setProducts(products.map(p => p.id === product.id ? response.data.result : p));
         setIsEditModalOpen(false);
         toast({
           title: "Produk berhasil diperbarui",
@@ -419,8 +439,8 @@ const ProductsPage: NextPage = () => {
         variant: "destructive"
       });
       // Fallback to client-side update if API fails
-      setProducts(products.map(p => (p.id === product.id ? product : p)));
-      setIsEditModalOpen(false);
+      // setProducts(products.map(p => (p.id === product.id ? product : p)));
+      // setIsEditModalOpen(false);
     }
   };
 
@@ -453,7 +473,7 @@ const ProductsPage: NextPage = () => {
       //   handleDeleteTolingProduct();
       // } else {
       try {
-        await baseAxiosInventory.delete(`/api/products?id=${productToDelete}`);
+        await baseAxiosInventory.delete(`/api/products/${productToDelete}`);
         setProducts(products.filter(p => p.id !== productToDelete));
         setIsDeleteModalOpen(false);
         toast({
@@ -530,10 +550,10 @@ const ProductsPage: NextPage = () => {
   //   }
   // };
 
-  const handleDelete = (productId: string) => {
-    setProductToDelete(productId);
-    setIsDeleteModalOpen(true);
-  };
+  // const handleDelete = (productId: string) => {
+  //   setProductToDelete(productId);
+  //   setIsDeleteModalOpen(true);
+  // };
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);
@@ -577,7 +597,7 @@ const ProductsPage: NextPage = () => {
       } else if (exportFormat === 'csv') {
         // Create and export CSV
         const header = [
-          'Kode', 'Nama Produk', 'Kategori', 'Stok', 
+          'Kode', 'Nama Produk', 'Kategori', 'Stok',
           // 'Harga Beli', 'Harga Jual', 'Status'
         ];
 
@@ -627,10 +647,10 @@ const ProductsPage: NextPage = () => {
 
             // Add table
             const tableColumn = [
-              'Kode', 
-              'Nama Produk', 
-              'Kategori', 
-              'Stok', 
+              'Kode',
+              'Nama Produk',
+              'Kategori',
+              'Stok',
               // 'Harga Beli', 'Harga Jual', 'Status'
             ];
             const tableRows = products.map(p => [
@@ -1042,6 +1062,7 @@ const ProductsPage: NextPage = () => {
   return (
     <InventoryPageLayout title="Manajemen Produk" description="Kelola produk, kategori, dan supplier untuk apotek Anda">
       {/* Header dengan gradient dan info statistik */}
+      <Toaster />
       <InventoryPageHeader
         title="Manajemen Produk"
         subtitle="Kelola produk farmasi, informasi, dan stok untuk apotek Anda"
@@ -1343,27 +1364,29 @@ const ProductsPage: NextPage = () => {
                         onAddToDefectList={handleAddToDefectList}
                       />
                     ) : ( */}
-                      <ProductTable
-                        products={products}
-                        productsLoading={productsLoading}
-                        categories={categories}
-                        onViewDetail={(product) => {
-                          setSelectedProduct(product);
-                          setIsDetailModalOpen(true);
-                        }}
-                        onEdit={(product) => {
-                          setSelectedProduct(product);
-                          setIsEditModalOpen(true);
-                          console.log(product, "EDIT PRODUCT");
-                          
-                        }}
-                        onDelete={(productId) => {
-                          setProductToDelete(productId);
-                          setIsDeleteModalOpen(true);
-                        }}
-                        onCreatePurchaseOrder={handleCreatePurchaseOrder}
-                        onAddToDefectList={handleAddToDefectList}
-                      />
+                    <ProductTable
+                      products={products}
+                      productsLoading={productsLoading}
+                      categories={categories}
+                      onViewDetail={(product) => {
+                        setSelectedProduct(product);
+                        setIsDetailModalOpen(true);
+                      }}
+                      onEdit={(product) => {
+                        setSelectedProduct(product);
+                        setIsEditModalOpen(true);
+                        console.log(product, "EDIT PRODUCT");
+
+                      }}
+                      onDelete={(productId) => {
+                        setProductToDelete(productId);
+                        setIsDeleteModalOpen(true);
+                        // console.log(productId, "Product ID");
+                        
+                      }}
+                      onCreatePurchaseOrder={handleCreatePurchaseOrder}
+                      onAddToDefectList={handleAddToDefectList}
+                    />
                     {/* )} */}
                   </>
                 )}
@@ -1482,7 +1505,14 @@ const ProductsPage: NextPage = () => {
               Masukkan informasi produk baru untuk ditambahkan ke inventori.
             </DialogDescription>
           </DialogHeader>
-          <ProductForm onSubmit={handleAddProduct} categories={categories} manufactures={manufactures} suppliers={suppliers} onCancel={() => setIsAddModalOpen(false)} />
+          <ProductForm
+            categories={categories}
+            racks={racks}
+            manufactures={manufactures}
+            suppliers={suppliers}
+            onSubmit={handleAddProduct}
+            onCancel={() => setIsAddModalOpen(false)}
+          />
         </DialogContent>
       </Dialog>
 
@@ -1499,6 +1529,7 @@ const ProductsPage: NextPage = () => {
             <ProductForm
               product={selectedProduct}
               categories={categories}
+              racks={racks}
               manufactures={manufactures}
               suppliers={suppliers}
               onSubmit={handleEditProduct}
