@@ -40,4 +40,8 @@ export class PurchaseReturnsService {
   async findItemsByReturnId(returnId: string) {
     return this.repository.findItemsByReturnId(returnId);
   }
+
+  async getReturnWithItems(queryParams: any) {
+    return this.repository.getReturnWithItems(queryParams);
+  }
 }
