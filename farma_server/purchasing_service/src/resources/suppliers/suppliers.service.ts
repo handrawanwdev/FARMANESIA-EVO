@@ -28,4 +28,8 @@ export class SupplierService {
   async deleteSupplier(id: string) {
     return this.supplierRepo.deleteSupplier(id);
   }
+
+  async getProductsBySupplierId(supplierId: string, tenantId: string) {
+    return this.supplierRepo.getProductsBySupplierId(supplierId, tenantId);
+  }
 }

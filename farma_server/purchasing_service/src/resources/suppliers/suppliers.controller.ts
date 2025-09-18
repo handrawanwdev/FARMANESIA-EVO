@@ -62,4 +62,19 @@ export class SupplierController {
       return ResponseHandler.error(error, res, error.message || "Terjadi kesalahan saat menghapus supplier");
     }
   }
+
+  async getProductsBySupplier(req: Request, res: Response) {
+    try {
+      // const tenantId = req.headers["x-tenant-id"] as string;
+      // if (!tenantId) return ResponseHandler.bad(null, res, "Missing X-Tenant-ID header");
+      const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46"; // Temporary hardcoded tenantId, replace with actual logic
+      if (!uuidValidate(req.params.id)) return ResponseHandler.bad(null, res, "Invalid UUID format");
+      const products = await this.supplierService.getProductsBySupplierId(req.params.id, tenantId);
+      if (!products) return ResponseHandler.notFound(null, res, "Supplier not found");
+      return ResponseHandler.ok(products, res);
+    } catch (error: any) {
+      console.log("Error in getProductsBySupplier controller: ", error);
+      return ResponseHandler.error(error, res, error.message || "Terjadi kesalahan saat mengambil produk supplier");
+    }
+  }
 }
