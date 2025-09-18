@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { UsersController } from './users.controller';
 
 import { authMiddleware } from '../../middlewares/auth.middleware';
+import { validateRequest } from "../../middlewares/validate";
+import { searchByUsernameSchema } from './users.schema';
 
 const router = Router();
 const controller = new UsersController();
@@ -10,6 +12,7 @@ const controller = new UsersController();
 
 
 // Define routes
-router.get('/', authMiddleware.authJwt, controller.getAllUsers.bind(controller));
+router.get('/', controller.getAllUsers.bind(controller));
+router.get('/by-search', validateRequest.query(searchByUsernameSchema), controller.getSearchUsers.bind(controller));
 
 export default router;

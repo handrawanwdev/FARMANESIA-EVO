@@ -1,5 +1,6 @@
 import Joi from 'joi';
 
-export const initSchema = Joi.object({
-    data: Joi.string().required(),
+export const searchByUsernameSchema = Joi.object({
+    search: Joi.string().optional(),
+    limit: Joi.number().optional()
 });
