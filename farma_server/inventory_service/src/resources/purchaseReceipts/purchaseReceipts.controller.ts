@@ -84,4 +84,15 @@ export class PurchaseReceiptController {
       return ResponseHandler.error(error, res);
     }
   };
+
+  async getReceiptsWithItems (req: Request, res: Response) {
+    try {
+      const { page, limit, ...queryParam } = req.query;
+      const receipts = await this.service.getReceiptsWithItems(queryParam);
+      return ResponseHandler.ok(receipts, res);
+    } catch (error: any) {
+      console.log(error);
+      return ResponseHandler.error(error, res, error.message || "Failed to get receipts with items");
+    }
+  }
 }

@@ -45,3 +45,4 @@ export const searchReceiptSchema = Joi.object({
   date_to: Joi.date().optional(),
   date_type: Joi.string().valid("CURRENT_MONTH", "LAST_MONTH", "CURRENT_YEAR", "LAST_YEAR", "TODAY", "YESTERDAY", "LAST_7_DAYS").optional(),
 });
+
