@@ -61,3 +61,14 @@ export interface Product {
   updated_at?: Date;
   deleted_at?: Date;
 }
+
+export interface ProductWithExtras extends Product {
+  packaging_levels?: Record<string, {
+    name: string;
+    quantity: number;
+    level: number;
+  }>;
+  packaging_primary?: any;
+  packaging_secondary?: any;
+  packaging_tertiary?: any;
+}
