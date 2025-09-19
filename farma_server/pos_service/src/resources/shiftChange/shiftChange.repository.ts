@@ -65,14 +65,12 @@ export class ShiftChangeRepository {
       "handover_to_user.id"
     );
 
-    shiftChanges.whereBetween("shifts.open_time", [
-      knex.raw("NOW() - INTERVAL '7 day'"),
-      knex.raw("NOW() + INTERVAL '1 day'"),
-    ]);
+    // shiftChanges.whereBetween("shifts.open_time", [
+    //   knex.raw("NOW() - INTERVAL '7 day'"),
+    //   knex.raw("NOW() + INTERVAL '1 day'"),
+    // ]);
 
     shiftChanges.orderBy("shifts.open_time", "desc");
-
-    console.log(shiftChanges.toQuery());
 
     return shiftChanges;
   }

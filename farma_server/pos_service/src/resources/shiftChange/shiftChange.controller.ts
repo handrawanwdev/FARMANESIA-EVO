@@ -56,7 +56,7 @@ export class ShiftChangeController {
       const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46"; // For testing purposes
       const result = await this.service.getActiveShift(tenantId);
       if (!result) {
-        ResponseHandler.error(null, res, "No active shift found");
+        ResponseHandler.notFound(null, res, "No active shift found");
         return;
       }
       ResponseHandler.ok(result, res, "Active shift retrieved successfully");
