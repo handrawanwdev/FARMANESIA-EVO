@@ -1,9 +1,9 @@
 import { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
-  const exists = await knex.schema.hasTable("manufacture");
+  const exists = await knex.schema.hasTable("manufactures");
   if (!exists) {
-    await knex.schema.createTable("manufacture", (table) => {
+    await knex.schema.createTable("manufactures", (table) => {
       table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
       table.text("name").notNullable();
       table.string("code", 50).unique();
@@ -17,5 +17,5 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  await knex.schema.dropTableIfExists("manufacture");
+  await knex.schema.dropTableIfExists("manufactures");
 }
