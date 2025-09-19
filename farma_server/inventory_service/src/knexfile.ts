@@ -24,6 +24,7 @@ const knexConfig: Knex.Config = {
       path.join(ROOT, 'user_service', 'src', 'database', 'migrations'),
       path.join(__dirname, 'database', 'migrations'),
       path.join(ROOT, 'purchasing_service', 'src', 'database', 'migrations'),
+      path.join(ROOT, 'pos_service', 'src', 'database', 'migrations'),
     ],
   },
   seeds: {

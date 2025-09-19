@@ -25,6 +25,7 @@ const knexConfig: Knex.Config = {
       path.resolve(ROOT, 'user_service', 'src', 'database', 'migrations'),
       path.resolve(ROOT, 'inventory_service', 'src', 'database', 'migrations'),
       path.resolve(__dirname, 'database', 'migrations'),
+      path.join(ROOT, "pos_service", "src", "database", "migrations"),
       // add other service migration directories here
     ],
   },
