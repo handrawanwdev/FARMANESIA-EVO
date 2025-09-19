@@ -21,6 +21,10 @@ export async function up(knex: Knex): Promise<void> {
     table.string("language", 50).defaultTo("id"); // bisa pakai kode ISO misalnya 'id'
     table.string("timezone", 100).defaultTo("Asia/Jakarta");
     table.string("theme", 50).defaultTo("Merah-Oranye");
+    table.uuid("tenant_id").notNullable(); // Relasi ke tenant
+    
+    // Foreign keys
+    table.foreign("tenant_id").references("id").inTable("tenants").onDelete("CASCADE"); 
 
     table.timestamp("created_at").defaultTo(knex.fn.now());
     table.timestamp("updated_at").defaultTo(knex.fn.now());
