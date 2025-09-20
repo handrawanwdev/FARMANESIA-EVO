@@ -8,7 +8,7 @@ export class RoleRepository {
     return role;
   }
 
-   async findAll(page: number = 1, limit: number = 10): Promise<{ data: Role[]; total: number; page: number; limit: number }> {
+  async findAll(page: number = 1, limit: number = 10): Promise<{ data: Role[]; total: number; page: number; limit: number }> {
     const offset = (page - 1) * limit;
     let query = knex('roles').select([
       'roles.*',

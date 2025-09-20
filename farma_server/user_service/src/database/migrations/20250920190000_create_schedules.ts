@@ -15,6 +15,7 @@ export async function up(knex: Knex): Promise<void> {
       useNative: true,
       enumName: "schedule_type_enum",
     }).notNullable();
+    table.uuid("tenant_id").notNullable().references("id").inTable("tenants").onDelete("CASCADE");
 
     table.timestamp("created_at").defaultTo(knex.fn.now());
     table.timestamp("updated_at").defaultTo(knex.fn.now());
