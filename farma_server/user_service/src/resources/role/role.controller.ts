@@ -6,6 +6,7 @@ import { responseHandler as ResponseHandler } from "../../utils/responseHandler"
 import {
   validate as uuidValidate
 } from "uuid";
+import e from "cors";
 
 export class RoleController {
   private roleService: RoleService;
@@ -63,15 +64,25 @@ export class RoleController {
   }
 
   async getRoleWithPermissions(req: Request, res: Response) {
-    if (!uuidValidate(req.params.id)) return ResponseHandler.bad(null, res, "Invalid UUID");
-    const roleWithPermissions = await this.roleService.getRoleWithPermissions(req.params.id);
-    if (!roleWithPermissions) return ResponseHandler.notFound(null, res, "Role not found");
-    return ResponseHandler.ok(roleWithPermissions, res);
+    try {
+      if (!uuidValidate(req.params.id)) return ResponseHandler.bad(null, res, "Invalid UUID");
+      const roleWithPermissions = await this.roleService.getRoleWithPermissions(req.params.id);
+      if (!roleWithPermissions) return ResponseHandler.notFound(null, res, "Role not found");
+      return ResponseHandler.ok(roleWithPermissions, res);
+    } catch (error: any) {
+      console.log(error);
+      return ResponseHandler.error(error, res, error.message || "Failed get role with permissions");
+    }
   }
 
   async getPermissionsByRoleId(req: Request, res: Response) {
-    if (!uuidValidate(req.params.id)) return ResponseHandler.bad(null, res, "Invalid UUID");
-    const permissions = await this.roleService.getPermissionsByRoleId(req.params.id);
-    return ResponseHandler.ok(permissions, res);
+    try {
+      if (!uuidValidate(req.params.id)) return ResponseHandler.bad(null, res, "Invalid UUID");
+      const permissions = await this.roleService.getPermissionsByRoleId(req.params.id);
+      return ResponseHandler.ok(permissions, res);
+    } catch (error: any) {
+      console.log(error);
+      return ResponseHandler.error(error, res, error.message || "Failed get permissions by role ID");
+    }
   }
 }

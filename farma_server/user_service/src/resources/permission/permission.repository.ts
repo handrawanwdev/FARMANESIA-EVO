@@ -28,6 +28,14 @@ export class PermissionRepository {
     return permission || null;
   }
 
+  async getPermissionsGroup() {
+    const permissions = await knex.select([
+      "group",
+      knex.raw("json_agg(json_build_object('id', id, 'name', name, 'description', description)) as permissions")
+    ]).from('permissions').groupBy("group");
+    return permissions;
+  }
+
   async create(permission: Partial<Permission>): Promise<Permission> {
     const [newPermission] = await knex<Permission>('permissions').insert(permission).returning('*');
     return newPermission;

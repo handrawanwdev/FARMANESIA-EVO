@@ -33,21 +33,23 @@ export class RoleRepository {
   }
 
   async getPermissionsByRoleId(roleId: string) {
-    return knex<Permission>("permissions")
-      .join("role_permissions", "permissions.id", "role_permissions.permissionId")
-      .where("role_permissions.roleId", roleId)
-      .select("permissions.*");
+    return knex.select([
+      "permissions.group",
+      knex.raw("json_agg(permissions.*) AS permissions")
+    ]).from("permissions")
+      .join("role_permissions", "permissions.id", "role_permissions.permission_id")
+      .where("role_permissions.role_id", roleId).groupBy("permissions.group");
   }
 
   async getRoleWithPermissions(id: string) {
     const query = knex
       .select([
         "roles.*",
-        knex.raw("COALESCE(json_agg(permissions.*) FILTER (WHERE permissions.id IS NOT NULL), '[]') AS permissions")
+        knex.raw("COALESCE(json_agg(json_build_object('id', permissions.id, 'name', CONCAT(permissions.name, ' | ', permissions.group), 'description', permissions.description)) FILTER (WHERE permissions.id IS NOT NULL), '[]') AS permissions")
       ]).from("roles")
 
-    query.leftJoin("role_permissions", "roles.id", "role_permissions.roleId")
-    query.leftJoin("permissions", "role_permissions.permissionId", "permissions.id")
+    query.leftJoin("role_permissions", "roles.id", "role_permissions.role_id")
+    query.leftJoin("permissions", "role_permissions.permission_id", "permissions.id")
     query.where("roles.id", id)
     query.groupBy("roles.id")
 

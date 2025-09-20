@@ -9,6 +9,7 @@ const controller = new PermissionController();
 // Define routes
 // router.get('/', controller.someMethod.bind(controller));
 router.get('/', controller.getAllPermissions.bind(controller));
+router.get('/grouped', controller.getPermissionsGrouped.bind(controller));
 router.get('/:id', validateRequest.param(idPermissionSchema), controller.getPermissionById.bind(controller));
 router.post('/', validateRequest.body(createPermissionSchema), controller.createPermission.bind(controller));
 router.put('/:id', validateRequest.param(idPermissionSchema), validateRequest.body(updatePermissionSchema), controller.updatePermission.bind(controller));

@@ -36,6 +36,16 @@ export class PermissionController {
     }
   }
 
+  async getPermissionsGrouped(req: Request, res: Response) {
+    try {
+      const groupedPermissions = await this.service.getPermissionsGrouped();
+      ResponseHandler.ok(groupedPermissions, res, "Grouped permissions retrieved successfully");
+    } catch (error) {
+      console.log("error", error);
+      ResponseHandler.error(error, res);
+    }
+  }
+
   async createPermission(req: Request, res: Response) {
     try {
       const permissionData = req.body;

@@ -16,6 +16,10 @@ export class PermissionService {
     return this.repo.findById(id);
   }
 
+  async getPermissionsGrouped() {
+    return this.repo.getPermissionsGroup();
+  }
+
   async createPermission(permission: Partial<Permission>): Promise<Permission> {
     return this.repo.create(permission);
   }
