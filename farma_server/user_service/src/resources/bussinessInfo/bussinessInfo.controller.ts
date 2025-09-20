@@ -1,16 +1,22 @@
 import { Request, Response } from "express";
 import { BusinessInfoService } from "./bussinessInfo.service";
-import { validate as uuidValidate } from "uuid";
+
+import {
+  responseHandler as ResponseHandler,
+} from "../../utils/responseHandler";
 
 export class BusinessInfoController {
   private service = new BusinessInfoService();
 
   create = async (req: Request, res: Response) => {
     try {
-      const result = await this.service.create(req.body);
-      res.status(201).json(result);
-    } catch (err) {
-      res.status(500).json({ error: "Internal Server Error" });
+      const tenantId = req.headers["x-tenant-id"] as string;
+
+      const result = await this.service.create({ ...req.body, tenant_id: tenantId });
+      ResponseHandler.ok(result, res, "Business info created successfully");
+    } catch (err: any) {
+      console.log(err);
+      ResponseHandler.error(err, res, err.message || "Failed to create business info");
     }
   };
 
@@ -19,55 +25,36 @@ export class BusinessInfoController {
       const page = Number(req.query.page) || 1;
       const limit = Number(req.query.limit) || 10;
       const result = await this.service.findAll(page, limit);
-      res.json(result);
-    } catch (err) {
-      res.status(500).json({ error: "Internal Server Error" });
+      ResponseHandler.ok(result, res, "Business info retrieved successfully");
+    } catch (err: any) {
+      console.log(err);
+      ResponseHandler.error(err, res, err.message || "Failed to retrieve business info");
     }
   };
 
   findById = async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
+      const tenantId = req.headers["x-tenant-id"] as string;
 
-      if (!uuidValidate(id)) {
-        return res.status(400).json({ error: "Invalid UUID" });
-      }
-
-      const result = await this.service.findById(id);
-      if (!result) return res.status(404).json({ error: "Not Found" });
-      res.json(result);
-    } catch (err) {
-      res.status(500).json({ error: "Internal Server Error" });
+      const result = await this.service.findById(tenantId);
+      if (!result) return ResponseHandler.error(null, res, "Not Found");
+      ResponseHandler.ok(result, res, "Business info retrieved successfully");
+    } catch (err: any) {
+      console.log(err);
+      ResponseHandler.error(err, res, err.message || "Failed to retrieve business info");
     }
   };
 
   update = async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
+      const tenantId = req.headers["x-tenant-id"] as string;
 
-      if (!uuidValidate(id)) {
-        return res.status(400).json({ error: "Invalid UUID" });
-      }
-
-      const result = await this.service.update(id, req.body);
-      res.json(result);
-    } catch (err) {
-      res.status(500).json({ error: "Internal Server Error" });
+      const result = await this.service.update(tenantId, req.body);
+      ResponseHandler.ok(result, res, "Business info updated successfully");
+    } catch (err: any) {
+      console.log(err);
+      ResponseHandler.error(err, res, err.message || "Failed to update business info");
     }
   };
-
-  delete = async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-
-      if (!uuidValidate(id)) {
-        return res.status(400).json({ error: "Invalid UUID" });
-      }
-
-      await this.service.delete(id);
-      res.status(204).send();
-    } catch (err) {
-      res.status(500).json({ error: "Internal Server Error" });
-    }
-  };
+  
 }

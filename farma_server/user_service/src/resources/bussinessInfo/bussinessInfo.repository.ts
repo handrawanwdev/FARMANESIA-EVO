@@ -28,12 +28,18 @@ export class BusinessInfoRepository {
   }
 
   async findById(id: string): Promise<BusinessInfo | undefined> {
-    return knex(this.table).where({ id }).first();
+    return knex(this.table).where({ tenant_id:id }).first();
   }
 
   async update(id: string, data: Partial<BusinessInfo>): Promise<BusinessInfo> {
-    const [result] = await knex(this.table).where({ id }).update(data).returning("*");
-    return result;
+    const [result] = await knex(this.table).where({ tenant_id: id }).update(data).returning("*");
+    if (!result) {
+      await knex(this.table).insert({ tenant_id: id, ...data });
+      const [newResult] = await knex(this.table).where({ tenant_id: id }).returning("*");
+      return newResult;
+    } else {
+      return result;
+    }
   }
 
   async delete(id: string): Promise<void> {
