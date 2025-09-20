@@ -10,7 +10,8 @@ export async function up(knex: Knex): Promise<void> {
 
   await knex.schema.createTable("permissions", (table) => {
     table.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
-    table.string("name").notNullable().unique();
+    table.string("name").notNullable();
+    table.string("key").notNullable().unique();
     table.string("description");
     table.timestamps(true, true);
   });

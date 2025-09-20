@@ -32,4 +32,12 @@ export class RoleService {
   async assignPermission(roleId: string, permissionId: string) {
     return this.roleRepo.assignPermission(roleId, permissionId);
   }
+
+  async getRoleWithPermissions(id: string) {
+    return this.roleRepo.getRoleWithPermissions(id);
+  }
+
+  async getPermissionsByRoleId(roleId: string) {
+    return this.roleRepo.getPermissionsByRoleId(roleId);
+  }
 }

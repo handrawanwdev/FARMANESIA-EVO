@@ -1,9 +1,9 @@
 import { Knex } from "knex";
 
 export async function seed(knex: Knex): Promise<void> {
-  await knex("manufacturers").del();
+  await knex("manufactures").del();
 
-  await knex("manufacturers").insert([
+  await knex("manufactures").insert([
     {
       id: "01991ec4-47d8-7db2-8973-4e23df0781f3",
       name: "PT Kimia Farma",

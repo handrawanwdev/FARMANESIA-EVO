@@ -29,11 +29,14 @@ const knexConfig: Knex.Config = {
   },
   seeds: {
     directory: [
-      // path.join(ROOT, 'user_service', 'src', 'database', 'seeds'),
+      // path.join(ROOT, "user_service", "src", "database", "seeds"),
       path.join(__dirname, 'database', 'seeds'),
-      // path.join(ROOT, 'purchasing_service', 'src', 'database', 'seeds'),
+      // path.join(ROOT, "purchasing_service", "src", "database", "seeds"),
+      // path.join(ROOT, "pos_service", "src", "database", "seeds"),
     ],
   },
+
+  searchPath: ['public'],
 };
 
 export default knexConfig;
