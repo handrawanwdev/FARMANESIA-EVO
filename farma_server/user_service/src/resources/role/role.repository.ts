@@ -8,8 +8,28 @@ export class RoleRepository {
     return role;
   }
 
-  async getRoles() {
-    return knex<Role>("roles").select("*");
+   async findAll(page: number = 1, limit: number = 10): Promise<{ data: Role[]; total: number; page: number; limit: number }> {
+    const offset = (page - 1) * limit;
+    let query = knex('roles').select([
+      'roles.*',
+      knex.raw('COUNT(role_permissions.permission_id) AS permission_count'),
+      knex.raw('COUNT(user_roles.user_id) AS user_count'),
+    ])
+    .leftJoin('role_permissions', 'roles.id', 'role_permissions.role_id')
+    .leftJoin('user_roles', 'roles.id', 'user_roles.role_id')
+    .groupBy('roles.id');
+
+    const queryCount = knex
+      .count("* as total")
+      .from(knex.raw(`(${query.toQuery()}) as x`))
+      .first();
+
+    const [data, count] = await Promise.all([
+      limit > 0 ? query.limit(limit).offset(offset) : query,
+      queryCount,
+    ]);
+
+    return { data, total: parseInt(count.total, 10), page, limit };
   }
 
   async getRoleById(id: string) {

@@ -33,8 +33,17 @@ export class RoleController {
   }
 
   async findAll(req: Request, res: Response) {
-    const roles = await this.roleService.getRoles();
-    return ResponseHandler.ok(roles, res);
+    try {
+      const { page, limit } = req.query;
+      const roles = await this.roleService.getRoles(
+        Number(page) || 1,
+        Number(limit) || 10
+      );
+      return ResponseHandler.ok(roles, res);
+    } catch (error) {
+      console.log(error);
+      return ResponseHandler.error(error, res);
+    }
   }
 
   async findById(req: Request, res: Response) {
