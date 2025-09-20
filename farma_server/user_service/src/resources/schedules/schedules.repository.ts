@@ -155,7 +155,6 @@ export class ScheduleRepository {
         "employee_id",
         "employee_name as employee",
         "role",
-        knex.raw("MAX(notes) as notes"),
         knex.raw(`
       jsonb_object_agg(
         work_date,
