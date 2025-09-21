@@ -35,6 +35,8 @@ export async function up(knex: Knex): Promise<void> {
     table.boolean("requires_batch").defaultTo(false); // Apakah produk butuh batch number
     table.boolean("requires_expiry").defaultTo(false); // Apakah produk punya tanggal kadaluarsa
     table.boolean("is_active").defaultTo(true); // Status aktif / nonaktif
+    table.decimal("buy_price", 14, 2).defaultTo(0); // Harga beli rata-rata
+    table.decimal("sell_price", 14, 2).defaultTo(0);
 
     // Timestamps
     table.timestamp("created_at").defaultTo(knex.fn.now()); // Waktu dibuat
