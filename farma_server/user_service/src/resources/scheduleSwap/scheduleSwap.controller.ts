@@ -80,6 +80,12 @@ export class ScheduleSwapController {
   approve = async (req: Request, res: Response) => {
     try {
       const result = await this.service.approveSwap(req.params.id);
+      if (!result) return ResponseHandler.notFound(null, res, "Schedule swap not found");
+      if (result.status !== "pending") return ResponseHandler.bad(
+        null,
+        res,
+        "Only pending schedule swaps can be approved"
+      );
       ResponseHandler.ok(result, res, "Schedule swap approved successfully");
     } catch (error: any) {
       console.log(error);
@@ -94,6 +100,12 @@ export class ScheduleSwapController {
   reject = async (req: Request, res: Response) => {
     try {
       const result = await this.service.rejectSwap(req.params.id);
+      if (!result) return ResponseHandler.notFound(null, res, "Schedule swap not found");
+      if (result.status !== "pending") return ResponseHandler.bad(
+        null,
+        res,
+        "Only pending schedule swaps can be rejected"
+      );
       ResponseHandler.ok(result, res, "Schedule swap rejected successfully");
     } catch (error: any) {
       console.log(error);

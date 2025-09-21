@@ -9,15 +9,26 @@ export class ScheduleSwapRepository {
   async create(data: IScheduleSwapRequest) {
     const trx = await this.knex.transaction();
     try {
-      
       let checkTargetSchedule = await trx("schedule_participants")
       .where("schedule_id", data.target_schedule_id)
       .andWhere("employee_id", data.target_employee_id)
       .first();
       if (!checkTargetSchedule) {
         throw new Error(
-          "Target employee is not assigned to the target schedule."
+          "Target employee is not assigned to the target schedule, cannot proceed with swap request"
         );
+      }
+      let checkRequester = await trx("employees")
+      .where("id", data.requester_id)
+      .first();
+      if (!checkRequester) {
+        throw new Error("Requester employee not found");
+      }
+      let checkTargetEmployee = await trx("employees")
+      .where("id", data.target_employee_id)
+      .first();
+      if (!checkTargetEmployee) {
+        throw new Error("Target employee not found");
       }
       const [newRequest] = await trx(
         "schedule_swap_requests"
@@ -33,8 +44,11 @@ export class ScheduleSwapRepository {
       .returning("*");
       await trx.commit();
       return newRequest;
-    } catch (error) {
+    } catch (error: any) {
       await trx.rollback();
+      if(error.code === '23503') {
+        throw new Error("Foreign key constraint violation: " + error.detail);
+      }
       throw error;
     }
   }
@@ -96,17 +110,19 @@ export class ScheduleSwapRepository {
   }
 
   async approve(id: string) {
-    return this.knex<IScheduleSwapRequest>("schedule_swap_requests")
-      .where({ id })
+    await this.knex<IScheduleSwapRequest>("schedule_swap_requests")
+      .where({ id, status: "pending" })
       .update({ status: "approved", updated_at: this.knex.fn.now() })
       .returning("*");
+    return this.findById(id);
   }
 
   async reject(id: string) {
-    return this.knex<IScheduleSwapRequest>("schedule_swap_requests")
-      .where({ id })
+    await this.knex<IScheduleSwapRequest>("schedule_swap_requests")
+      .where({ id, status: "pending" })
       .update({ status: "rejected", updated_at: this.knex.fn.now() })
       .returning("*");
+    return this.findById(id);
   }
 
   async delete(id: string) {
