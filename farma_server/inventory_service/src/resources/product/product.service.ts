@@ -167,10 +167,14 @@ export class ProductService {
     const trx = await this.repo.knex.transaction();
     try {
       let existTenantSKU = await trx("products")
-        .where({ tenant_id: data.tenant_id, sku: data.sku })
+        .where({ tenant_id: data.tenant_id, sku: data.sku, id })
         .first();
       if (existTenantSKU) {
-        throw new Error("SKU already exists for this tenant");
+        if (existTenantSKU.sku === data.sku) {
+          // If the SKU is the same as the existing one, allow the update
+        } else {
+          throw new Error("SKU already exists for this tenant");
+        }
       }
       const updatedProduct = await this.repo.updateTransaction(trx, id, {
         id: data.id,

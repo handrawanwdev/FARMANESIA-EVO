@@ -121,9 +121,9 @@ export class ProductController {
       const product = await this.service.update(req.params.id, body);
 
       return ResponseHandler.ok(product, res, "Product berhasil diupdate");
-    } catch (err) {
+    } catch (err: any) {
       console.log(err);
-      return ResponseHandler.error(err, res);
+      return ResponseHandler.error(err, res, err.message || "Gagal mengupdate product");
     }
   }
 
@@ -137,8 +137,8 @@ export class ProductController {
         );
       await this.service.softDelete(req.params.id);
       return ResponseHandler.ok({}, res, "Product berhasil dihapus");
-    } catch (err) {
-      return ResponseHandler.error(err, res);
+    } catch (err: any) {
+      return ResponseHandler.error(err, res, err.message || "Gagal menghapus product");
     }
   }
 
