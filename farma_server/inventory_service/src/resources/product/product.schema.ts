@@ -72,7 +72,7 @@ export const updateProductSchema = Joi.object({
   min_stock: Joi.number().integer().optional(),
   max_stock: Joi.number().integer().optional(),
   buffer_stock: Joi.number().integer().optional(),
-  // rack_id: Joi.string().uuid().required(),
+  rack_id: Joi.string().uuid().optional(),
   unit: Joi.string().optional(),
   requires_batch: Joi.boolean().optional(),
   requires_expiry: Joi.boolean().optional(),
