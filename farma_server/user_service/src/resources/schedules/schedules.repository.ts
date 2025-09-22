@@ -212,4 +212,63 @@ export class ScheduleRepository {
   async delete(id: string): Promise<number> {
     return knex("schedules").where({ id }).del();
   }
+
+  async getCalendarEvents(employeeId?: string, startDate?: Date, endDate?: Date, tenantId?: string): Promise<any[]> {
+    let query = knex
+    .with('calendar', (qb) => {
+      qb.select(knex.raw(`generate_series(?::date, ?::date, '1 day') as day`, [startDate, endDate]));
+    })
+    .select('c.day')
+    .from('calendar as c')
+    .leftJoin('schedule_times as st', function () {
+      this.on('st.start_date', '<=', knex.ref('c.day'))
+        .andOn(function () {
+          this.on('st.end_date', '>=', knex.ref('c.day')).orOnNull('st.end_date');
+        });
+    })
+    .leftJoin('schedules as s', function () {
+      this.on('s.id', '=', 'st.schedule_id')
+        .andOn(function () {
+          this.on(knex.raw(`st.repeat_days IS NULL OR c.day::text ILIKE ANY (ARRAY(SELECT unnest(st.repeat_days)))`));
+          this.on('s.tenant_id', '=', knex.raw('?', [tenantId]));
+        });
+    })
+    .groupBy('c.day')
+    .orderBy('c.day')
+    .select(
+      knex.raw(`
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'id', st.id,
+              'title', s.title,
+              'start_time', st.start_time,
+              'end_time', st.end_time,
+              'color', COALESCE(s.color, '#000000')
+            )
+          ) FILTER (WHERE st.id IS NOT NULL),
+          '[]'
+        ) as shifts
+      `),
+      knex.raw('COUNT(st.id) as shift_count')
+    );
+
+    if (employeeId) {
+      query = query
+        .join('schedule_participants as sp', 's.id', 'sp.schedule_id')
+        .where('sp.employee_id', employeeId);
+    }
+
+    if (startDate) {
+      query = query.where('c.day', '>=', startDate);
+    }
+
+    if (endDate) {
+      query = query.where('c.day', '<', endDate);
+    }
+
+    query.orderBy('c.day', 'asc');
+
+    return query;
+  }
 }

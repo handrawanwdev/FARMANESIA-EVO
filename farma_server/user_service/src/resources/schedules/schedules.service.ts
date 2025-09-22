@@ -66,4 +66,9 @@ export class ScheduleService {
   async delete(id: string) {
     return this.repo.delete(id);
   }
+
+  async getCalendarEvents(employeeId?: string, startDate?: Date, endDate?: Date, tenantId?: string) {
+    return this.repo.getCalendarEvents(employeeId, startDate, endDate, tenantId);
+  }
+
 }

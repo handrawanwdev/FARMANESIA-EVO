@@ -54,3 +54,8 @@ export const scheduleUpdateSchema = Joi.object({
 export const scheduleIdParamSchema = Joi.object({
   id: Joi.string().uuid().required(),
 });
+
+export const scheduleCalendarQuerySchema = Joi.object({
+  start_date: Joi.date().required(),
+  end_date: Joi.date().required(),
+});

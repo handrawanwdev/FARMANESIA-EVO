@@ -66,4 +66,24 @@ export class ScheduleController {
       ResponseHandler.error(err, res, err.message || "Error deleting schedule");
     }
   }
+
+  async getCalendarEvents(req: Request, res: Response) {
+    try {
+      const tenantId = req.headers["x-tenant-id"] as string;
+      const employeeId = req.query.employee_id as string | undefined;
+      const startDate = req.query.start_date ? new Date(req.query.start_date as string) : undefined;
+      const endDate = req.query.end_date ? new Date(req.query.end_date as string) : undefined;
+
+      if (!startDate || !endDate) {
+        return ResponseHandler.bad(null, res, "start_date and end_date are required");
+      }
+
+      const result = await this.service.getCalendarEvents(employeeId, startDate, endDate, tenantId);
+      ResponseHandler.ok(result, res, "Calendar events fetched successfully");
+    } catch (err: any) {
+      console.log(err);
+      ResponseHandler.error(err, res, err.message || "Error fetching calendar events");
+    }
+  }
+
 }
