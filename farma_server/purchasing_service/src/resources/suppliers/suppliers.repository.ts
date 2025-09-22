@@ -54,4 +54,16 @@ export class SupplierRepository {
   async deleteSupplier(id: string) {
     return knex("suppliers").where({ id }).del();
   }
+
+  async getProductsBySupplierId(supplierId: string, tenantId: string) {
+    return  knex.from("suppliers as s")
+    .select("s.id", "s.name")
+    .select(
+      knex.raw(`COALESCE(JSON_AGG(p.*) FILTER (WHERE p.id IS NOT NULL), '[]') as products`)
+    )
+    .leftJoin("products as p", "p.supplier_id", "s.id")
+    .where("p.tenant_id", tenantId)
+    .andWhere("s.id", supplierId)
+    .groupBy("s.id").first();
+  }
 }

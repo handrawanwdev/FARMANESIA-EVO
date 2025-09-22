@@ -56,18 +56,27 @@ export class UserRepository {
 
   async findByUsers(search: string, limit?: number): Promise<any> {
     const query = knex
-      .select(["users.id", "name", "email", "created_at", "updated_at"])
+      .select([
+        "users.id", "users.name", "users.email", 
+        knex.raw("COALESCE(json_agg(DISTINCT roles) FILTER (WHERE roles.id IS NOT NULL), '[]') AS roles"),
+        "users.created_at", "users.updated_at"
+      ])
       .from("users");
+
+    query.leftJoin("user_roles", "users.id", "user_roles.user_id");
+    query.leftJoin("roles", "user_roles.role_id", "roles.id");
 
     if (search) {
       query.where(function () {
-        this.where("name", "ilike", `%${search}%`).orWhere(
-          "email",
+        this.where("users.name", "ilike", `%${search}%`).orWhere(
+          "users.email",
           "ilike",
           `%${search}%`
         );
       });
     }
+
+    query.groupBy("users.id");
 
     if (limit) {
       query.limit(limit);

@@ -46,7 +46,7 @@ export class ManufactureController {
 
     const updated = await this.manufactureService.update(id, value);
     if (!updated)
-      return ResponseHandler.notFound(null, res, );
+      return ResponseHandler.notFound(null, res, "Manufacture not found");
     ResponseHandler.ok(updated, res, "Manufacture updated successfully");
   }
 

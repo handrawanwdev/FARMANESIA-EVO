@@ -124,37 +124,60 @@ export class ProductRepository {
   }
 
   async findById(id: string): Promise<Product | undefined> {
-    const query = knex.from("products as p")
+    const query = knex.from('products')
+    .innerJoin('product_stocks as ps', function () {
+      this.on('ps.product_id', '=', 'products.id')
+          .andOn('ps.tenant_id', '=', 'products.tenant_id');
+    })
+    .leftJoin('product_batches as pb', 'pb.product_id', 'products.id')
+    .leftJoin('stocktake_items as si', function () {
+      this.on('si.product_id', '=', 'products.id')
+          .andOn('si.batch_number', '=', 'pb.batch_number');
+    })
     .select(
-      "p.id",
-      "p.name",
-      "p.sku",
-      "ps.total_stock",
-      knex.raw("COALESCE(pb.unit_cost,0) as last_purchase_price"),
-      knex.raw("pp.base_price as selling_price"),
-      knex.raw("(pp.base_price - pb.unit_cost) as margin"),
-      knex.raw("pp.discount_percent"),
-      knex.raw("pp.final_price"),
-      knex.raw("pb.expiry_date")
-    )
-    .join("product_stocks as ps", "ps.product_id", "p.id")
-    .leftJoin(
-      knex.raw(`
-        LATERAL (
-          SELECT pb2.unit_cost, pb2.expiry_date
-          FROM product_batches pb2
-          WHERE pb2.product_id = p.id
-          ORDER BY pb2.created_at DESC
-          LIMIT 1
-        ) pb
-      `),
-      knex.raw("true")
-    )
-    .leftJoin("product_prices as pp", "pp.product_id", "p.id")
-    .whereNull("p.deleted_at")
-    .orderBy("ps.total_stock", "asc");
+      'products.*',
 
-    return query.where("p.id", id).first();
+      // is_purchase_receipts
+      knex.raw('(CASE WHEN pb.batch_number IS NOT NULL THEN 1 ELSE 0 END) as is_purchase_receipts'),
+
+      // is_stocktake
+      knex.raw('(CASE WHEN si.batch_number IS NOT NULL THEN 1 ELSE 0 END) as is_stocktake'),
+
+      // packaging_levels
+      knex.raw(`(
+        SELECT jsonb_object_agg(
+                 pl.level,
+                 json_build_object(
+                   'name', pl.name,
+                   'quantity', pl.quantity,
+                   'level', pl.level
+                 )
+               )
+        FROM product_packaging_levels pl
+        WHERE pl.product_id = products.id
+      ) as packaging_levels`),
+
+      // product_prices
+      knex.raw(`(
+        SELECT json_agg(row_to_json(pp_with_cg))
+        FROM (
+          SELECT pp.*, cg.name as customer_group_name, cg.description as customer_group_description
+          FROM product_prices pp
+          LEFT JOIN customer_groups cg ON pp.customer_group_id = cg.id
+          WHERE pp.product_id = products.id
+        ) as pp_with_cg
+      ) as product_prices`),
+
+      // drug_regulations
+      knex.raw(`(
+        SELECT row_to_json(dr)
+        FROM drug_regulations dr
+        WHERE dr.product_id = products.id
+        LIMIT 1
+      ) as drug_regulations`)
+    );
+
+    return query.where("products.id", id).first();
   }
 
   async update(

@@ -25,6 +25,7 @@ const knexConfig: Knex.Config = {
       path.join(__dirname, 'database', 'migrations'),
       path.join(ROOT, "inventory_service", "src", "database", "migrations"),
       path.join(ROOT, "purchasing_service", "src", "database", "migrations"),
+      path.join(ROOT, "pos_service", "src", "database", "migrations"),
     ],
   },
   seeds: {
@@ -32,6 +33,7 @@ const knexConfig: Knex.Config = {
       path.join(__dirname, 'database', 'seeds'),
       // path.join(ROOT, "inventory_service", "src", "database", "seeds"),
       // path.join(ROOT, "purchasing_service", "src", "database", "seeds"),
+      // path.join(ROOT, "pos_service", "src", "database", "seeds"),
     ],
   },
   searchPath: ['public'],

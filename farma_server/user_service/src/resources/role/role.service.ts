@@ -13,8 +13,8 @@ export class RoleService {
     return this.roleRepo.createRole(data);
   }
 
-  async getRoles() {
-    return this.roleRepo.getRoles();
+  async getRoles(page?: number, limit?: number) {
+    return this.roleRepo.findAll(page, limit);
   }
 
   async getRoleById(id: string) {
@@ -31,5 +31,13 @@ export class RoleService {
 
   async assignPermission(roleId: string, permissionId: string) {
     return this.roleRepo.assignPermission(roleId, permissionId);
+  }
+
+  async getRoleWithPermissions(id: string) {
+    return this.roleRepo.getRoleWithPermissions(id);
+  }
+
+  async getPermissionsByRoleId(roleId: string) {
+    return this.roleRepo.getPermissionsByRoleId(roleId);
   }
 }

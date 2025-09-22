@@ -3,7 +3,7 @@ import { ProductRepository } from "./product.repository";
 import { ProductPackagingRepository } from "../productPackaging/productPackaging.repository";
 import { ProductPriceRepository } from "../productPrices/productPrices.repository";
 import { DrugRegulationRepository } from "../drugRegulation/drugRegulation.repository";
-import { Product } from "./product.interface";
+import { Product, ProductWithExtras } from "./product.interface";
 import { uuidv7 } from "uuidv7";
 
 export class ProductService {
@@ -54,6 +54,7 @@ export class ProductService {
           parent_id: null,
           name: data.packaging_primary?.name, // Use provided name or default to "Box"
           code: Math.random().toString(36).substring(2, 8).toUpperCase(),
+          level: 1,
           quantity: data.packaging_primary?.quantity || 1,
           is_primary: true,
         },
@@ -64,6 +65,7 @@ export class ProductService {
           name: data.packaging_secondary?.name, // Use provided name or default to "Pack"
           code: Math.random().toString(36).substring(2, 8).toUpperCase(),
           quantity: data.packaging_secondary?.quantity || 1,
+          level: 2,
           is_primary: false,
         },
         {
@@ -73,6 +75,7 @@ export class ProductService {
           name: data.packaging_tertiary?.name, // Use provided name or default to "PCS"
           code: Math.random().toString(36).substring(2, 8).toUpperCase(),
           quantity: data.packaging_tertiary?.quantity || 1,
+          level: 3,
           is_primary: false,
         },
       ];
@@ -80,15 +83,21 @@ export class ProductService {
       let priceLevels = await trx("customer_groups").select("id");
       priceLevels = priceLevels.length ? priceLevels : []; // Default customer group if none exist
       let insertedPrices = [];
-      for(let item of (data.product_prices as any) || []) {
-        const group = priceLevels.find(g => g.id === item.customer_group_id);
+      for (let item of (data.product_prices as any) || []) {
+        const group = priceLevels.find((g) => g.id === item.customer_group_id);
         // Usage discount_percent formula: ROUND(((base_price - final_price) / base_price) * 100, 2) AS discount_percent
         if (group) {
           insertedPrices.push({
             product_id: data.id,
             customer_group_id: group.id,
             base_price: item.base_price || 0,
-            discount_percent: item.base_price && item.final_price ? Math.round(((item.base_price - item.final_price) / item.base_price) * 10000) / 100 : 0,
+            discount_percent:
+              item.base_price && item.final_price
+                ? Math.round(
+                    ((item.base_price - item.final_price) / item.base_price) *
+                      10000
+                  ) / 100
+                : 0,
           });
         }
       }
@@ -99,9 +108,14 @@ export class ProductService {
         id: uuidv7(),
         product_id: data.id,
         drug_class: (data.drug_regulations as any).drug_class || "Obat Bebas",
-        requirements: (data.drug_regulations as any).requirements || "Bisa dibeli bebas tanpa resep dokter",
-        storage_requirements: (data.drug_regulations as any).storage_requirements || "Simpan pada suhu ruangan, hindari sinar matahari langsung",
-        requires_prescription: (data.drug_regulations as any).requires_prescription || false,
+        requirements:
+          (data.drug_regulations as any).requirements ||
+          "Bisa dibeli bebas tanpa resep dokter",
+        storage_requirements:
+          (data.drug_regulations as any).storage_requirements ||
+          "Simpan pada suhu ruangan, hindari sinar matahari langsung",
+        requires_prescription:
+          (data.drug_regulations as any).requires_prescription || false,
         is_active: true,
       });
       await trx("product_stocks").insert({
@@ -111,7 +125,7 @@ export class ProductService {
         racks_id: data.rack_id,
         quantity: 0,
         reserved_stock: 0,
-        available_stock: 0
+        available_stock: 0,
       });
       await trx.commit();
       return product;
@@ -122,13 +136,31 @@ export class ProductService {
     }
   }
 
-  findAll(tenantId?: string, page: number = 1, limit: number = 10, query?: any) {
+  findAll(
+    tenantId?: string,
+    page: number = 1,
+    limit: number = 10,
+    query?: any
+  ) {
     return this.repo.findAll(tenantId, page, limit, query);
   }
 
+  async findById(id: string) {
+    let row = await this.repo.findById(id);
+    if (!row) {
+      throw new Error("Product not found");
+    }
+    const data = row as ProductWithExtras;
 
-  findById(id: string) {
-    return this.repo.findById(id);
+    const levels = data.packaging_levels;
+
+    data.packaging_primary = levels?.["1"] || null;
+    data.packaging_secondary = levels?.["2"] || null;
+    data.packaging_tertiary = levels?.["3"] || null;
+
+    delete data.packaging_levels;
+
+    return data;
   }
 
   async update(id: string, data: Partial<Product>) {
@@ -160,7 +192,11 @@ export class ProductService {
         requires_expiry: data.requires_expiry || false,
         is_active: data.is_active !== undefined ? data.is_active : true,
       });
-      if (data.packaging_primary || data.packaging_secondary || data.packaging_tertiary) {
+      if (
+        data.packaging_primary ||
+        data.packaging_secondary ||
+        data.packaging_tertiary
+      ) {
         const pl_uuid1 = uuidv7();
         const pl_uuid2 = uuidv7();
         const pl_uuid3 = uuidv7();
@@ -201,8 +237,10 @@ export class ProductService {
         let priceLevels = await trx("customer_groups").select("id");
         priceLevels = priceLevels.length ? priceLevels : []; // Default customer group if none exist
         let insertedPrices = [];
-        for(let item of (data.product_prices as any) || []) {
-          const group = priceLevels.find(g => g.id === item.customer_group_id);
+        for (let item of (data.product_prices as any) || []) {
+          const group = priceLevels.find(
+            (g) => g.id === item.customer_group_id
+          );
           if (group) {
             insertedPrices.push({
               product_id: id,
@@ -221,8 +259,10 @@ export class ProductService {
         await this.drugRegulationRepo.updateByProductIdTransaction(trx, id, {
           drug_class: (data.drug_regulations as any).drug_class,
           requirements: (data.drug_regulations as any).requirements,
-          storage_requirements: (data.drug_regulations as any).storage_requirements,
-          requires_prescription: (data.drug_regulations as any).requires_prescription,
+          storage_requirements: (data.drug_regulations as any)
+            .storage_requirements,
+          requires_prescription: (data.drug_regulations as any)
+            .requires_prescription,
           is_active: (data.drug_regulations as any).is_active,
         });
       }
@@ -239,10 +279,14 @@ export class ProductService {
     return this.repo.softDelete(id);
   }
 
-  async getLowStockProducts(page: number = 1, limit: number = 10, tenantId?: string) {
+  async getLowStockProducts(
+    page: number = 1,
+    limit: number = 10,
+    tenantId?: string
+  ) {
     return this.repo.getLowStockProducts(page, limit, tenantId);
   }
-  
+
   async getDefectaProducts(page: number = 1, limit: number = 10) {
     return this.repo.getDefectaProducts(page, limit);
   }

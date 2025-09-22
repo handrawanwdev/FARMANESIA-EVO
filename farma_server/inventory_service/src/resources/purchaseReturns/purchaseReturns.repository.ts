@@ -370,4 +370,41 @@ export class PurchaseReturnsRepository {
       .where({ purchase_return_id: returnId })
       .select("*");
   }
+
+  async getReturnWithItems(queryParams: any) {
+    const query = knex('purchase_returns as pr')
+    .leftJoin('purchase_return_items as pri', 'pri.purchase_return_id', 'pr.id')
+    .select(
+      'pr.*',
+      knex.raw(
+        "COALESCE(json_agg(pri.*) FILTER (WHERE pri.id IS NOT NULL), '[]') as items"
+      )
+    )
+    .groupBy('pr.id');
+    
+    if (queryParams?.id) {
+      query.where('pr.id', queryParams.id);
+    }
+    if (queryParams?.reference_number) {
+      query.where('pr.reference_number', queryParams.reference_number);
+    }
+    if(queryParams?.invoice_number) {
+      query.where('pr.invoice_number', queryParams.invoice_number);
+    }
+    if (queryParams?.tenant_id) {
+      query.where('pr.tenant_id', queryParams.tenant_id);
+    }
+    if (queryParams?.supplier_id) {
+      query.where('pr.supplier_id', queryParams.supplier_id);
+    }
+    if (queryParams?.status) {
+      query.where('pr.status', queryParams.status);
+    }
+
+    if(queryParams.hasOwnProperty("is_fetch") && queryParams?.is_fetch == 'one') {
+      query.first();
+    }
+
+    return query;
+  }
 }

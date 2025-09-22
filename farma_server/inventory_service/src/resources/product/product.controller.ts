@@ -80,8 +80,9 @@ export class ProductController {
       if (!product)
         return ResponseHandler.notFound(null, res, "Product tidak ditemukan");
       return ResponseHandler.ok(product, res);
-    } catch (err) {
-      return ResponseHandler.error(err, res);
+    } catch (err: any) {
+      console.log(err);
+      return ResponseHandler.error(err, res, err.message || "Gagal mengambil product");
     }
   }
 

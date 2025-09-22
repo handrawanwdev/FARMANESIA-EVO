@@ -47,6 +47,9 @@ export class RackRepository {
         JSON_AGG(JSON_BUILD_OBJECT(
           'product_id', products.id,
           'product_name', products.name,
+          'product_sku', products.sku,
+          'product_barcode', products.barcode,
+          'product_unit', products.unit,
           'quantity', product_stocks.quantity,
           'buffer_stock', products.buffer_stock,
           'max_stock', products.max_stock,
@@ -56,6 +59,14 @@ export class RackRepository {
     ]).from("racks");
 
     query.innerJoin("product_stocks", "racks.id", "product_stocks.racks_id");
+    query.innerJoin("product_batches", function() {
+      this.on("product_stocks.product_id", "product_batches.product_id");
+      this.andOn("product_stocks.tenant_id", "product_batches.tenant_id");
+    });
+    query.innerJoin("purchase_receipt_items", function() {
+      this.on("product_batches.batch_number", "purchase_receipt_items.batch_number");
+      this.andOn("product_batches.product_id", "purchase_receipt_items.product_id");
+    });
     query.innerJoin("products", "product_stocks.product_id", "products.id");
 
     query.where("racks.id", racksId);

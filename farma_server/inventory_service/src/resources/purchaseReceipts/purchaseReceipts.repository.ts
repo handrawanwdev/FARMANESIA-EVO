@@ -1,6 +1,9 @@
 import knex from "../../database/knex";
 import { PurchaseReceipt, PurchaseReceiptItem } from "./purchaseReceipts.interface";
 
+import {
+  validate as uuidValidate
+} from "uuid";
 export class PurchaseReceiptRepository {
 
   async create(data: PurchaseReceipt): Promise<PurchaseReceipt> {
@@ -234,5 +237,41 @@ export class PurchaseReceiptRepository {
 
   async findItemsByReceiptId(receiptId: string): Promise<PurchaseReceiptItem[]> {
     return knex("purchase_receipt_items").where({ purchase_receipt_id: receiptId }).select("*");
+  }
+
+  async getReceiptsWithItems(queryParam?: any) {
+    let query = knex.from('purchase_receipts as pr')
+    .select(
+      'pr.*',
+      knex.raw(
+        "COALESCE(json_agg(pri.*) FILTER (WHERE pri.id IS NOT NULL), '[]') as items"
+      )
+    )
+    .leftJoin('purchase_receipt_items as pri', 'pri.purchase_receipt_id', 'pr.id')
+    .groupBy('pr.id');
+
+    if (queryParam?.id) {
+      if (!uuidValidate(queryParam.id)) {
+        throw new Error("Invalid UUID format for id");
+      }
+      query.where('pr.id', queryParam.id);
+    }
+    if (queryParam?.reference_number) {
+      query.where('pr.reference_number', queryParam.reference_number);
+    }
+    
+    if (queryParam?.tenant_id) {
+      query.where('pr.tenant_id', queryParam.tenant_id);
+    }
+
+    if(queryParam?.invoice_number) {
+      query.where('pr.invoice_number', queryParam.invoice_number);
+    }
+
+    if(queryParam.hasOwnProperty("is_fetch") && queryParam?.is_fetch == 'one') {
+      query.first();
+    }
+
+    return query;
   }
 }

@@ -86,4 +86,14 @@ export class PurchaseReturnsController {
       return ResponseHandler.error(error, res, error.message);
     }
   };
+
+  async getReturnWithItems (req: Request, res: Response) {
+    try {
+      const result = await this.service.getReturnWithItems(req.query);
+      return ResponseHandler.ok(result??null, res);
+    } catch (error: any) {
+      console.log(error);
+      return ResponseHandler.error(error, res, error.message);
+    }
+  };
 }

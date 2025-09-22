@@ -40,4 +40,8 @@ export class PurchaseReceiptService {
   async findItemsByReceiptId(receiptId: string) {
     return this.repository.findItemsByReceiptId(receiptId);
   }
+
+  async getReceiptsWithItems(queryParam?: any) {
+    return this.repository.getReceiptsWithItems(queryParam);
+  }
 }

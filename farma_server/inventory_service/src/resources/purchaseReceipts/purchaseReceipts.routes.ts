@@ -16,6 +16,7 @@ router.delete("/:id", controller.delete.bind(controller));
 // Items
 router.post("/items", validateRequest.body(createReceiptItemSchema), controller.addItem.bind(controller));
 router.post("/items/bulk", controller.multipleAddItems.bind(controller));
+router.get("/with-items/all", controller.getReceiptsWithItems.bind(controller));
 router.get("/:receiptId/items", controller.findItems.bind(controller));
 
 export default router;
