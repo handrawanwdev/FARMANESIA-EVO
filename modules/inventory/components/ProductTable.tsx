@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+// import { Input } from "@/components/ui/input";
 import { 
   FaEdit, 
   FaTrash, 
@@ -19,26 +19,26 @@ import {
   FaSortUp,
   FaSortDown,
   FaSearch,
-  FaFilter,
+  // FaFilter,
   FaShoppingCart,
   FaExclamationTriangle,
   FaBell,
   FaCheckCircle,
-  FaBoxOpen,
-  FaArrowRight,
-  FaCapsules,
+  // FaBoxOpen,
+  // FaArrowRight,
+  // FaCapsules,
   FaTags,
-  FaChevronDown, 
-  FaChevronUp, 
-  FaSortAmountDown, 
-  FaSortAmountDownAlt, 
-  FaWineBottle, 
-  FaSyringe, 
-  FaPumpSoap
+  // FaChevronDown, 
+  // FaChevronUp, 
+  // FaSortAmountDown, 
+  // FaSortAmountDownAlt, 
+  // FaWineBottle, 
+  // FaSyringe, 
+  // FaPumpSoap
 } from "react-icons/fa";
 import { Product, mockCategories, mockStocks, mockProductConsumptionStats } from "../types";
-import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
-import { formatRupiah } from "@/lib/utils";
+// import { getDrugClassInfo, DrugClassification } from "../utils/drug-classifications";
+// import { formatRupiah } from "@/lib/utils";
 import { calculateAllStockMetrics } from "../utils/stockCalculations";
 import {
   Tooltip,
@@ -46,12 +46,14 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import ProductImage from "./ProductImage";
+// import ProductImage from "./ProductImage";
 
 interface ProductTableProps {
   products: Product[];
-  onViewDetail: (product: Product) => void;
-  onEdit: (product: Product) => void;
+  productsLoading: boolean;
+  categories: any;
+  onViewDetail: (product: any) => void;
+  onEdit: (product: any) => void;
   onDelete: (productId: string) => void;
   onCreatePurchaseOrder?: (product: Product) => void;
   onAddToDefectList?: (product: Product) => void;
@@ -59,6 +61,8 @@ interface ProductTableProps {
 
 const ProductTable: React.FC<ProductTableProps> = ({
   products,
+  productsLoading,
+  categories,
   onViewDetail,
   onEdit,
   onDelete,
@@ -74,16 +78,16 @@ const ProductTable: React.FC<ProductTableProps> = ({
   // Pindahkan fungsi getCategoryName ke sini agar dapat diakses sebelum digunakan
   const getCategoryName = (categoryId?: string) => {
     if (!categoryId) return "Tidak Dikategorikan";
-    const category = mockCategories.find(cat => cat.id === categoryId);
+    const category = categories.find((cat: any) => cat.id === categoryId);
     return category ? category.name : "Tidak Dikategorikan";
   };
   
   // Fungsi getDrugClassificationName juga dipindahkan ke sini
-  const getDrugClassificationName = (classId?: string) => {
-    if (!classId) return "Tidak Diklasifikasikan";
-    const classInfo = getDrugClassInfo(classId as DrugClassification);
-    return classInfo ? classInfo.name : "Tidak Diklasifikasikan";
-  };
+  // const getDrugClassificationName = (classId?: string) => {
+  //   if (!classId) return "Tidak Diklasifikasikan";
+  //   const classInfo = getDrugClassInfo(classId as DrugClassification);
+  //   return classInfo ? classInfo.name : "Tidak Diklasifikasikan";
+  // };
 
   // Filtered products based on search query
   const filteredProducts = products.filter(product => {
@@ -91,7 +95,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
     return (
       product.name?.toLowerCase().includes(query) ||
       (product.sku?.toLowerCase() || "").includes(query) ||
-      (getCategoryName(product.categoryId)?.toLowerCase() || "").includes(query)
+      (getCategoryName(product.category_id)?.toLowerCase() || "").includes(query)
     );
   });
 
@@ -121,7 +125,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
   
   // Menentukan tipe produk berdasarkan kategori atau data produk lainnya
   const determineProductType = (product: Product): 'default' | 'capsule' | 'tablet' | 'syrup' | 'injection' | 'cream' => {
-    const categoryName = getCategoryName(product.categoryId)?.toLowerCase() || "";
+    const categoryName = getCategoryName(product.category_id)?.toLowerCase() || "";
     const productName = product.name?.toLowerCase() || "";
     
     // Cek berdasarkan kategori
@@ -167,22 +171,22 @@ const ProductTable: React.FC<ProductTableProps> = ({
     }
   };
 
-  const getDrugClassBadgeStyle = (classId?: string) => {
-    if (!classId || classId === "") {
-      return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
-    }
+  // const getDrugClassBadgeStyle = (classId?: string) => {
+  //   if (!classId || classId === "") {
+  //     return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+  //   }
     
-    const classInfo = getDrugClassInfo(classId);
-    if (!classInfo) {
-      return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
-    }
+  //   const classInfo = getDrugClassInfo(classId);
+  //   if (!classInfo) {
+  //     return { color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+  //   }
     
-    return { 
-      color: `text-${classInfo.color}`,
-      bg: `bg-${classInfo.bgColor}`,
-      border: `border-${classInfo.borderColor}`
-    };
-  };
+  //   return { 
+  //     color: `text-${classInfo.color}`,
+  //     bg: `bg-${classInfo.bgColor}`,
+  //     border: `border-${classInfo.borderColor}`
+  //   };
+  // };
 
   const getSortIcon = (field: keyof Product) => {
     if (sortField !== field) return <FaSort size={12} className="ml-1 text-gray-400" />;
@@ -196,12 +200,12 @@ const ProductTable: React.FC<ProductTableProps> = ({
 
   // Helper function to get stock status color
   const getStockStatusColor = (product: Product) => {
-    if (!product.minStock) return "";
+    if (!product.min_stock) return "";
     
     // Mock data - in a real app this would come from actual stock records
     const mockStock = Math.floor(Math.random() * 100); // This is just for demonstration
     if (mockStock <= 0) return "text-red-600 font-medium";
-    if (mockStock <= product.minStock) return "text-amber-600 font-medium";
+    if (mockStock <= product.min_stock) return "text-amber-600 font-medium";
     return "";
   };
 
@@ -229,7 +233,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
   return (
     <div className="space-y-4">
       {/* Search and Filter Bar */}
-      <div className="flex items-center space-x-2">
+      {/* <div className="flex items-center space-x-2">
         <div className="relative flex-grow">
           <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           <Input
@@ -246,7 +250,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
           <FaFilter size={14} />
           Filter
         </Button>
-      </div>
+      </div> */}
       
       {/* Table */}
       <div className="border rounded-lg overflow-hidden">
@@ -272,37 +276,37 @@ const ProductTable: React.FC<ProductTableProps> = ({
               </TableHead>
               <TableHead 
                 className="cursor-pointer hover:bg-orange-100/50"
-                onClick={() => handleSort("categoryId")}
+                onClick={() => handleSort("category_id")}
               >
                 <div className="flex items-center">
                   <FaTags className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
-                  Kategori {getSortIcon("categoryId")}
+                  Kategori {getSortIcon("category_id")}
                 </div>
               </TableHead>
-              <TableHead 
+              {/* <TableHead 
                 className="cursor-pointer hover:bg-orange-100/50"
-                onClick={() => handleSort("drugClassification")}
+                onClick={() => handleSort("category_name")}
               >
                 <div className="flex items-center">
                   <FaCapsules className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
-                  Golongan Obat {getSortIcon("drugClassification")}
+                  Golongan Obat {getSortIcon("category_name")}
                 </div>
-              </TableHead>
+              </TableHead> */}
               <TableHead>Unit</TableHead>
-              <TableHead 
+              {/* <TableHead 
                 className="cursor-pointer hover:bg-orange-100/50"
                 onClick={() => handleSort("sellingPrice")}
               >
                 <div className="flex items-center">
                   Harga Jual {getSortIcon("sellingPrice")}
                 </div>
-              </TableHead>
+              </TableHead> */}
               <TableHead 
                 className="cursor-pointer hover:bg-orange-100/50"
-                onClick={() => handleSort("minStock")}
+                onClick={() => handleSort("min_stock")}
               >
                 <div className="flex items-center">
-                  Stok Min {getSortIcon("minStock")}
+                  Stok Min {getSortIcon("min_stock")}
                 </div>
               </TableHead>
               <TableHead>Status Stok</TableHead>
@@ -320,7 +324,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                     <TableCell className="align-middle">
                       <div className="relative w-12 h-12 rounded-md overflow-hidden border border-red-100">
                         <div className="absolute inset-0 bg-gradient-to-br from-red-50 to-orange-50"></div>
-                        {product.imageUrl ? (
+                        {/* {product.image_url ? (
                           <div className="relative w-full h-full p-1">
                             <img 
                               src={product.imageUrl} 
@@ -341,7 +345,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                               className="w-full h-full object-cover rounded hidden" 
                             />
                           </div>
-                        ) : (
+                        ) : ( */}
                           <div className="relative w-full h-full p-1">
                             <img 
                               src="/images/obat-image.jpg" 
@@ -349,7 +353,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                               className="w-full h-full object-cover rounded" 
                             />
                           </div>
-                        )}
+                        {/* )} */}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -368,10 +372,10 @@ const ProductTable: React.FC<ProductTableProps> = ({
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
-                        {getCategoryName(product.categoryId)}
+                        {getCategoryName(product.category_id)}
                       </Badge>
                     </TableCell>
-                    <TableCell>
+                    {/* <TableCell>
                       {product.drugClassification ? (
                         <Badge 
                           className={`${getDrugClassBadgeStyle(product.drugClassification).bg} ${getDrugClassBadgeStyle(product.drugClassification).color} border ${getDrugClassBadgeStyle(product.drugClassification).border}`}
@@ -381,17 +385,17 @@ const ProductTable: React.FC<ProductTableProps> = ({
                       ) : (
                         <span className="text-gray-500 text-sm">Tidak Diklasifikasi</span>
                       )}
-                    </TableCell>
+                    </TableCell> */}
                     <TableCell>{product.unit}</TableCell>
-                    <TableCell>
+                    {/* <TableCell>
                       {product.sellingPrice ? (
                         <div className="font-medium">{formatRupiah(product.sellingPrice)}</div>
                       ) : (
                         <span className="text-gray-400">-</span>
                       )}
-                    </TableCell>
+                    </TableCell> */}
                     <TableCell className={getStockStatusColor(product)}>
-                      {product.minStock || "-"}
+                      {product.min_stock || "-"}
                     </TableCell>
                     <TableCell>
                       <TooltipProvider>
@@ -432,7 +436,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                         <Button 
                           size="icon" 
                           variant="ghost" 
-                          onClick={() => onViewDetail(product)} 
+                          onClick={() => onViewDetail(product.id)} 
                           className="h-8 w-8 text-gray-600 hover:text-orange-600 hover:bg-orange-50"
                         >
                           <FaEye size={14} />
@@ -440,7 +444,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                         <Button 
                           size="icon" 
                           variant="ghost" 
-                          onClick={() => onEdit(product)} 
+                          onClick={() => onEdit(product.id)} 
                           className="h-8 w-8 text-gray-600 hover:text-blue-600 hover:bg-blue-50"
                         >
                           <FaEdit size={14} />

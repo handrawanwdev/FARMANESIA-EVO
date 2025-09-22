@@ -1,55 +1,77 @@
 // Definisi tipe data untuk modul inventory
 
+// export interface Product {
+//   id: string;
+//   name: string;
+//   sku?: string;
+//   barcode?: string;
+//   categoryId: string;
+//   unit: string;
+//   minStock?: number;
+//   description?: string;
+//   imageUrl?: string;
+//   dateAdded: Date;
+//   dateUpdated?: Date;
+//   productType?: 'generic' | 'ethical' | 'otc' | 'branded' | 'herbal';
+//   brand?: string;
+//   purchasePrice?: number;
+//   sellingPrice?: number;
+//   buyPrice?: number; // Harga beli (untuk kompatibilitas)
+//   sellPrice?: number; // Harga jual (untuk kompatibilitas)
+//   // Properti pembagi kemasan
+//   packageInfo?: {
+//     primaryUnit: string; // Mis: Box
+//     secondaryUnit?: string; // Mis: Strip/Blister
+//     tertiaryUnit?: string; // Mis: Tablet/Kapsul
+//     secondaryQty?: number; // Jumlah unit sekunder dalam 1 unit primer (mis: 10 strip dalam 1 box)
+//     tertiaryQty?: number; // Jumlah unit tersier dalam 1 unit sekunder (mis: 10 tablet dalam 1 strip)
+//   };
+//   // Harga tier berdasarkan grup harga
+//   prices?: {
+//     [priceGroupId: string]: number;
+//   };
+//   manufacturerId?: string;
+//   supplierId?: string;
+//   drugClassification?: string;
+//   requiresPrescription?: boolean;
+//   storageRequirements?: string;
+//   // Properti untuk produk toling
+//   isToling?: boolean;           // Flag untuk menandai produk toling
+//   stockQty?: number;            // Jumlah stok (untuk kompatibilitas)
+//   composition?: string;         // Komposisi produk toling
+//   purity?: string;              // Tingkat kemurnian produk toling
+//   category?: string;            // Nama kategori (untuk kompatibilitas tampilan tanpa join)
+//   categoryColor?: string;       // Warna kategori untuk tampilan
+//   stock?: number;               // Jumlah stok (untuk kompatibilitas dengan ExtendedProduct)
+//   price?: number;               // Harga (untuk kompatibilitas dengan ExtendedProduct)
+//   location?: string;            // Lokasi penyimpanan
+//   expiry?: string;              // Tanggal kedaluwarsa dalam format string
+//   supplier?: string;            // Nama supplier (untuk kompatibilitas tampilan tanpa join) 
+//   reorderPoint?: number;        // Batas minimum stok untuk reorder
+//   image?: string;               // URL gambar (kompatibilitas dengan nama field lama)
+//   isActive?: boolean;           // Status aktif produk
+// }
+
 export interface Product {
-  id: string;
-  name: string;
-  sku?: string;
-  barcode?: string;
-  categoryId: string;
-  unit: string;
-  minStock?: number;
-  description?: string;
-  imageUrl?: string;
-  dateAdded: Date;
-  dateUpdated?: Date;
-  productType?: 'generic' | 'ethical' | 'otc' | 'branded' | 'herbal';
-  brand?: string;
-  purchasePrice?: number;
-  sellingPrice?: number;
-  buyPrice?: number; // Harga beli (untuk kompatibilitas)
-  sellPrice?: number; // Harga jual (untuk kompatibilitas)
-  // Properti pembagi kemasan
-  packageInfo?: {
-    primaryUnit: string; // Mis: Box
-    secondaryUnit?: string; // Mis: Strip/Blister
-    tertiaryUnit?: string; // Mis: Tablet/Kapsul
-    secondaryQty?: number; // Jumlah unit sekunder dalam 1 unit primer (mis: 10 strip dalam 1 box)
-    tertiaryQty?: number; // Jumlah unit tersier dalam 1 unit sekunder (mis: 10 tablet dalam 1 strip)
-  };
-  // Harga tier berdasarkan grup harga
-  prices?: {
-    [priceGroupId: string]: number;
-  };
-  manufacturerId?: string;
-  supplierId?: string;
-  drugClassification?: string;
-  requiresPrescription?: boolean;
-  storageRequirements?: string;
-  // Properti untuk produk toling
-  isToling?: boolean;           // Flag untuk menandai produk toling
-  stockQty?: number;            // Jumlah stok (untuk kompatibilitas)
-  composition?: string;         // Komposisi produk toling
-  purity?: string;              // Tingkat kemurnian produk toling
-  category?: string;            // Nama kategori (untuk kompatibilitas tampilan tanpa join)
-  categoryColor?: string;       // Warna kategori untuk tampilan
-  stock?: number;               // Jumlah stok (untuk kompatibilitas dengan ExtendedProduct)
-  price?: number;               // Harga (untuk kompatibilitas dengan ExtendedProduct)
-  location?: string;            // Lokasi penyimpanan
-  expiry?: string;              // Tanggal kedaluwarsa dalam format string
-  supplier?: string;            // Nama supplier (untuk kompatibilitas tampilan tanpa join) 
-  reorderPoint?: number;        // Batas minimum stok untuk reorder
-  image?: string;               // URL gambar (kompatibilitas dengan nama field lama)
-  isActive?: boolean;           // Status aktif produk
+  id: string
+  name: string,
+  description: string,
+  sku: string,
+  barcode: string,
+  unit: string,
+  brand: string,
+  buffer_stock: number,
+  min_stock: number,
+  max_stock: number,
+  category_id: string,
+  category_name: string,
+  quantity: number,
+  reserved_stock: number,
+  available_stock: number,
+  supplier_id: string,
+  supplier_name: string,
+  manufacturer_id: string,
+  manufacturer_name: string
 }
 
 export interface Stock {
@@ -273,13 +295,13 @@ export const mockProducts: Product[] = [];
 export const mockStocks: Stock[] = [];
 
 export const mockTransactions: Transaction[] = [
-  { 
-    id: '1', 
-    date: '2023-05-07', 
-    transactionNumber: 'TR-001', 
-    type: 'Penjualan', 
-    productName: 'Paracetamol 500mg', 
-    quantity: 5, 
+  {
+    id: '1',
+    date: '2023-05-07',
+    transactionNumber: 'TR-001',
+    type: 'Penjualan',
+    productName: 'Paracetamol 500mg',
+    quantity: 5,
     total: 125000,
     customer: 'Budi Santoso',
     paymentMethod: 'Cash',
@@ -290,13 +312,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Antasida Doen', quantity: 2, price: 15000, subtotal: 30000 }
     ]
   },
-  { 
-    id: '2', 
-    date: '2023-05-07', 
-    transactionNumber: 'TR-002', 
-    type: 'Penjualan', 
-    productName: 'Vitamin C 1000mg', 
-    quantity: 3, 
+  {
+    id: '2',
+    date: '2023-05-07',
+    transactionNumber: 'TR-002',
+    type: 'Penjualan',
+    productName: 'Vitamin C 1000mg',
+    quantity: 3,
     total: 85000,
     customer: 'Ani Wijaya',
     paymentMethod: 'Transfer',
@@ -306,13 +328,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Plester', quantity: 2, price: 5000, subtotal: 10000 }
     ]
   },
-  { 
-    id: '3', 
-    date: '2023-05-06', 
-    transactionNumber: 'TR-003', 
-    type: 'Pembelian', 
-    productName: 'Amoxicillin 500mg', 
-    quantity: 100, 
+  {
+    id: '3',
+    date: '2023-05-06',
+    transactionNumber: 'TR-003',
+    type: 'Pembelian',
+    productName: 'Amoxicillin 500mg',
+    quantity: 100,
     total: 1750000,
     customer: 'PT Medika Sejahtera',
     paymentMethod: 'Transfer',
@@ -321,13 +343,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Amoxicillin 500mg', quantity: 100, price: 17500, subtotal: 1750000 }
     ]
   },
-  { 
-    id: '4', 
-    date: '2023-05-06', 
-    transactionNumber: 'TR-004', 
-    type: 'Penjualan', 
-    productName: 'Antasida Doen', 
-    quantity: 3, 
+  {
+    id: '4',
+    date: '2023-05-06',
+    transactionNumber: 'TR-004',
+    type: 'Penjualan',
+    productName: 'Antasida Doen',
+    quantity: 3,
     total: 45000,
     customer: 'Joko Widodo',
     paymentMethod: 'Cash',
@@ -336,13 +358,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Antasida Doen', quantity: 3, price: 15000, subtotal: 45000 }
     ]
   },
-  { 
-    id: '5', 
-    date: '2023-05-05', 
-    transactionNumber: 'TR-005', 
-    type: 'Retur', 
-    productName: 'Salep Kulit Gentamicin', 
-    quantity: 2, 
+  {
+    id: '5',
+    date: '2023-05-05',
+    transactionNumber: 'TR-005',
+    type: 'Retur',
+    productName: 'Salep Kulit Gentamicin',
+    quantity: 2,
     total: 60000,
     customer: 'Siti Nurhaliza',
     paymentMethod: 'Store Credit',
@@ -351,13 +373,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Salep Kulit Gentamicin', quantity: 2, price: 30000, subtotal: 60000 }
     ]
   },
-  { 
-    id: '6', 
-    date: '2023-05-05', 
-    transactionNumber: 'TR-006', 
-    type: 'Pembelian', 
-    productName: 'Vitamin C 1000mg', 
-    quantity: 100, 
+  {
+    id: '6',
+    date: '2023-05-05',
+    transactionNumber: 'TR-006',
+    type: 'Pembelian',
+    productName: 'Vitamin C 1000mg',
+    quantity: 100,
     total: 2350000,
     customer: 'PT Farmasi Utama',
     paymentMethod: 'Transfer',
@@ -366,13 +388,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Vitamin C 1000mg', quantity: 100, price: 23500, subtotal: 2350000 }
     ]
   },
-  { 
-    id: '7', 
-    date: '2023-05-04', 
-    transactionNumber: 'TR-007', 
-    type: 'Penjualan', 
-    productName: 'Amoxicillin 500mg', 
-    quantity: 6, 
+  {
+    id: '7',
+    date: '2023-05-04',
+    transactionNumber: 'TR-007',
+    type: 'Penjualan',
+    productName: 'Amoxicillin 500mg',
+    quantity: 6,
     total: 210000,
     customer: 'Ahmad Dhani',
     paymentMethod: 'Cash',
@@ -381,13 +403,13 @@ export const mockTransactions: Transaction[] = [
       { productName: 'Amoxicillin 500mg', quantity: 6, price: 35000, subtotal: 210000 }
     ]
   },
-  { 
-    id: '8', 
-    date: '2023-05-04', 
-    transactionNumber: 'TR-008', 
-    type: 'Penjualan', 
-    productName: 'Salep Kulit Gentamicin', 
-    quantity: 5, 
+  {
+    id: '8',
+    date: '2023-05-04',
+    transactionNumber: 'TR-008',
+    type: 'Penjualan',
+    productName: 'Salep Kulit Gentamicin',
+    quantity: 5,
     total: 178000,
     customer: 'Raisa Andriana',
     paymentMethod: 'Card',
