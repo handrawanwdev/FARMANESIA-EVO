@@ -94,7 +94,9 @@ const ProductsPage: NextPage = () => {
   // const [tolingLoading, setTolingLoading] = useState(false);
   // const [tolingIsFromMock, setTolingIsFromMock] = useState(false);
   // const [tolingApiMessage, setTolingApiMessage] = useState<string | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
+  const [productById, setProductById] = useState<any>();
+  const [selectedProductId, setSelectedProductId] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // const [isAddTolingModalOpen, setIsAddTolingModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -114,7 +116,6 @@ const ProductsPage: NextPage = () => {
   const [priceRangeFilter, setPriceRangeFilter] = useState<{ min: number | "", max: number | "" }>({ min: "", max: "" });
   const [stockStatusFilter, setStockStatusFilter] = useState<string>("all");
 
-
   // Fetch products from API on component mount
   useEffect(() => {
     fetchProducts();
@@ -124,6 +125,77 @@ const ProductsPage: NextPage = () => {
     fetchSuppliers();
     // fetchTolingProducts();
   }, []);
+
+  useEffect(() => {
+    fetchProductById(selectedProductId);
+  }, [selectedProductId])
+
+  // useEffect(() => {
+  //   console.log(productById, "GET PRODUCT ID");
+  // }, [productById])
+
+  // const fetchProductById = async (productId: any) => {
+  //   if (productId)
+  //     try {
+  //       const response = await baseAxiosInventory.get(`/api/products/${productId}`);
+
+  //       if (response.data && response.data.result) {
+  //         setProductById(response.data.result);
+  //       }
+  //     } catch (error) {
+  //       console.error('Error fetching products:', error);
+  //       toast({
+  //         title: "Gagal memuat produk",
+  //         description: "Terjadi kesalahan saat memuat data produk.",
+  //         variant: "destructive"
+  //       });
+  //     }
+  // };
+
+  const fetchProductById = async (productId: any) => {
+    if (productId) {
+      try {
+        const response = await baseAxiosInventory.get(`/api/products/${productId}`);
+
+        if (response.data && response.data.result) {
+          const result = response.data.result;
+
+          const {
+            packaging_primary,
+            packaging_secondary,
+            packaging_tertiary,
+            drug_regulations,
+            ...rest
+          } = result;
+
+          const cleanedResult = {
+            ...rest,
+            packaging_primary: packaging_primary
+              ? { name: packaging_primary.name, quantity: packaging_primary.quantity }
+              : null,
+            packaging_secondary: packaging_secondary
+              ? { name: packaging_secondary.name, quantity: packaging_secondary.quantity }
+              : null,
+            packaging_tertiary: packaging_tertiary
+              ? { name: packaging_tertiary.name, quantity: packaging_tertiary.quantity }
+              : null,
+            drug_regulations: drug_regulations
+              ? { drug_class: drug_regulations.drug_class, requirements: drug_regulations.requirements, storage_requirements: drug_regulations.storage_requirements, requires_prescription: drug_regulations.requires_prescription, is_active: drug_regulations.is_active }
+              : null,
+          };
+
+          setProductById(cleanedResult);
+        }
+      } catch (error) {
+        console.error("Error fetching products:", error);
+        toast({
+          title: "Gagal memuat produk",
+          description: "Terjadi kesalahan saat memuat data produk.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
 
   // Fetch all products from API
   const fetchProducts = async () => {
@@ -397,8 +469,11 @@ const ProductsPage: NextPage = () => {
   // };
 
   const handleAddProduct = async (product: any) => {
+    // console.log("FormData:", [...product.entries()]);
     try {
-      const response = await baseAxiosInventory.post('/api/products', product);
+      const response = await baseAxiosInventory.post('/api/products', product, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
       if (response.data && response.data.result) {
         setProducts([...products, response.data.result]);
         setIsAddModalOpen(false);
@@ -414,17 +489,17 @@ const ProductsPage: NextPage = () => {
         description: "Terjadi kesalahan saat menambahkan produk ke database.",
         variant: "destructive"
       });
-      // Fallback to client-side update if API fails
-      // setProducts([...products,` { ...product, id: `temp-${Date.now()}` }]);
-      // setIsAddModalOpen(false);
     }
   };
 
   const handleEditProduct = async (product: any) => {
+    console.log("FormData:", [...product.entries()]);
     try {
-      const response = await baseAxiosInventory.put(`/api/products?id=${product.id}`, product);
+      const response = await baseAxiosInventory.put(`/api/products/${selectedProductId}`, product, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
       if (response.data && response.data.result) {
-        setProducts(products.map(p => p.id === product.id ? response.data.result : p));
+        setProducts(products.map(p => p.id === selectedProductId ? response.data.result : p));
         setIsEditModalOpen(false);
         toast({
           title: "Produk berhasil diperbarui",
@@ -438,9 +513,6 @@ const ProductsPage: NextPage = () => {
         description: "Terjadi kesalahan saat memperbarui produk dalam database.",
         variant: "destructive"
       });
-      // Fallback to client-side update if API fails
-      // setProducts(products.map(p => (p.id === product.id ? product : p)));
-      // setIsEditModalOpen(false);
     }
   };
 
@@ -1368,21 +1440,21 @@ const ProductsPage: NextPage = () => {
                       products={products}
                       productsLoading={productsLoading}
                       categories={categories}
-                      onViewDetail={(product) => {
-                        setSelectedProduct(product);
+                      onViewDetail={(productId) => {
+                        // setSelectedProduct(product);
+                        setSelectedProductId(productId);
                         setIsDetailModalOpen(true);
                       }}
-                      onEdit={(product) => {
-                        setSelectedProduct(product);
+                      onEdit={(productId) => {
+                        // setSelectedProduct(product);
+                        setSelectedProductId(productId);
                         setIsEditModalOpen(true);
-                        console.log(product, "EDIT PRODUCT");
-
+                        // console.log(product, "EDIT PRODUCT");
                       }}
                       onDelete={(productId) => {
                         setProductToDelete(productId);
                         setIsDeleteModalOpen(true);
                         // console.log(productId, "Product ID");
-                        
                       }}
                       onCreatePurchaseOrder={handleCreatePurchaseOrder}
                       onAddToDefectList={handleAddToDefectList}
@@ -1525,9 +1597,9 @@ const ProductsPage: NextPage = () => {
               Ubah informasi produk yang dipilih.
             </DialogDescription>
           </DialogHeader>
-          {selectedProduct && (
+          {productById && (
             <ProductForm
-              product={selectedProduct}
+              product={productById}
               categories={categories}
               racks={racks}
               manufactures={manufactures}
@@ -1542,9 +1614,10 @@ const ProductsPage: NextPage = () => {
       {/* Product Detail Modal */}
       <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
         <DialogContent className="sm:max-w-[850px] md:max-w-[950px] p-0 bg-transparent border-0 shadow-none flex items-center justify-center">
-          {selectedProduct && (
+          {productById && (
             <ProductDetail
-              product={selectedProduct}
+              product={productById}
+              categories={categories}
               onClose={handleDetailClose}
               onEdit={(product) => {
                 handleDetailClose();

@@ -52,8 +52,8 @@ interface ProductTableProps {
   products: Product[];
   productsLoading: boolean;
   categories: any;
-  onViewDetail: (product: Product) => void;
-  onEdit: (product: Product) => void;
+  onViewDetail: (product: any) => void;
+  onEdit: (product: any) => void;
   onDelete: (productId: string) => void;
   onCreatePurchaseOrder?: (product: Product) => void;
   onAddToDefectList?: (product: Product) => void;
@@ -436,7 +436,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                         <Button 
                           size="icon" 
                           variant="ghost" 
-                          onClick={() => onViewDetail(product)} 
+                          onClick={() => onViewDetail(product.id)} 
                           className="h-8 w-8 text-gray-600 hover:text-orange-600 hover:bg-orange-50"
                         >
                           <FaEye size={14} />
@@ -444,7 +444,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                         <Button 
                           size="icon" 
                           variant="ghost" 
-                          onClick={() => onEdit(product)} 
+                          onClick={() => onEdit(product.id)} 
                           className="h-8 w-8 text-gray-600 hover:text-blue-600 hover:bg-blue-50"
                         >
                           <FaEdit size={14} />

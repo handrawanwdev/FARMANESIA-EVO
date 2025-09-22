@@ -5,12 +5,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Product, mockCategories, mockStocks, StockTransaction, mockProductConsumptionStats } from "../types";
 import { formatRupiah } from "@/lib/utils";
 import Image from "next/image";
-import { 
-  FaBoxOpen, 
-  FaInfoCircle, 
-  FaWarehouse, 
-  FaCalendarAlt, 
-  FaBarcode, 
+import {
+  FaBoxOpen,
+  FaInfoCircle,
+  FaWarehouse,
+  FaCalendarAlt,
+  FaBarcode,
   FaIndustry,
   FaClipboardList,
   FaEdit,
@@ -38,10 +38,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import StockCalculator from "./StockCalculator";
 
 interface ProductDetailProps {
-  product: Product;
+  product: any;
+  categories: any;
   onClose: () => void;
-  onEdit?: (product: Product) => void;
-  onCreatePO?: (product: Product) => void;
+  onEdit?: (product: any) => void;
+  onCreatePO?: (product: any) => void;
 }
 
 // Extended product properties not included in the Product interface
@@ -68,17 +69,17 @@ const mockStockTransactions = [
   { id: "TR-005", date: new Date("2024-03-25"), type: "in", quantity: 25, source: "Retur INV-125", notes: "Pengembalian produk rusak" },
 ];
 
-const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit, onCreatePO }) => {
+const ProductDetail: React.FC<ProductDetailProps> = ({ product, categories, onClose, onEdit, onCreatePO }) => {
   const [activeTab, setActiveTab] = useState("info");
-  
+
   const getCategoryName = (categoryId: string) => {
-    const category = mockCategories.find(c => c.id === categoryId);
+    const category = categories.find((c: any) => c.id === categoryId);
     return category ? category.name : "Tidak Dikategorikan";
   };
 
   // Find stock information for this product
   const stockInfo = mockStocks.find(s => s.productId === product.id);
-  
+
   const formatDate = (date: Date | undefined) => {
     if (!date) return "Tidak tersedia";
     return new Date(date).toLocaleDateString('id-ID', {
@@ -101,40 +102,43 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
 
   // Cast product to include extended properties
   const extendedProduct = product as unknown as Product & ExtendedProductProps;
-  
+
   // Calculate profit margin percentage if purchase and selling prices are available
-  const purchasePrice = extendedProduct.purchasePrice || 0;
-  const sellingPrice = extendedProduct.sellingPrice || 0;
-  const profitMarginPercentage = purchasePrice > 0 
-    ? Math.round(((sellingPrice - purchasePrice) / purchasePrice) * 100) 
+  const purchasePrice = product.buy_price || 0;
+  const sellingPrice = product.sell_price || 0;
+  const profitMarginPercentage = purchasePrice > 0
+    ? Math.round(((sellingPrice - purchasePrice) / purchasePrice) * 100)
     : 0;
 
   // Determine stock status
   const getStockStatus = () => {
-    if (!stockInfo?.currentStock) return { text: "Habis", color: "bg-red-500 text-white" };
-    if (product.minStock && stockInfo.currentStock <= product.minStock) 
+    if (product.current_stock > 0 && product.current_stock >= product.min_stock) {
+      return { text: "Tersedia", color: "bg-emerald-500 text-white" };
+    } else if (product.current_stock <= product.min_stock) {
       return { text: "Stok Minimum", color: "bg-amber-500 text-white" };
-    return { text: "Tersedia", color: "bg-emerald-500 text-white" };
+    } else {
+      return { text: "Habis", color: "bg-red-500 text-white" };
+    }
   };
-  
+
   const stockStatus = getStockStatus();
 
   // Determine expiry status
-  const getExpiryStatus = () => {
-    if (!stockInfo?.expiryDate) return { text: "Tidak Ada", color: "text-gray-500" };
-    const expiryDate = new Date(stockInfo.expiryDate);
-    const now = new Date();
-    const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    
-    if (expiryDate < now) return { text: formatDate(expiryDate), color: "text-red-600" };
-    if (expiryDate < thirtyDaysFromNow) return { text: formatDate(expiryDate), color: "text-amber-600" };
-    return { text: formatDate(expiryDate), color: "text-gray-800" };
-  };
-  
-  const expiryStatus = getExpiryStatus();
+  // const getExpiryStatus = () => {
+  //   if (!stockInfo?.expiryDate) return { text: "Tidak Ada", color: "text-gray-500" };
+  //   const expiryDate = new Date(stockInfo.expiryDate);
+  //   const now = new Date();
+  //   const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+  //   if (expiryDate < now) return { text: formatDate(expiryDate), color: "text-red-600" };
+  //   if (expiryDate < thirtyDaysFromNow) return { text: formatDate(expiryDate), color: "text-amber-600" };
+  //   return { text: formatDate(expiryDate), color: "text-gray-800" };
+  // };
+
+  // const expiryStatus = getExpiryStatus();
 
   // Find consumption stats for this product
-  const consumptionStats = mockProductConsumptionStats.find(s => s.productId === product.id);
+  // const consumptionStats = mockProductConsumptionStats.find(s => s.productId === product.id);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -142,14 +146,14 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
         {/* Header */}
         <div className="flex items-center justify-between p-6 bg-gradient-to-r from-red-50 to-orange-50 border-b border-orange-100">
           <h3 className="text-xl font-bold text-gray-800">{product.name}</h3>
-          <button 
+          <button
             onClick={onClose}
             className="p-1 rounded-full hover:bg-gray-100"
           >
             <FaTimes className="h-5 w-5 text-gray-500" />
           </button>
         </div>
-        
+
         {/* Content */}
         <div className="p-6 overflow-y-auto max-h-[80vh]">
           <div className="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden">
@@ -157,7 +161,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
             <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-gradient-to-br from-red-500/15 to-orange-500/5 blur-xl"></div>
             <div className="absolute top-1/2 -left-40 w-80 h-80 rounded-full bg-gradient-to-tr from-orange-500/15 to-amber-500/5 blur-xl"></div>
             <div className="absolute -bottom-40 right-1/4 w-80 h-80 rounded-full bg-gradient-to-tl from-red-500/10 to-orange-500/5 blur-xl"></div>
-            
+
             {/* Pill Dots Pattern */}
             <div className="absolute inset-0 opacity-5 bg-[radial-gradient(#f97316_1px,transparent_1px)] [background-size:18px_18px] pointer-events-none"></div>
           </div>
@@ -166,9 +170,9 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
           <div className="mr-5">
             <div className="w-[90px] h-[90px] rounded-lg bg-gradient-to-br from-red-500 to-amber-500 p-0.5 shadow-lg">
               <div className="w-full h-full bg-white rounded-[7px] flex items-center justify-center overflow-hidden">
-                {product.imageUrl ? (
+                {product.image_url ? (
                   <Image
-                    src={product.imageUrl}
+                    src={product.image_url}
                     alt={product.name}
                     width={85}
                     height={85}
@@ -180,75 +184,75 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
               </div>
             </div>
           </div>
-          
+
           {/* Middle - Product Info */}
           <div className="flex-1">
             <div className="flex items-center mb-1">
               <Badge className="bg-gradient-to-r from-orange-100 to-amber-100 text-orange-700 border-0 mb-1 rounded-md text-xs mr-2 px-2 py-0.5">
-                <FaTag className="h-2.5 w-2.5 mr-1" /> {getCategoryName(product.categoryId)}
+                <FaTag className="h-2.5 w-2.5 mr-1" /> {getCategoryName(product.category_id)}
               </Badge>
-              
+
               <Badge className={`px-2 py-0.5 text-xs rounded-md ${stockStatus.color}`}>
                 {stockStatus.text}
-                {stockInfo && stockInfo.currentStock > 0 && (
-                  <span className="ml-1 inline-flex items-center">
-                    <FaBoxes className="mr-1 h-2.5 w-2.5" />{stockInfo.currentStock} {product.unit}
-                  </span>
-                )}
+                {/* {stockInfo && stockInfo.currentStock > 0 && ( */}
+                <span className="ml-1 inline-flex items-center">
+                  <FaBoxes className="mr-1 h-2.5 w-2.5" />{product.current_stock ?? 0} {product.unit}
+                </span>
+                {/* )} */}
               </Badge>
             </div>
-            
+
             <h2 className="text-xl font-bold text-gray-800">{product.name}</h2>
-            
+
             <div className="flex items-center text-sm text-gray-500 mt-1">
               <div className="flex items-center mr-4">
-                <FaBarcode className="h-3 w-3 mr-1 text-orange-500" /> 
+                <FaBarcode className="h-3 w-3 mr-1 text-orange-500" />
                 <span>{product.sku || "Tidak ada SKU"}</span>
               </div>
-              
-              {extendedProduct.brand && (
+
+              {product.brand && (
                 <div className="flex items-center">
-                  <FaIndustry className="h-3 w-3 mr-1 text-orange-500" /> 
-                  <span>{extendedProduct.brand}</span>
+                  <FaIndustry className="h-3 w-3 mr-1 text-orange-500" />
+                  <span>{product.brand}</span>
                 </div>
               )}
             </div>
           </div>
-          
+
           {/* Main Content with Tabs */}
           <Tabs defaultValue="info" value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-            <div className="px-5 pt-4 border-b border-orange-100">
+            <div className="pt-4 border-b border-orange-100">
               <TabsList className="grid w-full grid-cols-4 bg-orange-50 p-0.5">
-                <TabsTrigger 
-                  value="info" 
+                <TabsTrigger
+                  value="info"
                   className="py-2 text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white"
                 >
                   <FaInfoCircle className="mr-2 h-3.5 w-3.5" /> Informasi Produk
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="orders" 
+                {/* <TabsTrigger
+                  value="orders"
                   className="py-2 text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white"
                 >
                   <FaShoppingCart className="mr-2 h-3.5 w-3.5" /> Riwayat Pembelian
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="transactions" 
+                <TabsTrigger
+                  value="transactions"
                   className="py-2 text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white"
                 >
                   <FaExchangeAlt className="mr-2 h-3.5 w-3.5" /> Mutasi Stok
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="calculator" 
+                <TabsTrigger
+                  value="calculator"
                   className="py-2 text-sm font-medium data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white"
                 >
                   <FaCalculator className="mr-2 h-3.5 w-3.5" /> Kalkulator Stok
-                </TabsTrigger>
+                </TabsTrigger> */}
               </TabsList>
             </div>
-            
+
             {/* Information Tab */}
             <TabsContent value="info" className="flex-1 overflow-y-auto p-0 m-0">
-              <div className="p-5">
+              <div className="pt-5">
                 {/* Top Section: Price and Stock Information */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   {/* Price Section */}
@@ -257,81 +261,81 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                       <FaMoneyBillWave className="text-orange-500 mr-2" size={14} />
                       <h3 className="font-medium text-orange-800 text-sm">Informasi Harga</h3>
                     </div>
-                    
+
                     <div className="p-3">
                       <div className="grid grid-cols-2 gap-3">
                         <div className="flex flex-col items-center justify-center p-2 bg-orange-50/50 rounded-lg">
                           <div className="text-xs text-gray-500 mb-1">Harga Beli</div>
                           <div className="text-base font-semibold text-gray-800 truncate max-w-full">
-                            {purchasePrice ? formatRupiah(purchasePrice) : "—"}
+                            {product.buy_price ? formatRupiah(product.buy_price) : "—"}
                           </div>
                         </div>
-                        
+
                         <div className="flex flex-col items-center justify-center p-2 bg-orange-50/50 rounded-lg">
                           <div className="text-xs text-gray-500 mb-1">Harga Jual</div>
                           <div className="text-base font-semibold text-gray-800 truncate max-w-full">
-                            {sellingPrice ? formatRupiah(sellingPrice) : "—"}
+                            {product.sell_price ? formatRupiah(product.sell_price) : "—"}
                           </div>
                         </div>
                       </div>
-                      
-                      {purchasePrice > 0 && sellingPrice > 0 && (
+
+                      {product.buy_price > 0 && product.sell_price > 0 && (
                         <div className="mt-2.5">
                           <div className="flex justify-between text-xs text-gray-500 mb-1">
                             <span>Margin Keuntungan</span>
                             <span className="font-medium text-orange-600">{profitMarginPercentage}%</span>
                           </div>
                           <div className="h-2 rounded-full bg-gray-100 w-full overflow-hidden">
-                            <div 
-                              className="h-2 rounded-full bg-gradient-to-r from-orange-400 to-red-500" 
-                              style={{ width: `${Math.min(profitMarginPercentage, 100)}%` }} 
+                            <div
+                              className="h-2 rounded-full bg-gradient-to-r from-orange-400 to-red-500"
+                              style={{ width: `${Math.min(profitMarginPercentage, 100)}%` }}
                             />
                           </div>
                         </div>
                       )}
                     </div>
                   </div>
-                  
+
                   {/* Stock and Expiry Grid */}
-                  <div className="grid grid-rows-2 gap-3">
+                  <div className="grid grid-rows-1 gap-3">
                     {/* Stock Information */}
                     <div className="bg-gradient-to-r from-red-50/80 to-white rounded-lg border border-red-100 overflow-hidden">
                       <div className="flex items-center px-3 py-2 border-b border-red-100 bg-gradient-to-r from-red-100/50 to-white">
                         <FaWarehouse className="text-red-500 mr-2" size={14} />
                         <h3 className="font-medium text-red-800 text-sm">Stok</h3>
                       </div>
-                      
+
                       <div className="p-3 flex items-center justify-between">
                         <div className="flex items-center">
                           <div className="text-lg font-semibold text-gray-800 mr-1">
-                            {stockInfo?.currentStock || 0}
+                            {product.current_stock || 0}
                           </div>
                           <div className="text-xs text-gray-500">
                             {product.unit}
                           </div>
                         </div>
-                        
+
                         <div className="border-l border-red-100 pl-3">
                           <div className="text-xs text-gray-500">Min. Stok</div>
                           <div className="text-sm font-medium text-gray-700">
-                            {product.minStock || 0} {product.unit}
+                            {product.min_stock || 0} {product.unit}
                           </div>
                         </div>
                       </div>
                     </div>
-                    
+
                     {/* Expiry Information */}
-                    <div className="bg-gradient-to-r from-amber-50/80 to-white rounded-lg border border-amber-100 overflow-hidden">
+                    {/* <div className="bg-gradient-to-r from-amber-50/80 to-white rounded-lg border border-amber-100 overflow-hidden">
                       <div className="flex items-center px-3 py-2 border-b border-amber-100 bg-gradient-to-r from-amber-100/50 to-white">
                         <FaCalendarAlt className="text-amber-500 mr-2" size={14} />
                         <h3 className="font-medium text-amber-800 text-sm">Kadaluarsa</h3>
                       </div>
-                      
+
                       <div className="p-3 flex items-center justify-between">
                         <div className={`text-sm font-medium ${expiryStatus.color} line-clamp-1`}>
                           {expiryStatus.text}
                         </div>
-                        
+
                         {stockInfo?.batchNumber && (
                           <div className="border-l border-amber-100 pl-3">
                             <div className="text-xs text-gray-500">No. Batch</div>
@@ -341,17 +345,17 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                           </div>
                         )}
                       </div>
-                    </div>
+                    </div> */}
                   </div>
                 </div>
-                
+
                 {/* Middle Section: Product Information */}
                 <div className="bg-gradient-to-r from-orange-50/80 to-white rounded-lg border border-orange-100 overflow-hidden mt-4">
                   <div className="flex items-center px-3 py-2 border-b border-orange-100 bg-gradient-to-r from-orange-100/50 to-white">
                     <FaClipboardList className="text-orange-500 mr-2" size={14} />
                     <h3 className="font-medium text-orange-800 text-sm">Detail Produk</h3>
                   </div>
-                  
+
                   <div className="p-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
                       {/* Barcode */}
@@ -361,14 +365,14 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                           Barcode
                         </div>
                         <div className="flex items-center text-sm text-gray-900 max-w-[170px] truncate">
-                          {extendedProduct.barcode ? (
-                            <span className="font-mono">{extendedProduct.barcode}</span>
+                          {product.barcode ? (
+                            <span className="font-mono">{product.barcode}</span>
                           ) : (
                             <span className="text-gray-400">Tidak ada</span>
                           )}
                         </div>
                       </div>
-                      
+
                       {/* Storage Location */}
                       <div className="flex items-center justify-between">
                         <div className="text-sm text-gray-700 flex items-center">
@@ -379,7 +383,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                           {stockInfo?.storageLocation || "Tidak Ditentukan"}
                         </div>
                       </div>
-                      
+
                       {/* Description */}
                       <div className="flex flex-col items-start justify-between">
                         <div className="text-sm text-gray-700 flex items-center mb-2">
@@ -396,44 +400,42 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                           )}
                         </div>
                       </div>
-                      
+
                       {/* Dates */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
                         <div>
                           <div className="text-xs text-gray-500 mb-1">Ditambahkan</div>
-                          <div className="text-sm font-medium text-gray-700 truncate">{formatDate(product.dateAdded)}</div>
+                          <div className="text-sm font-medium text-gray-700 truncate">{formatDate(product.created_at)}</div>
                         </div>
-                        
+
                         <div>
                           <div className="text-xs text-gray-500 mb-1">Diperbarui</div>
-                          <div className="text-sm font-medium text-gray-700 truncate">{formatDate(extendedProduct.dateUpdated)}</div>
+                          <div className="text-sm font-medium text-gray-700 truncate">{formatDate(product.updated_at)}</div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                
+
                 {/* Bottom Section: Additional Information */}
-                <div className="bg-gradient-to-r from-orange-50/80 to-white rounded-lg border border-orange-100 overflow-hidden mt-4">
+                {/* <div className="bg-gradient-to-r from-orange-50/80 to-white rounded-lg border border-orange-100 overflow-hidden mt-4">
                   <div className="flex items-center px-3 py-2 border-b border-orange-100 bg-gradient-to-r from-orange-100/50 to-white">
                     <FaWarehouse className="text-orange-500 mr-2" size={14} />
                     <h3 className="font-medium text-orange-800 text-sm">Inventori & Riwayat</h3>
                   </div>
-                  
+
                   <div className="p-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
-                      {/* Stock Information */}
                       <div className="flex items-center justify-between">
                         <div className="text-sm text-gray-700 flex items-center">
                           <FaBoxes className="text-orange-500 mr-2" size={14} />
                           Stok
                         </div>
                         <div className="flex items-center text-sm text-gray-900 max-w-[170px] truncate">
-                          {stockInfo?.currentStock || 0} {product.unit}
+                          {product.current_stock || 0} {product.unit}
                         </div>
                       </div>
-                      
-                      {/* Expiry Information */}
+
                       <div className="flex items-center justify-between">
                         <div className="text-sm text-gray-700 flex items-center">
                           <FaCalendarAlt className="text-orange-500 mr-2" size={14} />
@@ -445,12 +447,12 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                       </div>
                     </div>
                   </div>
-                </div>
+                </div> */}
               </div>
             </TabsContent>
-            
+
             {/* Orders Tab */}
-            <TabsContent value="orders" className="flex-1 overflow-y-auto p-0 m-0">
+            {/* <TabsContent value="orders" className="flex-1 overflow-y-auto p-0 m-0">
               <div className="p-5">
                 <div className="rounded-lg border">
                   <Table>
@@ -474,8 +476,8 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                             <TableCell className="text-sm">{order.quantity} {product.unit}</TableCell>
                             <TableCell className="text-sm">{formatRupiah(order.price)}</TableCell>
                             <TableCell>
-                              <Badge className={order.status === "completed" 
-                                ? "bg-green-100 text-green-800 border-0" 
+                              <Badge className={order.status === "completed"
+                                ? "bg-green-100 text-green-800 border-0"
                                 : "bg-amber-100 text-amber-800 border-0"}>
                                 {order.status === "completed" ? "Selesai" : "Menunggu"}
                               </Badge>
@@ -492,16 +494,16 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                     </TableBody>
                   </Table>
                 </div>
-                
+
                 <div className="mt-4 text-sm text-gray-500 flex items-center">
                   <FaInfoCircle className="mr-2 text-orange-500" size={14} />
                   Menampilkan riwayat pemesanan pembelian 3 bulan terakhir
                 </div>
               </div>
-            </TabsContent>
-            
+            </TabsContent> */}
+
             {/* Stock Transactions Tab */}
-            <TabsContent value="transactions" className="flex-1 overflow-y-auto p-0 m-0">
+            {/* <TabsContent value="transactions" className="flex-1 overflow-y-auto p-0 m-0">
               <div className="p-5">
                 <div className="rounded-lg border">
                   <Table>
@@ -520,9 +522,8 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                           <TableRow key={transaction.id} className="hover:bg-orange-50/60">
                             <TableCell className="text-sm">{formatDate(transaction.date)}</TableCell>
                             <TableCell>
-                              <div className={`flex items-center ${
-                                transaction.type === "in" ? "text-emerald-600" : "text-red-600"
-                              }`}>
+                              <div className={`flex items-center ${transaction.type === "in" ? "text-emerald-600" : "text-red-600"
+                                }`}>
                                 {transaction.type === "in" ? (
                                   <FaArrowDown className="mr-2" size={12} />
                                 ) : (
@@ -550,19 +551,19 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                     </TableBody>
                   </Table>
                 </div>
-                
+
                 <div className="mt-4 text-sm text-gray-500 flex items-center">
                   <FaInfoCircle className="mr-2 text-orange-500" size={14} />
                   Menampilkan riwayat mutasi stok 30 hari terakhir
                 </div>
               </div>
-            </TabsContent>
-            
+            </TabsContent> */}
+
             {/* Stock Calculator Tab */}
-            <TabsContent value="calculator" className="flex-1 overflow-y-auto p-0 m-0">
+            {/* <TabsContent value="calculator" className="flex-1 overflow-y-auto p-0 m-0">
               <div className="p-5">
                 {stockInfo ? (
-                  <StockCalculator 
+                  <StockCalculator
                     product={product}
                     stock={stockInfo}
                     consumptionStats={consumptionStats}
@@ -577,27 +578,27 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onClose, onEdit,
                   </div>
                 )}
               </div>
-            </TabsContent>
+            </TabsContent> */}
           </Tabs>
         </div>
-        
+
         {/* Footer */}
         <div className="flex justify-end p-4 bg-gray-50 border-t border-gray-200">
-          <Button 
-            variant="outline" 
-            className="mr-2" 
+          <Button
+            variant="outline"
+            className="mr-2"
             onClick={onClose}
           >
             Tutup
           </Button>
-          <Button 
+          <Button
             variant="default"
             className="bg-gradient-to-r from-red-500 to-orange-500 text-white hover:from-red-600 hover:to-orange-600 mr-2"
             onClick={() => onCreatePO && onCreatePO(product)}
           >
             <FaShoppingCart className="mr-2" /> Buat PO
           </Button>
-          <Button 
+          <Button
             variant="default"
             className="bg-gradient-to-r from-orange-500 to-amber-500 text-white"
             onClick={() => onEdit && onEdit(product)}
