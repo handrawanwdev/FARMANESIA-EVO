@@ -169,6 +169,7 @@ export class ProductService {
       let existTenantSKU = await trx("products")
         .where({ tenant_id: data.tenant_id, sku: data.sku, id })
         .first();
+      
       if (existTenantSKU) {
         if (existTenantSKU.sku === data.sku) {
           // If the SKU is the same as the existing one, allow the update
@@ -198,46 +199,43 @@ export class ProductService {
         requires_expiry: data.requires_expiry || false,
         is_active: data.is_active !== undefined ? data.is_active : true,
       });
-      if (
-        data.packaging_primary ||
-        data.packaging_secondary ||
-        data.packaging_tertiary
-      ) {
-        const pl_uuid1 = uuidv7();
-        const pl_uuid2 = uuidv7();
-        const pl_uuid3 = uuidv7();
-        const packaging_levels = [
-          {
-            id: pl_uuid1,
-            product_id: id, // Temporary fixed UUID for root packaging level
-            parent_id: null,
-            name: data.packaging_primary?.name, // Use provided name or default to "Box"
-            quantity: data.packaging_primary?.quantity,
-            code: Math.random().toString(36).substring(2, 8).toUpperCase(),
-            is_primary: true,
-          },
-          {
-            id: pl_uuid2,
-            product_id: id, // Temporary fixed UUID for secondary packaging level
-            parent_id: pl_uuid1,
-            name: data.packaging_secondary?.name, // Use provided name or default to "Pack"
-            quantity: data.packaging_secondary?.quantity,
-            code: Math.random().toString(36).substring(2, 8).toUpperCase(),
-            is_primary: false,
-          },
-          {
-            id: pl_uuid3,
-            product_id: id, // Temporary fixed UUID for tertiary packaging level
-            parent_id: pl_uuid2,
-            name: data.packaging_tertiary?.name, // Use provided name or default to "PCS"
-            quantity: data.packaging_tertiary?.quantity,
-            code: Math.random().toString(36).substring(2, 8).toUpperCase(),
-            is_primary: false,
-          },
-        ];
-        await this.packagingRepo.deleteByProductIdTx(trx, id);
-        await this.packagingRepo.createTxMany(trx, packaging_levels);
-      }
+      const pl_uuid1 = uuidv7();
+      const pl_uuid2 = uuidv7();
+      const pl_uuid3 = uuidv7();
+      const packaging_levels = [
+        {
+          id: pl_uuid1,
+          product_id: id, // Temporary fixed UUID for root packaging level
+          parent_id: null,
+          name: data.packaging_primary?.name, // Use provided name or default to "Box"
+          quantity: data.packaging_primary?.quantity,
+          level: 1,
+          code: Math.random().toString(36).substring(2, 8).toUpperCase(),
+          is_primary: true,
+        },
+        {
+          id: pl_uuid2,
+          product_id: id, // Temporary fixed UUID for secondary packaging level
+          parent_id: pl_uuid1,
+          name: data.packaging_secondary?.name, // Use provided name or default to "Pack"
+          quantity: data.packaging_secondary?.quantity,
+          level: 2,
+          code: Math.random().toString(36).substring(2, 8).toUpperCase(),
+          is_primary: false,
+        },
+        {
+          id: pl_uuid3,
+          product_id: id, // Temporary fixed UUID for tertiary packaging level
+          parent_id: pl_uuid2,
+          name: data.packaging_tertiary?.name, // Use provided name or default to "PCS"
+          quantity: data.packaging_tertiary?.quantity,
+          level: 3,
+          code: Math.random().toString(36).substring(2, 8).toUpperCase(),
+          is_primary: false,
+        },
+      ];
+      await this.packagingRepo.deleteByProductIdTx(trx, id);
+      await this.packagingRepo.createTxMany(trx, packaging_levels);
       if (data.product_prices) {
         await this.priceRepo.deleteByProductIdTx(trx, id);
         let priceLevels = await trx("customer_groups").select("id");
@@ -274,10 +272,10 @@ export class ProductService {
       }
       await trx.commit();
       return updatedProduct;
-    } catch (error) {
+    } catch (error: any) {
       console.log(error);
       await trx.rollback();
-      throw new Error("Failed to update product");
+      throw new Error(error.message || "Failed to update product");
     }
   }
 

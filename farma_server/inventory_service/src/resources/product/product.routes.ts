@@ -3,6 +3,9 @@ import { Router, Request, Response, NextFunction } from "express";
 import { ProductController } from "./product.controller";
 import { validateRequest } from "../../middlewares/validate";
 import { createProductSchema, updateProductSchema } from "./product.schema";
+import {
+  tenantMiddleware
+} from "../../middlewares/tenant.middleware";
 
 import { uploadImage } from "../../utils/multer";
 
@@ -13,6 +16,7 @@ const controller = new ProductController();
 
 router.post(
   "/",
+  tenantMiddleware,
   uploadImage.single("image_url"),
   parseJSONFields([
     "packaging_primary",
@@ -24,12 +28,13 @@ router.post(
   validateRequest.body(createProductSchema),
   controller.create.bind(controller)
 );
-router.get("/", controller.findAll.bind(controller));
-router.get("/low-stock", controller.getLowStockProducts.bind(controller));
-router.get("/defecta", controller.getDefectaProducts.bind(controller));
-router.get("/:id", controller.findById.bind(controller));
+router.get("/", tenantMiddleware, controller.findAll.bind(controller));
+router.get("/low-stock", tenantMiddleware, controller.getLowStockProducts.bind(controller));
+router.get("/defecta", tenantMiddleware, controller.getDefectaProducts.bind(controller));
+router.get("/:id", tenantMiddleware, controller.findById.bind(controller));
 router.put(
   "/:id",
+  tenantMiddleware,
   uploadImage.single("image_url"),
   parseJSONFields([
     "packaging_primary",
@@ -41,6 +46,6 @@ router.put(
   validateRequest.body(updateProductSchema),
   controller.update.bind(controller)
 );
-router.delete("/:id", controller.softDelete.bind(controller));
+router.delete("/:id", tenantMiddleware, controller.softDelete.bind(controller));
 
 export default router;

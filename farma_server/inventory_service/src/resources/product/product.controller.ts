@@ -88,10 +88,8 @@ export class ProductController {
 
   async update(req: Request, res: Response) {
     try {
-      // const tenant_id = req.headers["x-tenant-id"];
-      // if (!tenant_id) {
-      //   return ResponseHandler.bad(null, res, "Header x-tenant-id wajib diisi");
-      // }
+      const tenant_id = req.headers["x-tenant-id"];
+
       if (!uuidValidate(req.params.id))
         return ResponseHandler.bad(
           null,
@@ -118,11 +116,11 @@ export class ProductController {
         }
       }
 
-      const product = await this.service.update(req.params.id, body);
+      const product = await this.service.update(req.params.id, {...body, tenant_id});
 
       return ResponseHandler.ok(product, res, "Product berhasil diupdate");
     } catch (err: any) {
-      console.log(err);
+      console.log(err.message, "ini errornya");
       return ResponseHandler.error(err, res, err.message || "Gagal mengupdate product");
     }
   }
