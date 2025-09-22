@@ -165,6 +165,7 @@ const ProductsPage: NextPage = () => {
             packaging_secondary,
             packaging_tertiary,
             drug_regulations,
+            product_prices,
             ...rest
           } = result;
 
@@ -182,6 +183,11 @@ const ProductsPage: NextPage = () => {
             drug_regulations: drug_regulations
               ? { drug_class: drug_regulations.drug_class, requirements: drug_regulations.requirements, storage_requirements: drug_regulations.storage_requirements, requires_prescription: drug_regulations.requires_prescription, is_active: drug_regulations.is_active }
               : null,
+            product_prices: Array.isArray(product_prices)
+              ? product_prices.map(({ id, customer_group_name, customer_group_description, ...others }) => ({
+                ...others,
+              }))
+              : [],
           };
 
           setProductById(cleanedResult);
