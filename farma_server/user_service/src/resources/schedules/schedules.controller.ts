@@ -86,4 +86,16 @@ export class ScheduleController {
     }
   }
 
+  async findByEmployeeId(req: Request, res: Response) {
+    try {
+      const employeeId = req.params.employee_id;
+      const result = await this.service.findByEmployeeId(employeeId);
+      if (!result) return ResponseHandler.notFound(null, res, "Schedule not found for the given employee");
+      ResponseHandler.ok(result, res, "Schedule fetched successfully for the given employee");
+    } catch (err: any) {
+      console.log(err);
+      ResponseHandler.error(err, res, err.message || "Error fetching schedule for the given employee");
+    }
+  }
+
 }

@@ -91,7 +91,6 @@ export class ScheduleRepository {
           .join("schedule_participants as sp", "sp.employee_id", "e.id")
           .join("schedules as s", "s.id", "sp.schedule_id")
           .join("schedule_times as st", "st.schedule_id", "s.id")
-          .whereIn("e.id", employeeIds)
           .andWhere("s.tenant_id", tenantId)
           .groupBy(
             "e.id",
@@ -181,12 +180,46 @@ export class ScheduleRepository {
   }
 
   async findById(id: string): Promise<any> {
-    return knex("schedules as s")
+    let query= knex.select([
+      "s.*",
+      knex.raw(`
+        json_agg(
+          DISTINCT jsonb_build_object(
+            'id', st.id,
+            'start_date', st.start_date,
+            'end_date', st.end_date,
+            'start_time', st.start_time,
+            'end_time', st.end_time,
+            'repeat_days', st.repeat_days
+          )
+          ORDER BY st.start_date, st.start_time
+        ) FILTER (WHERE st.id IS NOT NULL) AS times
+      `),
+      knex.raw(`
+        json_agg(
+          DISTINCT jsonb_build_object(
+            'employee_id', sp.employee_id,
+            'full_name', e.full_name,
+            'role', e.role
+          )
+          ORDER BY sp.employee_id
+        ) FILTER (WHERE sp.employee_id IS NOT NULL) AS participants
+      `),
+    ]).from("schedules as s")
       .where("s.id", id)
       .leftJoin("schedule_times as st", "s.id", "st.schedule_id")
       .leftJoin("schedule_participants as sp", "s.id", "sp.schedule_id")
-      .select("s.*", "st.*", "sp.employee_id")
       .first();
+
+    return query;
+  }
+
+  async findByEmployeeId(employeeId: string): Promise<any> {
+    return knex("schedules as s")
+      .where("sp.employee_id", employeeId)
+      .leftJoin("schedule_times as st", "s.id", "st.schedule_id")
+      .leftJoin("schedule_participants as sp", "s.id", "sp.schedule_id")
+      .select("s.*", "st.*", "sp.employee_id")
   }
 
   async update(id: string, data: Partial<Schedule>): Promise<Schedule> {

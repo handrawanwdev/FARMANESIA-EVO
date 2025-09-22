@@ -71,4 +71,8 @@ export class ScheduleService {
     return this.repo.getCalendarEvents(employeeId, startDate, endDate, tenantId);
   }
 
+  async findByEmployeeId(employeeId: string) {
+    return this.repo.findByEmployeeId(employeeId);
+  }
+
 }
