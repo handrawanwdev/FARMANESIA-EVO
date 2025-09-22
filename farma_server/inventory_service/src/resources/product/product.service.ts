@@ -175,6 +175,8 @@ export class ProductService {
         } else {
           throw new Error("SKU already exists for this tenant");
         }
+      }else{
+        throw new Error("Product not found");
       }
       const updatedProduct = await this.repo.updateTransaction(trx, id, {
         id: data.id,
