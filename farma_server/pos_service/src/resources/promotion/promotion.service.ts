@@ -20,8 +20,8 @@ export class PromotionService {
     return promo;
   }
 
-  async getAllPromotions() {
-    return this.repository.getAllPromotions();
+  async getAllPromotions(page: number = 1, limit: number = 10) {
+    return this.repository.getAllPromotions(page, limit);
   }
 
   async getPromotionById(id: string) {

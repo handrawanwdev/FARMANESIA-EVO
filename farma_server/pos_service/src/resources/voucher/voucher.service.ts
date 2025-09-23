@@ -9,8 +9,8 @@ export class VoucherService {
     return this.repository.create(data);
   }
 
-  async getAllVouchers() {
-    return this.repository.findAll();
+  async getAllVouchers(page?: number, limit?: number) {
+    return this.repository.findAll(page, limit);
   }
 
   async getVoucherById(id: string) {

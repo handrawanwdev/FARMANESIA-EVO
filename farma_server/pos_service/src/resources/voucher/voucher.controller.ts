@@ -14,16 +14,29 @@ export class VoucherController {
       const voucher = await this.service.createVoucher(req.body);
       ResponseHandler.ok(voucher, res, "Voucher created successfully");
     } catch (error: any) {
-      ResponseHandler.error(error, res, error.message || "Failed to create voucher");
+      console.log(error.message === "Voucher code already exists");
+      switch (error.message) {
+        case "Voucher code already exists":
+          ResponseHandler.duplicated(error, res, error.message);
+          break;
+        default:
+          ResponseHandler.error(error, res, error.message || "Failed to retrieve vouchers");
+      }
     }
   }
 
   async getAll(req: Request, res: Response) {
     try {
-      const vouchers = await this.service.getAllVouchers();
+      const { page, limit } = req.query;
+      const vouchers = await this.service.getAllVouchers(Number(page), Number(limit));
       ResponseHandler.ok(vouchers, res, "Vouchers retrieved successfully");
     } catch (error: any) {
-      ResponseHandler.error(error, res, error.message || "Failed to retrieve vouchers");
+      switch (error.message) {
+        case "Invalid limit number":
+          ResponseHandler.bad(error, res, error.message);
+        default:
+          ResponseHandler.error(error, res, error.message || "Failed to retrieve vouchers");
+      }
     }
   }
 

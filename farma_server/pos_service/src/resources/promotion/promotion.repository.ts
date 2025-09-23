@@ -11,8 +11,23 @@ export class PromotionRepository {
     return row;
   }
 
-  async getAllPromotions() {
-    return this.knex("promotions").select("*");
+  async getAllPromotions(page: number = 1, limit: number = 10): Promise<{ data: IPromotion[]; total: number; page: number; limit: number }> {
+    const offset = (page - 1) * limit;
+    let query = knex('promotions').select([
+      '*',
+    ]);
+
+    const queryCount = knex
+      .count("* as total")
+      .from(knex.raw(`(${query.toQuery()}) as x`))
+      .first();
+
+    const [data, count] = await Promise.all([
+      limit > 0 ? query.limit(limit).offset(offset) : query,
+      queryCount,
+    ]);
+
+    return { data, total: parseInt(count.total, 10), page, limit };
   }
 
   async getPromotionById(id: string) {

@@ -24,7 +24,8 @@ export class PromotionController {
 
   async getAll(req: Request, res: Response) {
     try {
-      const promos = await this.service.getAllPromotions();
+      const { page, limit } = req.query;
+      const promos = await this.service.getAllPromotions(Number(page), Number(limit));
       ResponseHandler.ok(promos, res, "Promotions retrieved successfully");
     } catch (error: any) {
       ResponseHandler.error(error, res, error.message || "Failed to retrieve promotions");
@@ -34,7 +35,7 @@ export class PromotionController {
   async getById(req: Request, res: Response) {
     try {
       const promo = await this.service.getPromotionById(req.params.id);
-      if (!promo) return res.status(404).json({ error: "Promotion not found" });
+      if (!promo) return ResponseHandler.notFound(null, res, "Promotion not found");
       ResponseHandler.ok(promo, res, "Promotion retrieved successfully");
     } catch (error: any) {
       ResponseHandler.error(error, res, error.message || "Failed to retrieve promotion");
