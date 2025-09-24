@@ -357,7 +357,8 @@ const FinanceExpensesPage: NextPage = () => {
       amount: expense.amount.toString(),
       category: expense.category,
       paymentMethod: expense.paymentMethod,
-      date: formatDateToISO(expense.date),
+      // date: formatDateToISO(expense.date),
+      date: expense.date,
       notes: expense.notes || '',
       reference: expense.reference || '',
       receipt: null
@@ -410,7 +411,8 @@ const FinanceExpensesPage: NextPage = () => {
         setExpenseTransactions(prev => 
           prev.map(item => item.id === expenseData.id ? {
             ...expenseData,
-            date: formatDate(new Date(expenseData.date))
+            // date: formatDate(new Date(expenseData.date))
+            date: formatDate(expenseData.date)
           } : item)
         );
       } else {
@@ -420,7 +422,8 @@ const FinanceExpensesPage: NextPage = () => {
           {
             ...expenseData,
             id: newId,
-            date: formatDate(new Date(expenseData.date))
+            // date: formatDate(new Date(expenseData.date))
+            date: formatDate(expenseData.date)
           },
           ...prev
         ]);
@@ -1613,6 +1616,7 @@ const FinanceExpensesPage: NextPage = () => {
               <FaEdit className="mr-2" />
               Update Pengeluaran
             </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import handler from './expenses-sequelize';
+// import handler from './expenses-sequelize';
 
 /**
  * Finance Expenses API - Wrapper
@@ -10,5 +10,5 @@ export default async function expensesHandler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  return await handler(req, res);
+  // return await handler(req, res);
 }
