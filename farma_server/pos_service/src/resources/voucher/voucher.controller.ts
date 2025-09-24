@@ -11,7 +11,11 @@ export class VoucherController {
 
   async create(req: Request, res: Response) {
     try {
-      const voucher = await this.service.createVoucher(req.body);
+      const tenant_id = req.headers["x-tenant-id"] as string;
+      const voucher = await this.service.createVoucher({
+        ...req.body,
+        tenant_id: tenant_id,
+      });
       ResponseHandler.ok(voucher, res, "Voucher created successfully");
     } catch (error: any) {
       console.log(error.message === "Voucher code already exists");

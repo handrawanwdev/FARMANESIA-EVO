@@ -12,7 +12,9 @@ export class PromotionController {
 
   async create(req: Request, res: Response) {
     try {
+      const tenant_id = req.headers["x-tenant-id"] as string;
       const { buy_x_get_y, bundle_products, ...promoData } = req.body;
+      promoData.tenant_id = tenant_id;
   
       const promo = await this.service.createPromotion(promoData, buy_x_get_y, bundle_products);
       ResponseHandler.ok(promo, res, "Promotion created successfully");

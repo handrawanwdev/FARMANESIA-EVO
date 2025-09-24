@@ -13,6 +13,7 @@ export async function up(knex: Knex): Promise<void> {
     table.decimal("discount_value", 15, 2).defaultTo(0);
     table.decimal("min_purchase", 15, 2).defaultTo(0);
     table.decimal("max_discount", 15, 2).defaultTo(0);
+    table.uuid('tenant_id').notNullable().references('id').inTable('tenants').onDelete('CASCADE');
     table.date("valid_until").notNullable();
     table.timestamps(true, true);
   });
@@ -30,6 +31,7 @@ export async function up(knex: Knex): Promise<void> {
     table.decimal("discount_value", 15, 2).defaultTo(0);
     table.decimal("min_purchase", 15, 2).defaultTo(0);
     table.decimal("max_discount", 15, 2).defaultTo(0);
+    table.uuid('tenant_id').notNullable().references('id').inTable('tenants').onDelete('CASCADE');
     table.date("start_date").notNullable();
     table.date("end_date").notNullable();
     table.enu("status", ["active", "inactive"]).defaultTo("active");
