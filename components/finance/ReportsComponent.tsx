@@ -23,6 +23,7 @@ import {
   FaUniversity, FaWallet, FaExclamationTriangle, FaFileExport
 } from 'react-icons/fa';
 import { formatCurrency } from '../../utils/formatters';
+import TransferModal from "./TransferModal";
 
 const TransfersComponent: React.FC = () => {
   // ==== Dummy Types & Data ====
@@ -86,6 +87,7 @@ const TransfersComponent: React.FC = () => {
 
   // Form state for new transfer
   const [formOpen, setFormOpen] = useState<boolean>(false);
+  const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [sourceAccountId, setSourceAccountId] = useState<string>('');
   const [destinationAccountId, setDestinationAccountId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
@@ -206,7 +208,7 @@ const TransfersComponent: React.FC = () => {
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => setFormOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white gap-2">
+          <Button onClick={() =>{setFormOpen(true);setFormMode('create')}} className="bg-orange-500 hover:bg-orange-600 text-white gap-2">
             <FaPlus className="h-4 w-4" /> Transfer Baru
           </Button>
           <Button onClick={() => handleExport('csv')} variant="outline" className="gap-2">
@@ -217,6 +219,21 @@ const TransfersComponent: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* New Transfer Modal */}
+      <TransferModal 
+        open={formOpen}
+        initialData={formMode === 'edit' ? {
+          tanggal: "2025-09-25",
+          sumber: "Bank BCA",
+          tujuan: "Kas Kecil",
+          jenis: "Transfer",
+          status: "Pending",
+          jumlah: "2,000,000",
+        } : undefined}
+        onClose={() => setFormOpen(false)}
+        onSave={()=> {}}
+      />
 
       {/* Transfers table */}
       <Card className="shadow-sm">
@@ -252,12 +269,8 @@ const TransfersComponent: React.FC = () => {
                   <TableCell>{formatCurrency(transfer.amount)}</TableCell>
                   <TableCell className="flex gap-2">
                     <Button size="sm" variant="outline"><FaEye /></Button>
-                    {user.role === 'ADMIN' && (
-                      <>
-                        <Button size="sm" variant="outline"><FaEdit /></Button>
-                        <Button size="sm" variant="outline" className="text-red-500"><FaTrash /></Button>
-                      </>
-                    )}
+                    <Button size="sm" variant="outline" onClick={() => {setFormOpen(true); setFormMode('edit')}}><FaEdit /></Button>
+                    <Button size="sm" variant="outline" className="text-red-500"><FaTrash /></Button>
                   </TableCell>
                 </TableRow>
               ))}
