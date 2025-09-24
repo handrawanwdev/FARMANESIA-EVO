@@ -71,7 +71,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
     is_active: true
   }
   const initialFormState = {
-    tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
+    // tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
     name: product?.name || "",
     sku: product?.sku || "",
     barcode: product?.barcode || "",
@@ -905,7 +905,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                       <Label htmlFor="primaryUnit" className="font-medium">Kemasan Utama</Label>
                     </div>
                     <Select
-                      value={formData.packaging_primary.name}
+                      value={formData.packaging_primary?.name ?? "__none"}
                       onValueChange={(value) => handlePackageInfoChange("packaging_primary", "name", value)}
                     >
                       <SelectTrigger className={errors.primaryUnit ? "border-red-500" : ""}>
@@ -926,7 +926,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                 </div>
 
                 <div className="md:col-span-2 flex items-center">
-                  {formData.packaging_primary.name && (
+                  {formData.packaging_primary?.name && (
                     <div className="space-y-2">
                       <div className="flex items-center">
                         <Label htmlFor="primaryQty">
@@ -937,7 +937,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                         id="primaryQty"
                         name="primaryQty"
                         type="number"
-                        value={formData.packaging_primary.quantity}
+                        value={formData.packaging_primary?.quantity}
                         onChange={(e) => handlePackageInfoChange("packaging_primary", "quantity", Number(e.target.value))}
                         placeholder="Contoh: 10"
                         min="1"
@@ -966,7 +966,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                       <Label htmlFor="secondaryUnit" className="font-medium">Kemasan Sekunder</Label>
                     </div>
                     <Select
-                      value={formData.packaging_secondary.name}
+                      value={formData.packaging_secondary?.name ?? "__none"}
                       onValueChange={(value) => handlePackageInfoChange("packaging_secondary", "name", value)}
                     >
                       <SelectTrigger>
@@ -985,7 +985,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                 </div>
 
                 <div className="md:col-span-2 flex items-center">
-                  {formData.packaging_secondary.name && (
+                  {formData.packaging_secondary?.name && (
                     <div className="space-y-2">
                       <div className="flex items-center">
                         <Label htmlFor="secondaryQty">
@@ -996,7 +996,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                         id="secondaryQty"
                         name="secondaryQty"
                         type="number"
-                        value={formData.packaging_secondary.quantity || ""}
+                        value={formData.packaging_secondary?.quantity || ""}
                         onChange={(e) => handlePackageInfoChange("packaging_secondary", "quantity", Number(e.target.value))}
                         placeholder="Contoh: 10"
                         min="1"
@@ -1030,12 +1030,12 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                       <Label htmlFor="tertiaryUnit" className="font-medium">Kemasan Tersier (Satuan Terkecil)</Label>
                     </div>
                     <Select
-                      value={formData.packaging_tertiary.name}
+                      value={formData.packaging_tertiary?.name ?? "__none"}
                       onValueChange={(value) => handlePackageInfoChange("packaging_tertiary", "name", value)}
-                      disabled={!formData.packaging_secondary.name}
+                      disabled={!formData.packaging_secondary?.name}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder={formData.packaging_secondary.name ? "Pilih kemasan tersier (opsional)" : "Pilih kemasan sekunder terlebih dahulu"} />
+                        <SelectValue placeholder={formData.packaging_secondary?.name ? "Pilih kemasan tersier (opsional)" : "Pilih kemasan sekunder terlebih dahulu"} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none">-- Tidak Ada --</SelectItem>
@@ -1050,7 +1050,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                 </div>
 
                 <div className="md:col-span-2 flex items-center">
-                  {formData.packaging_secondary.name && formData.packaging_tertiary.name && (
+                  {formData.packaging_secondary?.name && formData.packaging_tertiary?.name && (
                     <div className="space-y-2">
                       <div className="flex items-center">
                         <Label htmlFor="tertiaryQty">
@@ -1061,7 +1061,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
                         id="tertiaryQty"
                         name="tertiaryQty"
                         type="number"
-                        value={formData.packaging_tertiary.quantity}
+                        value={formData.packaging_tertiary?.quantity}
                         onChange={(e) => handlePackageInfoChange("packaging_tertiary", "quantity", Number(e.target.value))}
                         placeholder="Contoh: 10"
                         min="1"
