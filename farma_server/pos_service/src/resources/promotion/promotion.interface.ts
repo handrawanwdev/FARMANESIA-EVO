@@ -22,6 +22,7 @@ export interface IPromotionBuyXGetY {
   promotion_id: string;
   buy_quantity: number;
   free_quantity: number;
+  products: string[]; // Array of product IDs
 }
 
 // Detail Bundle

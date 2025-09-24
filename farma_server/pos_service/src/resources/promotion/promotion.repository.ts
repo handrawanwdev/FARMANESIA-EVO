@@ -49,6 +49,11 @@ export class PromotionRepository {
   // Buy X Get Y
   async createBuyXGetY(data: IPromotionBuyXGetY) {
     const [row] = await this.knex("promotion_buy_x_get_y").insert(data).returning("*");
+    await this.knex("promotion_buy_x_get_y_products").where({ promotion_buy_x_get_y_id: row.id }).del();
+    await this.knex("promotion_buy_x_get_y_products").insert(data.products.map(product_id => ({
+      promotion_buy_x_get_y_id: row.id,
+      product_id
+    })));
     return row;
   }
 
