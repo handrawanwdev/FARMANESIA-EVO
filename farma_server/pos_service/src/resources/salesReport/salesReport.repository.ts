@@ -163,35 +163,33 @@ export class SalesReportRepository {
 
   async getHistorySummaryPromoAndVoucher(queryParams?: any) {
     const query = knex
-      .with("redemption_summary", (qb) => {
-        qb.select(
-          knex.raw(`
+  .with("redemption_summary", (qb) => {
+    qb.select(
+      knex.raw(`
         CASE 
           WHEN p.id IS NOT NULL THEN 'promosi'
           ELSE 'voucher'
         END as tipe
       `),
-          knex.raw("SUM(pr.discount_amount) as total_diskon"),
-          knex.raw("COUNT(DISTINCT pr.sale_id) as total_transaksi")
-        )
-          .from("promotion_redemptions as pr")
-          .leftJoin("promotions as p", "pr.promotion_id", "p.id")
-          .leftJoin(
-            knex.raw("vouchers v ON pr.extra_data->>'voucher_id' = v.id::text")
-          )
-          .groupByRaw("1");
-      })
-      .with("total_summary", (qb) => {
-        qb.select(
-          knex.raw("'total' as tipe"),
-          knex.raw("SUM(total_diskon) as total_diskon"),
-          knex.raw("SUM(total_transaksi) as total_transaksi")
-        ).from("redemption_summary");
-      })
-      .select("*")
-      .from("redemption_summary")
-      .unionAll([knex.select("*").from("total_summary")]);
+      knex.raw("SUM(pr.discount_amount) as total_diskon"),
+      knex.raw("COUNT(DISTINCT pr.sale_id) as total_transaksi")
+    )
+      .from("promotion_redemptions as pr")
+      .leftJoin("promotions as p", "pr.promotion_id", "p.id")
+      .leftJoin(knex.raw("vouchers v ON pr.extra_data->>'voucher_id' = v.id::text"))
+      .groupByRaw("1");
+  })
+  .with("total_summary", (qb) => {
+    qb.select(
+      knex.raw("'total' as tipe"),
+      knex.raw("SUM(total_diskon) as total_diskon"),
+      knex.raw("SUM(total_transaksi) as total_transaksi")
+    ).from("redemption_summary");
+  })
+  .select("*")
+  .from("redemption_summary")
+  .unionAll([knex.select("*").from("total_summary")]);
 
-    return query.first();
+    return query;
   }
 }
