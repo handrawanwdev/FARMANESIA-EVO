@@ -97,16 +97,16 @@ export class SalesService {
     // Total diskon & total akhir
     const totalDiscount = promoDiscount + voucherDiscount;
     const total = subtotal - totalDiscount;
-    console.log(
-      "Subtotal:",
-      subtotal,
-      "Total Discount:",
-      totalDiscount,
-      "promo Discount",
-      promoDiscount,
-      "Total:",
-      total
-    );
+    // console.log(
+    //   "Subtotal:",
+    //   subtotal,
+    //   "Total Discount:",
+    //   totalDiscount,
+    //   "promo Discount",
+    //   promoDiscount,
+    //   "Total:",
+    //   total
+    // );
 
     // Simpan sale ke DB
     const newSale = await this.repo.createSale(trx, tenantId, {
@@ -132,7 +132,7 @@ export class SalesService {
         redeemed_at: new Date(),
       });
     }
-    console.log(insertAppliedPromos);
+    // console.log(insertAppliedPromos);
     await trx("promotion_redemptions").insert(insertAppliedPromos);
 
     let insertAppliedVouchers = [];
