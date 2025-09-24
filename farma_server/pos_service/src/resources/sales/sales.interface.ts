@@ -24,6 +24,8 @@ export interface SaleItems {
   unit_price: number;
   discount: number;
   total_price: number;
+  batch_number?: string | null;  // <--- tambah ini
+  expiry_date?: Date | null;     // <--- tambah ini
   created_at: Date;
   updated_at: Date;
 }

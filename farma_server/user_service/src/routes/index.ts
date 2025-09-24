@@ -10,7 +10,6 @@ import scheduleRouter from '../resources/schedules/schedules.routes';
 import scheduleSwapRouter from '../resources/scheduleSwap/scheduleSwap.routes';
 import attendanceRouter from '../resources/attendance/attendance.routes';
 
-
 const router = Router();
 
 router.use('/users', usersRouter);

@@ -96,11 +96,10 @@ const query = knex.from('stocktake_items as si')
       .where({ tenant_id: tenantId, close_time: null })
       .first();
     if (!getShiftActive) throw new Error("No active shift found");
-    await trx("shifts").insert({
+    await trx("shift_sales").insert({
       id: uuidv7(),
       shift_id: getShiftActive.id,
       sale_id: id,
-      tenant_id: tenantId,
     });
     return newSale;
   }
