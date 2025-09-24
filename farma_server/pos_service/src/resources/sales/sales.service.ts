@@ -120,17 +120,35 @@ export class SalesService {
     // Simpan sale items
     await this.repo.addSaleItems(trx, tenantId, newSale.id, items);
 
+    let insertAppliedPromos = [];
+    for(let p of appliedPromos) {
+      insertAppliedPromos.push({
+        id: uuidv7(),
+        tenant_id: tenantId,
+        sale_id: newSale.id,
+        promotion_id: p.promotion_id,
+        discount_amount: p.discount_amount,
+        customer_id: saleData.customer_id || null,
+        redeemed_at: new Date(),
+      });
+    }
+    console.log(insertAppliedPromos);
+    await trx("promotion_redemptions").insert(insertAppliedPromos);
+
+    let insertAppliedVouchers = [];
     // Simpan voucher redemption
     for (let v of appliedVouchers) {
-      await trx("voucher_redemptions").insert({
+      insertAppliedVouchers.push({
         id: uuidv7(),
         tenant_id: tenantId,
         sale_id: newSale.id,
         voucher_id: v.voucher_id,
         discount_amount: v.discount_amount,
+        customer_id: saleData.customer_id || null,
         redeemed_at: new Date(),
       });
     }
+    await trx("voucher_redemptions").insert(insertAppliedVouchers);
 
     // Update stock & movements
     for (let item of items) {
