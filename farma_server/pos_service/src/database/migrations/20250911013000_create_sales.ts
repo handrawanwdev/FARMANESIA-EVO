@@ -24,6 +24,9 @@ export async function up(knex: Knex): Promise<void> {
     table.uuid("created_by").notNullable()
       .references("id").inTable("users").onDelete("CASCADE");
 
+    table.uuid("employee_id").notNullable()
+      .references("id").inTable("employees").onDelete("CASCADE");
+
     table.timestamps(true, true); // created_at & updated_at
   });
 }

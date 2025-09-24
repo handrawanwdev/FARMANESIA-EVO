@@ -11,6 +11,7 @@ export interface Sales {
   payment_method: string;
   status: string;
   customer_id?: string | null;
+  employee_id: string;
   created_by: string;
   created_at: Date;
   updated_at: Date;
