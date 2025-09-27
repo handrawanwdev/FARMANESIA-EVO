@@ -45,15 +45,15 @@ const FinanceReportsPage: NextPage<ReportsPageProps> = () => {
   }, [loading, user, router]);
 
   // Show loading while checking auth
-  if (loading || !isAuthorized) {
-    return (
-      <FinanceLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
-        </div>
-      </FinanceLayout>
-    );
-  }
+  // if (loading || !isAuthorized) {
+  //   return (
+  //     <FinanceLayout>
+  //       <div className="flex items-center justify-center min-h-screen">
+  //         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
+  //       </div>
+  //     </FinanceLayout>
+  //   );
+  // }
 
   return (
     <FinanceLayout>

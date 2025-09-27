@@ -19,7 +19,7 @@ export const createPromotionSchema = Joi.object({
     buy_quantity: Joi.number().min(1).required(),
     free_quantity: Joi.number().min(1).required(),
     // optional array of product IDs
-    products: Joi.array().items(Joi.string().uuid()).min(1).required(),
+    // products: Joi.array().items(Joi.string().uuid()).min(1).required(),
   }).when("discount_type", { is: "buy_x_get_y", then: Joi.required() }),
 
   // Bundle Products

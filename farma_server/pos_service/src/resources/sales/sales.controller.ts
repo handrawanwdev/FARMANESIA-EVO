@@ -39,6 +39,7 @@ export class SalesController {
     const trx = await knex.transaction();
     const tenantId = "01991e68-bbf7-735f-8b32-c4d37d879e46"; // Replace with actual tenant ID retrieval logic
     const saleData = req.body;
+    const employeeId = "019970dd-f90a-771e-949f-905ea84b3bb6";
 
     try {
       // Ambil voucher codes dari body, bisa multi
@@ -48,6 +49,7 @@ export class SalesController {
       const result = await this.service.checkoutSale(
         trx,
         tenantId,
+        employeeId,
         {
           tenant_id: tenantId,
           customer_id: saleData.customer_id || null,

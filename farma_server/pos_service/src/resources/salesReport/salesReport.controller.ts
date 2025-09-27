@@ -38,4 +38,25 @@ export class SalesReportController {
       return ResponseHandler.ok(null, res, "Failed to retrieve summary sales");
     }
   }
+
+  async getHistoryPromoAndVoucher(req: Request, res: Response) {
+    try {
+      const { page = 1, limit = 10, ...queryParams } = req.query;
+      const data = await this.service.getHistoryPromoAndVoucher(Number(page), Number(limit), queryParams);
+      return ResponseHandler.ok(data , res, "Success retrieving history promo and voucher");
+    } catch (error) {
+      console.error("Error in getHistoryPromoAndVoucher: ", error);
+      return ResponseHandler.error(null, res, "Failed to retrieve history promo and voucher");
+    }
+  }
+
+  async getHistorySummaryPromoAndVoucher(req: Request, res: Response) {
+    try {
+      const data = await this.service.getHistorySummaryPromoAndVoucher();
+      return ResponseHandler.ok(data , res, "Success retrieving history summary promo and voucher");
+    } catch (error) {
+      console.error("Error in getHistorySummaryPromoAndVoucher: ", error);
+      return ResponseHandler.error(null, res, "Failed to retrieve history summary promo and voucher");
+    }
+  }
 }

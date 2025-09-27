@@ -19,4 +19,12 @@ export class SalesReportService {
   async getSummarySales() {
     return this.repo.getSummarySales();
   }
+
+  async getHistoryPromoAndVoucher(page: number = 1, limit: number = 10, queryParams?: any) {
+    return this.repo.getHistoryPromoAndVoucher(page, limit, queryParams);
+  }
+
+  async getHistorySummaryPromoAndVoucher() {
+    return this.repo.getHistorySummaryPromoAndVoucher();
+  }
 }

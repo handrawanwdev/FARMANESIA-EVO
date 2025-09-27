@@ -3,6 +3,10 @@ import { SaleItems, Sales } from "./sales.interface";
 
 import { Knex } from "knex";
 import { uuidv7 } from "uuidv7";
+
+import {
+  generateCode
+} from "../../utils/function";
 export class SalesService {
   private repo = new SalesRepository();
 
@@ -37,10 +41,12 @@ export class SalesService {
   async checkoutSale(
     trx: Knex.Transaction,
     tenantId: string,
+    employeeId: string,
     saleData: Partial<Sales>,
     items: Partial<SaleItems>[],
     voucherCodes?: string[]
   ): Promise<Sales> {
+    let codeInvoice = await generateCode("INV");
     // Hitung subtotal dari items
     const subtotal = items.reduce(
       (sum, item) => sum + item.unit_price! * item.quantity!,
@@ -89,6 +95,7 @@ export class SalesService {
 
         appliedVouchers.push({
           voucher_id: voucher.id,
+          code: voucher.code,
           discount_amount: discount,
         });
       }
@@ -97,21 +104,22 @@ export class SalesService {
     // Total diskon & total akhir
     const totalDiscount = promoDiscount + voucherDiscount;
     const total = subtotal - totalDiscount;
-    console.log(
-      "Subtotal:",
-      subtotal,
-      "Total Discount:",
-      totalDiscount,
-      "promo Discount",
-      promoDiscount,
-      "Total:",
-      total
-    );
+    // console.log(
+    //   "Subtotal:",
+    //   subtotal,
+    //   "Total Discount:",
+    //   totalDiscount,
+    //   "promo Discount",
+    //   promoDiscount,
+    //   "Total:",
+    //   total
+    // );
 
     // Simpan sale ke DB
     const newSale = await this.repo.createSale(trx, tenantId, {
       ...saleData,
-      invoice_number: `INV-${Date.now()}`,
+      employee_id: employeeId,
+      invoice_number: codeInvoice,
       subtotal,
       discount: totalDiscount,
       total,
@@ -120,17 +128,48 @@ export class SalesService {
     // Simpan sale items
     await this.repo.addSaleItems(trx, tenantId, newSale.id, items);
 
+    let insertAppliedPromos = [];
+    for(let p of appliedPromos) {
+      insertAppliedPromos.push({
+        id: uuidv7(),
+        tenant_id: tenantId,
+        sale_id: newSale.id,
+        promotion_id: p.promotion_id,
+        discount_amount: p.discount_amount,
+        customer_id: saleData.customer_id || null,
+        redeemed_at: new Date(),
+      });
+    }
+    // console.log(insertAppliedPromos);
+    
+    let insertAppliedVouchers = [];
     // Simpan voucher redemption
     for (let v of appliedVouchers) {
-      await trx("voucher_redemptions").insert({
+      insertAppliedVouchers.push({
         id: uuidv7(),
         tenant_id: tenantId,
         sale_id: newSale.id,
         voucher_id: v.voucher_id,
         discount_amount: v.discount_amount,
+        customer_id: saleData.customer_id || null,
         redeemed_at: new Date(),
       });
+      insertAppliedPromos.push({
+        id: uuidv7(),
+        tenant_id: tenantId,
+        sale_id: newSale.id,
+        promotion_id: null,
+        discount_amount: v.discount_amount,
+        customer_id: saleData.customer_id || null,
+        redeemed_at: new Date(),
+        extra_data: {
+          voucher_id: v.voucher_id,
+          code: v.code
+        }
+      });
     }
+    await trx("voucher_redemptions").insert(insertAppliedVouchers);
+    await trx("promotion_redemptions").insert(insertAppliedPromos);
 
     // Update stock & movements
     for (let item of items) {
