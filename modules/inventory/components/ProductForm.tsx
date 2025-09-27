@@ -70,137 +70,42 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
     requires_prescription: false,
     is_active: true
   }
-  const initialFormState = {
-    // tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
-    name: product?.name || "",
-    sku: product?.sku || "",
-    barcode: product?.barcode || "",
-    brand: product?.brand || "",
-    product_type: product?.product_type || "",
-    rack_id: product?.rack_id || "",
-    description: product?.description || "",
-    image_url: product?.image_url || "",
-    category_id: product?.category_id || "",
-    manufacture_id: product?.manufacture_id || "",
-    supplier_id: product?.supplier_id || "",
-    min_stock: product?.min_stock || 0,
-    buffer_stock: product?.buffer_stock || 0,
-    max_stock: product?.max_stock || 0,
-    unit: product?.unit || "",
-    requires_batch: product?.requires_batch || true,
-    requires_expiry: product?.requires_expiry || true,
-    is_active: product?.is_active || true,
-    packaging_primary: product?.packaging_primary || {
-      name: "",
-      quantity: 0,
-    },
-    packaging_secondary: product?.packaging_secondary || {
-      name: "",
-      quantity: 0,
-    },
-    packaging_tertiary: product?.packaging_tertiary || {
-      name: "",
-      quantity: 0,
-    },
-    drug_regulations: product?.drug_regulations || {
-      drug_class: "",
-      requirements: "",
-      storage_requirements: "",
-      requires_prescription: false,
-      is_active: true
-    },
-    product_prices: product?.product_prices || [
-      {
-        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
-        customer_group_id: "0199151a-6bdc-7bdc-a30d-4489b3357164",
-        base_price: 0,
-        discount_percent: 0,
-        final_price: 0,
-        is_active: true,
-        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
-        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
-      },
-      {
-        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
-        customer_group_id: "0199151a-6bdc-7262-be3a-c43273a10734",
-        base_price: 0,
-        discount_percent: 10.0,
-        final_price: 0,
-        is_active: true,
-        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
-        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
-      },
-      {
-        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
-        customer_group_id: "0199151a-6bdc-70e3-b751-427a79646548",
-        base_price: 0,
-        discount_percent: 20.0,
-        final_price: 0,
-        is_active: true,
-        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
-        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
-      },
-      {
-        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
-        customer_group_id: "0199151a-6bdc-7bea-9719-8142041b16ba",
-        base_price: 0,
-        discount_percent: 25.0,
-        final_price: 0,
-        is_active: true,
-        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
-        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
-      },
-      {
-        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
-        customer_group_id: "0199151a-6bdc-740b-b0a6-798772f30454",
-        base_price: 0,
-        discount_percent: 30.0,
-        final_price: 0,
-        is_active: true,
-        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
-        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
-      }
-    ],
-    buy_price: 0,
-    sell_price: 0,
-  };
-
   // const initialFormState = {
-  //   tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
-  //   name: product?.name || "Amoxilin",
-  //   sku: product?.sku || "AMX-500-TAB",
-  //   barcode: product?.barcode || "897756463761",
-  //   brand: product?.brand || "AMOX",
-  //   product_type: product?.product_type || "generic",
-  //   rack_id: product?.rack_id || "f2d40e6d-af5b-49ab-9875-3f1085112a98",
-  //   description: product?.description || "Sudah bagus semua",
+  //   // tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
+  //   name: product?.name || "",
+  //   sku: product?.sku || "",
+  //   barcode: product?.barcode || "",
+  //   brand: product?.brand || "",
+  //   product_type: product?.product_type || "",
+  //   rack_id: product?.rack_id || "",
+  //   description: product?.description || "",
   //   image_url: product?.image_url || "",
-  //   category_id: product?.category_id || "5d9dd263-543e-4eeb-b371-99f0dc6233d0",
-  //   manufacture_id: product?.manufacture_id || "7d38dec2-5c1d-4f26-aa3f-c276df1827ce",
-  //   supplier_id: product?.supplier_id || "01991e68-bbf7-7857-9ca7-264af46a2c4c",
-  //   min_stock: product?.min_stock || 100,
-  //   buffer_stock: product?.buffer_stock || 50,
-  //   max_stock: product?.max_stock || 1000,
-  //   unit: product?.unit || "tablet",
+  //   category_id: product?.category_id || "",
+  //   manufacture_id: product?.manufacture_id || "",
+  //   supplier_id: product?.supplier_id || "",
+  //   min_stock: product?.min_stock || 0,
+  //   buffer_stock: product?.buffer_stock || 0,
+  //   max_stock: product?.max_stock || 0,
+  //   unit: product?.unit || "",
   //   requires_batch: product?.requires_batch || true,
   //   requires_expiry: product?.requires_expiry || true,
   //   is_active: product?.is_active || true,
   //   packaging_primary: product?.packaging_primary || {
-  //     name: "Box",
-  //     quantity: 10,
+  //     name: "",
+  //     quantity: 0,
   //   },
   //   packaging_secondary: product?.packaging_secondary || {
-  //     name: "Strip",
-  //     quantity: 100,
+  //     name: "",
+  //     quantity: 0,
   //   },
   //   packaging_tertiary: product?.packaging_tertiary || {
-  //     name: "Tablet",
-  //     quantity: 1000,
+  //     name: "",
+  //     quantity: 0,
   //   },
   //   drug_regulations: product?.drug_regulations || {
-  //     drug_class: "Obat Bebas",
-  //     requirements: "Obat yang dapat dibeli bebas tanpa resep dokter",
-  //     storage_requirements: "Suhu ruangan, terhindar dari sinar matahari langsung",
+  //     drug_class: "",
+  //     requirements: "",
+  //     storage_requirements: "",
   //     requires_prescription: false,
   //     is_active: true
   //   },
@@ -208,9 +113,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
   //     {
   //       product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
   //       customer_group_id: "0199151a-6bdc-7bdc-a30d-4489b3357164",
-  //       base_price: 5000,
+  //       base_price: 0,
   //       discount_percent: 0,
-  //       final_price: 5000,
+  //       final_price: 0,
   //       is_active: true,
   //       created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
   //       updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
@@ -218,9 +123,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
   //     {
   //       product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
   //       customer_group_id: "0199151a-6bdc-7262-be3a-c43273a10734",
-  //       base_price: 4900,
+  //       base_price: 0,
   //       discount_percent: 10.0,
-  //       final_price: 4410,
+  //       final_price: 0,
   //       is_active: true,
   //       created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
   //       updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
@@ -228,9 +133,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
   //     {
   //       product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
   //       customer_group_id: "0199151a-6bdc-70e3-b751-427a79646548",
-  //       base_price: 4800,
+  //       base_price: 0,
   //       discount_percent: 20.0,
-  //       final_price: 3840,
+  //       final_price: 0,
   //       is_active: true,
   //       created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
   //       updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
@@ -238,9 +143,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
   //     {
   //       product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
   //       customer_group_id: "0199151a-6bdc-7bea-9719-8142041b16ba",
-  //       base_price: 4700,
+  //       base_price: 0,
   //       discount_percent: 25.0,
-  //       final_price: 3525,
+  //       final_price: 0,
   //       is_active: true,
   //       created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
   //       updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
@@ -248,17 +153,112 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, categories, racks, m
   //     {
   //       product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
   //       customer_group_id: "0199151a-6bdc-740b-b0a6-798772f30454",
-  //       base_price: 4500,
+  //       base_price: 0,
   //       discount_percent: 30.0,
-  //       final_price: 3150,
+  //       final_price: 0,
   //       is_active: true,
   //       created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
   //       updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
   //     }
   //   ],
-  //   buy_price: 5000,
-  //   sell_price: 7000,
+  //   buy_price: 0,
+  //   sell_price: 0,
   // };
+
+  const initialFormState = {
+    // tenant_id: product?.tenant_id || "01991e68-bbf7-735f-8b32-c4d37d879e46",
+    name: product?.name || "Amoxilin",
+    sku: product?.sku || "AMX-500-TAB",
+    barcode: product?.barcode || "897756463761",
+    brand: product?.brand || "AMOX",
+    product_type: product?.product_type || "generic",
+    rack_id: product?.rack_id || "f2d40e6d-af5b-49ab-9875-3f1085112a98",
+    description: product?.description || "Sudah bagus semua",
+    image_url: product?.image_url || "",
+    category_id: product?.category_id || "5d9dd263-543e-4eeb-b371-99f0dc6233d0",
+    manufacture_id: product?.manufacture_id || "7d38dec2-5c1d-4f26-aa3f-c276df1827ce",
+    supplier_id: product?.supplier_id || "01991e68-bbf7-7857-9ca7-264af46a2c4c",
+    min_stock: product?.min_stock || 100,
+    buffer_stock: product?.buffer_stock || 50,
+    max_stock: product?.max_stock || 1000,
+    unit: product?.unit || "tablet",
+    requires_batch: product?.requires_batch || true,
+    requires_expiry: product?.requires_expiry || true,
+    is_active: product?.is_active || true,
+    packaging_primary: product?.packaging_primary || {
+      name: "Box",
+      quantity: 10,
+    },
+    packaging_secondary: product?.packaging_secondary || {
+      name: "Strip",
+      quantity: 100,
+    },
+    packaging_tertiary: product?.packaging_tertiary || {
+      name: "Tablet",
+      quantity: 1000,
+    },
+    drug_regulations: product?.drug_regulations || {
+      drug_class: "Obat Bebas",
+      requirements: "Obat yang dapat dibeli bebas tanpa resep dokter",
+      storage_requirements: "Suhu ruangan, terhindar dari sinar matahari langsung",
+      requires_prescription: false,
+      is_active: true
+    },
+    product_prices: product?.product_prices || [
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-7bdc-a30d-4489b3357164",
+        base_price: 5000,
+        discount_percent: 0,
+        final_price: 5000,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-7262-be3a-c43273a10734",
+        base_price: 4900,
+        discount_percent: 10.0,
+        final_price: 4410,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-70e3-b751-427a79646548",
+        base_price: 4800,
+        discount_percent: 20.0,
+        final_price: 3840,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-7bea-9719-8142041b16ba",
+        base_price: 4700,
+        discount_percent: 25.0,
+        final_price: 3525,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      },
+      {
+        product_id: "01991e77-d925-79c2-b342-1cf8c493fb55",
+        customer_group_id: "0199151a-6bdc-740b-b0a6-798772f30454",
+        base_price: 4500,
+        discount_percent: 30.0,
+        final_price: 3150,
+        is_active: true,
+        created_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString(),
+        updated_at: new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString()
+      }
+    ],
+    buy_price: 5000,
+    sell_price: 7000,
+  };
 
   const [formData, setFormData] = useState<any>(initialFormState);
   const [errors, setErrors] = useState<Record<string, string>>({});
