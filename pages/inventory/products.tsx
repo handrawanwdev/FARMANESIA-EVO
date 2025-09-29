@@ -207,7 +207,11 @@ const ProductsPage: NextPage = () => {
   const fetchProducts = async () => {
     try {
       setProductsLoading(true);
-      const response = await baseAxiosInventory.get('/api/products');
+      const response = await baseAxiosInventory.get("/api/products", {
+        headers: {
+          "x-tenant-id": "01991e68-bbf7-735f-8b32-c4d37d879e46",
+        },
+      });
 
       if (response.data && response.data.result.data) {
         setProducts(response.data.result.data);
@@ -478,7 +482,10 @@ const ProductsPage: NextPage = () => {
     // console.log("FormData:", [...product.entries()]);
     try {
       const response = await baseAxiosInventory.post('/api/products', product, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: { 
+          "Content-Type": "multipart/form-data",
+          "x-tenant-id": "01991e68-bbf7-735f-8b32-c4d37d879e46",
+        }
       });
       if (response.data && response.data.result) {
         setProducts([...products, response.data.result]);
@@ -502,11 +509,16 @@ const ProductsPage: NextPage = () => {
     console.log("FormData:", [...product.entries()]);
     try {
       const response = await baseAxiosInventory.put(`/api/products/${selectedProductId}`, product, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: { 
+          "Content-Type": "multipart/form-data",
+          "x-tenant-id": "01991e68-bbf7-735f-8b32-c4d37d879e46",
+        }
       });
       if (response.data && response.data.result) {
+        console.log(response.data.result);
+
         setProducts(products.map(p => p.id === selectedProductId ? response.data.result : p));
-        setIsEditModalOpen(false);
+        // setIsEditModalOpen(false);
         toast({
           title: "Produk berhasil diperbarui",
           description: `${product.name} telah diperbarui.`,
