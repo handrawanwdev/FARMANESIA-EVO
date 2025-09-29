@@ -224,11 +224,26 @@ export class ProductRepository {
         "products.sku",
         // "product_stocks.quantity",
         // "product_stocks.reserved_stock",
+        "suppliers.id as supplier_id",
+        "suppliers.name as supplier_name",
+        "product_categories.id as category_id",
+        "product_categories.name as category_name",
+        knex.raw("COALESCE(product_batches.unit_cost, 0) as unit_cost"),
         "product_stocks.available_stock",
         "products.min_stock",
         "products.buffer_stock",
       ])
       .innerJoin("product_stocks", "products.id", "product_stocks.product_id")
+      .innerJoin(
+        "product_categories",
+        "products.category_id",
+        "product_categories.id"
+      ).innerJoin(
+        "suppliers",
+        "products.supplier_id",
+        "suppliers.id"
+      )
+      .leftJoin("product_batches", "products.id", "product_batches.product_id")
       .whereNull("products.deleted_at")
       .andWhereRaw(
         "product_stocks.available_stock <= (products.min_stock + products.buffer_stock)"

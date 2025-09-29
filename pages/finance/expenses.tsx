@@ -1415,7 +1415,7 @@ const FinanceExpensesPage: NextPage = () => {
               </div>
               
               <div>
-                <Label htmlFor="category">Kategori</Label>
+                <Label htmlFor="category">Kategoris</Label>
                 <Select 
                   value={formData.category} 
                   onValueChange={(value) => handleSelectChange('category', value)}
@@ -1494,7 +1494,7 @@ const FinanceExpensesPage: NextPage = () => {
       </Dialog>
 
       {/* Dialog untuk edit pengeluaran */}
-      <Dialog open={editExpenseDialog} onOpenChange={setEditExpenseDialog}>
+      {/* <Dialog open={editExpenseDialog} onOpenChange={setEditExpenseDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
@@ -1618,7 +1618,7 @@ const FinanceExpensesPage: NextPage = () => {
             </Button>
           </div>
         </DialogContent>
-      </Dialog>
+      </Dialog> */}
 
       {/* Dialog untuk hapus pengeluaran */}
       <Dialog open={!!selectedExpense && viewExpenseDialog === false && editExpenseDialog === false} onOpenChange={() => setSelectedExpense(null)}>

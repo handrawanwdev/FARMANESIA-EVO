@@ -283,7 +283,7 @@ const DashboardPage: React.FC = () => {
         <Card className="border-red-100">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Total Pengeluaran
+              Total Pengeluarans
             </CardTitle>
             <div className="p-1.5 rounded-full bg-red-100 text-red-600">
               <ArrowDownCircle className="h-5 w-5" />
