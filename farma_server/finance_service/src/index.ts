@@ -10,7 +10,7 @@ import express from "express";
 import apiRouter from "./routes";
 
 const app = express();
-const port = process.env.PORT || 3000;
+const port = process.env.PORT || 8005;
 
 app.use(morgan("dev"));
 // Atau lebih eksplisit:
