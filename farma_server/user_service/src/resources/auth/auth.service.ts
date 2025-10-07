@@ -7,8 +7,8 @@ export class AuthService {
     this.authRepository = new AuthRepository();
   }
 
-  async getUserByUsername(email: string) {
-    const user = await this.authRepository.getUserByUsername(email);
+  async getUserByEmail(email: string) {
+    const user = await this.authRepository.getUserByEmail(email);
     return user;
   }
 

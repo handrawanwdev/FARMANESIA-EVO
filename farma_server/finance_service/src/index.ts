@@ -8,9 +8,11 @@ import helmet from "helmet";
 
 import express from "express";
 import apiRouter from "./routes";
+import { errorHandler } from "./middlewares/errorHandler";
 
 const app = express();
 const port = process.env.PORT || 8005;
+
 
 app.use(morgan("dev"));
 // Atau lebih eksplisit:
@@ -34,6 +36,8 @@ if (process.env.NODE_ENV !== "production") {
 
 app.use(express.json());
 app.use("/api", apiRouter);
+app.use(errorHandler);
+
 app.get("/ping", (req, res) => {
   res.status(200).send("OK!");
 });

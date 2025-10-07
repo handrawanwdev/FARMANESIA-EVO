@@ -14,17 +14,17 @@ export class AuthController {
 
   async login(req: Request, res: Response) {
     try {
-      const { username, password } = req.body;
-      const user = await this.authService.getUserByUsername(username);
+      const { email, password } = req.body;
+      const user = await this.authService.getUserByEmail(email);
 
       // Check if user exists
       if (!user) {
-        return ResponseHandler.error(null, res, "Invalid username or password");
+        return ResponseHandler.error(null, res, "Invalid email or password");
       }
 
       // Assuming you have a method to validate the password
       if (!checkPass(password, user.password)) {
-        return ResponseHandler.unauthorized(null, res, "Invalid username or password");
+        return ResponseHandler.unauthorized(null, res, "Invalid email or password");
       }
 
       // Generate a JWT token
@@ -37,7 +37,7 @@ export class AuthController {
         {
           payload: {
             id: user.id,
-            username: user.username,
+            email: user.email,
           },
           token,
         },

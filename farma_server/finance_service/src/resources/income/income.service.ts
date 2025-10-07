@@ -14,15 +14,15 @@ export class IncomeService {
     return this.repo.findAll();
   }
 
-  getIncomeById(id: number) {
+  getIncomeById(id: string) {
     return this.repo.findById(id);
   }
 
-  updateIncome(id: number, income: Partial<Income>) {
+  updateIncome(id: string, income: Partial<Income>) {
     return this.repo.update(id, income);
   }
 
-  deleteIncome(id: number) {
+  deleteIncome(id: string) {
     return this.repo.delete(id);
   }
 }

@@ -1,6 +1,9 @@
 import { Request, Response } from "express";
 import { IncomeService } from "./income.service";
-import { createIncomeSchema, updateIncomeSchema } from "./income.schema";
+import { responseHandler as ResponseHandler } from "../../utils/responseHandler";
+
+import fs from "fs";
+import path from "path";
 
 export class IncomeController {
   private service = new IncomeService();
@@ -8,36 +11,106 @@ export class IncomeController {
   constructor() {}
 
   async create(req: Request, res: Response) {
-    const { error, value } = createIncomeSchema.validate(req.body);
-    if (error) return res.status(400).json({ error: error.details });
+    try {
+      let body = req.body;
 
-    const result = await this.service.createIncome(value);
-    res.status(201).json(result);
+      if (req.file) {
+        body.receipt_file =
+          (global as any).__host +
+          "/file-readers/read/" +
+          (req.file as any).filename;
+      }
+
+      const result = await this.service.createIncome(body);
+
+      return ResponseHandler.ok(result, res);
+    } catch (error: any) {
+      console.log("Error income: ", error);
+      return ResponseHandler.error({}, res, error.message);
+    }
   }
 
   async getAll(req: Request, res: Response) {
-    const result = await this.service.getAllIncome();
-    res.json(result);
+    try {
+      const result = await this.service.getAllIncome();
+      return ResponseHandler.ok(result, res);
+    } catch (error: any) {
+      console.log("Error income: ", error);
+      return ResponseHandler.error({}, res, error.message);
+    }
   }
 
   async getById(req: Request, res: Response) {
-    const result = await this.service.getIncomeById(Number(req.params.id));
-    if (!result) return res.status(404).json({ message: "Income not found" });
-    res.json(result);
+    try {
+      const result = await this.service.getIncomeById(req.params.id);
+      if (!result) return ResponseHandler.notFound({}, res, "Income not found");
+      return ResponseHandler.ok(result, res);
+    } catch (error: any) {
+      console.log("Error income: ", error);
+      return ResponseHandler.error({}, res, error.message);
+    }
   }
 
   async update(req: Request, res: Response) {
-    const { error, value } = updateIncomeSchema.validate(req.body);
-    if (error) return res.status(400).json({ error: error.details });
+    try {
+       let body = req.body;
+      
+       if (req.file) {
+        body.file =
+          (global as any).__host +
+          "/file-readers/read/" +
+          (req.file as any).filename;
+        const oldData = await this.service.getIncomeById(req.params.id);
+        if (oldData?.receipt_file) {
+          const filePath = path.join(
+            (global as any).__basedir,
+            "uploaded",
+            path.basename(oldData.receipt_file)
+          );
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        }
+      }
 
-    const result = await this.service.updateIncome(Number(req.params.id), value);
-    if (!result) return res.status(404).json({ message: "Income not found" });
-    res.json(result);
+      const result = await this.service.updateIncome(
+        req.params.id,
+        req.body
+      );
+
+      if (!result) return ResponseHandler.notFound({}, res, "Income not found");
+
+      return ResponseHandler.ok(result, res);
+    } catch (error: any) {
+      console.log("Error income: ", error);
+      return ResponseHandler.error({}, res, error.message);
+    }
   }
 
   async delete(req: Request, res: Response) {
-    const deleted = await this.service.deleteIncome(Number(req.params.id));
-    if (!deleted) return res.status(404).json({ message: "Income not found" });
-    res.json({ message: "Income deleted successfully" });
+    try {
+      const oldData = await this.service.getIncomeById(req.params.id);
+      if (!oldData) return res.status(404).json({ message: "Income not found" });
+
+      if (oldData?.receipt_file) {
+        const filePath = path.join(
+          (global as any).__basedir,
+          "uploaded",
+          path.basename(oldData.receipt_file)
+        );
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      }
+
+      const deleted = await this.service.deleteIncome(req.params.id);
+      
+      return ResponseHandler.ok(deleted, res, "Income deleted successfully");
+    } catch (error: any) {
+      console.log("Error income: ", error);
+      return ResponseHandler.error({}, res, error.message);
+    }
   }
+
+  
 }

@@ -6,7 +6,7 @@ export const createExpenseSchema = Joi.object({
   amount: Joi.number().precision(2).required(),
   reference: Joi.string().max(100).optional(),
   note: Joi.string().optional(),
-  category_id: Joi.number().optional(),
+  category_id: Joi.string().optional(),
   payment_method: Joi.string().valid("cash", "credit_card", "bank_transfer", "other").required(),
   receipt_file: Joi.string().optional()
 });
@@ -17,7 +17,8 @@ export const updateExpenseSchema = Joi.object({
   amount: Joi.number().precision(2).optional(),
   reference: Joi.string().max(100).optional(),
   note: Joi.string().optional(),
-  category_id: Joi.number().optional(),
+  category_id: Joi.string().optional(),
   payment_method: Joi.string().valid("cash", "credit_card", "bank_transfer", "other").optional(),
   receipt_file: Joi.string().optional()
 });
+ 

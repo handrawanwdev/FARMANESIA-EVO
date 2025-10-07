@@ -3,15 +3,14 @@ import { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable('finance_income', (table) => {
-    table.increments('id').primary();
+    table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     table.string('description', 255).notNullable();
     table.date('date').notNullable();
     table.decimal('amount', 15, 2).notNullable();
     table.string('reference', 100).nullable();
     table.text('note').nullable();
     table
-      .integer('category_id')
-      .unsigned()
+      .uuid('category_id')
       .references('id')
       .inTable('finance_category')
       .onDelete('SET NULL');

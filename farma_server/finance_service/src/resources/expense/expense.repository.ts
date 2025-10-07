@@ -31,11 +31,11 @@ export class ExpenseRepository {
     return { data, total: parseInt(count.total, 10), page, limit };
   }
 
-  async findById(id: number): Promise<Expense | null> {
+  async findById(id: string): Promise<Expense | null> {
     return this.knex("finance_expense").where({ id }).first();
   }
 
-  async update(id: number, expense: Partial<Expense>): Promise<Expense | null> {
+  async update(id: string, expense: Partial<Expense>): Promise<Expense | null> {
     const [result] = await this.knex("finance_expense")
       .where({ id })
       .update(expense)
@@ -43,7 +43,7 @@ export class ExpenseRepository {
     return result || null;
   }
 
-  async delete(id: number): Promise<number> {
+  async delete(id: string): Promise<number> {
     return this.knex("finance_expense").where({ id }).del();
   }
 }

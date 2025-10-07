@@ -16,15 +16,15 @@ export class ExpenseService {
     return this.repo.findAll(page, limit);
   }
 
-  async findById(id: number): Promise<Expense | null> {
+  async findById(id: string): Promise<Expense | null> {
     return this.repo.findById(id);
   }
 
-  async update(id: number, expense: Partial<Expense>): Promise<Expense | null> {
+  async update(id: string, expense: Partial<Expense>): Promise<Expense | null> {
     return this.repo.update(id, expense);
   }
 
-  async delete(id: number): Promise<number> {
+  async delete(id: string): Promise<number> {
     return this.repo.delete(id);
   }
 }
