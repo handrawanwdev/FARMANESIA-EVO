@@ -7,8 +7,10 @@ import { Badge } from '@/components/ui/badge'
 import { FaShoppingCart, FaClipboardList, FaFileInvoice, FaNotesMedical, FaBoxes, FaTruckLoading, FaChartLine, FaHandshake } from 'react-icons/fa'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { useTranslation } from '@/lib/i18n'
 
 const PurchasingPage = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('dashboard');
   
@@ -47,10 +49,10 @@ const PurchasingPage = () => {
               <div>
                 <h2 className="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center">
                   <FaBoxes className="mr-3 h-7 w-7" />
-                  Manajemen Pemesanan
+                  {t('purchasing.orderManagement')}
                 </h2>
                 <p className="text-red-50 max-w-lg">
-                  Kelola pemesanan, penerimaan dan pembelian produk dari supplier untuk memastikan ketersediaan stok yang optimal
+                  {t('purchasing.manageOrdersDescription')}
                 </p>
                 
                 <div className="flex flex-wrap gap-3 mt-4">

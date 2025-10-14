@@ -14,6 +14,7 @@ import { SubscriptionProvider } from '@/context/subscription-context'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { SessionProvider } from 'next-auth/react'
 import NextAuthApiSync from '@/components/auth/NextAuthApiSync'
+import TranslationProvider from '@/components/providers/TranslationProvider'
 import type { NextPage } from 'next'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -75,28 +76,30 @@ export default function App({ Component, pageProps }: AppPropsWithLayout) {
     <ErrorBoundary>
       <SessionProvider session={pageProps.session}>
         <NextAuthApiSync />
-        <AuthProvider>
-          <SubscriptionProvider>
-            <ClientOnly fallback={
-              <div className="fixed inset-0 flex items-center justify-center bg-white z-50">
-                <div className="flex flex-col items-center">
-                  <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-                  <p className="mt-4 text-gray-700 font-medium">Loading...</p>
+        <TranslationProvider>
+          <AuthProvider>
+            <SubscriptionProvider>
+              <ClientOnly fallback={
+                <div className="fixed inset-0 flex items-center justify-center bg-white z-50">
+                  <div className="flex flex-col items-center">
+                    <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+                    <p className="mt-4 text-gray-700 font-medium">Loading...</p>
+                  </div>
                 </div>
-              </div>
-            }>
-              {(() => {
-                // Use the layout defined at the page level, if available
-                const getLayout = Component.getLayout ?? (page => 
-                  isPosPage || isAuthPage ? page : <Layout>{page}</Layout>
-                )
-                
-                return getLayout(<Component {...pageProps} />)
-              })()}
-              <Toaster position="top-right" />
-            </ClientOnly>
-          </SubscriptionProvider>
-        </AuthProvider>
+              }>
+                {(() => {
+                  // Use the layout defined at the page level, if available
+                  const getLayout = Component.getLayout ?? (page => 
+                    isPosPage || isAuthPage ? page : <Layout>{page}</Layout>
+                  )
+                  
+                  return getLayout(<Component {...pageProps} />)
+                })()}
+                <Toaster position="top-right" />
+              </ClientOnly>
+            </SubscriptionProvider>
+          </AuthProvider>
+        </TranslationProvider>
       </SessionProvider>
     </ErrorBoundary>
   )

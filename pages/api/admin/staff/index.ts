@@ -1,141 +1,176 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/pages/api/auth/[...nextauth]';
-import { adminStaffAdapter } from '@/server/sequelize/adapters/admin-staff-adapter';
-import type { ExtendedSession } from '@/types/next-auth';
+import { authOptions } from '../../auth/[...nextauth]';
+
+// Import Sequelize models from root models directory
+const Employee = require('../../../../models/Employee');
+const EmployeeEducation = require('../../../../models/EmployeeEducation');
+const EmployeeWorkExperience = require('../../../../models/EmployeeWorkExperience');
+const EmployeeCertification = require('../../../../models/EmployeeCertification');
+const EmployeeSkill = require('../../../../models/EmployeeSkill');
+const User = require('../../../../models/User');
 
 // Mock data untuk staff
-const mockStaffData = [
+const mockStaff = [
   {
-    id: "staff-001",
-    name: "Dr. Andi Wijaya",
-    email: "andi.wijaya@farmanesia.com",
-    role: "DOCTOR",
-    position: "Dokter Umum Senior",
-    department: "CLINICAL",
-    workLocation: "GENERAL_CLINIC",
-    status: "ACTIVE",
-    joinDate: "2024-01-10",
-    phoneNumber: "+6281234567890",
-    specialization: "GENERAL",
-    licenseNumber: "SIP.10.01.1.2.123456",
-    biography: "Dokter umum dengan pengalaman 10 tahun dalam praktik medis umum dan gawat darurat.",
+    id: '1',
+    employeeId: 'EMP001',
+    name: 'Dr. Ahmad Wijaya',
+    email: 'ahmad.wijaya@farmanesia.com',
+    phoneNumber: '+62812345678',
+    position: 'Dokter Umum',
+    department: 'CLINICAL',
+    workLocation: 'GENERAL_CLINIC',
+    role: 'DOCTOR',
+    status: 'ACTIVE',
+    joinDate: '2023-01-15',
+    specialization: 'Kedokteran Umum',
+    licenseNumber: 'SIP.001/2023',
+    userId: null
   },
   {
-    id: "staff-002",
-    name: "Dewi Sartika",
-    email: "dewi.sartika@farmanesia.com",
-    role: "PHARMACIST",
-    position: "Apoteker Penanggung Jawab",
-    department: "PHARMACY",
-    workLocation: "MAIN_PHARMACY",
-    status: "ACTIVE",
-    joinDate: "2024-02-15",
-    phoneNumber: "+6287654321098",
-    licenseNumber: "SIPA.10.01.1.2.987654",
+    id: '2',
+    employeeId: 'EMP002',
+    name: 'Siti Nurhaliza',
+    email: 'siti.nurhaliza@farmanesia.com',
+    phoneNumber: '+62812345679',
+    position: 'Apoteker',
+    department: 'PHARMACY',
+    workLocation: 'MAIN_PHARMACY',
+    role: 'PHARMACIST',
+    status: 'ACTIVE',
+    joinDate: '2023-02-01',
+    specialization: 'Farmasi Klinis',
+    licenseNumber: 'SIPA.002/2023',
+    userId: null
   },
   {
-    id: "staff-003",
-    name: "Budi Santoso",
-    email: "budi.santoso@farmanesia.com",
-    role: "ADMIN",
-    position: "Manajer Operasional",
-    department: "MANAGEMENT",
-    workLocation: "ADMIN_OFFICE",
-    status: "ACTIVE",
-    joinDate: "2024-01-05",
-    phoneNumber: "+6289876543210",
+    id: '3',
+    employeeId: 'EMP003',
+    name: 'Budi Santoso',
+    email: 'budi.santoso@farmanesia.com',
+    phoneNumber: '+62812345680',
+    position: 'Kasir',
+    department: 'ADMINISTRATION',
+    workLocation: 'CASHIER_FRONT',
+    role: 'CASHIER',
+    status: 'ACTIVE',
+    joinDate: '2023-03-10',
+    specialization: null,
+    licenseNumber: null,
+    userId: null
   },
   {
-    id: "staff-004",
-    name: "Siti Nurhaliza",
-    email: "siti.nurhaliza@farmanesia.com",
-    role: "NURSE",
-    position: "Kepala Perawat",
-    department: "CLINICAL",
-    workLocation: "GENERAL_CLINIC",
-    status: "ACTIVE",
-    joinDate: "2024-01-20",
-    phoneNumber: "+6282345678901",
+    id: '4',
+    employeeId: 'EMP004',
+    name: 'Maya Sari',
+    email: 'maya.sari@farmanesia.com',
+    phoneNumber: '+62812345681',
+    position: 'Perawat',
+    department: 'CLINICAL',
+    workLocation: 'GENERAL_CLINIC',
+    role: 'NURSE',
+    status: 'ACTIVE',
+    joinDate: '2023-04-05',
+    specialization: 'Perawatan Umum',
+    licenseNumber: 'STR.004/2023',
+    userId: null
   },
   {
-    id: "staff-005",
-    name: "Ahmad Hidayat",
-    email: "ahmad.hidayat@farmanesia.com",
-    role: "CASHIER",
-    position: "Kasir Senior",
-    department: "FINANCE",
-    workLocation: "CASHIER_FRONT",
-    status: "ACTIVE",
-    joinDate: "2024-02-01",
-    phoneNumber: "+6285678901234",
+    id: '5',
+    employeeId: 'EMP005',
+    name: 'Rizki Pratama',
+    email: 'rizki.pratama@farmanesia.com',
+    phoneNumber: '+62812345682',
+    position: 'Admin Inventory',
+    department: 'ADMINISTRATION',
+    workLocation: 'INVENTORY',
+    role: 'INVENTORY_MANAGER',
+    status: 'ACTIVE',
+    joinDate: '2023-05-20',
+    specialization: null,
+    licenseNumber: null,
+    userId: null
   },
   {
-    id: "staff-006",
-    name: "Dr. Maya Puspita",
-    email: "maya.puspita@farmanesia.com",
-    role: "DOCTOR",
-    position: "Dokter Spesialis Anak",
-    department: "CLINICAL",
-    workLocation: "SPECIALIST_CLINIC",
-    status: "ACTIVE",
-    joinDate: "2024-03-05",
-    phoneNumber: "+6281122334455",
-    specialization: "PEDIATRICS",
-    licenseNumber: "SIP.10.01.1.2.445566",
-    biography: "Dokter spesialis anak dengan pengalaman 8 tahun dalam penanganan kesehatan anak dan balita.",
+    id: '6',
+    employeeId: 'EMP006',
+    name: 'Dr. Sarah Putri',
+    email: 'sarah.putri@farmanesia.com',
+    phoneNumber: '+6281122334455',
+    position: 'Dokter Spesialis Anak',
+    department: 'CLINICAL',
+    workLocation: 'SPECIALIST_CLINIC',
+    role: 'DOCTOR',
+    status: 'ACTIVE',
+    joinDate: '2024-03-05',
+    specialization: 'PEDIATRICS',
+    licenseNumber: 'SIP.10.01.1.2.445566',
+    userId: null
   },
   {
-    id: "staff-007",
-    name: "Joko Widodo",
-    email: "joko.widodo@farmanesia.com",
-    role: "INVENTORY_MANAGER",
-    position: "Manajer Inventori",
-    department: "PHARMACY",
-    workLocation: "INVENTORY",
-    status: "ACTIVE",
-    joinDate: "2024-01-25",
-    phoneNumber: "+6283456789012",
+    id: '7',
+    employeeId: 'EMP007',
+    name: 'Joko Widodo',
+    email: 'joko.widodo@farmanesia.com',
+    phoneNumber: '+6283456789012',
+    position: 'Manajer Inventori',
+    department: 'ADMINISTRATION',
+    workLocation: 'INVENTORY',
+    role: 'INVENTORY_MANAGER',
+    status: 'ACTIVE',
+    joinDate: '2024-01-25',
+    specialization: null,
+    licenseNumber: null,
+    userId: null
   },
   {
-    id: "staff-008",
-    name: "Ratna Dewi",
-    email: "ratna.dewi@farmanesia.com",
-    role: "RECEPTIONIST",
-    position: "Resepsionis",
-    department: "ADMINISTRATION",
-    workLocation: "FRONT_DESK",
-    status: "ACTIVE",
-    joinDate: "2024-02-10",
-    phoneNumber: "+6285512345678",
+    id: '8',
+    employeeId: 'EMP008',
+    name: 'Ratna Dewi',
+    email: 'ratna.dewi@farmanesia.com',
+    phoneNumber: '+6285512345678',
+    position: 'Resepsionis',
+    department: 'ADMINISTRATION',
+    workLocation: 'FRONT_DESK',
+    role: 'RECEPTIONIST',
+    status: 'ACTIVE',
+    joinDate: '2024-02-10',
+    specialization: null,
+    licenseNumber: null,
+    userId: null
   },
   {
-    id: "staff-009",
-    name: "Hendra Wijaya",
-    email: "hendra.wijaya@farmanesia.com",
-    role: "PHARMACIST",
-    position: "Apoteker",
-    department: "PHARMACY",
-    workLocation: "CLINIC_PHARMACY",
-    status: "INACTIVE",
-    joinDate: "2023-11-01",
-    phoneNumber: "+6282233445566",
-    licenseNumber: "SIPA.10.01.1.2.112233",
+    id: '9',
+    employeeId: 'EMP009',
+    name: 'Hendra Wijaya',
+    email: 'hendra.wijaya@farmanesia.com',
+    phoneNumber: '+6282233445566',
+    position: 'Apoteker',
+    department: 'PHARMACY',
+    workLocation: 'CLINIC_PHARMACY',
+    role: 'PHARMACIST',
+    status: 'INACTIVE',
+    joinDate: '2023-11-01',
+    specialization: 'Farmasi Klinis',
+    licenseNumber: 'SIPA.10.01.1.2.112233',
+    userId: null
   },
   {
-    id: "staff-010",
-    name: "Dr. Bambang Suryono",
-    email: "bambang.suryono@farmanesia.com",
-    role: "DOCTOR",
-    position: "Dokter Spesialis Jantung",
-    department: "CLINICAL",
-    workLocation: "SPECIALIST_CLINIC",
-    status: "ACTIVE",
-    joinDate: "2024-04-01",
-    phoneNumber: "+6281654987321",
-    specialization: "CARDIOLOGY",
-    licenseNumber: "SIP.10.01.1.2.789123",
-    biography: "Dokter spesialis jantung dan pembuluh darah dengan pengalaman 15 tahun di rumah sakit rujukan.",
+    id: '10',
+    employeeId: 'EMP010',
+    name: 'Dr. Bambang Suryono',
+    email: 'bambang.suryono@farmanesia.com',
+    phoneNumber: '+6281987654321',
+    position: 'Dokter Spesialis Jantung',
+    department: 'CLINICAL',
+    workLocation: 'SPECIALIST_CLINIC',
+    role: 'DOCTOR',
+    status: 'ACTIVE',
+    joinDate: '2024-04-01',
+    specialization: 'CARDIOLOGY',
+    licenseNumber: 'SIP.10.01.1.2.789123',
+    userId: null
   }
 ];
 
@@ -149,13 +184,14 @@ export default async function handler(
   }
 
   // Cek autentikasi
-  const session = await getServerSession(req, res, authOptions) as ExtendedSession;
+  const session = await getServerSession(req, res, authOptions) as any;
   if (!session) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  // Cek role yang diizinkan (hanya ADMIN)
-  if (session.user?.role !== 'ADMIN') {
+  // Cek role yang diizinkan (ADMIN, SUPER_ADMIN, OWNER, MANAGER)
+  const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'OWNER', 'MANAGER'];
+  if (!session.user?.role || !allowedRoles.includes(session.user.role)) {
     return res.status(403).json({ error: 'Forbidden' });
   }
 
@@ -174,13 +210,37 @@ export default async function handler(
       limit: limit ? parseInt(limit as string) : 50
     };
 
-    const result = await adminStaffAdapter.getAllStaff(filters, tenantId);
-    
+    try {
+      // Try to get staff from database
+      const employees = await Employee.findAll({
+        include: [
+          { model: User, as: 'user' },
+          { model: EmployeeEducation, as: 'education' },
+          { model: EmployeeWorkExperience, as: 'workExperience' },
+          { model: EmployeeCertification, as: 'certifications' },
+          { model: EmployeeSkill, as: 'skills' }
+        ],
+        where: tenantId ? { tenantId } : {}
+      });
+
+      if (employees && employees.length > 0) {
+        return res.status(200).json({
+          success: true,
+          data: employees,
+          pagination: { total: employees.length, page: 1, limit: 50 },
+          isFromMock: false
+        });
+      }
+    } catch (error) {
+      console.error('Database error:', error);
+    }
+
+    // Fallback to mock data
     return res.status(200).json({
       success: true,
-      data: result.staff,
-      pagination: result.pagination,
-      isFromMock: result.isFromMock
+      data: mockStaff,
+      pagination: { total: mockStaff.length, page: 1, limit: 50 },
+      isFromMock: true
     });
   }
   
@@ -197,35 +257,31 @@ export default async function handler(
     }
     
     try {
-      const result = await adminStaffAdapter.createStaff(staffData, tenantId);
-      
-      if (result.isFromMock) {
-        return res.status(201).json({
-          success: true,
-          data: result,
-          message: 'Staff created successfully (mock response)',
-          isFromMock: true
-        });
-      }
-      
+      // Try to create employee in database
+      const newEmployee = await Employee.create({
+        employeeId: `EMP${Date.now()}`,
+        name: staffData.name,
+        email: staffData.email,
+        phoneNumber: staffData.phoneNumber,
+        position: staffData.position,
+        department: staffData.department,
+        workLocation: staffData.workLocation,
+        role: staffData.role,
+        status: staffData.status || 'ACTIVE',
+        joinDate: staffData.joinDate || new Date(),
+        specialization: staffData.specialization,
+        licenseNumber: staffData.licenseNumber,
+        tenantId: tenantId
+      });
+
       return res.status(201).json({
         success: true,
-        data: {
-          id: result.id,
-          name: result.name,
-          email: result.email,
-          role: result.role,
-          position: result.position,
-          department: result.department,
-          workLocation: result.workLocation,
-          status: result.status
-        },
+        data: newEmployee,
         message: 'Staff created successfully',
-        tempPassword: result.tempPassword, // For admin notification
         isFromMock: false
       });
-    } catch (error) {
-      if (error.message === 'Email already registered') {
+    } catch (error: any) {
+      if (error?.message === 'Email already registered') {
         return res.status(400).json({ 
           success: false,
           error: 'Email already registered' 

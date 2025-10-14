@@ -3,6 +3,7 @@ import type { NextPage } from "next";
 import dynamic from "next/dynamic";
 import Head from "next/head";
 import { useRouter } from "next/router";
+import { useSession } from "next-auth/react";
 import { 
   FaChartLine, FaBoxOpen, FaShoppingCart, FaUsers, FaMoneyBillWave, 
   FaCalendarAlt, FaLock, FaSpinner, FaFileInvoiceDollar, FaHandHoldingUsd,
@@ -29,14 +30,17 @@ import { useIntegratedDashboardData } from "@/components/dashboard/IntegratedDat
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
+import { RolePermissionGate } from "@/components/auth/PermissionGate";
 
 const Dashboard: NextPage = () => {
   const router = useRouter();
+  const { data: session, status } = useSession();
+  const { hasPermission, userRole } = useRolePermissions();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [skipRedirect, setSkipRedirect] = useState(false); // State untuk melewati redirect
   
   // Use integrated dashboard data
   const { data, isLoading, error: dataError } = useIntegratedDashboardData();
@@ -65,60 +69,47 @@ const Dashboard: NextPage = () => {
     minute: '2-digit'
   };
 
-  // Function to handle redirection based on role - hanya untuk demo
-  // PENTING: Dalam produksi, gunakan getSession() untuk mendapatkan role user dari session
-  const redirectBasedOnRole = () => {
-    // Check if skipRedirect is true (for development or testing)
-    if (skipRedirect) {
-      setLoading(false);
+  // Check authentication and role-based access
+  useEffect(() => {
+    if (status === 'loading') {
+      setLoading(true);
       return;
     }
-    
-    // Hardcoded untuk development agar skip redirect
-    setSkipRedirect(true);
-    setLoading(false);
-    
-    // Code berikut dimatikan untuk development
-    // Untuk produksi, uncomment dan gunakan code ini dengan getSession()
-    /*
-    // Sample user roles - this should be replaced with actual authentication logic
-    const userRole = "ADMIN"; // Replace with actual role from auth
 
-    switch(userRole) {
-      case "ADMIN":
-        router.push("/admins/dashboard");
-        break;
-      case "MANAGER":
-        router.push("/admin/dashboard");
-        break;
-      case "PHARMACIST":
-        router.push("/inventory");
-        break;
-      case "CASHIER":
-        router.push("/pos/kasir");
-        break;
-      default:
-        // For other roles, stay on the dashboard page
-        setLoading(false);
-        break;
+    if (status === 'unauthenticated') {
+      router.push('/auth/login');
+      return;
     }
-    */
-  };
 
-  useEffect(() => {
-    // Untuk development, langsung tampilkan dashboard tanpa redirect
-    // Ini perlu diganti dengan getSession() di production
-    setSkipRedirect(true);
-    setLoading(false);
+    // Check if user has permission to access business intelligence dashboard
+    // Allow ADMIN, OWNER, MANAGER, and PARTNER roles to access this dashboard
+    const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'OWNER', 'PARTNER', 'MANAGER'];
     
-    // Check user session and redirect accordingly - dimatikan untuk development
-    // Uncomment untuk production
-    /*
-    setTimeout(() => {
-      redirectBasedOnRole();
-    }, 1000);
-    */
-  }, []);
+    if (session?.user?.role && allowedRoles.includes(session.user.role)) {
+      setLoading(false);
+    } else {
+      // Redirect other roles to their appropriate dashboards
+      switch (session?.user?.role) {
+        case 'PHARMACIST':
+          router.push('/inventory');
+          break;
+        case 'CASHIER':
+          router.push('/pos/kasir');
+          break;
+        case 'DOCTOR':
+        case 'NURSE':
+        case 'CLINICIAN':
+          router.push('/clinic');
+          break;
+        case 'FINANCE_STAFF':
+          router.push('/finance');
+          break;
+        default:
+          router.push('/auth/login');
+          break;
+      }
+    }
+  }, [session, status, router]);
 
   // Handle manual data refresh
   const handleRefresh = () => {
@@ -189,12 +180,20 @@ const Dashboard: NextPage = () => {
                   <div className="mr-3 h-8 w-8 rounded-full bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center hover:scale-110 transition-transform duration-300">
                     <FaChartLine className="text-white text-sm animate-bounce" />
                   </div>
-                  <h1 className="text-3xl font-bold bg-gradient-to-r from-red-600 to-orange-500 text-transparent bg-clip-text hover:scale-105 transition-transform duration-500">
-                    Business Intelligence Dashboard
-                  </h1>
+                  <div>
+                    <h1 className="text-3xl font-bold bg-gradient-to-r from-red-600 to-orange-500 text-transparent bg-clip-text hover:scale-105 transition-transform duration-500">
+                      Business Intelligence Dashboard
+                    </h1>
+                    <div className="flex items-center mt-1">
+                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gradient-to-r from-red-100 to-orange-100 text-red-800 border border-red-200">
+                        <FaLock className="mr-1 h-3 w-3" />
+                        {userRole} Access
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <p className="text-gray-600 mt-1 ml-11">
-                  Analisis komprehensif terintegrasi dari seluruh modul
+                  Analisis komprehensif terintegrasi dari seluruh modul - Akses khusus untuk Admin/Owner
                 </p>
               </div>
               

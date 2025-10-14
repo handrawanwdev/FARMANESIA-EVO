@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useScheduleData } from '../../hooks/use-schedule-data';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { RefreshIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/outline';
+import { ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 
 interface ScheduleListProps {
   doctorId?: string;
@@ -66,7 +66,7 @@ const ScheduleList: React.FC<ScheduleListProps> = ({
             className="p-1 rounded-full hover:bg-red-50 text-red-500"
             title="Refresh"
           >
-            <RefreshIcon className="w-5 h-5" />
+            <ArrowPathIcon className="w-5 h-5" />
           </button>
         </div>
         <div className="bg-red-50 text-red-600 p-4 rounded-md">
@@ -112,7 +112,7 @@ const ScheduleList: React.FC<ScheduleListProps> = ({
             title="Refresh"
             disabled={loading}
           >
-            <RefreshIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+            <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import { useSession } from 'next-auth/react';
+import { useTranslation } from '@/lib/i18n';
+import MainLayout from '@/components/layouts/main-layout';
 import {
   UserIcon,
   ExclamationTriangleIcon,
@@ -10,7 +12,8 @@ import {
   PencilSquareIcon,
   TrashIcon,
   ArrowPathIcon,
-  FunnelIcon
+  FunnelIcon,
+  EyeIcon
 } from '@heroicons/react/24/outline';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import ErrorDisplay from '@/components/ErrorDisplay';
@@ -66,6 +69,7 @@ const availableWorkLocations = [
 ];
 
 export default function StaffManagement() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: session, status } = useSession();
   
@@ -95,9 +99,10 @@ export default function StaffManagement() {
           throw new Error(`Error fetching staff data: ${response.status}`);
         }
         
-        const data = await response.json();
-        setStaffList(data);
-        setFilteredStaffList(data);
+        const result = await response.json();
+        const staffData = result.data || [];
+        setStaffList(staffData);
+        setFilteredStaffList(staffData);
       } catch (err) {
         console.error('Failed to fetch staff data:', err);
         setError('Gagal memuat data staff. Silakan coba lagi nanti.');
@@ -192,7 +197,8 @@ export default function StaffManagement() {
   }
   
   // Cek jika role tidak memiliki akses
-  if (session?.user?.role !== 'ADMIN') {
+  const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'OWNER', 'MANAGER'];
+  if (!session?.user?.role || !allowedRoles.includes(session.user.role)) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-7xl mx-auto">
@@ -201,7 +207,7 @@ export default function StaffManagement() {
               <ExclamationTriangleIcon className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900">Akses Terbatas</h3>
               <p className="mt-2 text-sm text-gray-500">
-                Anda tidak memiliki izin untuk mengakses halaman ini. Halaman ini hanya dapat diakses oleh Administrator.
+                Anda tidak memiliki izin untuk mengakses halaman ini. Halaman ini hanya dapat diakses oleh Administrator, Super Admin, Owner, atau Manager.
               </p>
               <div className="mt-6">
                 <button
@@ -220,9 +226,9 @@ export default function StaffManagement() {
   }
   
   return (
-    <>
+    <MainLayout title="Manajemen Staff | FARMANESIA-EVO" description="Sistem manajemen sumber daya manusia untuk klinik dan farmasi">
       <Head>
-        <title>Manajemen Staff | FARMANESIA-EVO</title>
+        <title>{t('hr.staffManagement')} | FARMANESIA-EVO</title>
       </Head>
       
       <div className="py-6">
@@ -230,9 +236,9 @@ export default function StaffManagement() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-2xl font-semibold text-gray-900">Manajemen Staff</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('hr.staffManagement')}</h1>
               <p className="mt-1 text-sm text-gray-500">
-                Kelola data staff klinik dan farmasi
+                {t('hr.manageStaffDescription')}
               </p>
             </div>
             <div className="mt-4 sm:mt-0">
@@ -242,7 +248,7 @@ export default function StaffManagement() {
                 className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
               >
                 <PlusIcon className="-ml-1 mr-2 h-5 w-5" aria-hidden="true" />
-                Tambah Staff Baru
+                {t('hr.addNewStaff')}
               </button>
             </div>
           </div>
@@ -438,7 +444,17 @@ export default function StaffManagement() {
                             <button
                               type="button"
                               onClick={() => router.push(`/admin/staff/${staff.id}`)}
+                              className="text-blue-600 hover:text-blue-900"
+                              title="Lihat Detail"
+                            >
+                              <EyeIcon className="h-5 w-5" />
+                              <span className="sr-only">Detail</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => router.push(`/admin/staff/${staff.id}/edit`)}
                               className="text-indigo-600 hover:text-indigo-900"
+                              title="Edit"
                             >
                               <PencilSquareIcon className="h-5 w-5" />
                               <span className="sr-only">Edit</span>
@@ -447,6 +463,7 @@ export default function StaffManagement() {
                               type="button"
                               onClick={() => setDeleteConfirmation(staff.id)}
                               className="text-red-600 hover:text-red-900"
+                              title="Hapus"
                             >
                               <TrashIcon className="h-5 w-5" />
                               <span className="sr-only">Hapus</span>
@@ -477,6 +494,7 @@ export default function StaffManagement() {
           </div>
         </div>
       </div>
+      
       
       {/* Delete Confirmation Dialog */}
       {deleteConfirmation && (
@@ -522,6 +540,6 @@ export default function StaffManagement() {
           </div>
         </div>
       )}
-    </>
+    </MainLayout>
   );
 }

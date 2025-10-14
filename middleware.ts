@@ -38,8 +38,11 @@ export async function middleware(req: NextRequest) {
 
   // Apply redirects based on specific paths and roles
   if (pathname === '/dashboard' && token?.role) {
-    const redirectPath = getRedirectPathByRole(token.role as UserRole);
-    if (redirectPath !== '/dashboard') {
+    // Allow ADMIN, SUPER_ADMIN, OWNER, PARTNER, and MANAGER to access business intelligence dashboard
+    const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'OWNER', 'PARTNER', 'MANAGER'];
+    
+    if (!allowedRoles.includes(token.role as string)) {
+      const redirectPath = getRedirectPathByRole(token.role as UserRole);
       return NextResponse.redirect(new URL(redirectPath, req.url));
     }
   }

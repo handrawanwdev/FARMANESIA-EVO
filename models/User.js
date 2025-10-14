@@ -79,6 +79,12 @@ module.exports = (sequelize, DataTypes) => {
       foreignKey: 'userId',
       as: 'partner'
     });
+
+    // Relasi dengan Employee untuk HR integration
+    User.hasOne(models.Employee, {
+      foreignKey: 'userId',
+      as: 'employee'
+    });
   };
 
   return User;
